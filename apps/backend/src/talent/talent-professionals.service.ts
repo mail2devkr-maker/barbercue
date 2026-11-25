@@ -687,6 +687,18 @@ export class TalentProfessionalsService {
     const p = await this.requireMine(userId);
     if (p.status === 'SUSPENDED')
       throw invalidState('Contact support to delete a restricted profile.');
+    const working = await this.prisma.talentShiftBooking.count({
+      where: {
+        professionalId: p.id,
+        status: {
+          in: ['CHECKED_IN', 'STARTED', 'DISPUTED', 'PAYMENT_PENDING'],
+        },
+      },
+    });
+    if (working)
+      throw invalidState(
+        'Finish your current shift, payment or dispute before deleting your profile.',
+      );
     await this.prisma.$transaction(async (tx) => {
       const where = { professionalId: p.id };
       await tx.talentFile.deleteMany({ where });
@@ -749,6 +761,39 @@ export class TalentProfessionalsService {
           actorUserId: userId,
         });
       }
+      // Future shifts end; shifts already worked keep their payment record so wages stay claimable.
+      const shifts = await tx.talentShiftBooking.findMany({
+        where: {
+          ...where,
+          status: {
+            in: ['APPLIED', 'SELECTED', 'ACCEPTED', 'ARRIVAL_PENDING'],
+          },
+        },
+      });
+      for (const b of shifts) {
+        await tx.talentShiftBooking.update({
+          where: { id: b.id },
+          data: { status: 'CANCELLED_BY_PROFESSIONAL', acceptBy: null },
+        });
+        await tx.talentShift.updateMany({
+          where: {
+            id: b.shiftId,
+            status: 'FILLED',
+            startsAt: { gt: new Date() },
+          },
+          data: { status: 'PUBLISHED' },
+        });
+        await this.core.audit(tx, {
+          entityType: 'BOOKING',
+          entityId: b.id,
+          action: 'CANCELLED',
+          fromStatus: b.status,
+          toStatus: 'CANCELLED_BY_PROFESSIONAL',
+          actorUserId: userId,
+        });
+      }
+      await tx.talentInstantProfile.deleteMany({ where });
+      await tx.talentTimeOff.deleteMany({ where });
       await tx.talentInvitation.deleteMany({ where });
       // Free text about the person held by employers goes too.
       await tx.talentApplicationNote.deleteMany({
