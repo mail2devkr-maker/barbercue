@@ -5,11 +5,13 @@ import { Role, type TalentAdFlag, type TalentFlags } from "@barbercue/shared";
 import { useAuth } from "../../lib/auth-context";
 import { rupees, talentError, talentSend, useTalentLoad, word } from "../../lib/talent";
 import { Empty, ErrorNote, Field, Pager, Skeletons, Tabs } from "./TalentUi";
+import { AdminAssisted, AdminInterviews, AdminPlacements } from "./AdminHiring";
 import s from "./talent.module.css";
 
-type Tab = "overview" | "employers" | "vacancies" | "professionals" | "reports";
-const TABS: { id: Tab; label: string }[] = [{ id: "overview", label: "Overview" }, { id: "employers", label: "Employers" }, { id: "vacancies", label: "Vacancies" }, { id: "professionals", label: "Professionals" }, { id: "reports", label: "Reports" }];
-const STATUS: Record<Exclude<Tab, "overview">, string[]> = { employers: ["PENDING", "APPROVED", "REJECTED", "SUSPENDED"], vacancies: ["PENDING_REVIEW", "ACTIVE", "DRAFT", "PAUSED", "CLOSED", "REJECTED"], professionals: ["ACTIVE", "SUSPENDED"], reports: ["OPEN", "ACTIONED", "DISMISSED"] };
+type Tab = "overview" | "employers" | "vacancies" | "professionals" | "reports" | "assisted" | "interviews" | "placements";
+const TABS: { id: Tab; label: string }[] = [{ id: "overview", label: "Overview" }, { id: "employers", label: "Employers" }, { id: "vacancies", label: "Vacancies" }, { id: "professionals", label: "Professionals" }, { id: "reports", label: "Reports" }, { id: "assisted", label: "Assisted hiring" }, { id: "interviews", label: "Interviews" }, { id: "placements", label: "Placements" }];
+type ListTab = Exclude<Tab, "overview" | "assisted" | "interviews" | "placements">;
+const STATUS: Record<ListTab, string[]> = { employers: ["PENDING", "APPROVED", "REJECTED", "SUSPENDED"], vacancies: ["PENDING_REVIEW", "ACTIVE", "DRAFT", "PAUSED", "CLOSED", "REJECTED"], professionals: ["ACTIVE", "SUSPENDED"], reports: ["OPEN", "ACTIONED", "DISMISSED"] };
 interface Row { id: string; status: string; createdAt: string; displayName?: string; type?: string; city?: string; contactName?: string; contactPhone?: string; addressLine?: string; registrationNumber?: string | null; reviewNote?: string | null; title?: string; description?: string; salaryMinPaise?: number; employer?: { displayName: string; status: string }; flags?: TalentAdFlag[]; fullName?: string; category?: string; visibility?: string; statusReason?: string | null; targetType?: string; targetId?: string; reason?: string; details?: string | null; resolutionNote?: string | null }
 interface Overview { flags: TalentFlags; professionals: number; employers: number; pendingEmployers: number; liveVacancies: number; vacanciesWaiting: number; applications: number; openReports: number }
 
@@ -24,12 +26,15 @@ const DECISIONS: Record<string, Record<string, [string, string][]>> = {
 export function AdminTalent() {
   const { user } = useAuth();
   const canWrite = !!user?.roles.includes(Role.PLATFORM_ADMIN);
-  const [tab, setTab] = useState<Tab>("overview");
+  // HR and sales admins reach this page only for assisted hiring; the other lists are closed to them.
+  const canRead = !!user && [Role.PLATFORM_ADMIN, Role.CO_FOUNDER, Role.PLATFORM_VIEWER].some((r) => user.roles.includes(r));
+  const [tab, setTab] = useState<Tab>(canRead ? "overview" : "assisted");
+  const tabs = canRead ? TABS : TABS.filter((x) => x.id === "assisted");
   return (
     <div className={s.page} style={{ maxWidth: 1280 }}>
       <div><h1 className={s.h1}>FastQue Talent</h1><p className={s.sub}>Every decision needs a reason and is kept in an append-only audit trail.{canWrite ? "" : " You have read-only access."}</p></div>
-      <Tabs label="FastQue Talent" tabs={TABS} value={tab} onChange={setTab} />
-      {tab === "overview" ? <Summary /> : <List key={tab} tab={tab} canWrite={canWrite} />}
+      <Tabs label="FastQue Talent" tabs={tabs} value={tab} onChange={setTab} />
+      {tab === "assisted" ? <AdminAssisted /> : tab === "interviews" ? <AdminInterviews /> : tab === "placements" ? <AdminPlacements canWrite={canWrite} /> : tab === "overview" ? <Summary /> : <List key={tab} tab={tab} canWrite={canWrite} />}
     </div>
   );
 }
@@ -40,7 +45,7 @@ function Summary() {
   const k: [string, number][] = [["Professionals", data.professionals], ["Approved employers", data.employers], ["Employers waiting", data.pendingEmployers], ["Live jobs", data.liveVacancies], ["Jobs waiting", data.vacanciesWaiting], ["Applications", data.applications], ["Open reports", data.openReports]];
   return <><div className={s.kpis}>{k.map(([l, v]) => <div key={l} className={`${s.card} ${s.kpi}`}><b>{v}</b><span className={s.meta}>{l}</span></div>)}</div><section className={s.card}><h2 className={s.h2}>Feature flags</h2><div className={s.chips}>{Object.entries(data.flags).map(([f, on]) => <span key={f} className={`${s.chip} ${on ? s.ok : ""}`}>{f}: {on ? "on" : "off"}</span>)}</div></section></>;
 }
-function List({ tab, canWrite }: { tab: Exclude<Tab, "overview">; canWrite: boolean }) {
+function List({ tab, canWrite }: { tab: ListTab; canWrite: boolean }) {
   const [status, setStatus] = useState(STATUS[tab][0]);
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);

@@ -5,12 +5,13 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
 import {
-  isAdult, TALENT_AVAILABILITY, TALENT_EMPLOYMENT_STATUS, TALENT_FILE_KINDS, TALENT_JOB_TYPES, TALENT_PROFESSIONS, type TalentApplicationDto, type TalentCopyKey, type TalentFileKind, type TalentFlags, type TalentProfileDto, type TalentVacancyCard, type TalentVisibility,
+  isAdult, TALENT_AVAILABILITY, TALENT_EMPLOYMENT_STATUS, TALENT_FILE_KINDS, TALENT_JOB_TYPES, TALENT_PROFESSIONS, TALENT_WITHDRAWABLE, type TalentApplicationDto, type TalentCopyKey, type TalentFileKind, type TalentFlags, type TalentProfileDto, type TalentVacancyCard, type TalentVisibility,
 } from "@barbercue/shared";
 import { ApiError } from "../../lib/api";
 import { safeNextPath } from "../../lib/safe-next-path";
 import { date, experience, fromPaise, list, rupees, talentError, talentSend, talentUpload, toPaise, useTalentCopy, useTalentLoad, word } from "../../lib/talent";
 import { Check, Empty, ErrorNote, Field, JobCard, PrivateMedia, SkillChip, Skeletons, Tabs, TalentPage } from "./TalentUi";
+import { MyHiring } from "./MyHiring";
 import s from "./talent.module.css";
 
 interface Draft {
@@ -104,8 +105,8 @@ function RegisterSteps({ profile }: { profile: TalentProfileDto | null }) {
   );
 }
 
-type Tab = "home" | "applications" | "savedJobs" | "portfolio" | "history" | "privacy";
-const TABS: { id: Tab; key: TalentCopyKey }[] = [{ id: "home", key: "overview" }, { id: "applications", key: "applications" }, { id: "savedJobs", key: "savedJobs" }, { id: "portfolio", key: "portfolio" }, { id: "history", key: "history" }, { id: "privacy", key: "privacy" }];
+type Tab = "home" | "applications" | "hiring" | "savedJobs" | "portfolio" | "history" | "privacy";
+const TABS: { id: Tab; key: TalentCopyKey }[] = [{ id: "home", key: "overview" }, { id: "applications", key: "applications" }, { id: "hiring", key: "hiringTab" }, { id: "savedJobs", key: "savedJobs" }, { id: "portfolio", key: "portfolio" }, { id: "history", key: "history" }, { id: "privacy", key: "privacy" }];
 
 export function MyTalent() {
   const { t } = useTalentCopy();
@@ -139,6 +140,7 @@ export function MyTalent() {
       {msg && <p className={`${s.msg} ${s.bad}`} role="alert">{msg}</p>}
       {tab === "home" && <Home p={p} act={act} />}
       {tab === "applications" && <Applications />}
+      {tab === "hiring" && <MyHiring />}
       {tab === "savedJobs" && <Saved />}
       {tab === "portfolio" && <Portfolio p={p} act={act} />}
       {tab === "history" && <History p={p} act={act} />}
@@ -188,14 +190,14 @@ function Applications() {
       {msg && <p className={`${s.msg} ${s.bad}`} role="alert">{msg}</p>}
       <div className={s.grid}>
         {data.map((a) => {
-          const open = ["APPLIED", "UNDER_REVIEW", "SHORTLISTED"].includes(a.stage);
+          const open = TALENT_WITHDRAWABLE.includes(a.stage);
           return (
             <article key={a.id} className={s.card}>
               <div className={s.split}><h3><Link href={`/talent/jobs/${a.vacancy.id}`}>{a.vacancy.title}</Link></h3><span className={`${s.chip} ${open ? s.ok : ""}`}>{word(a.stage, hi)}</span></div>
               <p className={s.meta}>{a.vacancy.employer.displayName} · {a.vacancy.city}</p>
               <ol className={s.timeline}>{a.history.map((h, i) => <li key={i}>{word(h.stage, hi)} · {date(h.at)}</li>)}</ol>
               {open && <div className={s.row}>
-                <button type="button" className={s.btn} disabled={!!a.interviewRequestedAt} onClick={() => void act(a.id, "request-interview")}>{a.interviewRequestedAt ? t("interviewRequested") : t("requestInterview")}</button>
+                <button type="button" className={s.btn} hidden={!["APPLIED", "UNDER_REVIEW", "SHORTLISTED"].includes(a.stage)} disabled={!!a.interviewRequestedAt} onClick={() => void act(a.id, "request-interview")}>{a.interviewRequestedAt ? t("interviewRequested") : t("requestInterview")}</button>
                 <button type="button" className={`${s.btn} ${s.danger}`} onClick={() => { if (window.confirm(t("withdraw"))) void act(a.id, "withdraw"); }}>{t("withdraw")}</button>
               </div>}
               <button type="button" className={s.btn} onClick={() => talentSend(`me/blocks/${a.vacancy.employer.id}`, undefined, "PUT").then(() => setMsg(`${t("blocked")}: ${a.vacancy.employer.displayName}`)).catch((e) => setMsg(talentError(e)))}>{t("block")}</button>

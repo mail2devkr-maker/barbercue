@@ -8,6 +8,7 @@ import {
 } from "@barbercue/shared";
 import { date, fromPaise, list, payRange, talentError, talentSend, toPaise, useTalentCopy, useTalentLoad, word } from "../../lib/talent";
 import { Check, Empty, ErrorNote, Field, Pager, ProCard, ProfileBody, Skeletons, Tabs } from "./TalentUi";
+import { Assisted, Board, HiringLists, InviteButton } from "./EmployerHiring";
 import { ProFilters } from "./TalentPublicPages";
 import s from "./talent.module.css";
 
@@ -23,8 +24,8 @@ export function SalonHireStaff({ salonId }: { salonId: string }) {
   return <div className={s.page}>{error ? <ErrorNote error={error} /> : e ? <EmployerWorkspace employerId={e.id} /> : <Skeletons />}</div>;
 }
 
-type Tab = "overview" | "post" | "vacancies" | "find" | "applications" | "shortlisted";
-const TABS: { id: Tab; key: TalentCopyKey }[] = [{ id: "overview", key: "overview" }, { id: "post", key: "postJob" }, { id: "vacancies", key: "myVacancies" }, { id: "find", key: "findPros" }, { id: "applications", key: "applications" }, { id: "shortlisted", key: "shortlisted" }];
+type Tab = "overview" | "post" | "vacancies" | "find" | "applications" | "shortlisted" | "board" | "interviews" | "offers" | "hires" | "assisted";
+const TABS: { id: Tab; key: TalentCopyKey }[] = [{ id: "overview", key: "overview" }, { id: "post", key: "postJob" }, { id: "vacancies", key: "myVacancies" }, { id: "find", key: "findPros" }, { id: "applications", key: "applications" }, { id: "shortlisted", key: "shortlisted" }, { id: "board", key: "board" }, { id: "interviews", key: "interviews" }, { id: "offers", key: "offers" }, { id: "hires", key: "hires" }, { id: "assisted", key: "assisted" }];
 
 export function EmployerWorkspace({ employerId }: { employerId: string }) {
   const { t, lang } = useTalentCopy();
@@ -48,6 +49,11 @@ export function EmployerWorkspace({ employerId }: { employerId: string }) {
       {tab === "find" && (e.status === "APPROVED" ? <Find e={e} /> : <Empty>{word(e.status, hi)}</Empty>)}
       {tab === "applications" && <Candidates e={e} vacancyId={params.get("vacancy")} />}
       {tab === "shortlisted" && <Candidates e={e} stage="SHORTLISTED" />}
+      {tab === "board" && <Board e={e} />}
+      {tab === "interviews" && <HiringLists e={e} show="interviews" />}
+      {tab === "offers" && <HiringLists e={e} show="offers" />}
+      {tab === "hires" && <HiringLists e={e} show="placements" />}
+      {tab === "assisted" && <Assisted e={e} />}
     </>
   );
 }
@@ -173,7 +179,7 @@ function Find({ e }: { e: TalentEmployerDto }) {
   return (
     <>
       <ProFilters f={f} setF={setF} onSearch={() => run()} hi={lang === "hi"} />
-      {error ? <ErrorNote error={error} retry={reload} /> : !data ? <Skeletons /> : !data.items.length ? <Empty>{t("noPros")}</Empty> : <><div className={s.grid}>{data.items.map((p) => <ProCard key={p.id} p={p} open={false}><details><summary className={s.btn}>{t("fullProfile")}</summary><ProfileBody p={p} open={false} compact /></details></ProCard>)}</div><Pager page={data.page} total={data.total} pageSize={data.pageSize} onPage={(p) => run(String(p))} /></>}
+      {error ? <ErrorNote error={error} retry={reload} /> : !data ? <Skeletons /> : !data.items.length ? <Empty>{t("noPros")}</Empty> : <><div className={s.grid}>{data.items.map((p) => <ProCard key={p.id} p={p} open={false}><details><summary className={s.btn}>{t("fullProfile")}</summary><ProfileBody p={p} open={false} compact /></details><InviteButton e={e} professionalId={p.id} /></ProCard>)}</div><Pager page={data.page} total={data.total} pageSize={data.pageSize} onPage={(p) => run(String(p))} /></>}
     </>
   );
 }
