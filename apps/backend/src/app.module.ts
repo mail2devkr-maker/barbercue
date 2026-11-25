@@ -43,6 +43,7 @@ import { ShopModule } from './shop/shop.module';
 import { OnboardingModule } from './onboarding/onboarding.module';
 import { CrmModule } from './crm/crm.module';
 import { WorkModule } from './work/work.module';
+import { TalentModule } from './talent/talent.module';
 
 @Module({
   imports: [
@@ -100,6 +101,8 @@ import { WorkModule } from './work/work.module';
     VerificationModule,
     // FastQue Work marketplace (work/* routes; off unless WORK_MARKETPLACE_ENABLED=true).
     WorkModule,
+    // FastQue Talent (talent/* routes; off unless FASTQUE_TALENT_ENABLED=true).
+    TalentModule,
     // Feature modules (staff/chair roster CRUD, payments, admin) are added in later phases per
     // PROJECT_STRUCTURE.md.
   ],

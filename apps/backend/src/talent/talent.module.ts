@@ -1,0 +1,35 @@
+import { Module } from '@nestjs/common';
+import { NotificationDeliveryModule } from '../notifications/notification-delivery.module';
+import { StorageModule } from '../storage/storage.module';
+import { TalentAdminService } from './talent-admin.service';
+import { TalentCoreService, TalentGuard } from './talent-core';
+import { TalentEmployersService } from './talent-employers.service';
+import { TalentJobsService } from './talent-jobs.service';
+import { TalentProfessionalsService } from './talent-professionals.service';
+import {
+  TalentAdminController,
+  TalentEmployerController,
+  TalentProfessionalController,
+  TalentPublicController,
+} from './talent.controllers';
+
+/** FastQue Talent, see docs/talent/. Off unless FASTQUE_TALENT_ENABLED=true. */
+@Module({
+  imports: [NotificationDeliveryModule, StorageModule],
+  controllers: [
+    // Admin and public before the generic routes.
+    TalentAdminController,
+    TalentPublicController,
+    TalentEmployerController,
+    TalentProfessionalController,
+  ],
+  providers: [
+    TalentGuard,
+    TalentCoreService,
+    TalentProfessionalsService,
+    TalentEmployersService,
+    TalentJobsService,
+    TalentAdminService,
+  ],
+})
+export class TalentModule {}
