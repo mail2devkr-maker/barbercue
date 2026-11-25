@@ -1,6 +1,6 @@
 # FastQue Talent: Phase 0 findings and design decisions
 
-Baseline commit: `0d4a5e814d50568afde7dda4e502130ffa031df5` (upstream master). No Talent code exists yet.
+Baseline commit: `c55c7ee6ebd413f84c7ea6cad990e2af6db4f04f` (upstream master; rebased from 0d4a5e81 before any code).
 
 ## Environment
 - Worktree `C:\Users\anjal\barbercue-talent`, branch `feature/fastque-talent`; `npm ci`, shared build and Prisma generate done.
