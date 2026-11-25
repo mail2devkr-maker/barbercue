@@ -61,7 +61,7 @@ function Compare({ cards, clear }: { cards: TalentBoardCard[]; clear: () => void
   const { t, lang } = useTalentCopy();
   const hi = lang === "hi";
   const rows: [string, (c: TalentBoardCard) => string][] = [
-    [t("status"), (c) => word(c.stage, hi)], [t("experience"), (c) => experience(c.professional.experienceMonths, hi)], [t("where"), (c) => c.professional.city],
+    [t("stage"), (c) => word(c.stage, hi)], [t("experience"), (c) => experience(c.professional.experienceMonths, hi)], [t("where"), (c) => c.professional.city],
     [t("skills"), (c) => c.professional.skills.map((k) => `${k.name}${k.verified ? " ✓" : ""}`).join(", ") || "—"], [t("languages").split("(")[0], (c) => c.professional.languages.join(", ") || "—"],
     [t("availability"), (c) => c.professional.availability.map((a) => word(a, hi)).join(", ")], [t("salary"), (c) => (c.professional.expectedSalaryPaise ? rupees(c.professional.expectedSalaryPaise) : "—")],
   ];
@@ -204,14 +204,14 @@ function InterviewRow({ i, run, busy }: { i: TalentInterviewDto; run: Run; busy:
   return (
     <div>
       <b>{dateTime(i.startsAt)}</b> · {i.durationMinutes} min · {word(i.mode, hi)} · {i.location}
-      <div className={s.chips}><span className={s.chip}>{word(i.status, hi)}</span>{i.status === "SCHEDULED" && <span className={s.chip}>{word(i.reply, hi)}</span>}{i.result && <span className={s.chip}>{word(i.result, hi)}</span>}{i.attendedConfirmedAt && <span className={`${s.chip} ${s.ok}`}>{t("candidateAttended")}</span>}</div>
+      <div className={s.chips}><span className={s.chip}>{word(i.status, hi)}</span>{i.status === "SCHEDULED" && <span className={s.chip}>{word(i.reply === "PENDING" ? "SENT" : i.reply, hi)}</span>}{i.result && <span className={s.chip}>{word(i.result, hi)}</span>}{i.attendedConfirmedAt && <span className={`${s.chip} ${s.ok}`}>{t("candidateAttended")}</span>}</div>
       {i.replyNote && <p className={s.meta}>{i.replyNote}</p>}{i.note && <p className={s.meta}>{i.note}</p>}{i.reason && <p className={s.meta}>{i.reason}</p>}
       {i.status === "SCHEDULED" && (
         <>
           <InterviewForm label={t("reschedule")} busy={busy} save={(b) => run(`interviews/${i.id}`, b, "PUT")} />
           <details><summary className={s.btn}>{t("recordOutcome")}</summary>
             <form className={s.form} style={{ marginTop: 12 }} onSubmit={(ev) => { ev.preventDefault(); void run(`interviews/${i.id}/close`, { outcome: f.outcome, result: f.outcome === "COMPLETED" ? f.result : null, note: f.note || null, reason: f.reason || null }); }}>
-              <Field label={t("status")}><select value={f.outcome} onChange={(ev) => setF({ ...f, outcome: ev.target.value })}>{["COMPLETED", "CANCELLED", "NO_SHOW"].map((x) => <option key={x} value={x}>{word(x, hi)}</option>)}</select></Field>
+              <Field label={t("outcome")}><select value={f.outcome} onChange={(ev) => setF({ ...f, outcome: ev.target.value })}>{["COMPLETED", "CANCELLED", "NO_SHOW"].map((x) => <option key={x} value={x}>{word(x, hi)}</option>)}</select></Field>
               {f.outcome === "COMPLETED" ? <><Field label={t("result")}><select value={f.result} onChange={(ev) => setF({ ...f, result: ev.target.value })}>{["PASS", "HOLD", "FAIL"].map((x) => <option key={x} value={x}>{word(x, hi)}</option>)}</select></Field><Field label={t("privateNotes")} wide><textarea value={f.note} maxLength={1000} onChange={(ev) => setF({ ...f, note: ev.target.value })} /></Field></>
                 : <Field label={`${t("reason")} (${t("candidateSees")})`}><input required maxLength={300} value={f.reason} onChange={(ev) => setF({ ...f, reason: ev.target.value })} /></Field>}
               <div><button className={`${s.btn} ${s.primary}`} disabled={busy}>{t("saveChanges")}</button></div>
@@ -315,7 +315,7 @@ export function HiringLists({ e, show }: { e: TalentEmployerDto; show: keyof Lis
     <>
       {msg && <p className={`${s.msg} ${s.bad}`} role="alert">{msg}</p>}
       <div className={s.grid}>
-        {show === "interviews" && data.interviews.map((i) => <article key={i.id} className={s.card}><div className={s.split}><h3>{i.candidateName}</h3><span className={s.chip}>{word(i.status, hi)}</span></div><p className={s.meta}>{i.title}</p><b>{dateTime(i.startsAt)}</b>{i.status === "SCHEDULED" && <p className={s.meta}>{word(i.reply, hi)}</p>}<div><button type="button" className={s.btn} onClick={() => setOpen(i.applicationId)}>{t("openCandidate")}</button></div></article>)}
+        {show === "interviews" && data.interviews.map((i) => <article key={i.id} className={s.card}><div className={s.split}><h3>{i.candidateName}</h3><span className={s.chip}>{word(i.status, hi)}</span></div><p className={s.meta}>{i.title}</p><b>{dateTime(i.startsAt)}</b>{i.status === "SCHEDULED" && <p className={s.meta}>{word(i.reply === "PENDING" ? "SENT" : i.reply, hi)}</p>}<div><button type="button" className={s.btn} onClick={() => setOpen(i.applicationId)}>{t("openCandidate")}</button></div></article>)}
         {show === "offers" && data.offers.map((o) => <article key={o.id} className={s.card}><h3>{o.candidateName} · {o.title}</h3><OfferFacts o={o} /><div><button type="button" className={s.btn} onClick={() => setOpen(o.applicationId)}>{t("openCandidate")}</button></div></article>)}
         {show === "placements" && data.placements.map((p) => (
           <article key={p.id} className={s.card}><PlacementFacts p={p} /><div className={s.row}><button type="button" className={s.btn} onClick={() => setOpen(p.applicationId)}>{t("openCandidate")}</button>
