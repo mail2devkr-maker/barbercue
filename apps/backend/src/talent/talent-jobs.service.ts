@@ -315,7 +315,7 @@ export class TalentJobsService {
     const open = await this.prisma.talentApplication.count({
       where: {
         professionalId: p.id,
-        stage: { in: TALENT_OPEN_STAGES as TalentStage[] },
+        stage: { in: TALENT_OPEN_STAGES },
       },
     });
     if (open >= TALENT_LIMITS.openApplications)
@@ -669,7 +669,7 @@ export class TalentJobsService {
         const open = await tx.talentApplication.findMany({
           where: {
             vacancyId: id,
-            stage: { in: TALENT_OPEN_STAGES as TalentStage[] },
+            stage: { in: TALENT_OPEN_STAGES },
           },
           include: { professional: { select: { userId: true } } },
         });

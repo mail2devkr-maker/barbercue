@@ -727,7 +727,10 @@ export class TalentProfessionalsService {
       for (const j of joining) {
         await tx.talentPlacement.update({
           where: { id: j.id },
-          data: { status: 'CANCELLED', reason: 'Candidate left FastQue Talent' },
+          data: {
+            status: 'CANCELLED',
+            reason: 'Candidate left FastQue Talent',
+          },
         });
         await tx.talentOffer.update({
           where: { id: j.offerId },

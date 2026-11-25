@@ -144,7 +144,8 @@ export class TalentManagedService {
         });
       } catch (e) {
         // Already applied on their own: the invitation simply counts as accepted.
-        if ((e as { code?: string }).code !== TalentErrorCode.DUPLICATE) throw e;
+        if ((e as { code?: string }).code !== TalentErrorCode.DUPLICATE)
+          throw e;
       }
     }
     await this.prisma.talentInvitation.updateMany({
@@ -405,7 +406,9 @@ export class TalentManagedService {
       b.replacementDays !== undefined ||
       b.replacementCost !== undefined;
     if (commercial && !s.all)
-      throw forbidden('Only a recruitment admin sets recruiter, fee and terms.');
+      throw forbidden(
+        'Only a recruitment admin sets recruiter, fee and terms.',
+      );
     if (b.feePaise && !talentFlags().monetization)
       throw invalidState('Fees are switched off, so assisted hiring is free.');
     if (b.recruiterUserId) {

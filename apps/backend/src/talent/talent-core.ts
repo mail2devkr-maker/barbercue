@@ -80,7 +80,11 @@ export class TalentGuard implements CanActivate {
 
 export interface AuditInput {
   entityType:
-    'PROFESSIONAL' | 'EMPLOYER' | 'VACANCY' | 'APPLICATION' | 'REPORT'
+    | 'PROFESSIONAL'
+    | 'EMPLOYER'
+    | 'VACANCY'
+    | 'APPLICATION'
+    | 'REPORT'
     | 'REQUEST'
     | 'STAFF';
   entityId: string;

@@ -133,7 +133,9 @@ export class TalentHiringService implements OnModuleInit {
 
   private need(stage: TalentStage, allowed: TalentStage[]) {
     if (!allowed.includes(stage))
-      throw invalidState('This application is not at the right stage for that.');
+      throw invalidState(
+        'This application is not at the right stage for that.',
+      );
   }
 
   private link(a: AppRow) {
@@ -438,14 +440,7 @@ export class TalentHiringService implements OnModuleInit {
             ? 'NO_SHOW'
             : 'SHORTLISTED';
       if (stage === 'INTERVIEW_SCHEDULED')
-        await this.to(
-          tx,
-          a.id,
-          stage,
-          next,
-          `INTERVIEW_${b.outcome}`,
-          userId,
-        );
+        await this.to(tx, a.id, stage, next, `INTERVIEW_${b.outcome}`, userId);
     });
     const said = {
       COMPLETED: 'was recorded as completed',
@@ -630,7 +625,7 @@ export class TalentHiringService implements OnModuleInit {
       where: { id: aid, status: 'OPEN' },
       data: {
         status: 'DONE',
-        scores: b.scores as unknown as Prisma.InputJsonValue,
+        scores: b.scores,
         result: b.result,
         note: b.note || null,
       },
@@ -713,7 +708,8 @@ export class TalentHiringService implements OnModuleInit {
         where: { id: oid, status: 'SENT' },
         data: { status: 'WITHDRAWN', reason, respondedAt: new Date() },
       });
-      if (!n.count) throw invalidState('This offer can no longer be withdrawn.');
+      if (!n.count)
+        throw invalidState('This offer can no longer be withdrawn.');
       await this.to(tx, a.id, stage, 'SHORTLISTED', 'OFFER_WITHDRAWN', userId);
     });
     await this.tellCandidate(
@@ -808,7 +804,8 @@ export class TalentHiringService implements OnModuleInit {
   // ---------- Joining ----------
   private checkDate(s: string, planned: Date) {
     const d = utc(s);
-    if (d > todayIst()) throw invalid('The start date cannot be in the future.');
+    if (d > todayIst())
+      throw invalid('The start date cannot be in the future.');
     if (Math.abs(d.getTime() - planned.getTime()) > 60 * 86_400_000)
       throw invalid('That date is too far from the agreed joining date.');
     return d;
@@ -1238,7 +1235,8 @@ function offerDto(
     joiningDate: day(o.joiningDate),
     replyBy: day(o.replyBy),
     // A lapsed offer reads as expired even before the sweep records it.
-    status: o.status === 'SENT' && o.replyBy < todayIst() ? 'EXPIRED' : o.status,
+    status:
+      o.status === 'SENT' && o.replyBy < todayIst() ? 'EXPIRED' : o.status,
     reason: o.reason,
     createdAt: o.createdAt.toISOString(),
     ...names(o.application),

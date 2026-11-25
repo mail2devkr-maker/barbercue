@@ -376,7 +376,10 @@ export class TalentHiringAdminController {
   @Roles(...VIEW)
   placements(
     @Query(new Zod(status(TALENT_PLACEMENT_STATUS)))
-    q: { status?: string; page: number },
+    q: {
+      status?: string;
+      page: number;
+    },
   ) {
     return this.managed.adminPlacements(q);
   }
@@ -394,7 +397,10 @@ export class TalentHiringAdminController {
   @Roles(...VIEW)
   interviews(
     @Query(new Zod(status(TALENT_INTERVIEW_STATUS)))
-    q: { status?: string; page: number },
+    q: {
+      status?: string;
+      page: number;
+    },
   ) {
     return this.managed.adminInterviews(q);
   }
