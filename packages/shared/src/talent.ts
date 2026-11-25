@@ -103,13 +103,6 @@ export const TALENT_VACANCY_NEXT: Record<TalentVacancyStatus, TalentVacancyStatu
   EXPIRED: ['ACTIVE', 'PENDING_REVIEW', 'CLOSED'],
   REJECTED: ['PENDING_REVIEW'],
 };
-/** Phase 1 employer moves only. Interview, offer and joining stages arrive with the Phase 2 ATS. */
-export const TALENT_EMPLOYER_STAGE_NEXT: Partial<Record<TalentStage, TalentStage[]>> = {
-  APPLIED: ['UNDER_REVIEW', 'SHORTLISTED', 'REJECTED'],
-  UNDER_REVIEW: ['SHORTLISTED', 'REJECTED'],
-  SHORTLISTED: ['UNDER_REVIEW', 'REJECTED'],
-  REJECTED: ['UNDER_REVIEW'],
-};
 export const TALENT_WITHDRAWABLE: TalentStage[] = ['APPLIED', 'UNDER_REVIEW', 'SHORTLISTED', 'INTERVIEW_SCHEDULED', 'INTERVIEW_COMPLETED', 'SKILL_ASSESSMENT', 'OFFER_MADE'];
 
 // ---------- Advertisement screening ----------

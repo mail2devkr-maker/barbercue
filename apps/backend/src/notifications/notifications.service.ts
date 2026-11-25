@@ -59,6 +59,11 @@ const TYPE_CATEGORY: Record<NotificationType, NotificationCategory> = {
   'talent.application.updated': NotificationCategory.BOOKING_UPDATES,
   'talent.employer.reviewed': NotificationCategory.BOOKING_UPDATES,
   'talent.vacancy.reviewed': NotificationCategory.BOOKING_UPDATES,
+  'talent.interview': NotificationCategory.BOOKING_UPDATES,
+  'talent.offer': NotificationCategory.BOOKING_UPDATES,
+  'talent.joining': NotificationCategory.BOOKING_UPDATES,
+  'talent.invitation': NotificationCategory.BOOKING_UPDATES,
+  'talent.managed': NotificationCategory.BOOKING_UPDATES,
 };
 
 // ---------- Auto-expiry (live-visit add-on mission, 17 Nov 2026) ----------

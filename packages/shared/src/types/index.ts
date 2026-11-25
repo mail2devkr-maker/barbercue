@@ -1478,6 +1478,11 @@ export const NOTIFICATION_TYPES = [
   "talent.application.updated",
   "talent.employer.reviewed",
   "talent.vacancy.reviewed",
+  "talent.interview",
+  "talent.offer",
+  "talent.joining",
+  "talent.invitation",
+  "talent.managed",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
