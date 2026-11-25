@@ -276,7 +276,3 @@ export function PublicProfile({ slug }: { slug: string }) {
   );
 }
 
-export function InstantSoon() {
-  const { t } = useTalentCopy();
-  return <TalentPage narrow><h1 className={s.h1}>{t("instantHiring")}</h1><p className={s.msg}>{t("instantSoon")}</p><div className={s.row}><Link className={s.btn} href="/talent/jobs?urgent=true">{t("urgentJobs")}</Link><Link className={s.btn} href="/talent/employers">{t("hireStaff")}</Link></div></TalentPage>;
-}

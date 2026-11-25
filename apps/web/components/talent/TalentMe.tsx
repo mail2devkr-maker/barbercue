@@ -11,6 +11,7 @@ import { ApiError } from "../../lib/api";
 import { safeNextPath } from "../../lib/safe-next-path";
 import { date, experience, fromPaise, list, rupees, talentError, talentSend, talentUpload, toPaise, useTalentCopy, useTalentLoad, word } from "../../lib/talent";
 import { Check, Empty, ErrorNote, Field, JobCard, PrivateMedia, SkillChip, Skeletons, Tabs, TalentPage } from "./TalentUi";
+import { InstantMe } from "./Instant";
 import { MyHiring } from "./MyHiring";
 import s from "./talent.module.css";
 
@@ -105,8 +106,8 @@ function RegisterSteps({ profile }: { profile: TalentProfileDto | null }) {
   );
 }
 
-type Tab = "home" | "applications" | "hiring" | "savedJobs" | "portfolio" | "history" | "privacy";
-const TABS: { id: Tab; key: TalentCopyKey }[] = [{ id: "home", key: "overview" }, { id: "applications", key: "applications" }, { id: "hiring", key: "hiringTab" }, { id: "savedJobs", key: "savedJobs" }, { id: "portfolio", key: "portfolio" }, { id: "history", key: "history" }, { id: "privacy", key: "privacy" }];
+type Tab = "home" | "applications" | "hiring" | "instant" | "savedJobs" | "portfolio" | "history" | "privacy";
+const TABS: { id: Tab; key: TalentCopyKey }[] = [{ id: "home", key: "overview" }, { id: "applications", key: "applications" }, { id: "hiring", key: "hiringTab" }, { id: "instant", key: "instantTab" }, { id: "savedJobs", key: "savedJobs" }, { id: "portfolio", key: "portfolio" }, { id: "history", key: "history" }, { id: "privacy", key: "privacy" }];
 
 export function MyTalent() {
   const { t } = useTalentCopy();
@@ -141,6 +142,7 @@ export function MyTalent() {
       {tab === "home" && <Home p={p} act={act} />}
       {tab === "applications" && <Applications />}
       {tab === "hiring" && <MyHiring />}
+      {tab === "instant" && <InstantMe />}
       {tab === "savedJobs" && <Saved />}
       {tab === "portfolio" && <Portfolio p={p} act={act} />}
       {tab === "history" && <History p={p} act={act} />}

@@ -9,6 +9,7 @@ import {
 import { date, fromPaise, list, payRange, talentError, talentSend, toPaise, useTalentCopy, useTalentLoad, word } from "../../lib/talent";
 import { Check, Empty, ErrorNote, Field, Pager, ProCard, ProfileBody, Skeletons, Tabs } from "./TalentUi";
 import { Assisted, Board, HiringLists, InviteButton } from "./EmployerHiring";
+import { EmployerInstant } from "./Instant";
 import { ProFilters } from "./TalentPublicPages";
 import s from "./talent.module.css";
 
@@ -24,8 +25,8 @@ export function SalonHireStaff({ salonId }: { salonId: string }) {
   return <div className={s.page}>{error ? <ErrorNote error={error} /> : e ? <EmployerWorkspace employerId={e.id} /> : <Skeletons />}</div>;
 }
 
-type Tab = "overview" | "post" | "vacancies" | "find" | "applications" | "shortlisted" | "board" | "interviews" | "offers" | "hires" | "assisted";
-const TABS: { id: Tab; key: TalentCopyKey }[] = [{ id: "overview", key: "overview" }, { id: "post", key: "postJob" }, { id: "vacancies", key: "myVacancies" }, { id: "find", key: "findPros" }, { id: "applications", key: "applications" }, { id: "shortlisted", key: "shortlisted" }, { id: "board", key: "board" }, { id: "interviews", key: "interviews" }, { id: "offers", key: "offers" }, { id: "hires", key: "hires" }, { id: "assisted", key: "assisted" }];
+type Tab = "overview" | "post" | "vacancies" | "find" | "applications" | "shortlisted" | "board" | "interviews" | "offers" | "hires" | "assisted" | "instant";
+const TABS: { id: Tab; key: TalentCopyKey }[] = [{ id: "overview", key: "overview" }, { id: "post", key: "postJob" }, { id: "vacancies", key: "myVacancies" }, { id: "find", key: "findPros" }, { id: "applications", key: "applications" }, { id: "shortlisted", key: "shortlisted" }, { id: "board", key: "board" }, { id: "interviews", key: "interviews" }, { id: "offers", key: "offers" }, { id: "hires", key: "hires" }, { id: "assisted", key: "assisted" }, { id: "instant", key: "instantHiring" }];
 
 export function EmployerWorkspace({ employerId }: { employerId: string }) {
   const { t, lang } = useTalentCopy();
@@ -54,6 +55,7 @@ export function EmployerWorkspace({ employerId }: { employerId: string }) {
       {tab === "offers" && <HiringLists e={e} show="offers" />}
       {tab === "hires" && <HiringLists e={e} show="placements" />}
       {tab === "assisted" && <Assisted e={e} />}
+      {tab === "instant" && <EmployerInstant e={e} />}
     </>
   );
 }

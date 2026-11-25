@@ -6,11 +6,12 @@ import { useAuth } from "../../lib/auth-context";
 import { rupees, talentError, talentSend, useTalentLoad, word } from "../../lib/talent";
 import { Empty, ErrorNote, Field, Pager, Skeletons, Tabs } from "./TalentUi";
 import { AdminAssisted, AdminInterviews, AdminPlacements } from "./AdminHiring";
+import { AdminInstant } from "./Instant";
 import s from "./talent.module.css";
 
-type Tab = "overview" | "employers" | "vacancies" | "professionals" | "reports" | "assisted" | "interviews" | "placements";
-const TABS: { id: Tab; label: string }[] = [{ id: "overview", label: "Overview" }, { id: "employers", label: "Employers" }, { id: "vacancies", label: "Vacancies" }, { id: "professionals", label: "Professionals" }, { id: "reports", label: "Reports" }, { id: "assisted", label: "Assisted hiring" }, { id: "interviews", label: "Interviews" }, { id: "placements", label: "Placements" }];
-type ListTab = Exclude<Tab, "overview" | "assisted" | "interviews" | "placements">;
+type Tab = "overview" | "employers" | "vacancies" | "professionals" | "reports" | "assisted" | "interviews" | "placements" | "instant";
+const TABS: { id: Tab; label: string }[] = [{ id: "overview", label: "Overview" }, { id: "employers", label: "Employers" }, { id: "vacancies", label: "Vacancies" }, { id: "professionals", label: "Professionals" }, { id: "reports", label: "Reports" }, { id: "assisted", label: "Assisted hiring" }, { id: "interviews", label: "Interviews" }, { id: "placements", label: "Placements" }, { id: "instant", label: "Shifts and disputes" }];
+type ListTab = Exclude<Tab, "overview" | "assisted" | "interviews" | "placements" | "instant">;
 const STATUS: Record<ListTab, string[]> = { employers: ["PENDING", "APPROVED", "REJECTED", "SUSPENDED"], vacancies: ["PENDING_REVIEW", "ACTIVE", "DRAFT", "PAUSED", "CLOSED", "REJECTED"], professionals: ["ACTIVE", "SUSPENDED"], reports: ["OPEN", "ACTIONED", "DISMISSED"] };
 interface Row { id: string; status: string; createdAt: string; displayName?: string; type?: string; city?: string; contactName?: string; contactPhone?: string; addressLine?: string; registrationNumber?: string | null; reviewNote?: string | null; title?: string; description?: string; salaryMinPaise?: number; employer?: { displayName: string; status: string }; flags?: TalentAdFlag[]; fullName?: string; category?: string; visibility?: string; statusReason?: string | null; targetType?: string; targetId?: string; reason?: string; details?: string | null; resolutionNote?: string | null }
 interface Overview { flags: TalentFlags; professionals: number; employers: number; pendingEmployers: number; liveVacancies: number; vacanciesWaiting: number; applications: number; openReports: number }
@@ -34,7 +35,7 @@ export function AdminTalent() {
     <div className={s.page} style={{ maxWidth: 1280 }}>
       <div><h1 className={s.h1}>FastQue Talent</h1><p className={s.sub}>Every decision needs a reason and is kept in an append-only audit trail.{canWrite ? "" : " You have read-only access."}</p></div>
       <Tabs label="FastQue Talent" tabs={tabs} value={tab} onChange={setTab} />
-      {tab === "assisted" ? <AdminAssisted /> : tab === "interviews" ? <AdminInterviews /> : tab === "placements" ? <AdminPlacements canWrite={canWrite} /> : tab === "overview" ? <Summary /> : <List key={tab} tab={tab} canWrite={canWrite} />}
+      {tab === "instant" ? <AdminInstant canWrite={canWrite} /> : tab === "assisted" ? <AdminAssisted /> : tab === "interviews" ? <AdminInterviews /> : tab === "placements" ? <AdminPlacements canWrite={canWrite} /> : tab === "overview" ? <Summary /> : <List key={tab} tab={tab} canWrite={canWrite} />}
     </div>
   );
 }

@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { InstantSoon } from "../../../../components/talent/TalentPublicPages";
+import { InstantHome } from "../../../../components/talent/Instant";
 
 export const metadata: Metadata = { title: "Instant hiring", robots: { index: false, follow: false } };
 
 export default function Page() {
-  return <InstantSoon />;
+  return <InstantHome />;
 }
