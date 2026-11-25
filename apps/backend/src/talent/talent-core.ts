@@ -80,7 +80,9 @@ export class TalentGuard implements CanActivate {
 
 export interface AuditInput {
   entityType:
-    'PROFESSIONAL' | 'EMPLOYER' | 'VACANCY' | 'APPLICATION' | 'REPORT';
+    'PROFESSIONAL' | 'EMPLOYER' | 'VACANCY' | 'APPLICATION' | 'REPORT'
+    | 'REQUEST'
+    | 'STAFF';
   entityId: string;
   action: string;
   fromStatus?: string | null;
@@ -100,6 +102,26 @@ export class TalentCoreService {
   /** Written on the same transaction as the change it records. Never holds PII. */
   async audit(db: Db, input: AuditInput): Promise<void> {
     await db.talentAuditEvent.create({ data: input });
+  }
+
+  /**
+   * Ends whatever is still pending on these applications: scheduled interviews, open assessments,
+   * unanswered offers and joinings that have not started.
+   */
+  async tidy(db: Db, ids: string[], offer: 'WITHDRAWN' | 'DECLINED') {
+    const where = { applicationId: { in: ids } };
+    await db.talentInterview.updateMany({
+      where: { ...where, status: 'SCHEDULED' },
+      data: { status: 'CANCELLED', reason: 'Application closed' },
+    });
+    await db.talentAssessment.updateMany({
+      where: { ...where, status: 'OPEN' },
+      data: { status: 'CANCELLED' },
+    });
+    await db.talentOffer.updateMany({
+      where: { ...where, status: 'SENT' },
+      data: { status: offer, respondedAt: new Date() },
+    });
   }
 
   /** After commit only. A delivery problem never undoes the business change. */

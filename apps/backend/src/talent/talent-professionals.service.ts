@@ -5,6 +5,7 @@ import {
   talentCompletion,
   TalentErrorCode,
   TALENT_LIMITS,
+  TALENT_OPEN_STAGES,
   type TalentFileKind,
   type TalentPage,
   type TalentPrivacyInput,
@@ -697,7 +698,7 @@ export class TalentProfessionalsService {
       const open = await tx.talentApplication.findMany({
         where: {
           ...where,
-          stage: { in: ['APPLIED', 'UNDER_REVIEW', 'SHORTLISTED'] },
+          stage: { in: [...TALENT_OPEN_STAGES, 'OFFER_MADE'] },
         },
       });
       for (const a of open) {
@@ -713,6 +714,50 @@ export class TalentProfessionalsService {
       await tx.talentApplication.updateMany({
         where: { id: { in: open.map((a) => a.id) } },
         data: { stage: 'WITHDRAWN' },
+      });
+      await this.core.tidy(
+        tx,
+        open.map((a) => a.id),
+        'DECLINED',
+      );
+      // An agreed joining that has not started is cancelled, with the employer told why.
+      const joining = await tx.talentPlacement.findMany({
+        where: { application: where, status: 'AWAITING_JOINING' },
+      });
+      for (const j of joining) {
+        await tx.talentPlacement.update({
+          where: { id: j.id },
+          data: { status: 'CANCELLED', reason: 'Candidate left FastQue Talent' },
+        });
+        await tx.talentOffer.update({
+          where: { id: j.offerId },
+          data: { status: 'DECLINED' },
+        });
+        await tx.talentApplication.update({
+          where: { id: j.applicationId },
+          data: { stage: 'JOINING_CANCELLED' },
+        });
+        await this.core.audit(tx, {
+          entityType: 'APPLICATION',
+          entityId: j.applicationId,
+          action: 'JOINING_CANCELLED',
+          fromStatus: 'OFFER_ACCEPTED',
+          toStatus: 'JOINING_CANCELLED',
+          actorUserId: userId,
+        });
+      }
+      await tx.talentInvitation.deleteMany({ where });
+      // Free text about the person held by employers goes too.
+      await tx.talentApplicationNote.deleteMany({
+        where: { application: where },
+      });
+      await tx.talentInterview.updateMany({
+        where: { application: where },
+        data: { note: null, replyNote: null },
+      });
+      await tx.talentAssessment.updateMany({
+        where: { application: where },
+        data: { note: null },
       });
       await tx.talentApplication.updateMany({
         where,

@@ -4,6 +4,13 @@ import { StorageModule } from '../storage/storage.module';
 import { TalentAdminService } from './talent-admin.service';
 import { TalentCoreService, TalentGuard } from './talent-core';
 import { TalentEmployersService } from './talent-employers.service';
+import {
+  TalentEmployerHiringController,
+  TalentHiringAdminController,
+  TalentMyHiringController,
+} from './talent-hiring.controllers';
+import { TalentHiringService } from './talent-hiring.service';
+import { TalentManagedService } from './talent-managed.service';
 import { TalentJobsService } from './talent-jobs.service';
 import { TalentProfessionalsService } from './talent-professionals.service';
 import {
@@ -18,9 +25,12 @@ import {
   imports: [NotificationDeliveryModule, StorageModule],
   controllers: [
     // Admin and public before the generic routes.
+    TalentHiringAdminController,
     TalentAdminController,
     TalentPublicController,
     TalentEmployerController,
+    TalentEmployerHiringController,
+    TalentMyHiringController,
     TalentProfessionalController,
   ],
   providers: [
@@ -30,6 +40,8 @@ import {
     TalentEmployersService,
     TalentJobsService,
     TalentAdminService,
+    TalentHiringService,
+    TalentManagedService,
   ],
 })
 export class TalentModule {}

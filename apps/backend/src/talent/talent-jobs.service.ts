@@ -6,6 +6,7 @@ import {
   TalentErrorCode,
   TALENT_EMPLOYER_STAGE_NEXT,
   TALENT_LIMITS,
+  TALENT_OPEN_STAGES,
   TALENT_PROFESSIONS,
   TALENT_VACANCY_NEXT,
   TALENT_WITHDRAWABLE,
@@ -314,7 +315,7 @@ export class TalentJobsService {
     const open = await this.prisma.talentApplication.count({
       where: {
         professionalId: p.id,
-        stage: { in: ['APPLIED', 'UNDER_REVIEW', 'SHORTLISTED'] },
+        stage: { in: TALENT_OPEN_STAGES as TalentStage[] },
       },
     });
     if (open >= TALENT_LIMITS.openApplications)
@@ -479,6 +480,12 @@ export class TalentJobsService {
       });
       if (!n.count)
         throw invalidState('This application changed. Refresh and try again.');
+      if (to === 'WITHDRAWN' || to === 'REJECTED')
+        await this.core.tidy(
+          tx,
+          [id],
+          to === 'WITHDRAWN' ? 'DECLINED' : 'WITHDRAWN',
+        );
       await this.core.audit(tx, {
         entityType: 'APPLICATION',
         entityId: id,
@@ -662,7 +669,7 @@ export class TalentJobsService {
         const open = await tx.talentApplication.findMany({
           where: {
             vacancyId: id,
-            stage: { in: ['APPLIED', 'UNDER_REVIEW', 'SHORTLISTED'] },
+            stage: { in: TALENT_OPEN_STAGES as TalentStage[] },
           },
           include: { professional: { select: { userId: true } } },
         });
@@ -681,6 +688,15 @@ export class TalentJobsService {
           });
           closedFor.push({ userId: a.professional.userId, id: a.id });
         }
+        await this.core.tidy(
+          tx,
+          open.map((a) => a.id),
+          'WITHDRAWN',
+        );
+        await tx.talentInvitation.updateMany({
+          where: { vacancyId: id, status: 'SENT' },
+          data: { status: 'CANCELLED' },
+        });
       }
     });
     for (const c of closedFor)
