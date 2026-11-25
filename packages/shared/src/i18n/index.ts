@@ -2757,6 +2757,10 @@ const enNotificationTypeLabels: NotificationTypeLabels = {
   'work.payout.sent': 'Payout sent',
   'work.payout.failed': 'Payout failed — we will retry',
   'work.dispute.updated': 'Dispute update',
+  'talent.application.received': 'New job application',
+  'talent.application.updated': 'Application update',
+  'talent.employer.reviewed': 'Employer review update',
+  'talent.vacancy.reviewed': 'Vacancy review update',
 };
 
 const hiNotificationTypeLabels: NotificationTypeLabels = {
@@ -2793,6 +2797,10 @@ const hiNotificationTypeLabels: NotificationTypeLabels = {
   'work.payout.sent': 'भुगतान भेजा गया',
   'work.payout.failed': 'भुगतान विफल — हम फिर कोशिश करेंगे',
   'work.dispute.updated': 'विवाद अपडेट',
+  'talent.application.received': 'नया नौकरी आवेदन',
+  'talent.application.updated': 'आवेदन अपडेट',
+  'talent.employer.reviewed': 'नियोक्ता समीक्षा अपडेट',
+  'talent.vacancy.reviewed': 'रिक्ति समीक्षा अपडेट',
 };
 
 export const NOTIFICATION_TYPE_LABELS: Readonly<Record<Language, NotificationTypeLabels>> = {

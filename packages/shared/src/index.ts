@@ -38,3 +38,5 @@ export * from './onboarding';
 export * from './crm';
 export * from './work-marketplace';
 export * from './maintenance';
+export * from './talent';
+export * from './talent-copy';

@@ -1473,6 +1473,11 @@ export const NOTIFICATION_TYPES = [
   "work.payout.sent",
   "work.payout.failed",
   "work.dispute.updated",
+  // FastQue Talent (docs/talent/).
+  "talent.application.received",
+  "talent.application.updated",
+  "talent.employer.reviewed",
+  "talent.vacancy.reviewed",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
