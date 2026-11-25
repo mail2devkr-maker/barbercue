@@ -1487,6 +1487,12 @@ export const NOTIFICATION_TYPES = [
   "talent.attendance",
   "talent.payment",
   "talent.dispute",
+  // Marketplace orders: FastQue deliveries (commerce.ts) and salon pickups (shop.ts).
+  "commerce.order.updated",
+  "commerce.return.updated",
+  "commerce.ticket.updated",
+  "commerce.stock.alert",
+  "shop.order.updated",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

@@ -2770,6 +2770,11 @@ const enNotificationTypeLabels: NotificationTypeLabels = {
   'talent.attendance': 'Attendance update',
   'talent.payment': 'Payment record update',
   'talent.dispute': 'Dispute update',
+  'commerce.order.updated': 'Your FastQue order was updated',
+  'commerce.return.updated': 'Your return was updated',
+  'commerce.ticket.updated': 'Support replied about your order',
+  'commerce.stock.alert': 'FastQue stock needs attention',
+  'shop.order.updated': 'Marketplace order update',
 };
 
 const hiNotificationTypeLabels: NotificationTypeLabels = {
@@ -2819,6 +2824,11 @@ const hiNotificationTypeLabels: NotificationTypeLabels = {
   'talent.attendance': 'उपस्थिति अपडेट',
   'talent.payment': 'भुगतान रिकॉर्ड अपडेट',
   'talent.dispute': 'विवाद अपडेट',
+  'commerce.order.updated': 'आपका FastQue ऑर्डर अपडेट हुआ',
+  'commerce.return.updated': 'आपकी वापसी अपडेट हुई',
+  'commerce.ticket.updated': 'आपके ऑर्डर पर सहायता का जवाब आया',
+  'commerce.stock.alert': 'FastQue स्टॉक पर ध्यान दें',
+  'shop.order.updated': 'मार्केटप्लेस ऑर्डर अपडेट',
 };
 
 export const NOTIFICATION_TYPE_LABELS: Readonly<Record<Language, NotificationTypeLabels>> = {
