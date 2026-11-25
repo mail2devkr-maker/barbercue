@@ -106,7 +106,7 @@ function VacancyFields({ e, editId, initial, draft, done }: { e: TalentEmployerD
   return (
     <form className={s.card} onSubmit={(ev) => { ev.preventDefault(); const b = (ev.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null; void save(b?.value === "publish"); }}>
       <div className={s.form}>
-        {input("title", t("what"), { required: true, minLength: 4, maxLength: 120 })}
+        {input("title", t("jobTitle"), { required: true, minLength: 4, maxLength: 120 })}
         <Field label={t("profession")}><select required value={d.profession} onChange={(ev) => set("profession", ev.target.value)}><option value="">…</option>{TALENT_PROFESSIONS.map((p) => <option key={p[0]} value={p[0]}>{hi ? p[2] : p[1]}</option>)}</select></Field>
         <Field label={t("jobType")}><select value={d.jobType} onChange={(ev) => set("jobType", ev.target.value)}>{TALENT_JOB_TYPES.map((x) => <option key={x} value={x}>{word(x, hi)}</option>)}</select></Field>
         {input("openings", t("openings"), { type: "number", min: 1, max: 100, required: true })}
@@ -173,7 +173,7 @@ function Find({ e }: { e: TalentEmployerDto }) {
   return (
     <>
       <ProFilters f={f} setF={setF} onSearch={() => run()} hi={lang === "hi"} />
-      {error ? <ErrorNote error={error} retry={reload} /> : !data ? <Skeletons /> : !data.items.length ? <Empty>{t("noPros")}</Empty> : <><div className={s.grid}>{data.items.map((p) => <ProCard key={p.id} p={p} open={false}><details><summary className={s.btn}>{t("about")}</summary><ProfileBody p={p} open={false} /></details></ProCard>)}</div><Pager page={data.page} total={data.total} pageSize={data.pageSize} onPage={(p) => run(String(p))} /></>}
+      {error ? <ErrorNote error={error} retry={reload} /> : !data ? <Skeletons /> : !data.items.length ? <Empty>{t("noPros")}</Empty> : <><div className={s.grid}>{data.items.map((p) => <ProCard key={p.id} p={p} open={false}><details><summary className={s.btn}>{t("fullProfile")}</summary><ProfileBody p={p} open={false} compact /></details></ProCard>)}</div><Pager page={data.page} total={data.total} pageSize={data.pageSize} onPage={(p) => run(String(p))} /></>}
     </>
   );
 }
@@ -199,7 +199,7 @@ function Candidates({ e, stage, vacancyId }: { e: TalentEmployerDto; stage?: Tal
             <div className={s.chips}><span className={`${s.chip} ${s.ok}`}>{word(a.stage, hi)}</span>{a.interviewRequestedAt && <span className={`${s.chip} ${s.hot}`}>{t("interviewRequested")}</span>}</div>
             {a.note && <p className={s.pre}>{a.note}</p>}
             {a.phone && <a className={s.btn} href={`tel:${a.phone}`}>{a.phone}</a>}
-            <details><summary className={s.btn}>{t("about")}</summary><ProfileBody p={a.professional} open={false} /></details>
+            <details><summary className={s.btn}>{t("fullProfile")}</summary><ProfileBody p={a.professional} open={false} compact /></details>
             <div className={s.row}>
               {(TALENT_EMPLOYER_STAGE_NEXT[a.stage] ?? []).map((x) => <button key={x} type="button" className={`${s.btn} ${x === "SHORTLISTED" ? s.primary : ""}`} onClick={() => { setMsg(null); talentSend(`employers/${e.id}/applications/${a.id}/stage`, { stage: x }).then(reload).catch((z) => setMsg(talentError(z))); }}>{t(STAGE_LABEL[x] ?? "review")}</button>)}
             </div>

@@ -189,12 +189,12 @@ export function SkillChip({ skill }: { skill: { name: string; verified: boolean 
   return <span className={`${s.chip} ${skill.verified ? s.ok : ""}`}>{skill.verified ? "✓ " : ""}{skill.name} · {t(skill.verified ? "verifiedSkill" : "selfDeclared")}</span>;
 }
 
-export function ProfileBody({ p, open }: { p: TalentPublicProfile; open: boolean }) {
+export function ProfileBody({ p, open, compact }: { p: TalentPublicProfile; open: boolean; compact?: boolean }) {
   const { t, lang, prof } = useTalentCopy();
   const hi = lang === "hi";
   return (
     <>
-      <div className={s.row}>
+      <div className={s.row} hidden={compact}>
         <Avatar p={p} open={open} />
         <div>
           <h1 className={s.h1}>{p.fullName}</h1>

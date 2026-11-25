@@ -52,6 +52,8 @@ function encrypt(text) {
     const stylist = await user(`stylist-${k}`, n.replace('0', '1'), 'SALON_STAFF');
     const slug = `demo-salon-${k}`;
     const salon = await prisma.salon.upsert({ where: { cityId_slug: { cityId: city.id, slug } }, update: {}, create: { ownerUserId: owner.id, name: `DEMO Salon ${k.toUpperCase()}`, slug, cityId: city.id, addressLine: 'Demo address, Sector 18', localityText: 'Sector 18', status: 'ACTIVE', lat, lng, phone: `+9199000000${n}`, shopPhotoRequirementGrandfathered: true } });
+    if (!(await prisma.salonStaff.count({ where: { salonId: salon.id, userId: owner.id } }))) await prisma.salonStaff.create({ data: { salonId: salon.id, userId: owner.id, displayName: `Demo owner ${k.toUpperCase()}`, roleInSalon: 'OWNER' } });
+    if (!(await prisma.userRole.count({ where: { userId: owner.id, salonId: salon.id } }))) await prisma.userRole.create({ data: { userId: owner.id, role: 'SALON_OWNER', salonId: salon.id } });
     if (!(await prisma.salonStaff.count({ where: { salonId: salon.id, userId: stylist.id } }))) await prisma.salonStaff.create({ data: { salonId: salon.id, userId: stylist.id, displayName: `Demo stylist ${k.toUpperCase()}`, roleInSalon: 'BARBER' } });
     if (!(await prisma.userRole.count({ where: { userId: stylist.id, salonId: salon.id } }))) await prisma.userRole.create({ data: { userId: stylist.id, role: 'SALON_STAFF', salonId: salon.id } });
     console.log(`Salon ${k.toUpperCase()}: /dashboard/salons/${salon.id}/hire-staff`);
