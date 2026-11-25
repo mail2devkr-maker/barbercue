@@ -2766,6 +2766,10 @@ const enNotificationTypeLabels: NotificationTypeLabels = {
   'talent.joining': 'Joining update',
   'talent.invitation': 'Invitation to apply',
   'talent.managed': 'Assisted hiring update',
+  'talent.shift': 'Shift update',
+  'talent.attendance': 'Attendance update',
+  'talent.payment': 'Payment record update',
+  'talent.dispute': 'Dispute update',
 };
 
 const hiNotificationTypeLabels: NotificationTypeLabels = {
@@ -2811,6 +2815,10 @@ const hiNotificationTypeLabels: NotificationTypeLabels = {
   'talent.joining': 'जॉइनिंग अपडेट',
   'talent.invitation': 'आवेदन का निमंत्रण',
   'talent.managed': 'सहायता वाली भर्ती अपडेट',
+  'talent.shift': 'शिफ्ट अपडेट',
+  'talent.attendance': 'उपस्थिति अपडेट',
+  'talent.payment': 'भुगतान रिकॉर्ड अपडेट',
+  'talent.dispute': 'विवाद अपडेट',
 };
 
 export const NOTIFICATION_TYPE_LABELS: Readonly<Record<Language, NotificationTypeLabels>> = {

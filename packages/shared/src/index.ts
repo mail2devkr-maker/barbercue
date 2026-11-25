@@ -41,3 +41,4 @@ export * from './maintenance';
 export * from './talent';
 export * from './talent-copy';
 export * from './talent-hiring';
+export * from './talent-instant';

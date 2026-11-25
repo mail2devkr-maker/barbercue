@@ -1483,6 +1483,10 @@ export const NOTIFICATION_TYPES = [
   "talent.joining",
   "talent.invitation",
   "talent.managed",
+  "talent.shift",
+  "talent.attendance",
+  "talent.payment",
+  "talent.dispute",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

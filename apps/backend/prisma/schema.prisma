@@ -5052,6 +5052,9 @@ model TalentProfessional {
   applications TalentApplication[]
   consents     TalentConsent[]
   invitations  TalentInvitation[]
+  instant      TalentInstantProfile?
+  timeOff      TalentTimeOff[]
+  bookings     TalentShiftBooking[]
 
   @@index([status, visibility, category])
   @@index([status, visibility, city])
@@ -5161,6 +5164,7 @@ model TalentEmployer {
   vacancies       TalentVacancy[]
   blockedBy       TalentEmployerBlock[]
   managedRequests TalentManagedRequest[]
+  shifts          TalentShift[]
 
   @@index([status, createdAt])
   @@map("talent_employers")
@@ -5544,4 +5548,269 @@ model TalentStaff {
   createdAt DateTime        @default(now())
 
   @@map("talent_staff")
+}
+
+// FastQue Talent phase 3: instant hiring, attendance, offline payment records, disputes.
+
+enum TalentShiftStatus {
+  DRAFT
+  PUBLISHED
+  FILLED
+  EXPIRED
+  CANCELLED
+  CLOSED
+}
+
+enum TalentBookingStatus {
+  APPLIED
+  SELECTED
+  ACCEPTED
+  ARRIVAL_PENDING
+  CHECKED_IN
+  STARTED
+  COMPLETED
+  PAYMENT_PENDING
+  CLOSED
+  DECLINED
+  WITHDRAWN
+  EXPIRED
+  CANCELLED_BY_EMPLOYER
+  CANCELLED_BY_PROFESSIONAL
+  NO_SHOW_PROFESSIONAL
+  NO_SHOW_EMPLOYER
+  DISPUTED
+  DISPUTE_RESOLVED
+}
+
+enum TalentPaymentStatus {
+  PENDING
+  EMPLOYER_MARKED_PAID
+  PARTIAL
+  CONFIRMED
+  DISPUTED
+  RESOLVED
+}
+
+enum TalentParty {
+  EMPLOYER
+  PROFESSIONAL
+}
+
+model TalentInstantProfile {
+  professionalId    String             @id
+  professional      TalentProfessional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  enabled           Boolean            @default(false)
+  days              Int[]
+  fromMinute        Int
+  toMinute          Int
+  travelKm          Int                @default(10)
+  cities            String[]
+  // Rounded to about one kilometre, and only when the person shared it.
+  lat               Float?
+  lng               Float?
+  emergency         Boolean            @default(true)
+  alertsPerDay      Int                @default(5)
+  quietFrom         Int                @default(1320)
+  quietTo           Int                @default(480)
+  availableNowUntil DateTime?
+  // Availability lapses unless the person confirms it again.
+  expiresAt         DateTime
+  updatedAt         DateTime           @updatedAt
+
+  @@index([enabled, expiresAt])
+  @@map("talent_instant_profiles")
+}
+
+model TalentTimeOff {
+  id             String             @id @default(uuid())
+  professionalId String
+  professional   TalentProfessional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  startsAt       DateTime
+  endsAt         DateTime
+
+  @@index([professionalId, startsAt])
+  @@map("talent_time_off")
+}
+
+model TalentShift {
+  id                String            @id @default(uuid())
+  employerId        String
+  employer          TalentEmployer    @relation(fields: [employerId], references: [id], onDelete: Restrict)
+  seriesId          String?
+  kind              String            @db.VarChar(12)
+  title             String            @db.VarChar(120)
+  profession        String            @db.VarChar(60)
+  skills            String[]
+  description       String            @db.VarChar(2000)
+  city              String            @db.VarChar(80)
+  locality          String?           @db.VarChar(120)
+  addressLine       String            @db.VarChar(240)
+  lat               Float?
+  lng               Float?
+  startsAt          DateTime
+  endsAt            DateTime
+  breakMinutes      Int               @default(0)
+  positions         Int               @default(1)
+  payType           String            @db.VarChar(8)
+  ratePaise         Int
+  overtimeRatePaise Int               @default(0)
+  travelPaise       Int               @default(0)
+  lateCancelPaise   Int               @default(0)
+  freeCancelHours   Int               @default(6)
+  meals             Boolean           @default(false)
+  mode              String            @db.VarChar(8)
+  acceptMinutes     Int               @default(120)
+  status            TalentShiftStatus @default(DRAFT)
+  urgent            Boolean           @default(false)
+  notifiedAt        DateTime?
+  createdByUserId   String
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  bookings TalentShiftBooking[]
+
+  @@index([status, startsAt])
+  @@index([status, city, profession])
+  @@index([employerId, startsAt])
+  @@map("talent_shifts")
+}
+
+model TalentShiftBooking {
+  id              String              @id @default(uuid())
+  shiftId         String
+  shift           TalentShift         @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+  professionalId  String
+  professional    TalentProfessional  @relation(fields: [professionalId], references: [id], onDelete: Restrict)
+  status          TalentBookingStatus @default(APPLIED)
+  // Copied from the shift so agreed times and pay cannot change under a worker.
+  startsAt        DateTime
+  endsAt          DateTime
+  terms           Json
+  sharePhone      Boolean             @default(false)
+  acceptBy        DateTime?
+  late            Boolean             @default(false)
+  reason          String?             @db.VarChar(600)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  attendance TalentAttendance?
+  tokens     TalentAttendanceToken[]
+  changes    TalentShiftChange[]
+  payment    TalentPayment?
+  disputes   TalentDispute[]
+
+  @@unique([shiftId, professionalId])
+  @@index([professionalId, startsAt])
+  @@index([status, acceptBy])
+  @@index([status, startsAt])
+  @@map("talent_shift_bookings")
+}
+
+model TalentAttendance {
+  bookingId        String             @id
+  booking          TalentShiftBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  inAt             DateTime?
+  outAt            DateTime?
+  breakMinutes     Int                @default(0)
+  workedMinutes    Int?
+  startConfirmedAt DateTime?
+  hoursConfirmedAt DateTime?
+  // One consented reading at check-in, kept only as a distance.
+  distanceM        Int?
+  updatedAt        DateTime           @updatedAt
+
+  @@map("talent_attendance")
+}
+
+model TalentAttendanceToken {
+  id        String             @id @default(uuid())
+  bookingId String
+  booking   TalentShiftBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  purpose   String             @db.VarChar(4)
+  tokenHash String             @unique @db.VarChar(64)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime           @default(now())
+
+  @@index([bookingId, purpose])
+  @@map("talent_attendance_tokens")
+}
+
+/// A correction or an extension proposed by one side; nothing changes until the other side agrees.
+model TalentShiftChange {
+  id             String             @id @default(uuid())
+  bookingId      String
+  booking        TalentShiftBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  kind           String             @db.VarChar(12)
+  proposedBy     TalentParty
+  proposedById   String
+  minutes        Int?
+  inAt           DateTime?
+  outAt          DateTime?
+  breakMinutes   Int?
+  reason         String?            @db.VarChar(400)
+  status         String             @default("PENDING") @db.VarChar(10)
+  decidedById    String?
+  decidedAt      DateTime?
+  createdAt      DateTime           @default(now())
+
+  @@index([bookingId, status])
+  @@map("talent_shift_changes")
+}
+
+/// A record of money paid directly between the two sides. FastQue holds and moves nothing.
+model TalentPayment {
+  id              String              @id @default(uuid())
+  bookingId       String              @unique
+  booking         TalentShiftBooking  @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  basePaise       Int                 @default(0)
+  overtimePaise   Int                 @default(0)
+  travelPaise     Int                 @default(0)
+  incentivePaise  Int                 @default(0)
+  serviceFeePaise Int                 @default(0)
+  payablePaise    Int
+  status          TalentPaymentStatus @default(PENDING)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  entries TalentPaymentEntry[]
+
+  @@index([status])
+  @@map("talent_payments")
+}
+
+model TalentPaymentEntry {
+  id          String        @id @default(uuid())
+  paymentId   String
+  payment     TalentPayment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  amountPaise Int
+  method      String        @db.VarChar(16)
+  reference   String?       @db.VarChar(80)
+  status      String        @default("MARKED") @db.VarChar(10)
+  markedById  String
+  decidedAt   DateTime?
+  createdAt   DateTime      @default(now())
+
+  @@index([paymentId])
+  @@map("talent_payment_entries")
+}
+
+model TalentDispute {
+  id           String             @id @default(uuid())
+  bookingId    String
+  booking      TalentShiftBooking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  openedBy     TalentParty
+  openedById   String
+  reason       String             @db.VarChar(20)
+  details      String             @db.VarChar(1500)
+  fromStatus   String             @db.VarChar(30)
+  status       String             @default("OPEN") @db.VarChar(10)
+  resolution   String?            @db.VarChar(1000)
+  resolvedById String?
+  resolvedAt   DateTime?
+  createdAt    DateTime           @default(now())
+
+  @@index([status, createdAt])
+  @@index([bookingId])
+  @@map("talent_disputes")
 }

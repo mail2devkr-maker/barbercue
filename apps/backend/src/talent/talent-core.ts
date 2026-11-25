@@ -86,7 +86,9 @@ export interface AuditInput {
     | 'APPLICATION'
     | 'REPORT'
     | 'REQUEST'
-    | 'STAFF';
+    | 'STAFF'
+    | 'SHIFT'
+    | 'BOOKING';
   entityId: string;
   action: string;
   fromStatus?: string | null;
