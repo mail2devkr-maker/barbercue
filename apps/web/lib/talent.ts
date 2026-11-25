@@ -1,0 +1,104 @@
+"use client";
+
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { TALENT_COPY, talentProfessionLabel, type TalentCopyKey, type TalentVacancyCard } from "@barbercue/shared";
+import { ApiError, apiFetch } from "./api";
+
+/** FastQue Talent client helpers. The backend decides every rule. */
+export const talentGet = <T,>(path: string) => apiFetch<T>(`talent/${path}`);
+export const talentSend = <T,>(path: string, body?: unknown, method: "POST" | "PUT" | "PATCH" | "DELETE" = "POST") =>
+  apiFetch<T>(`talent/${path}`, { method, body: body === undefined ? undefined : JSON.stringify(body) });
+export function talentUpload<T>(path: string, file: File, fields: Record<string, string>): Promise<T> {
+  const form = new FormData();
+  for (const [k, v] of Object.entries(fields)) form.append(k, v);
+  form.append("file", file);
+  return apiFetch<T>(`talent/${path}`, { method: "POST", body: form });
+}
+/** Address of a file made public by its owner; goes through the same-origin API proxy. */
+export const publicFileUrl = (path: string) => `${process.env.NEXT_PUBLIC_API_BASE_URL ?? "/api/v1"}/${path}`;
+
+export function talentError(err: unknown, fallback = "Something went wrong. Please try again."): string {
+  if (!(err instanceof ApiError)) return fallback;
+  const issues = (err.details as { issues?: { path: string; message: string }[] } | undefined)?.issues;
+  return issues?.length ? issues.map((i) => (i.path ? `${i.path}: ${i.message}` : i.message)).join(" · ") : err.message || fallback;
+}
+
+export function useTalentLoad<T>(path: string | null) {
+  const [data, setData] = useState<T | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const load = useCallback(() => {
+    if (!path) return;
+    talentGet<T>(path)
+      .then((d) => {
+        setData(d);
+        setError(null);
+      })
+      .catch(setError);
+  }, [path]);
+  useEffect(load, [load]);
+  return { data, error, reload: load, setData };
+}
+
+// ---------- Language: remembered per device, English until someone picks Hindi ----------
+const KEY = "fastque.talent.lang";
+const listeners = new Set<() => void>();
+let current: "en" | "hi" | null = null;
+function read(): "en" | "hi" {
+  if (current) return current;
+  try {
+    current = window.localStorage.getItem(KEY) === "hi" ? "hi" : "en";
+  } catch {
+    current = "en";
+  }
+  return current;
+}
+export function setTalentLang(l: "en" | "hi") {
+  current = l;
+  try {
+    window.localStorage.setItem(KEY, l);
+  } catch {
+    /* private window: the choice lasts for this visit */
+  }
+  listeners.forEach((f) => f());
+}
+export function useTalentCopy() {
+  const lang = useSyncExternalStore(
+    (f) => {
+      listeners.add(f);
+      return () => listeners.delete(f);
+    },
+    read,
+    () => "en" as const,
+  );
+  return { lang, t: (k: TalentCopyKey) => TALENT_COPY[lang][k], prof: (slug: string) => talentProfessionLabel(slug, lang === "hi") };
+}
+
+// ---------- Formatting ----------
+export const rupees = (paise: number) => `₹${new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(paise / 100)}`;
+const PER: Record<string, [string, string]> = { MONTH: ["month", "महीना"], DAY: ["day", "दिन"], HOUR: ["hour", "घंटा"] };
+export function payRange(v: Pick<TalentVacancyCard, "salaryMinPaise" | "salaryMaxPaise" | "payPeriod">, hi = false): string {
+  const range = v.salaryMaxPaise && v.salaryMaxPaise !== v.salaryMinPaise ? `${rupees(v.salaryMinPaise)} – ${rupees(v.salaryMaxPaise)}` : rupees(v.salaryMinPaise);
+  return `${range} / ${PER[v.payPeriod]?.[hi ? 1 : 0] ?? ""}`;
+}
+export const date = (iso: string) => new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+export function experience(months: number, hi = false): string {
+  if (!months) return hi ? "फ्रेशर" : "Fresher";
+  const y = Math.round(months / 1.2) / 10;
+  return hi ? `${y} साल` : `${y} ${y === 1 ? "year" : "years"}`;
+}
+
+type Pair = [string, string];
+const WORDS: Record<string, Pair> = {
+  PERMANENT: ["Permanent", "स्थायी"], PART_TIME: ["Part-time", "पार्ट टाइम"], DAILY: ["Daily", "दैनिक"], HOURLY: ["Hourly", "प्रति घंटा"], WEEKEND: ["Weekend", "वीकेंड"],
+  FREELANCE: ["Freelance", "फ्रीलांस"], EMERGENCY: ["Emergency cover", "आपात कवर"], NOT_LOOKING: ["Not looking", "अभी नहीं खोज रहे"], FULL_TIME: ["Full-time", "फुल टाइम"], CONTRACT: ["Contract", "अनुबंध"],
+  APPRENTICESHIP: ["Apprenticeship", "अप्रेंटिसशिप"], INTERNSHIP: ["Internship", "इंटर्नशिप"], SEASONAL: ["Seasonal", "मौसमी"], EMPLOYED: ["Employed", "नौकरी में"], UNEMPLOYED: ["Not employed", "बेरोज़गार"],
+  SELF_EMPLOYED: ["Self-employed", "स्वरोज़गार"], STUDENT: ["Student", "छात्र"], APPLIED: ["Applied", "आवेदन किया"], UNDER_REVIEW: ["Under review", "समीक्षा में"], SHORTLISTED: ["Shortlisted", "शॉर्टलिस्ट"],
+  REJECTED: ["Not selected", "चयन नहीं"], WITHDRAWN: ["Withdrawn", "वापस लिया"], POSITION_CLOSED: ["Position closed", "पद बंद"], DRAFT: ["Draft", "ड्राफ़्ट"], PENDING_REVIEW: ["Waiting for FastQue review", "FastQue समीक्षा में"],
+  ACTIVE: ["Live", "लाइव"], PAUSED: ["Paused", "रुका हुआ"], CLOSED: ["Closed", "बंद"], EXPIRED: ["Expired", "समाप्त"], PENDING: ["Waiting for approval", "मंज़ूरी बाकी"], APPROVED: ["Approved", "मंज़ूर"], SUSPENDED: ["Suspended", "निलंबित"],
+  SALON: ["Salon", "सैलून"], CHAIN: ["Salon chain", "सैलून चेन"], SPA: ["Spa", "स्पा"], BEAUTY_STUDIO: ["Beauty studio", "ब्यूटी स्टूडियो"], MAKEUP_STUDIO: ["Makeup studio", "मेकअप स्टूडियो"], ACADEMY: ["Academy", "अकादमी"], BRIDAL: ["Bridal business", "ब्राइडल"], OTHER: ["Other", "अन्य"],
+};
+export const word = (k: string, hi = false) => WORDS[k]?.[hi ? 1 : 0] ?? k.toLowerCase().replace(/_/g, " ");
+export const list = (s: string) => s.split(",").map((x) => x.trim()).filter(Boolean);
+/** Rupee text field to paise; empty means "not given". */
+export const toPaise = (s: string): number | null => (s.trim() === "" ? null : Math.round(Number(s) * 100));
+export const fromPaise = (p: number | null | undefined) => (p ? String(p / 100) : "");

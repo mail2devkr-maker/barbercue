@@ -15,6 +15,11 @@ export function workMarketplaceLinksEnabled(env: string | undefined = process.en
   return env === "true";
 }
 
+/** FastQue Talent entry points and pages. Keep OFF until the backend runs with FASTQUE_TALENT_ENABLED=true. */
+export function talentLinksEnabled(env: string | undefined = process.env.NEXT_PUBLIC_FASTQUE_TALENT_ENABLED): boolean {
+  return env === "true";
+}
+
 /** Map tiles. Defaults to OpenStreetMap's public tiles (fine for development; set a commercial
  *  provider for production traffic — OSM's tile policy forbids heavy use). */
 export const MAP_TILE_URL = process.env.NEXT_PUBLIC_MAP_TILE_URL ?? "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";

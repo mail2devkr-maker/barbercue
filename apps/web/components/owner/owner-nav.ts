@@ -1,6 +1,7 @@
 import type { CapabilityMap, FeatureKey } from "../../lib/capabilities";
 import { isUsable } from "../../lib/capabilities";
 import type { IconName } from "./icons";
+import { talentLinksEnabled } from "../../lib/dashboard-flags";
 
 // The ONE definition of the owner/staff dashboard's navigation. The sidebar, the icon rail, the
 // mobile bottom bar and the global search all read this list, so a menu entry can never exist in one
@@ -8,7 +9,7 @@ import type { IconName } from "./icons";
 // directory and fails if one is not (see owner-nav.test.jsx) - and an item whose feature FastQue does
 // not have (inventory, payroll, ...) is deliberately not listed at all rather than shown disabled.
 
-export type NavGroupId = "HOME" | "OPERATIONS" | "TEAM" | "BUSINESS" | "SHOP" | "OTHER";
+export type NavGroupId = "HOME" | "OPERATIONS" | "TEAM" | "HIRE" | "BUSINESS" | "SHOP" | "OTHER";
 export type NavAudience = "owner" | "staff" | "both";
 export type NavBadge = "waiting" | "inService" | "unread";
 
@@ -37,6 +38,7 @@ export const NAV_GROUPS: ReadonlyArray<{ id: NavGroupId; label: string; icon: Ic
   { id: "HOME", label: "Home", icon: "home" },
   { id: "OPERATIONS", label: "Operations", icon: "queue" },
   { id: "TEAM", label: "Team", icon: "team" },
+  ...(talentLinksEnabled() ? [{ id: "HIRE" as const, label: "Hire Staff", icon: "users" as const }] : []),
   { id: "BUSINESS", label: "Business", icon: "chart" },
   { id: "SHOP", label: "Shop", icon: "store" },
   { id: "OTHER", label: "More", icon: "help" },
@@ -54,6 +56,10 @@ export const NAV_ITEMS: ReadonlyArray<NavItem> = [
   { id: "staff", label: "Staff / Barbers", icon: "team", group: "TEAM", audience: "owner", path: "staff", keywords: ["barbers", "invite", "access"] },
   { id: "staff-schedule", label: "Staff Schedule", icon: "clock", group: "TEAM", audience: "owner", path: "team", query: "tab=schedule", keywords: ["working hours", "shifts"] },
   { id: "staff-performance", label: "Staff Performance", icon: "trend", group: "TEAM", audience: "owner", path: "team", query: "tab=performance", keywords: ["productivity"] },
+
+  ...(talentLinksEnabled()
+    ? [{ id: "hire-staff", label: "Hire Staff", icon: "users" as const, group: "HIRE" as const, audience: "owner" as const, path: "hire-staff", keywords: ["recruit", "jobs", "vacancy", "talent", "candidates"] }]
+    : []),
 
   { id: "analytics", label: "Analytics", icon: "chart", group: "BUSINESS", audience: "owner", path: "analytics", keywords: ["reports", "peak hours"] },
   { id: "revenue", label: "Revenue", icon: "rupee", group: "BUSINESS", audience: "owner", path: "revenue", keywords: ["income", "sales"] },
