@@ -728,7 +728,7 @@ export default function SearchClient({
           </div>
         )}
         {!loading && !error && (nearMeActive || viewer) && results.length > 0 && results.every((salon) => salon.lat === null || salon.lng === null) && (
-          <p className={styles.availabilityNote}>These shops haven't set their map location yet, so distance can't be shown.</p>
+          <p className={styles.availabilityNote}>These shops have not set their map location yet, so distance cannot be shown.</p>
         )}
         {!loading && !error && results.length > 0 && <p className={styles.availabilityNote}>Real availability appears when you book.{nearMeActive || viewer ? " Distances are straight-line from your location, not driving distance." : ""}</p>}
       </section>
