@@ -461,7 +461,7 @@ export default function SearchClient({
           <span className={styles.filterHint}>Service · Shop · City · Distance · Price and more</span>
         </div>
         {locationError && <p className={styles.locationNotice}>{locationError}</p>}
-        {!nearMeActive && !viewer && !locationError && results.some((salon) => salon.lat !== null && salon.lng !== null) && (
+        {!nearMeActive && !viewer && !locationError && results.length > 0 && (
           <Button type="button" variant="outline" className={styles.outlineOnDark} onClick={showDistances} disabled={locating}>
             {locating ? "Locating…" : "📍 Show how far each shop is"}
           </Button>
@@ -726,6 +726,9 @@ export default function SearchClient({
               ),
             )}
           </div>
+        )}
+        {!loading && !error && (nearMeActive || viewer) && results.length > 0 && results.every((salon) => salon.lat === null || salon.lng === null) && (
+          <p className={styles.availabilityNote}>These shops have not set their map location yet, so distance cannot be shown.</p>
         )}
         {!loading && !error && results.length > 0 && <p className={styles.availabilityNote}>Real availability appears when you book.{nearMeActive || viewer ? " Distances are straight-line from your location, not driving distance." : ""}</p>}
       </section>
