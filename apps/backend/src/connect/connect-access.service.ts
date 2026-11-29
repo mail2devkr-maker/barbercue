@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { ConnectConversation } from '@prisma/client';
 import { Role } from '@barbercue/shared';
 import { PrismaService } from '../prisma/prisma.service';
-import { connectNotFound } from './connect-config';
+import { connectFlag, connectNotFound } from './connect-config';
 
 export type ConnectSalonRole =
   'OWNER' | 'MANAGER' | 'RECEPTIONIST' | 'STYLIST' | 'PROVIDER';
@@ -104,6 +104,9 @@ export class ConnectAccessService {
       where: { id: conversationId },
     });
     if (!conv) throw connectNotFound();
+    const recruitment = conv.kind === 'RECRUITMENT';
+    if (recruitment && !connectFlag('CONNECT_RECRUITMENT_ENABLED'))
+      throw connectNotFound();
     if (conv.customerId === userId) {
       return {
         conv,
@@ -116,6 +119,9 @@ export class ConnectAccessService {
     }
     const role = await this.tenantRole(userId, conv);
     if (!role) throw connectNotFound();
+    // Recruitment is hiring: only the owner and managers see it, never front-desk staff.
+    if (recruitment && role !== 'OWNER' && role !== 'MANAGER')
+      throw connectNotFound();
     // A stylist only works the conversations assigned to them.
     if (role === 'STYLIST' && conv.assignedToUserId !== userId)
       throw connectNotFound();
@@ -132,9 +138,10 @@ export class ConnectAccessService {
 
   /** Users who may act for the tenant (owners, granted staff, provider): notification targets. */
   async tenantUserIds(
-    tenant: ConnectTenant,
+    tenant: ConnectTenant & { kind?: string },
     assignedToUserId?: string | null,
   ): Promise<string[]> {
+    const recruitment = tenant.kind === 'RECRUITMENT';
     if (tenant.salonId) {
       const owners = await this.prisma.userRole.findMany({
         where: { salonId: tenant.salonId, role: Role.SALON_OWNER },
@@ -143,12 +150,12 @@ export class ConnectAccessService {
       const grants = await this.prisma.connectStaffGrant.findMany({
         where: {
           salonId: tenant.salonId,
-          role: { in: ['MANAGER', 'RECEPTIONIST'] },
+          role: { in: recruitment ? ['MANAGER'] : ['MANAGER', 'RECEPTIONIST'] },
         },
         select: { userId: true },
       });
       const ids = new Set([...owners, ...grants].map((x) => x.userId));
-      if (assignedToUserId) ids.add(assignedToUserId);
+      if (assignedToUserId && !recruitment) ids.add(assignedToUserId);
       return [...ids];
     }
     if (tenant.homeProviderId) {

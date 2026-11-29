@@ -441,6 +441,9 @@ export class ConnectLinksService {
         writableUntil: null,
         reason: 'Closed by FastQue support.',
       };
+    // A recruitment conversation is a standing relationship, not tied to one visit.
+    if (conv.kind === 'RECRUITMENT')
+      return { status: 'ACTIVE', writableUntil: null, reason: null };
     if (conv.hasOpenComplaint)
       return { status: 'ACTIVE', writableUntil: null, reason: null };
     if (conv.reopenedUntil && conv.reopenedUntil > now)

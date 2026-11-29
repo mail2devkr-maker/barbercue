@@ -115,6 +115,7 @@ const reopenSchema = z.object({
 const customerListSchema = z.object({
   q: z.string().trim().max(80).optional(),
   archived: z.enum(['true', 'false']).optional(),
+  category: connectInboxQuerySchema.shape.category,
 });
 const ADMIN_READ = [Role.PLATFORM_ADMIN, Role.CO_FOUNDER, Role.PLATFORM_VIEWER];
 
@@ -183,8 +184,15 @@ export class ConnectCustomerController {
   ) {
     return this.conversations.customerList(user.id, {
       q: q.q,
-      archived: q.archived === 'true',
+      archived: q.archived === 'true' || q.category === 'ARCHIVED',
+      category: q.category,
     });
+  }
+
+  /** Unified inbox: conversations and unread per category (Customers, Recruitment, …). */
+  @Get('inbox-counts')
+  async inboxCounts(@CurrentUser() user: AuthenticatedUser) {
+    return { categories: await this.conversations.customerCategoryCounts(user.id) };
   }
 
   @Get('unread')
@@ -240,6 +248,17 @@ export class ConnectConversationController {
 
   private v(id: string, user: AuthenticatedUser) {
     return this.access.load(id, user.id);
+  }
+
+  /**
+   * Booking-only features (visit history, booking AI, booking actions, quotations, complaints).
+   * A recruitment conversation never reaches them: a professional's customer bookings stay
+   * separate from their recruitment conversations.
+   */
+  private async bv(id: string, user: AuthenticatedUser) {
+    const v = await this.access.load(id, user.id);
+    if (v.conv.kind === 'RECRUITMENT') throw connectNotFound();
+    return v;
   }
 
   @Get()
@@ -382,7 +401,7 @@ export class ConnectConversationController {
     @Param('id') id: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.business.complaints(await this.v(id, user));
+    return this.business.complaints(await this.bv(id, user));
   }
 
   @Post('complaints')
@@ -393,7 +412,7 @@ export class ConnectConversationController {
     @Body(new ZodValidationPipe(connectComplaintSchema))
     body: z.infer<typeof connectComplaintSchema>,
   ) {
-    return this.business.complain(await this.v(id, user), body);
+    return this.business.complain(await this.bv(id, user), body);
   }
 
   // ----- Salon-side tools (the gate decides the side; services re-check it) -----
@@ -439,7 +458,7 @@ export class ConnectConversationController {
     @Param('id') id: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.conversations.history(await this.v(id, user));
+    return this.conversations.history(await this.bv(id, user));
   }
 
   @Get('suggestions')
@@ -448,7 +467,7 @@ export class ConnectConversationController {
     @Param('id') id: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    const v = await this.v(id, user);
+    const v = await this.bv(id, user);
     if (v.side !== 'SALON') throw connectNotFound();
     return this.ai.suggestions(v);
   }
@@ -460,7 +479,7 @@ export class ConnectConversationController {
     @Param('id') id: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    const v = await this.v(id, user);
+    const v = await this.bv(id, user);
     if (v.side !== 'SALON') throw connectNotFound();
     if (!connectFlag('CONNECT_AI_ENABLED'))
       throw connectError(
@@ -478,7 +497,7 @@ export class ConnectConversationController {
     @Param('id') id: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.actions.list(await this.v(id, user));
+    return this.actions.list(await this.bv(id, user));
   }
 
   @Post('actions')
@@ -493,7 +512,7 @@ export class ConnectConversationController {
     )
     body: z.infer<typeof connectActionRequestSchema> & { serviceId?: string },
   ) {
-    return this.actions.request(await this.v(id, user), body);
+    return this.actions.request(await this.bv(id, user), body);
   }
 
   @Post('actions/:aid/decision')
@@ -506,7 +525,7 @@ export class ConnectConversationController {
     @Body(new ZodValidationPipe(connectActionDecisionSchema))
     body: z.infer<typeof connectActionDecisionSchema>,
   ) {
-    return this.actions.decide(await this.v(id, user), aid, body);
+    return this.actions.decide(await this.bv(id, user), aid, body);
   }
 
   // ----- Quotations -----
@@ -516,7 +535,7 @@ export class ConnectConversationController {
     @Param('id') id: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.business.quotations(await this.v(id, user));
+    return this.business.quotations(await this.bv(id, user));
   }
 
   @Post('quotations')
@@ -526,7 +545,7 @@ export class ConnectConversationController {
     @Body(new ZodValidationPipe(connectQuotationSchema))
     body: z.infer<typeof connectQuotationSchema>,
   ) {
-    return this.business.createQuotation(await this.v(id, user), body);
+    return this.business.createQuotation(await this.bv(id, user), body);
   }
 
   @Post('quotations/:qid/revise')
@@ -537,7 +556,7 @@ export class ConnectConversationController {
     @Body(new ZodValidationPipe(connectQuotationSchema))
     body: z.infer<typeof connectQuotationSchema>,
   ) {
-    return this.business.reviseQuotation(await this.v(id, user), qid, body);
+    return this.business.reviseQuotation(await this.bv(id, user), qid, body);
   }
 
   @Post('quotations/:qid/decision')
@@ -549,7 +568,7 @@ export class ConnectConversationController {
     @Body(new ZodValidationPipe(connectQuotationDecisionSchema))
     body: z.infer<typeof connectQuotationDecisionSchema>,
   ) {
-    return this.business.decideQuotation(await this.v(id, user), qid, body);
+    return this.business.decideQuotation(await this.bv(id, user), qid, body);
   }
 
   // ----- Location -----
@@ -613,7 +632,7 @@ export class ConnectSalonController {
         user.id,
         { salonId, homeProviderId: null },
         role,
-        q,
+        q.category === 'ARCHIVED' ? { ...q, folder: 'archived' } : q,
       )),
     };
   }
