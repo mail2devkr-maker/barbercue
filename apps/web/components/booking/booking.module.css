@@ -588,6 +588,57 @@
   text-decoration: underline;
 }
 
+/* Directions / Call / WhatsApp: pill buttons in the colours people already know from each app. */
+.actionPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-family: inherit;
+  font-size: var(--bc-text-sm);
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.actionIcon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.actionMaps {
+  background: #fff;
+  border-color: #dadce0;
+  color: #1a73e8;
+}
+
+.actionMaps:hover {
+  background: #f1f6fe;
+}
+
+.actionCall {
+  background: #e6f4ea;
+  border-color: #b7dfc2;
+  color: #137333;
+}
+
+.actionCall:hover {
+  background: #d4ecdb;
+}
+
+.actionWhatsApp {
+  background: #25d366;
+  color: #fff;
+}
+
+.actionWhatsApp:hover {
+  background: #1ebe5a;
+}
+
 .shareStatus {
   font-size: var(--bc-text-xs);
   color: var(--bc-muted);
