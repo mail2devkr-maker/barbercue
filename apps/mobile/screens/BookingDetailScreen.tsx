@@ -325,7 +325,7 @@ export default function BookingDetailScreen({ route }: Props) {
 
       {CANCELLABLE_STATUSES.has(booking.status) && isCustomerBookingActionable(booking) && !confirming && (
         <View style={styles.linkRow}>
-          <Button title={t.cancelBookingAction} variant="secondary" onPress={() => void startCancelFlow()} style={styles.linkButton} />
+          <ActionPill kind="cancel" title={t.cancelBookingAction} onPress={() => void startCancelFlow()} style={styles.linkButton} />
           <ActionPill
             kind="reschedule"
             title={rescheduling ? t.hideRescheduleAction : t.rescheduleAction}

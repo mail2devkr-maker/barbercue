@@ -7,7 +7,7 @@ import { GradientView } from './GradientView';
  * directions, green call, purple share, WhatsApp green, brand-gradient book again, amber reschedule.
  * Icons are bundled PNGs (assets/actions), so this ships over OTA with no native dependency.
  */
-export type ActionPillKind = 'directions' | 'call' | 'share' | 'whatsapp' | 'rebook' | 'reschedule';
+export type ActionPillKind = 'directions' | 'call' | 'share' | 'whatsapp' | 'rebook' | 'reschedule' | 'cancel';
 
 const ICONS: Record<ActionPillKind, ImageSourcePropType> = {
   directions: require('../../assets/actions/pin.png'),
@@ -16,6 +16,7 @@ const ICONS: Record<ActionPillKind, ImageSourcePropType> = {
   whatsapp: require('../../assets/actions/whatsapp.png'),
   rebook: require('../../assets/actions/repeat.png'),
   reschedule: require('../../assets/actions/calendar.png'),
+  cancel: require('../../assets/actions/cancel.png'),
 };
 
 const LOOK: Record<ActionPillKind, { bg: string; border: string; text: string }> = {
@@ -25,6 +26,7 @@ const LOOK: Record<ActionPillKind, { bg: string; border: string; text: string }>
   whatsapp: { bg: '#25d366', border: '#25d366', text: '#ffffff' },
   rebook: { bg: '#f20a83', border: 'transparent', text: '#ffffff' },
   reschedule: { bg: '#fff4e0', border: '#f6d39a', text: '#a15c00' },
+  cancel: { bg: '#fdecea', border: '#f5c2c0', text: '#b3261e' },
 };
 
 export function ActionPill({
