@@ -38,21 +38,21 @@
   gap: 12px;
   padding: 10px 14px;
   border-radius: 12px;
-  color: var(--tv-fg-rgba-255-255-255-a0_82, rgba(255, 255, 255, 0.82));
+  color: rgba(255, 255, 255, 0.82); /* sidebar stays dark in both themes */
   font-size: var(--bc-text-sm);
   font-weight: 600;
   text-decoration: none;
   transition: background-color 150ms ease, color 150ms ease;
 }
-.navLink:hover { background: var(--tv-bg-rgba-255-255-255-a0_08, rgba(255, 255, 255, 0.08)); color: var(--tv-fg-ffffff, #fff); }
+.navLink:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
 .navLink[aria-current="page"] {
   background: var(--bc-brand-gradient);
   color: #fff;
   box-shadow: 0 8px 18px rgba(242, 84, 45, 0.35);
 }
 .navLink:focus-visible { outline: 2px solid var(--bc-brand-orange); outline-offset: 2px; }
-.navLinkQuiet { min-height: 38px; font-weight: 500; color: var(--tv-fg-rgba-255-255-255-a0_66, rgba(255, 255, 255, 0.66)); }
-.navDivider { height: 1px; margin: 8px 10px; background: var(--tv-bg-rgba-255-255-255-a0_12, rgba(255, 255, 255, 0.12)); }
+.navLinkQuiet { min-height: 38px; font-weight: 500; color: rgba(255, 255, 255, 0.66); }
+.navDivider { height: 1px; margin: 8px 10px; background: rgba(255, 255, 255, 0.12); }
 
 .promo {
   margin-top: auto;
