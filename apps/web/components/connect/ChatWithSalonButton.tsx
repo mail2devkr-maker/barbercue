@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { connectApi, connectErrorText, connectLinksEnabled } from "../../lib/connect";
+import styles from "./chat-button.module.css";
 
 /**
  * "Chat with Salon" for a booking, live queue visit or home booking. Renders nothing while
@@ -38,7 +39,7 @@ function ChatButton({
     <>
       <button
         type="button"
-        className={className}
+        className={className ?? styles.pill}
         disabled={busy}
         onClick={async () => {
           setBusy(true);
@@ -53,7 +54,13 @@ function ChatButton({
           }
         }}
       >
-        💬 {label}
+        <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path
+            fill="currentColor"
+            d="M4 3h16a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H8.4L4 21.6V18a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm3 6.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Zm5 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Zm5 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z"
+          />
+        </svg>
+        {label}
       </button>
       {error && <span role="alert" style={{ fontSize: "0.8rem", color: "#b3261e" }}>{error}</span>}
     </>

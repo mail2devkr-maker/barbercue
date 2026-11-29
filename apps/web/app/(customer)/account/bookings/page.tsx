@@ -28,6 +28,7 @@ import { getRealtimeSocket, onReconnect } from "../../../../lib/realtime";
 import { useAssistantRefresh } from "../../../../lib/assistant-events";
 import { triggerBlobDownload } from "../../../../components/owner/format";
 import { ChatWithSalonButton } from "../../../../components/connect/ChatWithSalonButton";
+import { CancelBookingButton } from "../../../../components/booking/CancelBookingButton";
 import { CancelBookingDialog } from "../../../../components/booking/CancelBookingDialog";
 import { RescheduleBookingDialog } from "../../../../components/booking/RescheduleBookingDialog";
 import { BookingActionsBar } from "../../../../components/booking/BookingActionsBar";
@@ -461,9 +462,9 @@ function Appointments() {
 
                 <div className={styles.actions} style={{ marginTop: 10 }}>
                   {CANCELLABLE.has(booking.status) && isCustomerBookingActionable(booking) && (
-                    <button type="button" className={styles.btn} onClick={() => setCancelTarget(booking)}>Cancel</button>
+                    <CancelBookingButton onClick={() => setCancelTarget(booking)} />
                   )}
-                  <ChatWithSalonButton bookingId={booking.id} className={styles.btnGhost} />
+                  <ChatWithSalonButton bookingId={booking.id} />
                 </div>
                 <BookingActionsBar booking={booking} onReschedule={setRescheduleTarget} />
                 {canCheckIn(booking) && <CheckInPanel booking={booking} />}

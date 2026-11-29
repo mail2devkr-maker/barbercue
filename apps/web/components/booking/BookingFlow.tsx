@@ -50,6 +50,7 @@ import { SlotStep } from "./SlotStep";
 import { CancelBookingDialog } from "./CancelBookingDialog";
 import { RescheduleBookingDialog } from "./RescheduleBookingDialog";
 import { BookingActionsBar } from "./BookingActionsBar";
+import { CancelBookingButton } from "./CancelBookingButton";
 import { BookingUpiAction } from "./BookingUpiAction";
 import { hasCustomerBookingSession } from "./booking-session";
 import { forgetCampaign, recallCampaign, sessionTokenStore } from "../../lib/campaign-token";
@@ -556,9 +557,7 @@ export function BookingFlow({
           <div className={styles.confirmedActions}>
             {!cancelled && <ChatWithSalonButton bookingId={booking.id} />}
             {(booking.status === "CONFIRMED" || booking.status === "PENDING_PAYMENT") && (
-              <Button type="button" variant="outline" onClick={() => setShowCancelDialog(true)}>
-                Cancel this booking
-              </Button>
+              <CancelBookingButton label="Cancel this booking" onClick={() => setShowCancelDialog(true)} />
             )}
             <Button type="button" variant="primary" onClick={handleBookAnother}>
               Book another service
