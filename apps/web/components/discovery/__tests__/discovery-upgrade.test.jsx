@@ -188,7 +188,7 @@ describe('cards, comparison and hearts', () => {
   });
   afterEach(() => { delete globalThis.window; });
 
-  it('shows the confirmed salon type, "Type not set" otherwise, and the selected service price', () => {
+  it('shows the confirmed salon type, no type chip otherwise, and the selected service price', () => {
     useAuth.mockReturnValue({ user: null, status: 'unauthenticated' });
     let tree;
     act(() => { tree = TestRenderer.create(<SalonCard salon={salon({ selectedService: { id: 'x', name: 'Classic Haircut', price: 180, durationMinutes: 30 } })} />); });
@@ -196,7 +196,7 @@ describe('cards, comparison and hearts', () => {
     expect(textOf(tree.root)).toContain('Classic Haircut ₹180');
     expect(textOf(tree.root)).not.toContain('From');
     act(() => { tree.update(<SalonCard salon={salon({ salonTypeConfirmed: false, salonType: 'UNISEX' })} />); });
-    expect(textOf(tree.root)).toContain('Type not set');
+    expect(textOf(tree.root)).not.toContain('Type not set');
     expect(textOf(tree.root)).toContain('From ₹99');
   });
 
@@ -216,7 +216,7 @@ describe('cards, comparison and hearts', () => {
     expect(rows[0]).toContain('Book now');
     expect(rows[1]).toContain('Not on menu');
     expect(rows[1]).toContain('No reviews yet');
-    expect(rows[1]).toContain('Not set');
+    expect(rows[1]).not.toContain('Not set');
   });
 
   it('a signed-out heart tap sends the customer to login and remembers the salon', async () => {
