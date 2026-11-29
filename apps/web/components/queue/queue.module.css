@@ -120,6 +120,12 @@
 }
 
 /* Customer cancellation is deliberately distinct from the shop's operator controls. */
+/* Free wa.me link: WhatsApp opens with the message typed; the customer presses Send. */
+.waLink {
+  color: #1a9e55;
+  font-weight: 600;
+}
+
 .customerCancelWrap {
   margin-top: var(--bc-space-4);
   padding-top: var(--bc-space-3);

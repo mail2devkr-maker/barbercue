@@ -9,6 +9,7 @@ import { HOME_INCIDENT_KINDS, HOME_TICKET_CATEGORIES } from "@barbercue/shared";
 import { useAuth } from "../../lib/auth-context";
 import { etaText, homeApi, istDate, money, time, useBag, useGuestLinks, useLang, useLoad, when, type HomeBookingDto } from "../../lib/home";
 import { askText, Avatar, Field, HomeNav, KindBadge, Loading, PriceLines, useAct } from "./HomeUi";
+import { whatsappLink, whatsappNumber } from "../../lib/whatsapp";
 import s from "./home.module.css";
 
 const words = (v: string) => v.toLowerCase().replace(/_/g, " ");
@@ -58,6 +59,11 @@ export function HomeTracking({ code }: { code: string }) {
             <Avatar name={b.professional.name} url={b.professional.photoUrl} />
             <div className={s.grow}><span className={s.strong}>{b.professional.name}</span><br />{b.professional.badges.map((x) => <span key={x.label} className={`${s.badge} ${s.green}`}>✓ {x.label}</span>)}</div>
             {b.professional.phone && <a className={`${s.ghost} ${s.small}`} href={`tel:${b.professional.phone}`}>Call</a>}
+            {b.professional.phone && whatsappNumber(b.professional.phone) && (
+              <a className={`${s.ghost} ${s.small}`} href={whatsappLink(`Namaste ${b.professional.name}, meri FastQue home service booking ${b.code} ke baare mein. `, b.professional.phone)} target="_blank" rel="noopener noreferrer">
+                WhatsApp
+              </a>
+            )}
           </div>
         )}
         {b.status === "ARRIVED" && <p className={s.note}>Check that the person is <b>{b.professional?.name}</b> before sharing your code. If it is someone else, do not start the service; report it below.</p>}

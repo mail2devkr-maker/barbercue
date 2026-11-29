@@ -7,6 +7,7 @@ import { apiFetch, ApiError } from "../../lib/api";
 import { getRealtimeSocket, joinSalonRoom, onReconnect } from "../../lib/realtime";
 import styles from "./queue.module.css";
 import { setVisibleInterval } from "../../lib/visible-interval";
+import { queueShareWhatsAppText, whatsappLink } from "../../lib/whatsapp";
 
 const ACTIVE_STATUSES = new Set(["WAITING", "CALLED", "IN_SERVICE"]);
 
@@ -246,8 +247,35 @@ export function QueueStatusPanel({
           <a href={`tel:${shopPhone}`} aria-label="Call shop about your Live Queue">
             Call shop — {shopPhone}
           </a>
+          {" · "}
+          <a
+            className={styles.waLink}
+            href={whatsappLink(`Namaste, mera FastQue Live Queue token #${entry.tokenNumber} hai. `, shopPhone)}
+            target="_blank" rel="noopener noreferrer"
+            aria-label="WhatsApp the shop about your Live Queue"
+          >
+            WhatsApp shop
+          </a>
           <p className={styles.ticketReassure}>Uses the shop's public business number; normal carrier charges may apply.</p>
         </div>
+      )}
+      {entry.status === "WAITING" && (
+        <p className={styles.ticketDetail}>
+          <a
+            className={styles.waLink}
+            href={whatsappLink(
+              queueShareWhatsAppText({
+                tokenNumber: entry.tokenNumber,
+                position: entry.position,
+                waitMin: entry.estimatedWaitRangeMinutes?.min ?? null,
+                waitMax: entry.estimatedWaitRangeMinutes?.max ?? null,
+              }),
+            )}
+            target="_blank" rel="noopener noreferrer"
+          >
+            Share my queue status on WhatsApp
+          </a>
+        </p>
       )}
       {canCancel && (
         <div className={styles.customerCancelWrap}>

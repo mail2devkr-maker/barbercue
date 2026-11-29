@@ -8,6 +8,7 @@ import { useLanguage } from '../lib/language-context';
 import { getRealtimeSocket, joinSalonRoom, onReconnect } from '../lib/realtime';
 import { fastQue, font, fontSize, premiumShadow, radius, space } from '../lib/theme';
 import { useThemedStyles, type ThemeTokens, useThemeTokens } from '../lib/theme-mode';
+import { queueShareWhatsAppText, whatsappLink, whatsappNumber } from '../lib/whatsapp';
 
 const ACTIVE_STATUSES = new Set(['WAITING', 'CALLED', 'IN_SERVICE']);
 
@@ -233,6 +234,39 @@ export function QueueStatusPanel({
           <Text style={styles.cancelQueueText}>Call shop: {shopPhone}</Text>
         </Pressable>
       )}
+      {shopPhone && whatsappNumber(shopPhone) && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="WhatsApp the shop about your Live Queue"
+          onPress={() => void Linking.openURL(whatsappLink(`Namaste, mera FastQue Live Queue token #${entry.tokenNumber} hai. `, shopPhone)).catch(() =>
+            Alert.alert('WhatsApp', 'WhatsApp could not be opened on this phone.'),
+          )}
+          style={[styles.cancelQueueButton, styles.waButton]}
+        >
+          <Text style={[styles.cancelQueueText, styles.waText]}>WhatsApp shop</Text>
+        </Pressable>
+      )}
+      {entry.status === 'WAITING' && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Share my queue status on WhatsApp"
+          onPress={() =>
+            void Linking.openURL(
+              whatsappLink(
+                queueShareWhatsAppText({
+                  tokenNumber: entry.tokenNumber,
+                  position: entry.position,
+                  waitMin: entry.estimatedWaitRangeMinutes?.min ?? null,
+                  waitMax: entry.estimatedWaitRangeMinutes?.max ?? null,
+                }),
+              ),
+            ).catch(() => Alert.alert('WhatsApp', 'WhatsApp could not be opened on this phone.'))
+          }
+          style={[styles.cancelQueueButton, styles.waButton]}
+        >
+          <Text style={[styles.cancelQueueText, styles.waText]}>Share my queue status on WhatsApp</Text>
+        </Pressable>
+      )}
       {canCancel && (
         <Pressable
           accessibilityRole="button"
@@ -288,5 +322,7 @@ const makeStyles = ({ fastQue }: ThemeTokens) => StyleSheet.create({
     fontSize: fontSize.sm,
   },
   cancelDisabled: { opacity: 0.5 },
+  waButton: { borderColor: '#1a9e55' },
+  waText: { color: '#1a9e55' },
   cancelError: { color: fastQue.pink, fontFamily: font.bodyMedium, fontSize: fontSize.xs, marginTop: space[2] },
 });

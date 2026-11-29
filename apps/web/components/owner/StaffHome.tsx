@@ -13,6 +13,7 @@ import { Badge, Banner, Btn, BtnLink, Card, Dialog, EmptyState, Field, Kpi, Page
 import ui from "./owner.module.css";
 import { useShopTimeZone } from "./OwnerShell";
 import { setVisibleInterval } from "../../lib/visible-interval";
+import { bookingWhatsAppText, queueTurnWhatsAppText, whatsappLink } from "../../lib/whatsapp";
 
 const POLL_MS = 30_000;
 
@@ -190,6 +191,15 @@ export function StaffHome({ salonId }: { salonId: string }) {
                         {assignedToMe.customerPhone}
                       </a>
                     )}
+                    {assignedToMe.customerPhone && (
+                      <a
+                        className={`${ui.entryMeta} ${ui.waLink}`}
+                        href={whatsappLink(queueTurnWhatsAppText({ tokenNumber: assignedToMe.tokenNumber }), assignedToMe.customerPhone)}
+                        target="_blank" rel="noopener noreferrer"
+                      >
+                        WhatsApp: your turn is close
+                      </a>
+                    )}
                   </div>
                   <Badge tone="info">Assigned · not started</Badge>
                 </div>
@@ -271,6 +281,15 @@ export function StaffHome({ salonId }: { salonId: string }) {
                     {ap.customerPhone && (
                       <a className={ui.listSub} href={`tel:${ap.customerPhone}`}>
                         {ap.customerPhone}
+                      </a>
+                    )}
+                    {ap.customerPhone && ap.status === "CONFIRMED" && (
+                      <a
+                        className={`${ui.listSub} ${ui.waLink}`}
+                        href={whatsappLink(bookingWhatsAppText("reminder", { serviceName: ap.serviceNames.join(" + "), when: `aaj ${formatShopTime(ap.slotStart, shopTz)}` }), ap.customerPhone)}
+                        target="_blank" rel="noopener noreferrer"
+                      >
+                        WhatsApp reminder
                       </a>
                     )}
                     {ap.status === "CONFIRMED" && (

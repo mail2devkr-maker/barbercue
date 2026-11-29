@@ -130,6 +130,10 @@
   font-weight: 650;
 }
 
+.askWa {
+  margin-top: 10px;
+}
+
 .description {
   margin: 20px 0 0;
   color: var(--tv-fg-4e4941, #4e4941);

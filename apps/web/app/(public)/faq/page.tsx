@@ -4,6 +4,7 @@ import { JsonLd } from "../../../components/discovery/JsonLd";
 import { CustomerShell } from "../../../components/layout/CustomerShell";
 import { absoluteUrl } from "../../../lib/seo";
 import styles from "../../../components/landing/info-page.module.css";
+import { AskFastQueOnWhatsApp } from "../../../components/whatsapp/AskOnWhatsApp";
 
 const TITLE = "Frequently Asked Questions";
 const DESCRIPTION =
@@ -241,6 +242,7 @@ export default function FaqPage() {
           </p>
           <div className={styles.heroActions}>
             <Link href="/contact-us" className={styles.primary}>Contact support</Link>
+            <AskFastQueOnWhatsApp />
             <Link href="/hr-policy" className={styles.secondary}>HR Policy</Link>
           </div>
         </section>

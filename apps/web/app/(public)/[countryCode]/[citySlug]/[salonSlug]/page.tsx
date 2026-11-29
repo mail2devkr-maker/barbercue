@@ -20,6 +20,8 @@ import { ActivityTicker } from "../../../../../components/discovery/ActivityTick
 import { SalonDetailActions } from "../../../../../components/customer-dashboard/SalonDetailActions";
 import { ViTrackEvent } from "../../../../../components/analytics/VisitorIntelTracker";
 import { MetaSalonView } from "../../../../../components/analytics/MetaPixel";
+import { shopChatWhatsAppText } from "../../../../../lib/whatsapp";
+import { AskOnWhatsApp } from "../../../../../components/whatsapp/AskOnWhatsApp";
 import styles from "./profile.module.css";
 
 interface SalonPageParams {
@@ -167,6 +169,7 @@ export default async function SalonPage({
           <address>{salon.addressLine}</address>
           <SalonDetailActions salon={{ id: salon.id, name: salon.name, slug: salon.slug, citySlug: salon.citySlug, countryCode: salon.countryCode }} />
           {salon.phone && <a className={styles.phone} href={`tel:${salon.phone}`}>{salon.phone}</a>}
+          <AskOnWhatsApp phone={salon.phone} text={shopChatWhatsAppText(salon.name)} className={styles.askWa} />
           {salon.description && <p className={styles.description}>{salon.description}</p>}
 
           {salon.isClosedForToday && (
