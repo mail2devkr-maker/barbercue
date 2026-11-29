@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
   BOOKING_PATHS,
@@ -11,6 +11,7 @@ import {
   formatZonedDateTime,
   isCustomerBookingActionable,
   isBookingSlotInFuture,
+  telHrefFor,
 } from '@barbercue/shared';
 import type {
   BookingDetailDto,
@@ -28,7 +29,7 @@ import { QueueStatusPanel } from '../components/QueueStatusPanel';
 import { RescheduleSheet } from '../components/RescheduleSheet';
 import { ReviewPanel } from '../components/ReviewPanel';
 import { color, font, fontSize, radius, space } from '../lib/theme';
-import { Screen, SectionHeader, Card, Button, Skeleton, ErrorState, InlineError } from '../components/ui';
+import { Screen, SectionHeader, Card, Button, Skeleton, ErrorState, InlineError, ActionPill } from '../components/ui';
 import type { BookingsStackParamList } from '../navigation/types';
 import { useThemedStyles, useThemeTokens, type ThemeTokens, type LightTokens } from '../lib/theme-mode';
 
@@ -62,6 +63,8 @@ export default function BookingDetailScreen({ route }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [rescheduling, setRescheduling] = useState(false);
+  // Present only when the shop chose to publish its number (same rule as the website).
+  const shopTel = telHrefFor(booking?.shopPhone);
   const [actionError, setActionError] = useState<string | null>(null);
 
   // Cancel confirmation is inline state, not react-native's Alert.alert: Alert.alert renders
@@ -288,24 +291,33 @@ export default function BookingDetailScreen({ route }: Props) {
       </Card>
 
       <View style={styles.linkRow}>
-        <Button title={t.getDirections} variant="outline" onPress={() => void openDirections(booking)} style={styles.linkButton} />
-        <Button title={t.shareAction} variant="outline" onPress={() => void handleShare()} style={styles.linkButton} />
+        <ActionPill kind="directions" title={t.getDirections} onPress={() => void openDirections(booking)} style={styles.linkButton} />
+        {shopTel ? (
+          <ActionPill kind="call" title="Call shop" onPress={() => void Linking.openURL(shopTel).catch(() => undefined)} style={styles.linkButton} />
+        ) : (
+          <ActionPill kind="share" title={t.shareAction} onPress={() => void handleShare()} style={styles.linkButton} />
+        )}
       </View>
       <View style={styles.linkRow}>
-        <Button
+        <ActionPill
+          kind="whatsapp"
           title={t.shareOnWhatsApp}
-          variant="outline"
           onPress={() => void openWhatsappShare(`Check out ${booking.salonName} on FastQue: ${salonPageUrl(booking)}`)}
           style={styles.linkButton}
         />
-        <Button
+        <ActionPill
+          kind="rebook"
           title={t.bookAgainAction}
-          variant="outline"
           onPress={() => void rebook(booking)}
           loading={rebookingId === booking.id}
           style={styles.linkButton}
         />
       </View>
+      {shopTel && (
+        <View style={styles.linkRow}>
+          <ActionPill kind="share" title={t.shareAction} onPress={() => void handleShare()} style={styles.linkButton} />
+        </View>
+      )}
 
       {error && <InlineError message={error} />}
       {actionError && <InlineError message={actionError} />}
@@ -314,9 +326,9 @@ export default function BookingDetailScreen({ route }: Props) {
       {CANCELLABLE_STATUSES.has(booking.status) && isCustomerBookingActionable(booking) && !confirming && (
         <View style={styles.linkRow}>
           <Button title={t.cancelBookingAction} variant="secondary" onPress={() => void startCancelFlow()} style={styles.linkButton} />
-          <Button
+          <ActionPill
+            kind="reschedule"
             title={rescheduling ? t.hideRescheduleAction : t.rescheduleAction}
-            variant="secondary"
             onPress={() => setRescheduling((v) => !v)}
             style={styles.linkButton}
           />

@@ -10,7 +10,7 @@ import { dateLocaleFor } from '../lib/date-locale';
 import { useRebook } from '../lib/use-rebook';
 import { useLanguage } from '../lib/language-context';
 import { color, font, fontSize, lineHeightFor, radius, space } from '../lib/theme';
-import { Screen, SectionHeader, Skeleton, EmptyState, InlineError, Button } from '../components/ui';
+import { Screen, SectionHeader, Skeleton, EmptyState, InlineError, Button, ActionPill } from '../components/ui';
 import type { UiStrings } from '@barbercue/shared';
 import type { BookingsStackParamList } from '../navigation/types';
 import { useThemedStyles, useThemeTokens, type ThemeTokens, type LightTokens } from '../lib/theme-mode';
@@ -157,25 +157,8 @@ function BookingCard({
       )}
 
       <View style={styles.quickActionsRow}>
-        <Pressable
-          style={styles.quickActionButton}
-          onPress={(e) => {
-            e.stopPropagation();
-            void openDirections(booking);
-          }}
-        >
-          <Text style={styles.quickActionText}>{t.getDirections}</Text>
-        </Pressable>
-        <Pressable
-          style={styles.quickActionButton}
-          onPress={(e) => {
-            e.stopPropagation();
-            onRebook();
-          }}
-          disabled={rebooking}
-        >
-          <Text style={styles.quickActionText}>{rebooking ? t.loading : t.bookAgainAction}</Text>
-        </Pressable>
+        <ActionPill compact kind="directions" title={t.getDirections} onPress={() => void openDirections(booking)} style={styles.quickActionPill} />
+        <ActionPill compact kind="rebook" title={t.bookAgainAction} onPress={onRebook} loading={rebooking} style={styles.quickActionPill} />
       </View>
 
       <View style={styles.detailsRow}>
@@ -340,6 +323,7 @@ const makeStyles = ({ color, surface }: ThemeTokens) => StyleSheet.create({
   cardMeta: { fontFamily: font.bodyRegular, fontSize: fontSize.xs, lineHeight: lineHeightFor(fontSize.xs), color: color.muted, marginTop: 2 },
   cardMetaWarn: { fontFamily: font.bodyMedium, fontSize: fontSize.xs, lineHeight: lineHeightFor(fontSize.xs), color: color.accent, marginTop: 2 },
   quickActionsRow: { flexDirection: 'row', gap: space[2], marginTop: space[3] },
+  quickActionPill: { flex: 1 },
   quickActionButton: {
     flex: 1,
     borderWidth: 1,

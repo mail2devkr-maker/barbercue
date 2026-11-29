@@ -1,5 +1,6 @@
 export { Screen } from './Screen';
 export { Button } from './Button';
+export { ActionPill, type ActionPillKind } from './ActionPill';
 export { Card } from './Card';
 export { SectionHeader } from './SectionHeader';
 export { EmptyState } from './EmptyState';
