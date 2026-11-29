@@ -3,6 +3,51 @@ import { BrandLockup } from "../ui/BrandLockup";
 import { FASTQUE_GOOGLE_PLAY_URL, PlayStoreQr } from "./PlayStoreQr";
 import styles from "../landing/landing.module.css";
 import { CookiePreferencesLink } from "../privacy/ConsentBanner";
+import app from "./footer-app.module.css";
+
+function PlayIcon() {
+  return (
+    <svg className={app.icon} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path fill="#00d7fe" d="M3.6 2.3 13.4 12l-9.8 9.7c-.4-.2-.6-.6-.6-1.1V3.4c0-.5.2-.9.6-1.1Z" />
+      <path fill="#00f076" d="M16.8 8.6 13.4 12 3.6 2.3l.1-.1c.4-.2.9-.2 1.3 0l11.8 6.4Z" />
+      <path fill="#ff3a44" d="M16.8 15.4 5 21.8c-.4.2-.9.2-1.3 0l-.1-.1 9.8-9.7 3.4 3.4Z" />
+      <path fill="#ffce00" d="m20.4 10.6-3.6-2-3.4 3.4 3.4 3.4 3.6-2c1-.6 1-2.2 0-2.8Z" />
+    </svg>
+  );
+}
+
+function QrIcon() {
+  return (
+    <svg className={app.icon} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        fill="currentColor"
+        d="M3 3h8v8H3V3Zm2 2v4h4V5H5Zm8-2h8v8h-8V3Zm2 2v4h4V5h-4ZM3 13h8v8H3v-8Zm2 2v4h4v-4H5Zm8-2h2v2h-2v-2Zm2 2h2v2h-2v-2Zm2-2h2v2h-2v-2Zm2 2h2v2h-2v-2Zm-6 4h2v2h-2v-2Zm2 0h2v2h-2v-2Zm2 0h2v2h-2v-2Zm0-2h2v2h-2v-2Z"
+      />
+    </svg>
+  );
+}
+
+function InstagramIcon() {
+  return (
+    <svg className={app.icon} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        fill="currentColor"
+        d="M7.5 2h9A5.5 5.5 0 0 1 22 7.5v9a5.5 5.5 0 0 1-5.5 5.5h-9A5.5 5.5 0 0 1 2 16.5v-9A5.5 5.5 0 0 1 7.5 2Zm0 2A3.5 3.5 0 0 0 4 7.5v9A3.5 3.5 0 0 0 7.5 20h9a3.5 3.5 0 0 0 3.5-3.5v-9A3.5 3.5 0 0 0 16.5 4h-9ZM12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10Zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm5.3-3.1a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4Z"
+      />
+    </svg>
+  );
+}
+
+function FacebookIcon() {
+  return (
+    <svg className={app.icon} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        fill="currentColor"
+        d="M13.5 21v-7.5H16l.4-3h-2.9V8.6c0-.9.3-1.5 1.5-1.5h1.5V4.4c-.3 0-1.2-.1-2.2-.1-2.2 0-3.8 1.4-3.8 3.9v2.3H8v3h2.5V21h3Z"
+      />
+    </svg>
+  );
+}
 
 // Only render live social links when the owner has provided an exact official profile URL.
 // Never invent a profile or link to a generic Instagram/Facebook search page.
@@ -109,7 +154,7 @@ export function SiteFooter() {
               href={FASTQUE_GOOGLE_PLAY_URL}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="QR and link to FastQue on Google Play; install requires public release"
+              aria-label="QR and link to install FastQue from Google Play"
               style={{ display: "block", background: "#fff", padding: 8, borderRadius: 11 }}
             >
               <PlayStoreQr size={116} />
@@ -117,17 +162,36 @@ export function SiteFooter() {
             <div style={{ maxWidth: 360 }}>
               <strong style={{ display: "block", marginBottom: 6 }}>FastQue for Android</strong>
               <p style={{ margin: "0 0 6px", lineHeight: 1.5, fontSize: 13, opacity: .78 }}>
-                Scan to open FastQue on Google Play. Install becomes available after the public Android release.
+                Scan the QR or tap below to install FastQue from Google Play.
               </p>
-              <a href={FASTQUE_GOOGLE_PLAY_URL} target="_blank" rel="noopener noreferrer" style={{ textDecoration: "underline", textUnderlineOffset: 3 }}>Open Google Play ↗</a>{" · "}<Link href="/app" style={{ textDecoration: "underline", textUnderlineOffset: 3 }}>App details &amp; larger QR →</Link>
+              <div className={app.links}>
+                <a href={FASTQUE_GOOGLE_PLAY_URL} target="_blank" rel="noopener noreferrer" className={`${app.pill} ${app.play}`}>
+                  <PlayIcon />
+                  Get it on Google Play
+                </a>
+                <Link href="/app" className={`${app.pill} ${app.qr}`}>
+                  <QrIcon />
+                  App details &amp; larger QR
+                </Link>
+              </div>
             </div>
           </div>
           {(instagram || facebook) && (
             <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
               <strong>Follow FastQue</strong>
-              <div style={{ display: "flex", gap: 18, flexWrap: "wrap" }}>
-                {instagram && <a href={instagram} target="_blank" rel="noopener noreferrer" aria-label="FastQue official Instagram profile">Instagram ↗</a>}
-                {facebook && <a href={facebook} target="_blank" rel="noopener noreferrer" aria-label="FastQue official Facebook page">Facebook ↗</a>}
+              <div className={app.links}>
+                {instagram && (
+                  <a href={instagram} target="_blank" rel="noopener noreferrer" aria-label="FastQue official Instagram profile" className={`${app.pill} ${app.instagram}`}>
+                    <InstagramIcon />
+                    Instagram
+                  </a>
+                )}
+                {facebook && (
+                  <a href={facebook} target="_blank" rel="noopener noreferrer" aria-label="FastQue official Facebook page" className={`${app.pill} ${app.facebook}`}>
+                    <FacebookIcon />
+                    Facebook
+                  </a>
+                )}
               </div>
             </div>
           )}
