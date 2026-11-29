@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CustomerShell } from "../../../components/layout/CustomerShell";
 import { absoluteUrl } from "../../../lib/seo";
 import styles from "../../../components/landing/info-page.module.css";
+import { AskFastQueOnWhatsApp } from "../../../components/whatsapp/AskOnWhatsApp";
 
 const TITLE = "Contact Us";
 const DESCRIPTION =
@@ -33,6 +34,7 @@ export default function ContactUsPage() {
           </p>
           <div className={styles.heroActions}>
             <a href="mailto:support@fastque.com" className={styles.primary}>support@fastque.com</a>
+            <AskFastQueOnWhatsApp />
             <Link href="/about-us" className={styles.secondary}>About FastQue</Link>
           </div>
         </section>

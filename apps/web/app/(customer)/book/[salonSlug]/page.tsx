@@ -11,6 +11,7 @@ import { salonKey } from "../../../../lib/campaign-token";
 import { isOfferId } from "../../../../lib/public-offers";
 import { EditorialImage } from "../../../../components/editorial/EditorialImage";
 import { PublicSalonStatus } from "../../../../components/discovery/PublicSalonStatus";
+import { AskOnWhatsApp } from "../../../../components/whatsapp/AskOnWhatsApp";
 import styles from "./book.module.css";
 
 interface BookPageParams {
@@ -68,6 +69,7 @@ export default async function BookPage({
         <p className={styles.eyebrow}>Booking</p>
         <h1>Book at {salon.name}</h1>
         <p className={styles.address}>{salon.addressLine}</p>
+        <AskOnWhatsApp compact phone={salon.phone} text={`Namaste ${salon.name}, booking se pehle ek sawaal hai: `} />
       </div>
 
       {salon.bookingsPaused && <p role="alert" className={styles.address}><strong>{BOOKINGS_PAUSED_MESSAGE}</strong></p>}

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Breadcrumbs, breadcrumbJsonLd } from "../../../components/discovery/Breadcrumbs";
 import { JsonLd } from "../../../components/discovery/JsonLd";
 import styles from "../../../components/discovery/seo-guides.module.css";
+import { AskFastQueOnWhatsApp } from "../../../components/whatsapp/AskOnWhatsApp";
 import { absoluteUrl, SITE_URL } from "../../../lib/seo";
 
 const PATH = "/list-your-salon";
@@ -37,6 +38,7 @@ export default function ListYourSalonPage() {
           अपनी दुकान FastQue पर जोड़िए। ग्राहक आपकी सर्विस, रेट और टाइमिंग देखकर पहले से बुकिंग कर सकते हैं या
           फ़ोन से लाइव लाइन में लग सकते हैं — दुकान पर भीड़ और इंतज़ार कम।
         </p>
+        <AskFastQueOnWhatsApp topic="apni shop FastQue par jodne" />
         <nav className={styles.links} aria-label="Register">
           <Link href="/owner/register">Register your shop</Link>
           <Link href="/contact-us">Talk to us</Link>

@@ -6,6 +6,7 @@ import type { WorkCategoryDto, WorkJobCardDto } from "@barbercue/shared";
 import { errorText, workGet } from "../../../lib/work";
 import { JobCard, WorkNav } from "./WorkUi";
 import styles from "./work.module.css";
+import { AskFastQueOnWhatsApp } from "../../../components/whatsapp/AskOnWhatsApp";
 
 interface Filters {
   q: string;
@@ -105,6 +106,7 @@ export default function WorkMarketplacePage() {
             Short, paid gigs from verified businesses near your college — event crew, telecalling, surveys, store audits and more. Pay is shown upfront and funded before you
             accept.
           </p>
+          <AskFastQueOnWhatsApp topic="FastQue Work gigs" compact />
 
           <form
             className={styles.lpSearch}
