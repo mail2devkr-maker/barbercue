@@ -244,8 +244,7 @@ export default async function HomePage() {
               <p style={{ color: "#ffb073", letterSpacing: ".1em", fontWeight: 700, fontSize: 12, margin: "0 0 8px" }}>FASTQUE FOR ANDROID</p>
               <h2 style={{ fontSize: "clamp(24px, 4vw, 34px)", margin: "0 0 9px", lineHeight: 1.18 }}>Scan to find FastQue on Google Play.</h2>
               <p style={{ color: "#e6dae2", fontSize: 14, lineHeight: 1.6, margin: 0 }}>
-                This QR opens our direct Google Play link. The Install option will be available after
-                the Android app is published publicly; it is still in testing.
+                Scan this QR on your Android phone to open FastQue on Google Play, then tap Install.
               </p>
             </div>
           </div>

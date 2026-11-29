@@ -411,7 +411,7 @@ export function CompareTable({ salons, serviceLabel }: { salons: SalonListItemDt
                   )}
                 </td>
                 <td>{salon.distanceKm === null ? <span className={styles.muted}>—</span> : formatDistance(salon.distanceKm, salon.countryCode)}</td>
-                <td>{salon.salonType && salon.salonTypeConfirmed ? SALON_TYPE_LABELS[salon.salonType] : <span className={styles.muted}>Not set</span>}</td>
+                <td>{salon.salonType && salon.salonTypeConfirmed ? SALON_TYPE_LABELS[salon.salonType] : <span className={styles.muted}>—</span>}</td>
                 <td>
                   {(() => {
                     const status = salonStatus(salon);
