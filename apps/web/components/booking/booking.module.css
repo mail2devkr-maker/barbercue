@@ -639,6 +639,40 @@
   background: #1ebe5a;
 }
 
+.actionShare {
+  background: #f3e8ff;
+  border-color: #dcc4fb;
+  color: #6b21a8;
+}
+
+.actionShare:hover {
+  background: #ead9fe;
+}
+
+.actionRebook {
+  background: linear-gradient(100deg, #f20a83, #ff7a22);
+  color: #fff;
+}
+
+.actionRebook:hover {
+  filter: brightness(1.06);
+}
+
+.actionReschedule {
+  background: #fff4e0;
+  border-color: #f6d39a;
+  color: #a15c00;
+}
+
+.actionReschedule:hover {
+  background: #ffeac2;
+}
+
+.actionPill:focus-visible {
+  outline: 2px solid var(--bc-accent);
+  outline-offset: 2px;
+}
+
 .shareStatus {
   font-size: var(--bc-text-xs);
   color: var(--bc-muted);

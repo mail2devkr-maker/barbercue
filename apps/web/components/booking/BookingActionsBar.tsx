@@ -9,7 +9,7 @@ import styles from "./booking.module.css";
 const CANCELLABLE_STATUSES = new Set(["CONFIRMED", "PENDING_PAYMENT"]);
 
 // Small inline icons so each action is recognisable at a glance: a map pin for directions, a phone
-// handset for calling, and the WhatsApp chat bubble for WhatsApp.
+// handset for calling, the WhatsApp chat bubble, a share node, a repeat arrow and a calendar.
 function PinIcon() {
   return (
     <svg className={styles.actionIcon} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -25,6 +25,39 @@ function PhoneIcon() {
       <path
         fill="currentColor"
         d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2Z"
+      />
+    </svg>
+  );
+}
+
+function ShareIcon() {
+  return (
+    <svg className={styles.actionIcon} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        fill="currentColor"
+        d="M18 16.1c-.8 0-1.5.3-2 .8l-7.1-4.2a3 3 0 0 0 0-1.4L16 7.2a3 3 0 1 0-1-2.2c0 .2 0 .5.1.7L8 9.8a3 3 0 1 0 0 4.4l7.1 4.2-.1.6a3 3 0 1 0 3-2.9Z"
+      />
+    </svg>
+  );
+}
+
+function RepeatIcon() {
+  return (
+    <svg className={styles.actionIcon} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        fill="currentColor"
+        d="M7 7h10v3l4-4-4-4v3H5v6h2V7Zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4Z"
+      />
+    </svg>
+  );
+}
+
+function CalendarIcon() {
+  return (
+    <svg className={styles.actionIcon} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        fill="currentColor"
+        d="M7 2h2v2h6V2h2v2h2a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2V2Zm12 8H5v9h14v-9Zm-7 1.5 1 2.1 2.3.3-1.7 1.6.4 2.3-2-1.1-2 1.1.4-2.3-1.7-1.6 2.3-.3 1-2.1Z"
       />
     </svg>
   );
@@ -78,7 +111,8 @@ export function BookingActionsBar({
           Call shop
         </a>
       )}
-      <button type="button" className={styles.actionLink} onClick={() => void handleShare()}>
+      <button type="button" className={`${styles.actionPill} ${styles.actionShare}`} onClick={() => void handleShare()}>
+        <ShareIcon />
         Share
       </button>
       <a
@@ -90,11 +124,13 @@ export function BookingActionsBar({
         <WhatsAppIcon />
         Share on WhatsApp
       </a>
-      <Link href={rebookUrl(booking)} className={styles.actionLink}>
+      <Link href={rebookUrl(booking)} className={`${styles.actionPill} ${styles.actionRebook}`}>
+        <RepeatIcon />
         Book again
       </Link>
       {onReschedule && CANCELLABLE_STATUSES.has(booking.status) && isCustomerBookingActionable(booking) && (
-        <button type="button" className={styles.actionLink} onClick={() => onReschedule(booking)}>
+        <button type="button" className={`${styles.actionPill} ${styles.actionReschedule}`} onClick={() => onReschedule(booking)}>
+          <CalendarIcon />
           Reschedule
         </button>
       )}
