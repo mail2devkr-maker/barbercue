@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { CONNECT_LANGUAGES, CONNECT_TEMPLATES, formatPaise, type ConnectMessageDto } from "@barbercue/shared";
+import { CONNECT_LANGUAGES, CONNECT_TEMPLATES, RECRUIT_STARTERS, formatPaise, type ConnectMessageDto } from "@barbercue/shared";
+import { recruitApi } from "../../lib/connect-recruitment";
+import { RecruitCardMessage, RecruitHeader, useRecruitData } from "./recruitment/RecruitCards";
 import { connectApi, connectErrorText, connectUpload, dayLabel, mediaUrl, msgTime, useConversation, useOnline, whenLabel, type ConnectDetail } from "../../lib/connect";
 import s from "./connect.module.css";
 
@@ -110,8 +112,19 @@ export function ChatThread({
 
   // Cards are fetched from their own authorised endpoints, refreshed whenever the thread changes.
   const lastSeq = c.messages.length ? c.messages[c.messages.length - 1].seq : 0;
+  const isRecruit = d?.kind === "RECRUITMENT";
+  const recruit = useRecruitData(conversationId, isRecruit, lastSeq);
+  // Newest card message per offer/interview/agreement: only that one is interactive.
+  const latestCard = useMemo(() => {
+    const out: Record<string, string> = {};
+    for (const m of c.messages) {
+      const id = (m.meta?.card as { id?: string } | undefined)?.id;
+      if (m.kind === "RECRUITMENT_CARD" && id) out[id] = m.id;
+    }
+    return out;
+  }, [c.messages]);
   useEffect(() => {
-    if (!d) return;
+    if (!d || d.kind === "RECRUITMENT") return;
     void connectApi<ActionDto[]>(`conversations/${conversationId}/actions`).then(setActions).catch(() => undefined);
     void connectApi<QuoteDto[]>(`conversations/${conversationId}/quotations`).then(setQuotes).catch(() => setQuotes([]));
     void connectApi<Complaint[]>(`conversations/${conversationId}/complaints`).then(setComplaints).catch(() => undefined);
@@ -132,6 +145,7 @@ export function ChatThread({
       await fn();
       if (ok) setBanner(ok);
       c.refresh();
+      void recruit.reload();
     } catch (e) {
       setBanner(connectErrorText(e));
     } finally {
@@ -242,7 +256,7 @@ export function ChatThread({
       <header className={s.threadHead}>
         {onBack && <button type="button" className={s.iconBtn} onClick={onBack} aria-label="Back to conversations">←</button>}
         <div className={s.grow}>
-          <div className={s.itemTitle}>{side === "SALON" ? (d.title ?? "Customer") : (d.card?.salonName ?? "Salon")}</div>
+          <div className={s.itemTitle}>{side === "SALON" ? (d.title ?? "Customer") : (d.card?.salonName ?? d.title ?? "Salon")}</div>
           <div className={s.muted}>{c.typing ? "typing…" : presence ?? (d.card ? `${d.card.reference} · ${d.card.statusLabel}` : "")}</div>
         </div>
         {headerExtra}
@@ -252,9 +266,13 @@ export function ChatThread({
             <div role="menu" className={s.card} style={{ position: "absolute", right: 0, top: 48, zIndex: 20, width: 230 }}>
               <button role="menuitem" className={s.ghost} onClick={() => void run(() => connectApi(`conversations/${conversationId}/prefs`, "PUT", { muted: !d.muted }), d.muted ? "Notifications on" : "Muted")}>{d.muted ? "Unmute" : "Mute notifications"}</button>
               <button role="menuitem" className={s.ghost} onClick={() => void run(() => connectApi(`conversations/${conversationId}/prefs`, "PUT", { archived: !d.archived }), d.archived ? "Moved to inbox" : "Archived")}>{d.archived ? "Unarchive" : "Archive"}</button>
-              {(side === "CUSTOMER" || d.canAssign) && <button role="menuitem" className={s.ghost} onClick={() => window.confirm(d.blockedByMe ? "Unblock?" : "Block new messages in this conversation?") && void run(() => connectApi(`conversations/${conversationId}/prefs`, "PUT", { blocked: !d.blockedByMe }))}>{d.blockedByMe ? "Unblock" : "Block"}</button>}
+              <button role="menuitem" className={s.ghost} onClick={() => void run(() => connectApi(`conversations/${conversationId}/organise`, "PATCH", { pinned: !d.pinned }), d.pinned ? "Unpinned" : "Pinned to the top")}>{d.pinned ? "Unpin" : "Pin"}</button>
+              <button role="menuitem" className={s.ghost} onClick={() => void run(() => connectApi(`conversations/${conversationId}/organise`, "PATCH", { favourite: !d.favourite }), d.favourite ? "Removed from favourites" : "Added to favourites")}>{d.favourite ? "Unfavourite" : "Favourite"}</button>
+              <button role="menuitem" className={s.ghost} onClick={() => { setMenu(false); void connectApi(`conversations/${conversationId}/organise`, "PATCH", { markedUnread: true }).then(() => onBack?.()).catch((e) => setBanner(connectErrorText(e))); }}>Mark unread</button>
+              <button role="menuitem" className={s.ghost} onClick={() => { const v = window.prompt("Labels, separated by commas", (d.labels ?? []).join(", ")); if (v !== null) void run(() => connectApi(`conversations/${conversationId}/organise`, "PATCH", { labels: v.split(",").map((x) => x.trim()).filter(Boolean).slice(0, 10) }), "Labels saved."); }}>Labels…</button>
+              {(side === "CUSTOMER" || d.canAssign || isRecruit) && <button role="menuitem" className={s.ghost} onClick={() => window.confirm(d.blockedByMe ? "Unblock?" : isRecruit ? "Block this conversation? They will not be able to message you or send requests." : "Block new messages in this conversation?") && void run(() => (isRecruit ? recruitApi(`conversations/${conversationId}/block`, "POST", { on: !d.blockedByMe }) : connectApi(`conversations/${conversationId}/prefs`, "PUT", { blocked: !d.blockedByMe })))}>{d.blockedByMe ? "Unblock" : "Block"}</button>}
               <button role="menuitem" className={s.ghost} onClick={() => { const reason = window.prompt("Report this conversation. Reason: SPAM, ABUSE, HARASSMENT, FRAUD, INAPPROPRIATE or OTHER", "ABUSE")?.toUpperCase(); if (reason) void run(() => connectApi(`conversations/${conversationId}/report`, "POST", { reason: ["SPAM", "ABUSE", "HARASSMENT", "FRAUD", "INAPPROPRIATE"].includes(reason) ? reason : "OTHER" }), "Reported. FastQue will review it."); }}>Report</button>
-              {side === "CUSTOMER" && !openComplaint && <button role="menuitem" className={s.ghost} onClick={() => { const details = window.prompt("Tell us what went wrong. A FastQue support ticket will be created."); if (details?.trim()) void run(() => connectApi(`conversations/${conversationId}/complaints`, "POST", { category: "OTHER", details: details.trim() }), "Support ticket created."); }}>Report a problem</button>}
+              {side === "CUSTOMER" && !openComplaint && !isRecruit && <button role="menuitem" className={s.ghost} onClick={() => { const details = window.prompt("Tell us what went wrong. A FastQue support ticket will be created."); if (details?.trim()) void run(() => connectApi(`conversations/${conversationId}/complaints`, "POST", { category: "OTHER", details: details.trim() }), "Support ticket created."); }}>Report a problem</button>}
               {d.flags.location && !readOnly && <button role="menuitem" className={s.ghost} onClick={() => void shareLocation()}>Share live location</button>}
               {d.flags.translation && (
                 <label className={s.field}>Translate to
@@ -269,6 +287,7 @@ export function ChatThread({
       </header>
 
       {d.card && <BookingCard card={d.card} />}
+      {isRecruit && <RecruitHeader conversationId={conversationId} lastSeq={lastSeq} />}
       {!online && <p className={s.banner} role="status">You are offline. Messages you type will be sent when you reconnect.</p>}
       {readOnly && <p className={s.banner}>{d.lifecycle.reason ?? "This conversation is read-only."}</p>}
       {blocked && !readOnly && <p className={s.banner}>{d.blockedByMe ? "You blocked this conversation." : "Messages are blocked in this conversation."}</p>}
@@ -280,7 +299,9 @@ export function ChatThread({
         {grouped.map((g) => (
           <div key={g.day} style={{ display: "contents" }}>
             <span className={s.day}>{g.day}</span>
-            {g.items.map((m) => (
+            {g.items.map((m) => m.kind === "RECRUITMENT_CARD" ? (
+              <RecruitCardMessage key={m.id} m={m} data={recruit} side={side} conversationId={conversationId} run={run} latest={latestCard[(m.meta?.card as { id?: string } | undefined)?.id ?? ""] === m.id} />
+            ) : (
               <Message
                 key={m.id}
                 m={m}
@@ -312,11 +333,18 @@ export function ChatThread({
         {!c.messages.length && <div className={s.empty}>No messages yet.</div>}
         <div ref={endRef} />
       </div>
-      <div className={s.typing}>{c.typing ? (side === "CUSTOMER" ? "The salon is typing…" : "The customer is typing…") : d.replyingNow ? `${d.replyingNow.name} is replying…` : ""}</div>
+      <div className={s.typing}>{c.typing ? (side === "CUSTOMER" ? "The salon is typing…" : isRecruit ? "The professional is typing…" : "The customer is typing…") : d.replyingNow ? `${d.replyingNow.name} is replying…` : ""}</div>
 
       {!readOnly && !blocked && (
         <>
-          {side === "CUSTOMER" && (
+          {side === "CUSTOMER" && isRecruit && (
+            <div className={s.chips} aria-label="Suggested questions">
+              {RECRUIT_STARTERS.map((t) => (
+                <button key={t.key} type="button" className={s.chip} disabled={busy} onClick={() => void run(() => c.send({ body: t.text }))}>{t.text}</button>
+              ))}
+            </div>
+          )}
+          {side === "CUSTOMER" && !isRecruit && (
             <div className={s.chips} aria-label="Quick messages">
               {CONNECT_TEMPLATES.map((t) => (
                 <button key={t.key} type="button" className={s.chip} disabled={busy} onClick={() => void run(() => c.send({ templateKey: t.key }))}>{t.text}</button>
@@ -426,6 +454,9 @@ function Message({
         ) : (
           <a key={a.id} className={`${s.ghost} ${s.small}`} href={mediaUrl(a.url)} target="_blank" rel="noreferrer noopener">📄 {a.fileName ?? "Document"} ({Math.ceil(a.sizeBytes / 1024)} KB)</a>
         ),
+      )}
+      {!m.mine && Array.isArray((m.meta?.risk as { warnings?: string[] } | undefined)?.warnings) && (
+        <p className={s.bannerError} role="alert">⚠️ {(m.meta!.risk as { warnings: string[] }).warnings.join(" ")}</p>
       )}
       {m.deleted ? <em className={s.muted}>This message was deleted.</em> : m.body && <div className={s.body}>{translated && !showOriginal ? translated : m.body}</div>}
       {translated && <button className={s.tool} onClick={() => setShowOriginal((x) => !x)}>{showOriginal ? "Show translation" : "View original"}</button>}

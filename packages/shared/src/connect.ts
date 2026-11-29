@@ -17,6 +17,8 @@ export const CONNECT_FLAG_NAMES = [
   "CONNECT_TRANSLATION_ENABLED",
   "CONNECT_LOCATION_SHARING_ENABLED",
   "CONNECT_FOLLOWUPS_ENABLED",
+  // Recruitment and flexible staffing (connect-recruitment.ts).
+  "CONNECT_RECRUITMENT_ENABLED",
 ] as const;
 export type ConnectFlagName = (typeof CONNECT_FLAG_NAMES)[number];
 export type ConnectFlags = Record<ConnectFlagName, boolean>;
@@ -211,6 +213,24 @@ export interface ConnectPlatformConfigDto {
     aiRepliesPerSalonPerDay: number;
     translationsPerSalonPerDay: number;
   };
+  recruitment: {
+    /** Unsolicited connection requests one salon may send per day. */
+    connectionRequestsPerSalonPerDay: number;
+    /** New recruitment conversations one professional may open per day. */
+    newConversationsPerProPerDay: number;
+    /** After a decline, the same salon may not ask the same professional again for this long. */
+    declineCooldownDays: number;
+    /** A salon may message a professional who applied to its job without a connection request. */
+    applicantsCanBeMessaged: boolean;
+    /** The same text sent to this many conversations within an hour is refused as bulk spam. */
+    bulkSpamThreshold: number;
+    defaultOfferExpiryHours: number;
+    shiftReminderHours: number;
+    interviewReminderHours: number;
+    paymentReminderHours: number;
+    /** Automated system messages; each can be switched off. */
+    systemMessages: Record<string, boolean>;
+  };
 }
 
 export const CONNECT_DEFAULT_CONFIG: ConnectPlatformConfigDto = {
@@ -222,6 +242,37 @@ export const CONNECT_DEFAULT_CONFIG: ConnectPlatformConfigDto = {
   escalation: { negativeSentimentToSupport: false, complaintSlaHours: 48 },
   entitlements: { defaultTier: "PREMIUM", tiers: CONNECT_DEFAULT_TIER_FEATURES },
   quotas: { aiRepliesPerSalonPerDay: 500, translationsPerSalonPerDay: 500 },
+  recruitment: {
+    connectionRequestsPerSalonPerDay: 20,
+    newConversationsPerProPerDay: 15,
+    declineCooldownDays: 30,
+    applicantsCanBeMessaged: true,
+    bulkSpamThreshold: 8,
+    defaultOfferExpiryHours: 24,
+    shiftReminderHours: 12,
+    interviewReminderHours: 3,
+    paymentReminderHours: 24,
+    systemMessages: {
+      APPLICATION_RECEIVED: true,
+      APPLICATION_ACKNOWLEDGED: true,
+      SHORTLISTED: true,
+      INTERVIEW_INVITE: true,
+      INTERVIEW_CONFIRMED: true,
+      INTERVIEW_REMINDER: true,
+      SHIFT_OFFER: true,
+      OFFER_ACCEPTED: true,
+      OFFER_DECLINED: true,
+      SHIFT_REMINDER: true,
+      ATTENDANCE_REMINDER: true,
+      SHIFT_COMPLETED: true,
+      PAYMENT_REMINDER: true,
+      PAYMENT_CONFIRMED: true,
+      CANCELLATION: true,
+      EMERGENCY_REPLACEMENT: true,
+      JOB_CLOSED: true,
+      CONNECTION_ACCEPTED: true,
+    },
+  },
 };
 
 // ---------- Input schemas ----------
@@ -341,6 +392,10 @@ export const connectInboxQuerySchema = z.object({
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   cursor: z.string().max(80).optional(),
+  /** Unified inbox category (Connect Recruitment). */
+  category: z
+    .enum(["ALL", "ARCHIVED", "CUSTOMERS", "RECRUITMENT", "JOB_APPLICATIONS", "PART_TIME", "INSTANT_HIRING", "EMPLOYEES", "FREELANCERS", "PARTNERS", "SUPPORT"])
+    .optional(),
 });
 
 // ---------- DTOs ----------
@@ -407,4 +462,10 @@ export interface ConnectConversationSummaryDto {
   assignedToUserId: string | null;
   muted: boolean;
   archived: boolean;
+  /** Unified inbox (optional for older clients). */
+  category?: string;
+  pinned?: boolean;
+  favourite?: boolean;
+  markedUnread?: boolean;
+  labels?: string[];
 }

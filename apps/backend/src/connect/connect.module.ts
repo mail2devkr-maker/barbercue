@@ -25,6 +25,20 @@ import {
 import { ConnectAiService } from './ai/connect-ai.service';
 import { ConnectKnowledgeService } from './ai/connect-knowledge.service';
 import { ConnectModelService } from './ai/connect-model.service';
+import { ConnectRecruitGuard } from './recruitment/recruit-guard.service';
+import {
+  ConnectOrganiseController,
+  RecruitAdminController,
+  RecruitConversationController,
+  RecruitEnabledGuard,
+  RecruitMeController,
+  RecruitPublicController,
+  RecruitSalonController,
+} from './recruitment/recruitment.controller';
+import { ConnectRecruitmentInterviewsService } from './recruitment/recruitment-interviews.service';
+import { ConnectRecruitmentOffersService } from './recruitment/recruitment-offers.service';
+import { ConnectRecruitmentOpsService } from './recruitment/recruitment-ops.service';
+import { ConnectRecruitmentService } from './recruitment/recruitment.service';
 
 /**
  * FastQue Connect (docs/connect/). Off unless FASTQUE_CONNECT_ENABLED=true: every route answers
@@ -45,6 +59,13 @@ import { ConnectModelService } from './ai/connect-model.service';
     ConnectSalonController,
     ConnectProviderController,
     ConnectAdminController,
+    // Connect Recruitment (CONNECT_RECRUITMENT_ENABLED).
+    RecruitPublicController,
+    RecruitMeController,
+    RecruitSalonController,
+    RecruitConversationController,
+    RecruitAdminController,
+    ConnectOrganiseController,
   ],
   providers: [
     ConnectEnabledGuard,
@@ -61,6 +82,12 @@ import { ConnectModelService } from './ai/connect-model.service';
     ConnectEventsService,
     ConnectBusinessService,
     ConnectInsightsService,
+    ConnectRecruitGuard,
+    RecruitEnabledGuard,
+    ConnectRecruitmentService,
+    ConnectRecruitmentOffersService,
+    ConnectRecruitmentInterviewsService,
+    ConnectRecruitmentOpsService,
   ],
   exports: [ConnectLinksService],
 })

@@ -1,6 +1,11 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { Prisma, type ConnectConversation } from '@prisma/client';
-import { Role, type ConnectConversationSummaryDto } from '@barbercue/shared';
+import {
+  CONNECT_INBOX_CATEGORY_LABEL,
+  Role,
+  type ConnectConversationSummaryDto,
+  type ConnectRecruitmentCategory,
+} from '@barbercue/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import {
   ConnectAccessService,
@@ -13,6 +18,39 @@ import { ConnectMessagesService } from './connect-messages.service';
 import { ConnectNotifyService } from './connect-notify.service';
 
 const PAGE = 30;
+const PART_SELECT = {
+  conversationId: true,
+  archived: true,
+  muted: true,
+  lastReadSeq: true,
+  pinned: true,
+  favourite: true,
+  markedUnread: true,
+  labels: true,
+} as const;
+
+/** Unified inbox category filter. CUSTOMERS = every booking conversation. */
+function categoryWhere(
+  category: string | undefined,
+): Prisma.ConnectConversationWhereInput | null {
+  if (!category || category === 'ALL' || category === 'ARCHIVED') return null;
+  if (category === 'CUSTOMERS') return { kind: { not: 'RECRUITMENT' } };
+  return {
+    kind: 'RECRUITMENT',
+    category: category as ConnectRecruitmentCategory,
+  };
+}
+
+/** Pinned conversations first, keeping the recency order otherwise. */
+function pinnedFirst<T extends { id: string }>(
+  rows: T[],
+  parts: { conversationId: string; pinned: boolean }[],
+) {
+  const pinned = new Set(
+    parts.filter((p) => p.pinned).map((p) => p.conversationId),
+  );
+  rows.sort((a, b) => Number(pinned.has(b.id)) - Number(pinned.has(a.id)));
+}
 
 type Folder =
   | 'all'
@@ -42,16 +80,18 @@ export class ConnectConversationsService {
 
   // ---------- Customer side ----------
 
-  async customerList(userId: string, q: { q?: string; archived?: boolean }) {
+  async customerList(
+    userId: string,
+    q: { q?: string; archived?: boolean; category?: string },
+  ) {
     const where: Prisma.ConnectConversationWhereInput = { customerId: userId };
+    if (!connectFlag('CONNECT_RECRUITMENT_ENABLED'))
+      where.kind = { not: 'RECRUITMENT' };
+    const cat = categoryWhere(q.category);
+    if (cat) Object.assign(where, cat);
     const parts = await this.prisma.connectParticipant.findMany({
       where: { userId },
-      select: {
-        conversationId: true,
-        archived: true,
-        muted: true,
-        lastReadSeq: true,
-      },
+      select: PART_SELECT,
     });
     const archivedIds = parts
       .filter((p) => p.archived)
@@ -75,6 +115,7 @@ export class ConnectConversationsService {
       orderBy: [{ lastMessageAt: 'desc' }],
       take: 100,
     });
+    pinnedFirst(rows, parts);
     return Promise.all(
       rows.map((c) =>
         this.summary(
@@ -113,6 +154,7 @@ export class ConnectConversationsService {
       from?: string;
       to?: string;
       cursor?: string;
+      category?: string;
     },
   ) {
     const base: Prisma.ConnectConversationWhereInput = tenant.salonId
@@ -120,14 +162,17 @@ export class ConnectConversationsService {
       : { homeProviderId: tenant.homeProviderId };
     const and: Prisma.ConnectConversationWhereInput[] = [base];
     if (role === 'STYLIST') and.push({ assignedToUserId: userId });
+    // Recruitment is visible to owners and managers only, and only with the feature on.
+    const seesRecruitment =
+      connectFlag('CONNECT_RECRUITMENT_ENABLED') &&
+      (role === 'OWNER' || role === 'MANAGER');
+    if (!seesRecruitment) and.push({ kind: { not: 'RECRUITMENT' } });
+    const scope: Prisma.ConnectConversationWhereInput = { AND: [...and] };
+    const cat = categoryWhere(q.category);
+    if (cat) and.push(cat);
     const mine = await this.prisma.connectParticipant.findMany({
       where: { userId, conversation: base },
-      select: {
-        conversationId: true,
-        archived: true,
-        muted: true,
-        lastReadSeq: true,
-      },
+      select: PART_SELECT,
     });
     const archivedIds = mine
       .filter((p) => p.archived)
@@ -242,11 +287,15 @@ export class ConnectConversationsService {
       ...(q.cursor ? { cursor: { id: q.cursor }, skip: 1 } : {}),
     });
     const page = rows.slice(0, PAGE);
+    pinnedFirst(page, mine);
     const counts = await this.counts(
-      base,
+      seesRecruitment
+        ? base
+        : { AND: [base, { kind: { not: 'RECRUITMENT' } }] },
       role === 'STYLIST' ? userId : null,
       archivedIds,
     );
+    const categories = await this.categoryCounts(scope, mine);
     return {
       conversations: await Promise.all(
         page.map((c) =>
@@ -259,7 +308,65 @@ export class ConnectConversationsService {
       ),
       nextCursor: rows.length > PAGE ? page[page.length - 1].id : null,
       counts,
+      categories,
     };
+  }
+
+  /**
+   * Unread counts per unified-inbox category, from the caller's own read position. A
+   * conversation marked unread counts as at least one.
+   */
+  async categoryCounts(
+    where: Prisma.ConnectConversationWhereInput,
+    parts: {
+      conversationId: string;
+      archived: boolean;
+      lastReadSeq: number;
+      markedUnread: boolean;
+    }[],
+  ) {
+    const rows = await this.prisma.connectConversation.findMany({
+      where,
+      select: { id: true, kind: true, category: true, lastMessageSeq: true },
+      take: 5000,
+    });
+    const out: Record<string, { total: number; unread: number }> = {};
+    const add = (k: string, unread: number) => {
+      out[k] ??= { total: 0, unread: 0 };
+      out[k].total += 1;
+      out[k].unread += unread;
+    };
+    for (const r of rows) {
+      const p = parts.find((x) => x.conversationId === r.id);
+      const unread = Math.max(
+        p?.markedUnread ? 1 : 0,
+        r.lastMessageSeq - (p?.lastReadSeq ?? 0),
+      );
+      if (p?.archived) {
+        add('ARCHIVED', unread);
+        continue;
+      }
+      add('ALL', unread);
+      add(
+        r.kind === 'RECRUITMENT' ? (r.category ?? 'RECRUITMENT') : 'CUSTOMERS',
+        unread,
+      );
+    }
+    return out;
+  }
+
+  /** The professional / customer side: the same counts for their own conversations. */
+  async customerCategoryCounts(userId: string) {
+    const parts = await this.prisma.connectParticipant.findMany({
+      where: { userId },
+      select: PART_SELECT,
+    });
+    return this.categoryCounts(
+      connectFlag('CONNECT_RECRUITMENT_ENABLED')
+        ? { customerId: userId }
+        : { customerId: userId, kind: { not: 'RECRUITMENT' } },
+      parts,
+    );
   }
 
   private async counts(
@@ -293,7 +400,15 @@ export class ConnectConversationsService {
   private async summary(
     c: ConnectConversation,
     side: 'CUSTOMER' | 'SALON',
-    p?: { archived: boolean; muted: boolean; lastReadSeq: number },
+    p?: {
+      archived: boolean;
+      muted: boolean;
+      lastReadSeq: number;
+      pinned?: boolean;
+      favourite?: boolean;
+      markedUnread?: boolean;
+      labels?: string[];
+    },
   ): Promise<ConnectConversationSummaryDto> {
     const last = await this.prisma.connectMessage.findFirst({
       where: { conversationId: c.id },
@@ -315,17 +430,22 @@ export class ConnectConversationsService {
                 : last.kind))
       : null;
     let title = card?.salonName ?? 'Conversation';
-    if (side === 'SALON') title = await this.customerLabel(c);
+    let subtitle = card ? `${card.reference} · ${card.statusLabel}` : '';
+    if (c.kind === 'RECRUITMENT') {
+      const r = await this.recruitmentLabels(c);
+      title = side === 'SALON' ? r.professional : r.salon;
+      subtitle = r.subtitle;
+    } else if (side === 'SALON') title = await this.customerLabel(c);
     return {
       id: c.id,
       kind: c.kind,
       title,
-      subtitle: card ? `${card.reference} · ${card.statusLabel}` : '',
+      subtitle,
       lastMessage: preview
         ? (last?.senderKind === 'AI' ? `AI: ${preview}` : preview).slice(0, 120)
         : null,
       lastMessageAt: c.lastMessageAt?.toISOString() ?? null,
-      unread,
+      unread: Math.max(unread, p?.markedUnread ? 1 : 0),
       status: c.status,
       priority: c.priority,
       awaiting: c.awaiting,
@@ -336,11 +456,46 @@ export class ConnectConversationsService {
       assignedToUserId: side === 'SALON' ? c.assignedToUserId : null,
       muted: !!p?.muted,
       archived: !!p?.archived,
+      category:
+        c.kind === 'RECRUITMENT' ? (c.category ?? 'RECRUITMENT') : 'CUSTOMERS',
+      pinned: !!p?.pinned,
+      favourite: !!p?.favourite,
+      markedUnread: !!p?.markedUnread,
+      labels: p?.labels ?? [],
+    };
+  }
+
+  private async recruitmentLabels(c: ConnectConversation) {
+    const [salon, pro, job] = await Promise.all([
+      c.salonId
+        ? this.prisma.salon.findUnique({
+            where: { id: c.salonId },
+            select: { name: true },
+          })
+        : null,
+      this.prisma.connectProProfile.findUnique({
+        where: { userId: c.customerId },
+        select: { displayName: true },
+      }),
+      c.jobPostId
+        ? this.prisma.connectJobPost.findUnique({
+            where: { id: c.jobPostId },
+            select: { title: true },
+          })
+        : null,
+    ]);
+    const cat = CONNECT_INBOX_CATEGORY_LABEL[c.category ?? 'RECRUITMENT'];
+    return {
+      salon: salon?.name ?? 'Salon',
+      professional: pro?.displayName ?? 'Professional',
+      subtitle: job ? `${cat} · ${job.title}` : cat,
     };
   }
 
   /** Staff see the name the customer gave at booking/queue join; never a phone number. */
   private async customerLabel(c: ConnectConversation): Promise<string> {
+    if (c.kind === 'RECRUITMENT')
+      return (await this.recruitmentLabels(c)).professional;
     if (c.queueEntryId) {
       const q = await this.prisma.queueEntry.findUnique({
         where: { id: c.queueEntryId },
@@ -392,6 +547,9 @@ export class ConnectConversationsService {
       lastMessageSeq: c.lastMessageSeq,
       muted: !!part?.muted,
       archived: !!part?.archived,
+      pinned: !!part?.pinned,
+      favourite: !!part?.favourite,
+      labels: part?.labels ?? [],
       blockedByMe:
         v.side === 'CUSTOMER' ? !!c.customerBlockedAt : !!c.salonBlockedAt,
       blockedByOther:
@@ -405,7 +563,10 @@ export class ConnectConversationsService {
         location: connectFlag('CONNECT_LOCATION_SHARING_ENABLED'),
       },
     };
-    if (v.side === 'CUSTOMER') return base;
+    if (v.side === 'CUSTOMER')
+      return c.kind === 'RECRUITMENT'
+        ? { ...base, title: (await this.recruitmentLabels(c)).salon }
+        : base;
     const lockActive =
       c.lockUserId &&
       c.lockExpiresAt &&
