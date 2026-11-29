@@ -42,6 +42,9 @@ export interface ConnectDetail {
   lastMessageSeq: number;
   muted: boolean;
   archived: boolean;
+  pinned?: boolean;
+  favourite?: boolean;
+  labels?: string[];
   blockedByMe: boolean;
   blockedByOther: boolean;
   hasOpenComplaint: boolean;

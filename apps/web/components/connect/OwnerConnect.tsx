@@ -6,6 +6,9 @@ import { CONNECT_INTENT_LABEL, CONNECT_LOW_RISK_INTENTS, formatPaise, type Conne
 import { connectApi, connectErrorText, connectLinksEnabled, whenLabel, type ConnectConversationSummaryDto, type ConnectDetail } from "../../lib/connect";
 import { getRealtimeSocket } from "../../lib/realtime";
 import { ChatThread } from "./ChatThread";
+import { recruitmentEnabled } from "../../lib/connect-recruitment";
+import { RecruitPanel } from "./recruitment/RecruitCards";
+import { InboxCategories } from "./recruitment/InboxCategories";
 import s from "./connect.module.css";
 
 const FOLDERS: [string, string][] = [
@@ -19,6 +22,7 @@ interface InboxRes {
   conversations: ConnectConversationSummaryDto[];
   nextCursor: string | null;
   counts: { all: number; awaitingSalon: number; urgent: number; complaints: number; ai: number };
+  categories?: Record<string, { total: number; unread: number }>;
 }
 
 /** The owner dashboard's FastQue Connect tab. `provider` = an independent home professional's inbox. */
@@ -50,6 +54,7 @@ function Inbox({ salonId, provider, base }: { salonId?: string; provider: boolea
   const params = useSearchParams();
   const active = params.get("c");
   const [folder, setFolder] = useState("all");
+  const [category, setCategory] = useState("ALL");
   const [q, setQ] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -61,11 +66,12 @@ function Inbox({ salonId, provider, base }: { salonId?: string; provider: boolea
   const path = provider ? "provider/inbox" : `salons/${salonId}/inbox`;
   const load = useCallback(() => {
     const qs = new URLSearchParams({ folder });
+    if (category !== "ALL") qs.set("category", category);
     if (q) qs.set("q", q);
     if (from) qs.set("from", from);
     if (to) qs.set("to", to);
     connectApi<InboxRes>(`${path}?${qs}`).then((r) => { setData(r); setError(null); }).catch((e) => setError(connectErrorText(e)));
-  }, [path, folder, q, from, to]);
+  }, [path, folder, q, from, to, category]);
 
   useEffect(() => {
     const t = setTimeout(load, q ? 250 : 0);
@@ -88,8 +94,9 @@ function Inbox({ salonId, provider, base }: { salonId?: string; provider: boolea
   return (
     <>
       {error && <p className={s.bannerError} role="alert">{error}</p>}
-      <div className={s.inbox}>
-        <nav className={`${s.panel} ${active ? s.hideOnPhone : ""}`} aria-label="Folders">
+      {recruitmentEnabled() && !provider && <InboxCategories value={category} onChange={setCategory} counts={data?.categories} />}
+      <div className={`${s.inbox} ${active ? s.inboxOpen : ""}`}>
+        <nav className={`${s.panel} ${active ? `${s.hideOnPhone} ${s.foldersCol}` : ""}`} aria-label="Folders">
           <div className={s.folders}>
             {FOLDERS.map(([id, label]) => (
               <button key={id} type="button" className={s.folder} aria-pressed={folder === id} onClick={() => setFolder(id)}>
@@ -112,10 +119,11 @@ function Inbox({ salonId, provider, base }: { salonId?: string; provider: boolea
             {data?.conversations.map((c) => (
               <button key={c.id} type="button" className={s.item} aria-current={c.id === active} onClick={() => open(c.id)}>
                 <span className={s.between}>
-                  <span className={s.itemTitle}>{c.title}</span>
+                  <span className={s.itemTitle}>{c.pinned ? "📌 " : ""}{c.favourite ? "★ " : ""}{c.title}</span>
                   {c.awaiting === "SALON" && <span className={s.unread}>!</span>}
                 </span>
                 <span className={s.muted}>{c.subtitle}</span>
+                {!!c.labels?.length && <span className={s.row}>{c.labels.map((l) => <span key={l} className={s.badge}>{l}</span>)}</span>}
                 <span className={s.itemPreview}>{c.lastMessage ?? ""}</span>
                 <span className={s.row}>
                   {c.priority !== "NORMAL" && <span className={`${s.badge} ${c.priority === "URGENT" ? s.urgent : s.high}`}>{c.priority.toLowerCase()}</span>}
@@ -191,6 +199,7 @@ function ContextPanel({ conversationId, onUseDraft }: { conversationId: string; 
     }
   };
   if (!d) return <aside className={`${s.panel} ${s.hideOnPhone}`}><div className={s.panelBody}><div className={s.skeleton} /></div></aside>;
+  if (d.kind === "RECRUITMENT") return <RecruitPanel conversationId={conversationId} side="SALON" />;
 
   return (
     <aside className={s.panel} aria-label="Conversation details">

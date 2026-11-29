@@ -6,6 +6,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { connectApi, connectErrorText, connectLinksEnabled, whenLabel, type ConnectConversationSummaryDto } from "../../lib/connect";
 import { getRealtimeSocket } from "../../lib/realtime";
 import { ChatThread } from "./ChatThread";
+import { recruitmentEnabled } from "../../lib/connect-recruitment";
+import { InboxCategories } from "./recruitment/InboxCategories";
+import { RecruitPanel } from "./recruitment/RecruitCards";
 import s from "./connect.module.css";
 
 interface Prefs {
@@ -24,15 +27,19 @@ export function CustomerMessages() {
   const [list, setList] = useState<ConnectConversationSummaryDto[] | null>(null);
   const [q, setQ] = useState("");
   const [archived, setArchived] = useState(false);
+  const [category, setCategory] = useState("ALL");
+  const [counts, setCounts] = useState<Record<string, { total: number; unread: number }> | undefined>();
   const [error, setError] = useState<string | null>(null);
   const [prefs, setPrefs] = useState<Prefs | null>(null);
   const [showPrefs, setShowPrefs] = useState(false);
 
   const load = useCallback(() => {
-    connectApi<ConnectConversationSummaryDto[]>(`me/conversations?archived=${archived}${q ? `&q=${encodeURIComponent(q)}` : ""}`)
+    const cat = category !== "ALL" ? `&category=${category}` : "";
+    connectApi<ConnectConversationSummaryDto[]>(`me/conversations?archived=${archived}${cat}${q ? `&q=${encodeURIComponent(q)}` : ""}`)
       .then((r) => { setList(r); setError(null); })
       .catch((e) => setError(connectErrorText(e)));
-  }, [q, archived]);
+    if (recruitmentEnabled()) void connectApi<{ categories: Record<string, { total: number; unread: number }> }>("me/inbox-counts").then((r) => setCounts(r.categories)).catch(() => undefined);
+  }, [q, archived, category]);
 
   useEffect(() => {
     if (!connectLinksEnabled()) return;
@@ -76,6 +83,7 @@ export function CustomerMessages() {
         </section>
       )}
       {error && <p className={s.bannerError} role="alert">{error}</p>}
+      {recruitmentEnabled() && <InboxCategories value={archived ? "ARCHIVED" : category} onChange={(v) => { setArchived(v === "ARCHIVED"); setCategory(v === "ARCHIVED" ? "ALL" : v); }} counts={counts} professional />}
       <div className={s.split}>
         <section className={`${s.panel} ${active ? s.hideOnPhone : ""}`} aria-label="Conversations">
           <div className={s.panelBody}>
@@ -96,8 +104,9 @@ export function CustomerMessages() {
             )}
             {list?.map((c) => (
               <button key={c.id} type="button" className={s.item} aria-current={c.id === active} onClick={() => open(c.id)}>
-                <span className={s.between}><span className={s.itemTitle}>{c.title}</span>{c.unread > 0 && <span className={s.unread} aria-label={`${c.unread} unread`}>{c.unread}</span>}</span>
+                <span className={s.between}><span className={s.itemTitle}>{c.pinned ? "📌 " : ""}{c.favourite ? "★ " : ""}{c.title}</span>{c.unread > 0 && <span className={s.unread} aria-label={`${c.unread} unread`}>{c.unread}</span>}</span>
                 <span className={s.muted}>{c.subtitle}</span>
+                {!!c.labels?.length && <span className={s.row}>{c.labels.map((l) => <span key={l} className={s.badge}>{l}</span>)}</span>}
                 <span className={s.itemPreview}>{c.lastMessage ?? ""}</span>
                 {c.lastMessageAt && <span className={s.muted} style={{ fontSize: "0.72rem" }}>{whenLabel(c.lastMessageAt)}{c.muted ? " · muted" : ""}</span>}
               </button>
@@ -105,7 +114,10 @@ export function CustomerMessages() {
           </div>
         </section>
         {active ? (
-          <ChatThread key={active} conversationId={active} side="CUSTOMER" onBack={() => open(null)} />
+          <div style={{ display: "grid", gap: 12, minWidth: 0 }}>
+            <ChatThread key={active} conversationId={active} side="CUSTOMER" onBack={() => open(null)} />
+            {list?.find((x) => x.id === active)?.kind === "RECRUITMENT" && <RecruitPanel key={`rp-${active}`} conversationId={active} side="CUSTOMER" />}
+          </div>
         ) : (
           <div className={`${s.thread} ${s.hideOnPhone}`}><div className={s.empty}><p>Choose a conversation.</p></div></div>
         )}

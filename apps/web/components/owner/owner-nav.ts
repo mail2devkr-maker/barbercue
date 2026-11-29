@@ -55,6 +55,10 @@ export const NAV_ITEMS: ReadonlyArray<NavItem> = [
   ...(connectLinksEnabledFlag()
     ? [{ id: "connect", label: "FastQue Connect", icon: "chat", group: "OPERATIONS", audience: "both", path: "connect", keywords: ["messages", "chat", "inbox", "whatsapp"] } satisfies NavItem]
     : []),
+  // Connect Recruitment: hiring over Connect. Owners only; the API also allows Connect managers.
+  ...(connectLinksEnabledFlag() && process.env.NEXT_PUBLIC_CONNECT_RECRUITMENT_ENABLED === "true"
+    ? [{ id: "hiring", label: "Hiring", icon: "chat", group: "OPERATIONS", audience: "owner", path: "hiring", keywords: ["jobs", "recruit", "staff", "shift", "hire"] } satisfies NavItem]
+    : []),
 
   // FastQue Home: listed once the website switch is on (the page itself always opens for existing bookings).
   ...(homeServicesLinksEnabled()

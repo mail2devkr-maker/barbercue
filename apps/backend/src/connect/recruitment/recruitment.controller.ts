@@ -61,19 +61,31 @@ export class RecruitEnabledGuard implements CanActivate {
 }
 
 const ADMIN_READ = [Role.PLATFORM_ADMIN, Role.CO_FOUNDER, Role.PLATFORM_VIEWER];
-const appStatusSchema = z.object({ status: z.enum(['SHORTLISTED', 'REJECTED', 'ACKNOWLEDGED']) });
+const appStatusSchema = z.object({
+  status: z.enum(['SHORTLISTED', 'REJECTED', 'ACKNOWLEDGED']),
+});
 const blockSchema = z.object({ on: z.boolean() });
 const rangeSchema = z.object({
-  from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
-  to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  from: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
+  to: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
 });
 const hiringSchema = z.object({ city: z.string().trim().max(80).optional() });
 const appsQuery = z.object({ jobPostId: z.string().uuid().optional() });
 const reschedule = recruitInterviewProposeSchema.omit({ applicationId: true });
 
 function range(q: z.infer<typeof rangeSchema>, days = 30) {
-  const to = q.to ? new Date(`${q.to}T23:59:59.999+05:30`) : new Date(Date.now() + 60 * 86_400_000);
-  const from = q.from ? new Date(`${q.from}T00:00:00+05:30`) : new Date(to.getTime() - (days + 60) * 86_400_000);
+  const to = q.to
+    ? new Date(`${q.to}T23:59:59.999+05:30`)
+    : new Date(Date.now() + 60 * 86_400_000);
+  const from = q.from
+    ? new Date(`${q.from}T00:00:00+05:30`)
+    : new Date(to.getTime() - (days + 60) * 86_400_000);
   return { from, to };
 }
 
@@ -86,12 +98,20 @@ export class RecruitPublicController {
   @Public()
   @Get('status')
   status() {
-    return { enabled: true, starters: RECRUIT_STARTERS, videoInterviews: videoInterviewsAvailable(), aiSuggestions: connectFlag('CONNECT_AI_ENABLED') };
+    return {
+      enabled: true,
+      starters: RECRUIT_STARTERS,
+      videoInterviews: videoInterviewsAvailable(),
+      aiSuggestions: connectFlag('CONNECT_AI_ENABLED'),
+    };
   }
 
   @Public()
   @Get('jobs')
-  jobs(@Query(new ZodValidationPipe(recruitJobQuerySchema)) q: z.infer<typeof recruitJobQuerySchema>) {
+  jobs(
+    @Query(new ZodValidationPipe(recruitJobQuerySchema))
+    q: z.infer<typeof recruitJobQuerySchema>,
+  ) {
     return this.core.publicJobs(q, null);
   }
 
@@ -118,24 +138,40 @@ export class RecruitMeController {
   }
 
   @Put('profile')
-  saveProfile(@CurrentUser() u: AuthenticatedUser, @Body(new ZodValidationPipe(recruitProProfileSchema)) b: z.infer<typeof recruitProProfileSchema>) {
+  saveProfile(
+    @CurrentUser() u: AuthenticatedUser,
+    @Body(new ZodValidationPipe(recruitProProfileSchema))
+    b: z.infer<typeof recruitProProfileSchema>,
+  ) {
     return this.core.saveProfile(u.id, b);
   }
 
   @Put('availability')
-  availability(@CurrentUser() u: AuthenticatedUser, @Body(new ZodValidationPipe(recruitAvailabilitySchema)) b: z.infer<typeof recruitAvailabilitySchema>) {
+  availability(
+    @CurrentUser() u: AuthenticatedUser,
+    @Body(new ZodValidationPipe(recruitAvailabilitySchema))
+    b: z.infer<typeof recruitAvailabilitySchema>,
+  ) {
     return this.core.setAvailability(u.id, b.availability, b.availableUntil);
   }
 
   @Get('jobs/:id')
-  job(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
+  job(
+    @CurrentUser() u: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
     return this.core.publicJob(id, u.id);
   }
 
   @Post('jobs/:id/contact')
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  contact(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodValidationPipe(recruitContactSchema)) b: z.infer<typeof recruitContactSchema>) {
+  contact(
+    @CurrentUser() u: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(recruitContactSchema))
+    b: z.infer<typeof recruitContactSchema>,
+  ) {
     return this.core.contactFromJob(u.id, id, b);
   }
 
@@ -146,28 +182,43 @@ export class RecruitMeController {
 
   @Post('saved/:jobId')
   @HttpCode(HttpStatus.OK)
-  save(@CurrentUser() u: AuthenticatedUser, @Param('jobId', ParseUUIDPipe) id: string) {
+  save(
+    @CurrentUser() u: AuthenticatedUser,
+    @Param('jobId', ParseUUIDPipe) id: string,
+  ) {
     return this.core.toggleSave(u.id, id, true);
   }
 
   @Delete('saved/:jobId')
-  unsave(@CurrentUser() u: AuthenticatedUser, @Param('jobId', ParseUUIDPipe) id: string) {
+  unsave(
+    @CurrentUser() u: AuthenticatedUser,
+    @Param('jobId', ParseUUIDPipe) id: string,
+  ) {
     return this.core.toggleSave(u.id, id, false);
   }
 
   @Get('hiring-salons')
-  hiring(@CurrentUser() u: AuthenticatedUser, @Query(new ZodValidationPipe(hiringSchema)) q: z.infer<typeof hiringSchema>) {
+  hiring(
+    @CurrentUser() u: AuthenticatedUser,
+    @Query(new ZodValidationPipe(hiringSchema)) q: z.infer<typeof hiringSchema>,
+  ) {
     return this.core.hiringSalons(u.id, q.city);
   }
 
   @Post('follows/:salonId')
   @HttpCode(HttpStatus.OK)
-  follow(@CurrentUser() u: AuthenticatedUser, @Param('salonId') salonId: string) {
+  follow(
+    @CurrentUser() u: AuthenticatedUser,
+    @Param('salonId') salonId: string,
+  ) {
     return this.core.follow(u.id, salonId, true);
   }
 
   @Delete('follows/:salonId')
-  unfollow(@CurrentUser() u: AuthenticatedUser, @Param('salonId') salonId: string) {
+  unfollow(
+    @CurrentUser() u: AuthenticatedUser,
+    @Param('salonId') salonId: string,
+  ) {
     return this.core.follow(u.id, salonId, false);
   }
 
@@ -178,7 +229,12 @@ export class RecruitMeController {
 
   @Post('requests/:id/decision')
   @HttpCode(HttpStatus.OK)
-  decide(@CurrentUser() u: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodValidationPipe(recruitConnectionDecisionSchema)) b: z.infer<typeof recruitConnectionDecisionSchema>) {
+  decide(
+    @CurrentUser() u: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(recruitConnectionDecisionSchema))
+    b: z.infer<typeof recruitConnectionDecisionSchema>,
+  ) {
     return this.core.decideRequest(u.id, id, b.decision);
   }
 
@@ -204,7 +260,10 @@ export class RecruitSalonController {
   ) {}
 
   @Get('access')
-  async access(@Param('salonId') salonId: string, @CurrentUser() u: AuthenticatedUser) {
+  async access(
+    @Param('salonId') salonId: string,
+    @CurrentUser() u: AuthenticatedUser,
+  ) {
     return { role: await this.core.salonRole(u.id, salonId) };
   }
 
@@ -214,76 +273,139 @@ export class RecruitSalonController {
   }
 
   @Post('jobs')
-  createJob(@Param('salonId') salonId: string, @CurrentUser() u: AuthenticatedUser, @Body(new ZodValidationPipe(recruitJobPostSchema)) b: z.infer<typeof recruitJobPostSchema>) {
+  createJob(
+    @Param('salonId') salonId: string,
+    @CurrentUser() u: AuthenticatedUser,
+    @Body(new ZodValidationPipe(recruitJobPostSchema))
+    b: z.infer<typeof recruitJobPostSchema>,
+  ) {
     return this.core.createJob(salonId, u.id, b);
   }
 
   @Post('jobs/:jobId/close')
   @HttpCode(HttpStatus.OK)
-  closeJob(@Param('salonId') salonId: string, @Param('jobId', ParseUUIDPipe) jobId: string, @CurrentUser() u: AuthenticatedUser) {
+  closeJob(
+    @Param('salonId') salonId: string,
+    @Param('jobId', ParseUUIDPipe) jobId: string,
+    @CurrentUser() u: AuthenticatedUser,
+  ) {
     return this.core.closeJob(salonId, u.id, jobId);
   }
 
   @Get('applications')
-  applications(@Param('salonId') salonId: string, @CurrentUser() u: AuthenticatedUser, @Query(new ZodValidationPipe(appsQuery)) q: z.infer<typeof appsQuery>) {
+  applications(
+    @Param('salonId') salonId: string,
+    @CurrentUser() u: AuthenticatedUser,
+    @Query(new ZodValidationPipe(appsQuery)) q: z.infer<typeof appsQuery>,
+  ) {
     return this.core.applications(salonId, u.id, q.jobPostId);
   }
 
   @Post('applications/:aid/status')
   @HttpCode(HttpStatus.OK)
-  appStatus(@Param('salonId') salonId: string, @Param('aid', ParseUUIDPipe) aid: string, @CurrentUser() u: AuthenticatedUser, @Body(new ZodValidationPipe(appStatusSchema)) b: z.infer<typeof appStatusSchema>) {
+  appStatus(
+    @Param('salonId') salonId: string,
+    @Param('aid', ParseUUIDPipe) aid: string,
+    @CurrentUser() u: AuthenticatedUser,
+    @Body(new ZodValidationPipe(appStatusSchema))
+    b: z.infer<typeof appStatusSchema>,
+  ) {
     return this.core.setApplicationStatus(salonId, u.id, aid, b.status);
   }
 
   @Get('discover')
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
-  discover(@Param('salonId') salonId: string, @CurrentUser() u: AuthenticatedUser, @Query(new ZodValidationPipe(recruitDiscoverQuerySchema)) q: z.infer<typeof recruitDiscoverQuerySchema>) {
+  discover(
+    @Param('salonId') salonId: string,
+    @CurrentUser() u: AuthenticatedUser,
+    @Query(new ZodValidationPipe(recruitDiscoverQuerySchema))
+    q: z.infer<typeof recruitDiscoverQuerySchema>,
+  ) {
     return this.core.discover(salonId, u.id, q);
   }
 
   @Get('professionals/:proId')
   @Throttle({ default: { limit: 60, ttl: 60_000 } })
-  profile(@Param('salonId') salonId: string, @Param('proId') proId: string, @CurrentUser() u: AuthenticatedUser) {
+  profile(
+    @Param('salonId') salonId: string,
+    @Param('proId') proId: string,
+    @CurrentUser() u: AuthenticatedUser,
+  ) {
     return this.core.viewProfile(salonId, u.id, proId);
   }
 
   @Post('reach-out')
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  reachOut(@Param('salonId') salonId: string, @CurrentUser() u: AuthenticatedUser, @Body(new ZodValidationPipe(recruitConnectionRequestSchema)) b: z.infer<typeof recruitConnectionRequestSchema>) {
+  reachOut(
+    @Param('salonId') salonId: string,
+    @CurrentUser() u: AuthenticatedUser,
+    @Body(new ZodValidationPipe(recruitConnectionRequestSchema))
+    b: z.infer<typeof recruitConnectionRequestSchema>,
+  ) {
     return this.core.reachOut(salonId, u.id, b);
   }
 
   @Get('requests')
-  requests(@Param('salonId') salonId: string, @CurrentUser() u: AuthenticatedUser) {
+  requests(
+    @Param('salonId') salonId: string,
+    @CurrentUser() u: AuthenticatedUser,
+  ) {
     return this.core.salonRequests(salonId, u.id);
   }
 
   @Get('shifts')
-  shifts(@Param('salonId') salonId: string, @CurrentUser() u: AuthenticatedUser) {
+  shifts(
+    @Param('salonId') salonId: string,
+    @CurrentUser() u: AuthenticatedUser,
+  ) {
     return this.offers.salonShifts(salonId, u.id);
   }
 
   @Post('shifts')
-  createShift(@Param('salonId') salonId: string, @CurrentUser() u: AuthenticatedUser, @Body(new ZodValidationPipe(recruitShiftCreateSchema)) b: z.infer<typeof recruitShiftCreateSchema>) {
+  createShift(
+    @Param('salonId') salonId: string,
+    @CurrentUser() u: AuthenticatedUser,
+    @Body(new ZodValidationPipe(recruitShiftCreateSchema))
+    b: z.infer<typeof recruitShiftCreateSchema>,
+  ) {
     return this.offers.createShift(salonId, u.id, b);
   }
 
   @Get('schedule')
-  schedule(@Param('salonId') salonId: string, @CurrentUser() u: AuthenticatedUser, @Query(new ZodValidationPipe(rangeSchema)) q: z.infer<typeof rangeSchema>) {
-    const r = q.from || q.to ? range(q) : { from: new Date(Date.now() - 7 * 86_400_000), to: new Date(Date.now() + 60 * 86_400_000) };
+  schedule(
+    @Param('salonId') salonId: string,
+    @CurrentUser() u: AuthenticatedUser,
+    @Query(new ZodValidationPipe(rangeSchema)) q: z.infer<typeof rangeSchema>,
+  ) {
+    const r =
+      q.from || q.to
+        ? range(q)
+        : {
+            from: new Date(Date.now() - 7 * 86_400_000),
+            to: new Date(Date.now() + 60 * 86_400_000),
+          };
     return this.offers.salonSchedule(salonId, u.id, r.from, r.to);
   }
 
   @Get('past-hires')
-  pastHires(@Param('salonId') salonId: string, @CurrentUser() u: AuthenticatedUser) {
+  pastHires(
+    @Param('salonId') salonId: string,
+    @CurrentUser() u: AuthenticatedUser,
+  ) {
     return this.offers.pastHires(salonId, u.id);
   }
 
   @Get('analytics')
-  analytics(@Param('salonId') salonId: string, @CurrentUser() u: AuthenticatedUser, @Query(new ZodValidationPipe(rangeSchema)) q: z.infer<typeof rangeSchema>) {
+  analytics(
+    @Param('salonId') salonId: string,
+    @CurrentUser() u: AuthenticatedUser,
+    @Query(new ZodValidationPipe(rangeSchema)) q: z.infer<typeof rangeSchema>,
+  ) {
     const to = q.to ? new Date(`${q.to}T23:59:59.999+05:30`) : new Date();
-    const from = q.from ? new Date(`${q.from}T00:00:00+05:30`) : new Date(to.getTime() - 30 * 86_400_000);
+    const from = q.from
+      ? new Date(`${q.from}T00:00:00+05:30`)
+      : new Date(to.getTime() - 30 * 86_400_000);
     return this.ops.salonAnalytics(salonId, u.id, from, to);
   }
 }
@@ -310,82 +432,154 @@ export class RecruitConversationController {
 
   @Post('block')
   @HttpCode(HttpStatus.OK)
-  async block(@Param('id') id: string, @CurrentUser() u: AuthenticatedUser, @Body(new ZodValidationPipe(blockSchema)) b: z.infer<typeof blockSchema>) {
+  async block(
+    @Param('id') id: string,
+    @CurrentUser() u: AuthenticatedUser,
+    @Body(new ZodValidationPipe(blockSchema)) b: z.infer<typeof blockSchema>,
+  ) {
     return this.core.setBlocked(await this.v(id, u), b.on);
   }
 
   @Get('offers')
-  async listOffers(@Param('id') id: string, @CurrentUser() u: AuthenticatedUser) {
+  async listOffers(
+    @Param('id') id: string,
+    @CurrentUser() u: AuthenticatedUser,
+  ) {
     return this.offers.list(await this.v(id, u));
   }
 
   @Post('offers')
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
-  async createOffer(@Param('id') id: string, @CurrentUser() u: AuthenticatedUser, @Body(new ZodValidationPipe(recruitOfferCreateSchema)) b: z.infer<typeof recruitOfferCreateSchema>) {
+  async createOffer(
+    @Param('id') id: string,
+    @CurrentUser() u: AuthenticatedUser,
+    @Body(new ZodValidationPipe(recruitOfferCreateSchema))
+    b: z.infer<typeof recruitOfferCreateSchema>,
+  ) {
     return this.offers.create(await this.v(id, u), b);
   }
 
   @Get('offers/:oid')
-  async offer(@Param('id') id: string, @Param('oid', ParseUUIDPipe) oid: string, @CurrentUser() u: AuthenticatedUser) {
+  async offer(
+    @Param('id') id: string,
+    @Param('oid', ParseUUIDPipe) oid: string,
+    @CurrentUser() u: AuthenticatedUser,
+  ) {
     return this.offers.dto(await this.v(id, u), oid);
   }
 
   @Post('offers/:oid/counter')
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
-  async counter(@Param('id') id: string, @Param('oid', ParseUUIDPipe) oid: string, @CurrentUser() u: AuthenticatedUser, @Body(new ZodValidationPipe(recruitCounterSchema)) b: z.infer<typeof recruitCounterSchema>) {
-    return this.offers.counter(await this.v(id, u), oid, b.baseVersion, b.terms);
+  async counter(
+    @Param('id') id: string,
+    @Param('oid', ParseUUIDPipe) oid: string,
+    @CurrentUser() u: AuthenticatedUser,
+    @Body(new ZodValidationPipe(recruitCounterSchema))
+    b: z.infer<typeof recruitCounterSchema>,
+  ) {
+    return this.offers.counter(
+      await this.v(id, u),
+      oid,
+      b.baseVersion,
+      b.terms,
+    );
   }
 
   @Post('offers/:oid/decision')
   @HttpCode(HttpStatus.OK)
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
-  async decide(@Param('id') id: string, @Param('oid', ParseUUIDPipe) oid: string, @CurrentUser() u: AuthenticatedUser, @Body(new ZodValidationPipe(recruitOfferDecisionSchema)) b: z.infer<typeof recruitOfferDecisionSchema>) {
+  async decide(
+    @Param('id') id: string,
+    @Param('oid', ParseUUIDPipe) oid: string,
+    @CurrentUser() u: AuthenticatedUser,
+    @Body(new ZodValidationPipe(recruitOfferDecisionSchema))
+    b: z.infer<typeof recruitOfferDecisionSchema>,
+  ) {
     return this.offers.decide(await this.v(id, u), oid, b);
   }
 
   @Get('agreements/:aid')
-  async agreement(@Param('id') id: string, @Param('aid', ParseUUIDPipe) aid: string, @CurrentUser() u: AuthenticatedUser) {
+  async agreement(
+    @Param('id') id: string,
+    @Param('aid', ParseUUIDPipe) aid: string,
+    @CurrentUser() u: AuthenticatedUser,
+  ) {
     return this.offers.agreement(await this.v(id, u), aid);
   }
 
   @Post('agreements/:aid/action')
   @HttpCode(HttpStatus.OK)
-  async agreementAction(@Param('id') id: string, @Param('aid', ParseUUIDPipe) aid: string, @CurrentUser() u: AuthenticatedUser, @Body(new ZodValidationPipe(recruitAgreementActionSchema)) b: z.infer<typeof recruitAgreementActionSchema>) {
+  async agreementAction(
+    @Param('id') id: string,
+    @Param('aid', ParseUUIDPipe) aid: string,
+    @CurrentUser() u: AuthenticatedUser,
+    @Body(new ZodValidationPipe(recruitAgreementActionSchema))
+    b: z.infer<typeof recruitAgreementActionSchema>,
+  ) {
     return this.offers.agreementAction(await this.v(id, u), aid, b);
   }
 
   @Post('agreements/:aid/feedback')
   @HttpCode(HttpStatus.OK)
-  async feedback(@Param('id') id: string, @Param('aid', ParseUUIDPipe) aid: string, @CurrentUser() u: AuthenticatedUser, @Body(new ZodValidationPipe(recruitFeedbackSchema)) b: z.infer<typeof recruitFeedbackSchema>) {
+  async feedback(
+    @Param('id') id: string,
+    @Param('aid', ParseUUIDPipe) aid: string,
+    @CurrentUser() u: AuthenticatedUser,
+    @Body(new ZodValidationPipe(recruitFeedbackSchema))
+    b: z.infer<typeof recruitFeedbackSchema>,
+  ) {
     return this.offers.feedback(await this.v(id, u), aid, b);
   }
 
   @Get('interviews')
-  async listInterviews(@Param('id') id: string, @CurrentUser() u: AuthenticatedUser) {
+  async listInterviews(
+    @Param('id') id: string,
+    @CurrentUser() u: AuthenticatedUser,
+  ) {
     return this.interviews.list(await this.v(id, u));
   }
 
   @Post('interviews')
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  async propose(@Param('id') id: string, @CurrentUser() u: AuthenticatedUser, @Body(new ZodValidationPipe(recruitInterviewProposeSchema)) b: z.infer<typeof recruitInterviewProposeSchema>) {
+  async propose(
+    @Param('id') id: string,
+    @CurrentUser() u: AuthenticatedUser,
+    @Body(new ZodValidationPipe(recruitInterviewProposeSchema))
+    b: z.infer<typeof recruitInterviewProposeSchema>,
+  ) {
     return this.interviews.propose(await this.v(id, u), b);
   }
 
   @Get('interviews/:iid')
-  async interview(@Param('id') id: string, @Param('iid', ParseUUIDPipe) iid: string, @CurrentUser() u: AuthenticatedUser) {
+  async interview(
+    @Param('id') id: string,
+    @Param('iid', ParseUUIDPipe) iid: string,
+    @CurrentUser() u: AuthenticatedUser,
+  ) {
     return this.interviews.one(await this.v(id, u), iid);
   }
 
   @Post('interviews/:iid/reschedule')
   @HttpCode(HttpStatus.OK)
-  async reschedule(@Param('id') id: string, @Param('iid', ParseUUIDPipe) iid: string, @CurrentUser() u: AuthenticatedUser, @Body(new ZodValidationPipe(reschedule)) b: z.infer<typeof reschedule>) {
+  async reschedule(
+    @Param('id') id: string,
+    @Param('iid', ParseUUIDPipe) iid: string,
+    @CurrentUser() u: AuthenticatedUser,
+    @Body(new ZodValidationPipe(reschedule)) b: z.infer<typeof reschedule>,
+  ) {
     return this.interviews.reschedule(await this.v(id, u), iid, b);
   }
 
   @Post('interviews/:iid/decision')
   @HttpCode(HttpStatus.OK)
-  async interviewDecision(@Param('id') id: string, @Param('iid', ParseUUIDPipe) iid: string, @CurrentUser() u: AuthenticatedUser, @Body(new ZodValidationPipe(recruitInterviewDecisionSchema)) b: z.infer<typeof recruitInterviewDecisionSchema>) {
+  async interviewDecision(
+    @Param('id') id: string,
+    @Param('iid', ParseUUIDPipe) iid: string,
+    @CurrentUser() u: AuthenticatedUser,
+    @Body(new ZodValidationPipe(recruitInterviewDecisionSchema))
+    b: z.infer<typeof recruitInterviewDecisionSchema>,
+  ) {
     return this.interviews.decide(await this.v(id, u), iid, b);
   }
 
@@ -395,13 +589,20 @@ export class RecruitConversationController {
   }
 
   @Get('suggestions')
-  async suggestions(@Param('id') id: string, @CurrentUser() u: AuthenticatedUser) {
+  async suggestions(
+    @Param('id') id: string,
+    @CurrentUser() u: AuthenticatedUser,
+  ) {
     return this.ops.suggestions(await this.v(id, u));
   }
 
   @Post('suggestions/:sid/dismiss')
   @HttpCode(HttpStatus.OK)
-  async dismiss(@Param('id') id: string, @Param('sid', ParseUUIDPipe) sid: string, @CurrentUser() u: AuthenticatedUser) {
+  async dismiss(
+    @Param('id') id: string,
+    @Param('sid', ParseUUIDPipe) sid: string,
+    @CurrentUser() u: AuthenticatedUser,
+  ) {
     return this.ops.dismissSuggestion(await this.v(id, u), sid);
   }
 }
@@ -415,7 +616,12 @@ export class ConnectOrganiseController {
   ) {}
 
   @Patch()
-  async patch(@Param('id') id: string, @CurrentUser() u: AuthenticatedUser, @Body(new ZodValidationPipe(recruitParticipantPatchSchema)) b: z.infer<typeof recruitParticipantPatchSchema>) {
+  async patch(
+    @Param('id') id: string,
+    @CurrentUser() u: AuthenticatedUser,
+    @Body(new ZodValidationPipe(recruitParticipantPatchSchema))
+    b: z.infer<typeof recruitParticipantPatchSchema>,
+  ) {
     if (!connectFlag('FASTQUE_CONNECT_ENABLED')) throw connectNotFound();
     return this.core.patchParticipant(await this.access.load(id, u.id), b);
   }
@@ -429,9 +635,13 @@ export class RecruitAdminController {
 
   @Get('overview')
   @Roles(...ADMIN_READ)
-  overview(@Query(new ZodValidationPipe(rangeSchema)) q: z.infer<typeof rangeSchema>) {
+  overview(
+    @Query(new ZodValidationPipe(rangeSchema)) q: z.infer<typeof rangeSchema>,
+  ) {
     const to = q.to ? new Date(`${q.to}T23:59:59.999+05:30`) : new Date();
-    const from = q.from ? new Date(`${q.from}T00:00:00+05:30`) : new Date(to.getTime() - 30 * 86_400_000);
+    const from = q.from
+      ? new Date(`${q.from}T00:00:00+05:30`)
+      : new Date(to.getTime() - 30 * 86_400_000);
     return this.ops.adminOverview(from, to);
   }
 }

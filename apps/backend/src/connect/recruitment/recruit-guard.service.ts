@@ -107,10 +107,11 @@ export class ConnectRecruitGuard {
           // Not a person: the rule screen. Admins see it in the same moderation queue.
           reporterUserId: 'SYSTEM_RULES',
           reason: `AUTO_${check.flags[0]}`.slice(0, 40),
-          details: `Rule match (${check.flags.join(', ')}): ${check.matches.join(' | ')}`.slice(
-            0,
-            1000,
-          ),
+          details:
+            `Rule match (${check.flags.join(', ')}): ${check.matches.join(' | ')}`.slice(
+              0,
+              1000,
+            ),
         },
       });
       await this.prisma.connectAnalyticsEvent.create({
