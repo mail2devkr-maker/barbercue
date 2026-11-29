@@ -130,6 +130,11 @@
   font-weight: 650;
 }
 
+.waLink {
+  display: block;
+  color: #1a9e55;
+}
+
 .description {
   margin: 20px 0 0;
   color: var(--tv-fg-4e4941, #4e4941);

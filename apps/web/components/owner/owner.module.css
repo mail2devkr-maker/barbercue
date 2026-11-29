@@ -1562,6 +1562,16 @@
 .entryPhone {
   font-variant-numeric: tabular-nums;
 }
+/* Free wa.me link (opens WhatsApp with the message typed; staff press Send). */
+.waLink {
+  display: inline-block;
+  color: #1a9e55;
+  font-weight: 600;
+  text-decoration: none;
+}
+.waLink:hover {
+  text-decoration: underline;
+}
 .entryActions {
   display: flex;
   gap: 8px;

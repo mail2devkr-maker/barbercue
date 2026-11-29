@@ -6,6 +6,7 @@ import type { OwnerBookingDetailDto } from "@barbercue/shared";
 import { apiFetch, ApiError } from "../../lib/api";
 import { newIdempotencyKey } from "../../lib/idempotency";
 import { formatShopDate, formatShopTime } from "./format";
+import { bookingWhatsAppKind, bookingWhatsAppText, whatsappLink } from "../../lib/whatsapp";
 import { InvoiceAction } from "./InvoiceActions";
 import { Banner, Btn, BtnLink, Dialog } from "./parts";
 import { CancelAppointmentDialog } from "./StaffHome";
@@ -34,6 +35,17 @@ export function ShopBookingActions({ booking, onOutcome }: { booking: OwnerBooki
   const live = booking.status === "CONFIRMED" || booking.status === "PENDING_PAYMENT";
   const phone = booking.customerPhone ?? booking.guestPhone ?? null;
   const label = `${booking.serviceName} · ${formatShopDate(booking.slotStart, booking.salonTimezone)} ${formatShopTime(booking.slotStart, booking.salonTimezone)}`;
+  const waKind = bookingWhatsAppKind(booking.status);
+  const waHref = waKind && phone
+    ? whatsappLink(
+        bookingWhatsAppText(waKind, {
+          customerName: booking.guestName ?? null,
+          serviceName: booking.serviceName,
+          when: `${formatShopDate(booking.slotStart, booking.salonTimezone)}, ${formatShopTime(booking.slotStart, booking.salonTimezone)}`,
+        }),
+        phone,
+      )
+    : null;
 
   return (
     <div className={ui.stackSm} style={{ marginTop: 12 }}>
@@ -49,6 +61,11 @@ export function ShopBookingActions({ booking, onOutcome }: { booking: OwnerBooki
         {phone && (
           <a className={`${ui.btn} ${ui.btnSecondary} ${ui.btnSm}`} href={`tel:${phone}`}>
             Call customer
+          </a>
+        )}
+        {waHref && (
+          <a className={`${ui.btn} ${ui.btnSecondary} ${ui.btnSm}`} href={waHref} target="_blank" rel="noopener noreferrer" aria-label="Send WhatsApp update to customer">
+            WhatsApp customer
           </a>
         )}
         {live && (
