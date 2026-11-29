@@ -289,7 +289,9 @@ export class ConnectConversationsService {
     const page = rows.slice(0, PAGE);
     pinnedFirst(page, mine);
     const counts = await this.counts(
-      seesRecruitment ? base : { AND: [base, { kind: { not: 'RECRUITMENT' } }] },
+      seesRecruitment
+        ? base
+        : { AND: [base, { kind: { not: 'RECRUITMENT' } }] },
       role === 'STYLIST' ? userId : null,
       archivedIds,
     );
@@ -482,10 +484,7 @@ export class ConnectConversationsService {
           })
         : null,
     ]);
-    const cat =
-      CONNECT_INBOX_CATEGORY_LABEL[
-        (c.category ?? 'RECRUITMENT') as ConnectRecruitmentCategory
-      ];
+    const cat = CONNECT_INBOX_CATEGORY_LABEL[c.category ?? 'RECRUITMENT'];
     return {
       salon: salon?.name ?? 'Salon',
       professional: pro?.displayName ?? 'Professional',
@@ -495,6 +494,8 @@ export class ConnectConversationsService {
 
   /** Staff see the name the customer gave at booking/queue join; never a phone number. */
   private async customerLabel(c: ConnectConversation): Promise<string> {
+    if (c.kind === 'RECRUITMENT')
+      return (await this.recruitmentLabels(c)).professional;
     if (c.queueEntryId) {
       const q = await this.prisma.queueEntry.findUnique({
         where: { id: c.queueEntryId },
@@ -546,6 +547,9 @@ export class ConnectConversationsService {
       lastMessageSeq: c.lastMessageSeq,
       muted: !!part?.muted,
       archived: !!part?.archived,
+      pinned: !!part?.pinned,
+      favourite: !!part?.favourite,
+      labels: part?.labels ?? [],
       blockedByMe:
         v.side === 'CUSTOMER' ? !!c.customerBlockedAt : !!c.salonBlockedAt,
       blockedByOther:
@@ -559,7 +563,10 @@ export class ConnectConversationsService {
         location: connectFlag('CONNECT_LOCATION_SHARING_ENABLED'),
       },
     };
-    if (v.side === 'CUSTOMER') return base;
+    if (v.side === 'CUSTOMER')
+      return c.kind === 'RECRUITMENT'
+        ? { ...base, title: (await this.recruitmentLabels(c)).salon }
+        : base;
     const lockActive =
       c.lockUserId &&
       c.lockExpiresAt &&

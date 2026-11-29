@@ -21,6 +21,7 @@ export const PRIMARY_NAV: NavItem[] = [
   { href: "/account/discover", label: "Discover Salons", icon: "search" },
   { href: "/account/bookings", label: "My Appointments", icon: "calendar" },
   ...(connectLinksEnabledFlag() ? [{ href: "/account/messages", label: "Messages", icon: "chat" } satisfies NavItem] : []),
+  ...(connectLinksEnabledFlag() && process.env.NEXT_PUBLIC_CONNECT_RECRUITMENT_ENABLED === "true" ? [{ href: "/account/recruitment", label: "Work & Jobs", icon: "sparkle", also: ["/jobs"] } satisfies NavItem] : []),
   ...(homeServicesLinksEnabled() ? [{ href: "/account/home-services", label: "Home Services", icon: "home" } satisfies NavItem] : []),
   { href: "/account/shop", label: "Marketplace", icon: "sparkle" },
   { href: "/account/favorites", label: "My Favourites", icon: "heart" },
@@ -44,6 +45,7 @@ const MOBILE_NAV: NavItem[] = [
 
 const MORE_NAV: NavItem[] = [
   ...(connectLinksEnabledFlag() ? [{ href: "/account/messages", label: "Messages", icon: "chat" } satisfies NavItem] : []),
+  ...(connectLinksEnabledFlag() && process.env.NEXT_PUBLIC_CONNECT_RECRUITMENT_ENABLED === "true" ? [{ href: "/account/recruitment", label: "Work & Jobs", icon: "sparkle", also: ["/jobs"] } satisfies NavItem] : []),
   ...(homeServicesLinksEnabled() ? [{ href: "/account/home-services", label: "Home Services", icon: "home" } satisfies NavItem] : []),
   { href: "/account/shop", label: "Marketplace", icon: "sparkle" },
   { href: "/account/rewards", label: "Rewards & Gifts", icon: "gift" },

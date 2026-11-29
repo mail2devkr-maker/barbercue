@@ -80,12 +80,16 @@ const ensureSchema = z
     bookingId: z.string().uuid().optional(),
     queueEntryId: z.string().uuid().optional(),
     homeBookingId: z.string().uuid().optional(),
-    homeBookingCode: z.string().regex(/^[A-Z0-9-]{4,16}$/).optional(),
+    homeBookingCode: z
+      .string()
+      .regex(/^[A-Z0-9-]{4,16}$/)
+      .optional(),
   })
   .refine(
     (x) =>
-      [x.bookingId, x.queueEntryId, x.homeBookingId, x.homeBookingCode].filter(Boolean).length ===
-      1,
+      [x.bookingId, x.queueEntryId, x.homeBookingId, x.homeBookingCode].filter(
+        Boolean,
+      ).length === 1,
     { message: 'Give exactly one booking.' },
   );
 const pageSchema = z.object({
@@ -192,7 +196,9 @@ export class ConnectCustomerController {
   /** Unified inbox: conversations and unread per category (Customers, Recruitment, …). */
   @Get('inbox-counts')
   async inboxCounts(@CurrentUser() user: AuthenticatedUser) {
-    return { categories: await this.conversations.customerCategoryCounts(user.id) };
+    return {
+      categories: await this.conversations.customerCategoryCounts(user.id),
+    };
   }
 
   @Get('unread')
