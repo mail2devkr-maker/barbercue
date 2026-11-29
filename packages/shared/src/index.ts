@@ -47,3 +47,4 @@ export * from './growth-ai';
 export * from './connect';
 
 export * from './india-cities';
+export * from './connect-recruitment';

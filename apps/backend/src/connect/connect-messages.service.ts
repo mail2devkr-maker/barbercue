@@ -32,6 +32,10 @@ import {
 } from './connect-media';
 import { ConnectNotifyService } from './connect-notify.service';
 import { detectIntent } from './ai/connect-intent';
+import {
+  ConnectRecruitGuard,
+  type RecruitSendCheck,
+} from './recruitment/recruit-guard.service';
 
 const EDIT_WINDOW_MS = 15 * 60_000;
 const LOCK_MS = 90_000;
@@ -70,11 +74,19 @@ export class ConnectMessagesService {
     private readonly notify: ConnectNotifyService,
     private readonly config: ConnectConfigService,
     private readonly storage: PrivateObjectStorageService,
+    private readonly recruitGuard: ConnectRecruitGuard,
   ) {}
+
+  private readonly recruitHooks: CustomerMessageHook[] = [];
 
   /** The AI pipeline subscribes here; hooks run after the send has committed and never block it. */
   onCustomerMessage(hook: CustomerMessageHook): void {
     this.customerHooks.push(hook);
+  }
+
+  /** Recruitment pipeline (action extraction); messages from either side of a recruitment conversation. */
+  onRecruitmentMessage(hook: CustomerMessageHook): void {
+    this.recruitHooks.push(hook);
   }
 
   // ---------- Send ----------
@@ -145,6 +157,11 @@ export class ConnectMessagesService {
         'CONNECT_LINKS_BLOCKED',
         'Links cannot be sent in this chat.',
       );
+
+    const risk: RecruitSendCheck | null =
+      v.conv.kind === 'RECRUITMENT'
+        ? await this.recruitGuard.beforeSend(v, body)
+        : null;
 
     const recent = await this.prisma.connectMessage.count({
       where: {
@@ -259,10 +276,17 @@ export class ConnectMessagesService {
             intent,
             replyToId: input.replyToId ?? null,
             clientMessageId: input.clientMessageId,
-            meta: template
-              ? { templateKey: template.key }
-              : input.fromSuggestionId
-                ? { fromSuggestionId: input.fromSuggestionId }
+            meta:
+              template || input.fromSuggestionId || risk?.flags.length
+                ? {
+                    ...(template ? { templateKey: template.key } : {}),
+                    ...(input.fromSuggestionId
+                      ? { fromSuggestionId: input.fromSuggestionId }
+                      : {}),
+                    ...(risk?.flags.length
+                      ? { risk: { flags: risk.flags, warnings: risk.warnings } }
+                      : {}),
+                  }
                 : undefined,
           },
         });
@@ -369,7 +393,11 @@ export class ConnectMessagesService {
       { seq: created.seq, body: created.body, senderUserId: v.userId },
       v.side,
     );
-    if (v.side === 'CUSTOMER') this.runHooks(conv, created);
+    if (risk) {
+      void this.recruitGuard.afterSend(conv, created, risk);
+      for (const hook of this.recruitHooks)
+        void hook(conv, created).catch(() => undefined);
+    } else if (v.side === 'CUSTOMER') this.runHooks(conv, created);
     return this.one(v, created.id);
   }
 
@@ -650,7 +678,7 @@ export class ConnectMessagesService {
         lastDeliveredSeq: upto,
         lastSeenAt: new Date(),
       },
-      update: { lastSeenAt: new Date() },
+      update: { lastSeenAt: new Date(), markedUnread: false },
     });
     await this.prisma.connectParticipant.updateMany({
       where: { id: p.id, lastReadSeq: { lt: upto } },

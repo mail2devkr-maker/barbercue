@@ -715,6 +715,13 @@ model User {
   professionalCommitments       ProfessionalCommitment[] @relation("ProfessionalCommitments")
 
   connectConversations          ConnectConversation[]    @relation("ConnectConversationCustomer")
+  // FastQue Connect Recruitment (the professional's side).
+  connectProProfile             ConnectProProfile?       @relation("ConnectProProfile")
+  connectJobApplications        ConnectJobApplication[]  @relation("ConnectApplicationPro")
+  connectConnectionRequests     ConnectConnectionRequest[] @relation("ConnectRequestPro")
+  connectOffers                 ConnectOffer[]           @relation("ConnectOfferPro")
+  connectAgreements             ConnectAgreement[]       @relation("ConnectAgreementPro")
+  connectInterviews             ConnectInterview[]       @relation("ConnectInterviewPro")
   @@map("users")
 }
 
@@ -1331,6 +1338,13 @@ model Salon {
 
   @@unique([cityId, slug])
   connectConversations        ConnectConversation[]
+  // FastQue Connect Recruitment (the salon's side).
+  connectJobPosts             ConnectJobPost[]
+  connectShifts               ConnectShift[]
+  connectOffers               ConnectOffer[]
+  connectAgreements           ConnectAgreement[]
+  connectInterviews           ConnectInterview[]
+  connectConnectionRequests   ConnectConnectionRequest[]
   @@map("salons")
 }
 
@@ -7766,6 +7780,18 @@ enum ConnectConversationKind {
   SALON_BOOKING
   LIVE_QUEUE
   HOME_SERVICE
+  RECRUITMENT
+}
+
+enum ConnectInboxCategory {
+  RECRUITMENT
+  JOB_APPLICATIONS
+  PART_TIME
+  INSTANT_HIRING
+  EMPLOYEES
+  FREELANCERS
+  PARTNERS
+  SUPPORT
 }
 
 enum ConnectConversationStatus {
@@ -7802,6 +7828,7 @@ enum ConnectMessageKind {
   ACTION
   QUOTATION
   SYSTEM
+  RECRUITMENT_CARD
 }
 
 enum ConnectSentiment {
@@ -7918,6 +7945,16 @@ model ConnectConversation {
   locations    ConnectLocationShare[]
   followUps    ConnectFollowUp[]
 
+  // Recruitment (kind RECRUITMENT). One conversation per salon and professional; the professional
+  // is on the customer side (customerId). recruitmentKey = "<salonId>:<professionalUserId>".
+  recruitmentKey String?               @unique @db.VarChar(120)
+  category       ConnectInboxCategory?
+  jobPostId      String?               @db.Uuid
+  jobPost        ConnectJobPost?       @relation(fields: [jobPostId], references: [id], onDelete: SetNull)
+  offers         ConnectOffer[]
+  interviews     ConnectInterview[]
+  aiSuggestions  ConnectAiSuggestion[]
+
   @@index([salonId, lastMessageAt])
   @@index([homeProviderId, lastMessageAt])
   @@index([customerId, lastMessageAt])
@@ -7937,6 +7974,11 @@ model ConnectParticipant {
   lastSeenAt       DateTime?           @db.Timestamptz(6)
   muted            Boolean             @default(false)
   archived         Boolean             @default(false)
+  // Inbox organisation (per person).
+  pinned           Boolean             @default(false)
+  favourite        Boolean             @default(false)
+  markedUnread     Boolean             @default(false)
+  labels           String[]            @default([])
   createdAt        DateTime            @default(now()) @db.Timestamptz(6)
   updatedAt        DateTime            @updatedAt @db.Timestamptz(6)
 
@@ -8335,4 +8377,333 @@ model ConnectUserPrefs {
   updatedAt            DateTime @updatedAt @db.Timestamptz(6)
 
   @@map("connect_user_prefs")
+}
+
+// ======================================================================================
+// FastQue Connect Recruitment: recruitment and flexible staffing over Connect conversations.
+// Flag CONNECT_RECRUITMENT_ENABLED. Amounts in paise. Times are UTC instants.
+// ======================================================================================
+
+// A professional's recruitment profile. Not discoverable by salons until they opt in.
+model ConnectProProfile {
+  userId                    String    @id
+  user                      User      @relation("ConnectProProfile", fields: [userId], references: [id], onDelete: Cascade)
+  displayName               String    @db.VarChar(80)
+  profession                String    @db.VarChar(30)
+  headline                  String?   @db.VarChar(140)
+  skills                    String[]
+  experienceYears           Int       @default(0)
+  city                      String    @db.VarChar(80)
+  locality                  String?   @db.VarChar(80)
+  lat                       Float?
+  lng                       Float?
+  expectedPayPaise          Int?
+  expectedPayUnit           String?   @db.VarChar(10)
+  openToFullTime            Boolean   @default(false)
+  openToPartTime            Boolean   @default(true)
+  discoverable              Boolean   @default(false)
+  sharePhoneWithConnections Boolean   @default(false)
+  portfolioUrl              String?   @db.VarChar(300)
+  availability              String    @default("UNAVAILABLE") @db.VarChar(20)
+  availabilitySetAt         DateTime? @db.Timestamptz(6)
+  availableUntil            DateTime? @db.Timestamptz(6)
+  createdAt                 DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt                 DateTime  @updatedAt @db.Timestamptz(6)
+
+  @@index([discoverable, city])
+  @@index([profession])
+  @@map("connect_pro_profiles")
+}
+
+// A salon's public job or shift posting. Never edited by a negotiation.
+model ConnectJobPost {
+  id             String                  @id @default(uuid()) @db.Uuid
+  salonId        String
+  salon          Salon                   @relation(fields: [salonId], references: [id], onDelete: Restrict)
+  title          String                  @db.VarChar(120)
+  profession     String                  @db.VarChar(30)
+  employmentType String                  @db.VarChar(20)
+  description    String                  @db.VarChar(3000)
+  payMinPaise    Int
+  payMaxPaise    Int
+  payUnit        String                  @db.VarChar(10)
+  hours          String?                 @db.VarChar(120)
+  vacancies      Int
+  skills         String[]
+  status         String                  @default("OPEN") @db.VarChar(12)
+  createdById    String
+  closedAt       DateTime?               @db.Timestamptz(6)
+  createdAt      DateTime                @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime                @updatedAt @db.Timestamptz(6)
+  conversations  ConnectConversation[]
+  applications   ConnectJobApplication[]
+  saves          ConnectSavedJob[]
+
+  @@index([status, createdAt])
+  @@index([salonId, status])
+  @@map("connect_job_posts")
+}
+
+model ConnectSavedJob {
+  id        String         @id @default(uuid()) @db.Uuid
+  userId    String
+  jobPostId String         @db.Uuid
+  jobPost   ConnectJobPost @relation(fields: [jobPostId], references: [id], onDelete: Cascade)
+  createdAt DateTime       @default(now()) @db.Timestamptz(6)
+
+  @@unique([userId, jobPostId])
+  @@map("connect_saved_jobs")
+}
+
+model ConnectSalonFollow {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String
+  salonId   String
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([userId, salonId])
+  @@index([salonId])
+  @@map("connect_salon_follows")
+}
+
+model ConnectJobApplication {
+  id             String         @id @default(uuid()) @db.Uuid
+  jobPostId      String         @db.Uuid
+  jobPost        ConnectJobPost @relation(fields: [jobPostId], references: [id], onDelete: Restrict)
+  professionalId String
+  professional   User           @relation("ConnectApplicationPro", fields: [professionalId], references: [id], onDelete: Restrict)
+  salonId        String
+  conversationId String?        @db.Uuid
+  status         String         @default("APPLIED") @db.VarChar(20)
+  note           String?        @db.VarChar(600)
+  decidedAt      DateTime?      @db.Timestamptz(6)
+  createdAt      DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime       @updatedAt @db.Timestamptz(6)
+
+  @@unique([jobPostId, professionalId])
+  @@index([salonId, status])
+  @@index([professionalId, createdAt])
+  @@map("connect_job_applications")
+}
+
+// Unsolicited salon-to-professional outreach. Only one PENDING request per pair (partial unique
+// index in the migration).
+model ConnectConnectionRequest {
+  id             String    @id @default(uuid()) @db.Uuid
+  salonId        String
+  salon          Salon     @relation(fields: [salonId], references: [id], onDelete: Restrict)
+  professionalId String
+  professional   User      @relation("ConnectRequestPro", fields: [professionalId], references: [id], onDelete: Restrict)
+  requestedById  String
+  purpose        String    @default("CONNECT") @db.VarChar(20)
+  message        String?   @db.VarChar(500)
+  jobPostId      String?   @db.Uuid
+  status         String    @default("PENDING") @db.VarChar(12)
+  conversationId String?   @db.Uuid
+  decidedAt      DateTime? @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([professionalId, status])
+  @@index([salonId, createdAt])
+  @@map("connect_connection_requests")
+}
+
+// A block between a salon and a professional, from either side. Stops requests and messages.
+model ConnectRecruitBlock {
+  id             String   @id @default(uuid()) @db.Uuid
+  salonId        String
+  professionalId String
+  blockedBySide  String   @db.VarChar(12)
+  createdById    String
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([salonId, professionalId, blockedBySide])
+  @@index([professionalId])
+  @@map("connect_recruit_blocks")
+}
+
+// A shift requirement holding vacancies. filledCount only changes inside the row-locked booking
+// transaction; a CHECK keeps it within 0..vacancies.
+model ConnectShift {
+  id                   String         @id @default(uuid()) @db.Uuid
+  salonId              String
+  salon                Salon          @relation(fields: [salonId], references: [id], onDelete: Restrict)
+  jobPostId            String?        @db.Uuid
+  title                String         @db.VarChar(120)
+  startsAt             DateTime       @db.Timestamptz(6)
+  endsAt               DateTime       @db.Timestamptz(6)
+  terms                Json
+  vacancies            Int
+  filledCount          Int            @default(0)
+  status               String         @default("OPEN") @db.VarChar(12)
+  emergencyReplacement Boolean        @default(false)
+  expiresAt            DateTime       @db.Timestamptz(6)
+  createdById          String
+  createdAt            DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt            DateTime       @updatedAt @db.Timestamptz(6)
+  offers               ConnectOffer[]
+
+  @@index([salonId, startsAt])
+  @@map("connect_shifts")
+}
+
+// A negotiable offer (one shift, or a job) to one professional, with versioned revisions.
+model ConnectOffer {
+  id                   String                 @id @default(uuid()) @db.Uuid
+  conversationId       String                 @db.Uuid
+  conversation         ConnectConversation    @relation(fields: [conversationId], references: [id], onDelete: Restrict)
+  salonId              String
+  salon                Salon                  @relation(fields: [salonId], references: [id], onDelete: Restrict)
+  professionalId       String
+  professional         User                   @relation("ConnectOfferPro", fields: [professionalId], references: [id], onDelete: Restrict)
+  shiftId              String?                @db.Uuid
+  shift                ConnectShift?          @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+  jobPostId            String?                @db.Uuid
+  kind                 String                 @db.VarChar(12)
+  status               String                 @default("OPEN") @db.VarChar(12)
+  currentVersion       Int                    @default(1)
+  salonAcceptedVersion Int?
+  proAcceptedVersion   Int?
+  expiresAt            DateTime?              @db.Timestamptz(6)
+  createdById          String
+  decidedAt            DateTime?              @db.Timestamptz(6)
+  createdAt            DateTime               @default(now()) @db.Timestamptz(6)
+  updatedAt            DateTime               @updatedAt @db.Timestamptz(6)
+  revisions            ConnectOfferRevision[]
+  agreement            ConnectAgreement?
+
+  @@index([conversationId, createdAt])
+  @@index([professionalId, status])
+  @@index([status, expiresAt])
+  @@map("connect_offers")
+}
+
+model ConnectOfferRevision {
+  id             String       @id @default(uuid()) @db.Uuid
+  offerId        String       @db.Uuid
+  offer          ConnectOffer @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  version        Int
+  proposedBySide String       @db.VarChar(12)
+  proposedById   String
+  terms          Json
+  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
+
+  @@unique([offerId, version])
+  @@map("connect_offer_revisions")
+}
+
+// The confirmed shift or employment summary: the exact version both sides agreed.
+model ConnectAgreement {
+  id                    String            @id @default(uuid()) @db.Uuid
+  offerId               String            @unique @db.Uuid
+  offer                 ConnectOffer      @relation(fields: [offerId], references: [id], onDelete: Restrict)
+  salonId               String
+  salon                 Salon             @relation(fields: [salonId], references: [id], onDelete: Restrict)
+  professionalId        String
+  professional          User              @relation("ConnectAgreementPro", fields: [professionalId], references: [id], onDelete: Restrict)
+  shiftId               String?           @db.Uuid
+  conversationId        String            @db.Uuid
+  kind                  String            @db.VarChar(12)
+  version               Int
+  terms                 Json
+  startsAt              DateTime?         @db.Timestamptz(6)
+  endsAt                DateTime?         @db.Timestamptz(6)
+  totalPaise            Int?
+  status                String            @default("CONFIRMED") @db.VarChar(16)
+  completedAt           DateTime?         @db.Timestamptz(6)
+  paymentMarkedAt       DateTime?         @db.Timestamptz(6)
+  paymentConfirmedAt    DateTime?         @db.Timestamptz(6)
+  cancelledAt           DateTime?         @db.Timestamptz(6)
+  cancelledBySide       String?           @db.VarChar(12)
+  cancelReason          String?           @db.VarChar(300)
+  reminderSentAt        DateTime?         @db.Timestamptz(6)
+  paymentReminderSentAt DateTime?         @db.Timestamptz(6)
+  createdAt             DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt             DateTime          @updatedAt @db.Timestamptz(6)
+  feedback              ConnectFeedback[]
+
+  @@index([professionalId, status, startsAt])
+  @@index([salonId, status, startsAt])
+  @@map("connect_agreements")
+}
+
+model ConnectFeedback {
+  id          String           @id @default(uuid()) @db.Uuid
+  agreementId String           @db.Uuid
+  agreement   ConnectAgreement @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+  fromSide    String           @db.VarChar(12)
+  fromUserId  String
+  rating      Int
+  comment     String?          @db.VarChar(500)
+  createdAt   DateTime         @default(now()) @db.Timestamptz(6)
+
+  @@unique([agreementId, fromSide])
+  @@map("connect_feedback")
+}
+
+model ConnectInterview {
+  id              String                     @id @default(uuid()) @db.Uuid
+  conversationId  String                     @db.Uuid
+  conversation    ConnectConversation        @relation(fields: [conversationId], references: [id], onDelete: Restrict)
+  salonId         String
+  salon           Salon                      @relation(fields: [salonId], references: [id], onDelete: Restrict)
+  professionalId  String
+  professional    User                       @relation("ConnectInterviewPro", fields: [professionalId], references: [id], onDelete: Restrict)
+  applicationId   String?                    @db.Uuid
+  status          String                     @default("PROPOSED") @db.VarChar(12)
+  currentVersion  Int                        @default(1)
+  proposedBySide  String                     @db.VarChar(12)
+  mode            String                     @db.VarChar(12)
+  startsAt        DateTime                   @db.Timestamptz(6)
+  durationMinutes Int
+  location        String?                    @db.VarChar(300)
+  reminderSentAt  DateTime?                  @db.Timestamptz(6)
+  cancelledAt     DateTime?                  @db.Timestamptz(6)
+  cancelReason    String?                    @db.VarChar(300)
+  createdAt       DateTime                   @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime                   @updatedAt @db.Timestamptz(6)
+  proposals       ConnectInterviewProposal[]
+
+  @@index([conversationId])
+  @@index([salonId, startsAt])
+  @@index([professionalId, startsAt])
+  @@index([status, startsAt])
+  @@map("connect_interviews")
+}
+
+model ConnectInterviewProposal {
+  id              String           @id @default(uuid()) @db.Uuid
+  interviewId     String           @db.Uuid
+  interview       ConnectInterview @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  version         Int
+  proposedBySide  String           @db.VarChar(12)
+  proposedById    String
+  mode            String           @db.VarChar(12)
+  startsAt        DateTime         @db.Timestamptz(6)
+  durationMinutes Int
+  location        String?          @db.VarChar(300)
+  note            String?          @db.VarChar(500)
+  createdAt       DateTime         @default(now()) @db.Timestamptz(6)
+
+  @@unique([interviewId, version])
+  @@map("connect_interview_proposals")
+}
+
+// Suggestions (action extraction). Never applied without a person's explicit yes.
+model ConnectAiSuggestion {
+  id             String              @id @default(uuid()) @db.Uuid
+  conversationId String              @db.Uuid
+  conversation   ConnectConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  messageId      String?             @db.Uuid
+  forUserSide    String              @db.VarChar(12)
+  kind           String              @db.VarChar(30)
+  source         String              @db.VarChar(12)
+  payload        Json
+  status         String              @default("SUGGESTED") @db.VarChar(12)
+  decidedById    String?
+  decidedAt      DateTime?           @db.Timestamptz(6)
+  createdAt      DateTime            @default(now()) @db.Timestamptz(6)
+
+  @@index([conversationId, createdAt])
+  @@map("connect_ai_suggestions")
 }
