@@ -1753,6 +1753,7 @@ model Booking {
   @@index([salonId, status, cancelledAt])
   @@index([salonId, createdAt])
   @@index([salonId, attributionCampaignId, createdAt])
+  @@index([customerId, slotStart])
   @@unique([salonId, id])
   connectConversation ConnectConversation?
   @@map("bookings")
@@ -2115,6 +2116,7 @@ model QueueEntry {
   addOnMinutes    Int               @default(0)
 
   connectConversation ConnectConversation?
+  @@index([customerId, status])
   @@map("queue_entries")
 }
 
