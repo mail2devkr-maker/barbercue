@@ -10,6 +10,7 @@ import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 import { RolesGuard } from './auth/guards/roles.guard';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { IdempotencyInterceptor } from './common/interceptors/idempotency.interceptor';
+import { WebRefreshTokenInterceptor } from './common/interceptors/web-refresh-token.interceptor';
 import { SalonsModule } from './salons/salons.module';
 import { BookingsModule } from './bookings/bookings.module';
 import { SalonAccessModule } from './common/salon-access/salon-access.module';
@@ -129,6 +130,8 @@ import { ProfessionalCommitmentsModule } from './common/professional-commitments
     { provide: APP_GUARD, useClass: RolesGuard },
     // No-ops on any route not marked @Idempotent() — see IdempotencyInterceptor's own docs.
     { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
+    // Browsers get the refresh token only as the httpOnly cookie, never in the JSON body (H1).
+    { provide: APP_INTERCEPTOR, useClass: WebRefreshTokenInterceptor },
   ],
 })
 export class AppModule {}

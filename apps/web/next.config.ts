@@ -18,7 +18,24 @@ const legacyBackendOrigin =
 const backendOrigin =
   process.env.BACKEND_INTERNAL_URL?.trim() || legacyBackendOrigin || "http://localhost:3000";
 
+// Baseline security headers for every page (M1). Deliberately conservative so nothing that loads
+// today stops working: the CSP only fixes who may frame the site, plugins and <base>, not which
+// scripts/images may load (a full script CSP needs a nonce rollout first). HSTS omits
+// includeSubDomains because not every fastque.com subdomain is HTTPS-ready.
+const SECURITY_HEADERS = [
+  { key: "Strict-Transport-Security", value: "max-age=15552000" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Content-Security-Policy", value: "frame-ancestors 'self'; object-src 'none'; base-uri 'self'" },
+];
+
 const nextConfig: NextConfig = {
+  // No "X-Powered-By: Next.js" banner (M1).
+  poweredByHeader: false,
+  async headers() {
+    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+  },
   // Browser code must always use the same-origin proxy. This also covers older client modules
   // that still read NEXT_PUBLIC_API_BASE_URL directly instead of going through lib/api.ts.
   env: {
