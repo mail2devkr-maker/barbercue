@@ -49,3 +49,4 @@ export * from './connect';
 export * from './india-cities';
 export * from './connect-recruitment';
 export * from './pay';
+export * from './company-documents';
