@@ -630,6 +630,16 @@
   background: #d4ecdb;
 }
 
+.actionChat {
+  background: #f0ecff;
+  border-color: #d5cafc;
+  color: #4338ca;
+}
+
+.actionChat:hover {
+  background: #e6dfff;
+}
+
 .actionWhatsApp {
   background: #25d366;
   color: #fff;
@@ -760,9 +770,11 @@
 }
 
 @media (max-width: 360px) {
-  .confirmationContactRow,
-  .confirmationShareRow {
-    grid-template-columns: minmax(0, 1fr);
+  .confirmationAction,
+  .confirmationActionItem :global(button) {
+    padding-inline: 6px;
+    gap: 5px;
+    font-size: 0.78rem;
   }
 }
 

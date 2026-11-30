@@ -122,7 +122,7 @@ export function BookingActionsBar({
       isCustomerBookingActionable(booking);
 
     return (
-      <div className={styles.confirmationActions} aria-label="Booking actions" data-testid="booking-confirmation-actions">
+      <div className={styles.confirmationActions} role="group" aria-label="Booking actions" data-testid="booking-confirmation-actions">
         <div className={styles.confirmationActionItem} data-action="directions">
           <a
             href={directionsUrl(booking)}

@@ -83,8 +83,8 @@ it("keeps Book again last when Call, Chat, Cancel and Reschedule are unavailable
   const tree = renderActions({
     booking: { ...baseBooking, shopPhone: null, status: "CANCELLED" },
     showChat: false,
-    onCancel: undefined,
-    onReschedule: undefined,
+    onCancel: null,
+    onReschedule: null,
   });
   const order = actionOrder(tree);
   expect(order).toEqual([
