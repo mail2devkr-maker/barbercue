@@ -1,6 +1,6 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 
-export type DbDeadlineDomain = 'booking' | 'queue' | 'inventory' | 'work' | 'talent';
+export type DbDeadlineDomain = 'booking' | 'queue' | 'inventory' | 'work' | 'home' | 'talent';
 
 export interface DbDeadlineJob {
   name: string;

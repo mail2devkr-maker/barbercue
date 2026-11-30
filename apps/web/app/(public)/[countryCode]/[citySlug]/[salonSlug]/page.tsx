@@ -18,6 +18,10 @@ import { EditorialImage } from "../../../../../components/editorial/EditorialIma
 import { PublicSalonStatus } from "../../../../../components/discovery/PublicSalonStatus";
 import { ActivityTicker } from "../../../../../components/discovery/ActivityTicker";
 import { SalonDetailActions } from "../../../../../components/customer-dashboard/SalonDetailActions";
+import { ViTrackEvent } from "../../../../../components/analytics/VisitorIntelTracker";
+import { MetaSalonView } from "../../../../../components/analytics/MetaPixel";
+import { shopChatWhatsAppText } from "../../../../../lib/whatsapp";
+import { AskOnWhatsApp } from "../../../../../components/whatsapp/AskOnWhatsApp";
 import styles from "./profile.module.css";
 
 interface SalonPageParams {
@@ -119,6 +123,8 @@ export default async function SalonPage({
 
   return (
     <main className={styles.page}>
+      <ViTrackEvent type="salon_view" entityType="salon" entityId={salon.id} salonId={salon.id} module="SALON_BOOKING" />
+      <MetaSalonView key={salonPath(salon)} />
       <JsonLd data={breadcrumbJsonLd(breadcrumbItems, SITE_URL)} />
       <JsonLd data={buildSalonJsonLd(salon, absoluteUrl(salonPath(salon)), city, locality?.name ?? null)} />
 
@@ -163,6 +169,7 @@ export default async function SalonPage({
           <address>{salon.addressLine}</address>
           <SalonDetailActions salon={{ id: salon.id, name: salon.name, slug: salon.slug, citySlug: salon.citySlug, countryCode: salon.countryCode }} />
           {salon.phone && <a className={styles.phone} href={`tel:${salon.phone}`}>{salon.phone}</a>}
+          <AskOnWhatsApp phone={salon.phone} text={shopChatWhatsAppText(salon.name)} className={styles.askWa} />
           {salon.description && <p className={styles.description}>{salon.description}</p>}
 
           {salon.isClosedForToday && (

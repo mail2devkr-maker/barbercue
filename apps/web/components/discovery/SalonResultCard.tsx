@@ -220,10 +220,8 @@ export function SalonResultCard({ salon, styleName }: { salon: SalonListItemDto;
         <p className={styles.address}>{salon.addressLine}</p>
         {salon.distanceKm !== null && <p className={styles.distance}>{formatDistance(salon.distanceKm, salon.countryCode)} away</p>}
         <div className={styles.chips}>
-          {salon.salonType && salon.salonTypeConfirmed ? (
+          {salon.salonType && salon.salonTypeConfirmed && (
             <span className={styles.typeChip}>{SALON_TYPE_LABELS[salon.salonType]}</span>
-          ) : (
-            <span className={`${styles.typeChip} ${styles.typeUnknown}`}>Type not set</span>
           )}
           {salon.ratingAverage === null && <span className={`${styles.typeChip} ${styles.typeUnknown}`}>No reviews yet</span>}
           {salon.waitingCount > 0 && <span className={styles.typeChip}>{salon.waitingCount} waiting</span>}

@@ -16,12 +16,27 @@ import {
 
 async function bootstrap() {
   const logger = new Logger('Bootstrap');
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // rawBody: FastQue Pay verifies provider webhook signatures over the exact bytes received
+  // (req.rawBody); JSON parsing for every route is unchanged.
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    rawBody: true,
+  });
 
   // Negotiate ordinary HTTP response compression from the client's real Accept-Encoding header.
   // Runtime support is capability-detected so older local Node versions cannot break startup:
   // zstd (when available) -> br -> gzip -> identity.
   app.use(adaptiveCompressionMiddleware);
+
+  // Baseline security headers on every API response (M1). The API returns JSON only, so it can be
+  // locked down fully: never framed, never sniffed, no referrer leakage, and no framework banner.
+  app.disable('x-powered-by');
+  app.use((_req: unknown, res: { setHeader(name: string, value: string): void }, next: () => void) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'");
+    next();
+  });
   logger.log(
     `HTTP response compression enabled: ${getRuntimeSupportedEncodings().join(' -> ')} -> identity.`,
   );

@@ -10,6 +10,7 @@ import { JwtAuthGuard } from './auth/guards/jwt-auth.guard';
 import { RolesGuard } from './auth/guards/roles.guard';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { IdempotencyInterceptor } from './common/interceptors/idempotency.interceptor';
+import { WebRefreshTokenInterceptor } from './common/interceptors/web-refresh-token.interceptor';
 import { SalonsModule } from './salons/salons.module';
 import { BookingsModule } from './bookings/bookings.module';
 import { SalonAccessModule } from './common/salon-access/salon-access.module';
@@ -41,10 +42,16 @@ import { InventoryModule } from './inventory/inventory.module';
 import { FinanceModule } from './finance/finance.module';
 import { ShopModule } from './shop/shop.module';
 import { CommerceModule } from './commerce/commerce.module';
+import { GrowthModule } from './growth/growth.module';
 import { OnboardingModule } from './onboarding/onboarding.module';
 import { CrmModule } from './crm/crm.module';
+import { VisitorIntelModule } from './visitor-intel/visitor-intel.module';
 import { WorkModule } from './work/work.module';
 import { TalentModule } from './talent/talent.module';
+import { HomeModule } from './home/home.module';
+import { ConnectModule } from './connect/connect.module';
+import { PayModule } from './pay/pay.module';
+import { ProfessionalCommitmentsModule } from './common/professional-commitments/professional-commitments.module';
 
 @Module({
   imports: [
@@ -54,6 +61,7 @@ import { TalentModule } from './talent/talent.module';
     ScheduleModule.forRoot(),
     ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 60 }]),
     PrismaModule,
+    ProfessionalCommitmentsModule,
     SalonAccessModule,
     HealthModule,
     AuthModule,
@@ -82,6 +90,7 @@ import { TalentModule } from './talent/talent.module';
     ShopModule,
     // FastQue Direct Commerce (off unless FASTQUE_DIRECT_COMMERCE_ENABLED=true).
     CommerceModule,
+    GrowthModule,
     SalonsModule,
     RealtimeModule,
     PremiumModule,
@@ -91,6 +100,7 @@ import { TalentModule } from './talent/talent.module';
     // Before AdminModule so admin/onboarding/* never meets a broader admin route first.
     OnboardingModule,
     CrmModule,
+    VisitorIntelModule,
     AdminModule,
     DashboardBookingsModule,
     DashboardCustomersModule,
@@ -106,6 +116,11 @@ import { TalentModule } from './talent/talent.module';
     WorkModule,
     // FastQue Talent (talent/* routes; off unless FASTQUE_TALENT_ENABLED=true).
     TalentModule,
+    // FastQue Home (home/*, admin/home/*, dashboard/salons/:id/home/*; off unless FASTQUE_HOME_ENABLED=true).
+    HomeModule,
+    ConnectModule,
+    // FastQue Pay: central payments (Razorpay test mode only), off unless PAY_ENABLED=true.
+    PayModule,
     // Feature modules (staff/chair roster CRUD, payments, admin) are added in later phases per
     // PROJECT_STRUCTURE.md.
   ],
@@ -118,6 +133,8 @@ import { TalentModule } from './talent/talent.module';
     { provide: APP_GUARD, useClass: RolesGuard },
     // No-ops on any route not marked @Idempotent() — see IdempotencyInterceptor's own docs.
     { provide: APP_INTERCEPTOR, useClass: IdempotencyInterceptor },
+    // Browsers get the refresh token only as the httpOnly cookie, never in the JSON body (H1).
+    { provide: APP_INTERCEPTOR, useClass: WebRefreshTokenInterceptor },
   ],
 })
 export class AppModule {}

@@ -26,10 +26,12 @@ import { ShopNameSearchField } from "../../../components/discovery/ShopNameSearc
 import { ShopServiceSearchField } from "../../../components/discovery/ShopServiceSearchField";
 import { Button } from "../../../components/ui/Button";
 import { apiFetch } from "../../../lib/api";
+import { viTrack, viTrackSearchFromParams } from "../../../lib/visitor-intel/tracker";
 import { useFavorites } from "../../../lib/favorites";
 import { roundBounds } from "../../../lib/map-cluster";
 import { withViewerDistance } from "../../../lib/viewer-distance";
 import type { MapBounds } from "../../../components/customer-dashboard/SalonMap";
+import { trackMetaPixel } from "../../../lib/meta-pixel";
 import styles from "./search.module.css";
 
 // Map View is opt-in (customer dashboard). Leaflet and its CSS load only when the map is shown.
@@ -106,6 +108,7 @@ export default function SearchClient({
   const [salonCities, setSalonCities] = useState<CityDto[] | null>(initialCities ?? null);
   const [results, setResults] = useState<SalonListItemDto[]>(initialResults ?? []);
   const [loading, setLoading] = useState(initialResults === undefined);
+  const lastReportedSearch = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
   const [locating, setLocating] = useState(false);
@@ -209,6 +212,8 @@ export default function SearchClient({
     navigator.geolocation.getCurrentPosition(
       (position) => {
         setLocating(false);
+        // Explicit Near Me permission: the server resolves the nearest city and keeps no coordinates.
+        viTrack("near_me", { props: { lat: position.coords.latitude, lng: position.coords.longitude, accuracyM: Math.round(position.coords.accuracy) } });
         onSuccess(position.coords.latitude, position.coords.longitude);
       },
       (err) => {
@@ -328,6 +333,12 @@ export default function SearchClient({
         if (!cancelled && data) {
           setResults(data.items);
           setHasMore(data.nextCursor !== null);
+          if (!favoritesGate) viTrackSearchFromParams(searchParams, data.items.length);
+          const query = params.toString();
+          if (query !== lastReportedSearch.current) {
+            lastReportedSearch.current = query;
+            if (query) trackMetaPixel("Search");
+          }
         }
       })
       .catch(() => {
@@ -450,7 +461,7 @@ export default function SearchClient({
           <span className={styles.filterHint}>Service · Shop · City · Distance · Price and more</span>
         </div>
         {locationError && <p className={styles.locationNotice}>{locationError}</p>}
-        {!nearMeActive && !viewer && !locationError && results.some((salon) => salon.lat !== null && salon.lng !== null) && (
+        {!nearMeActive && !viewer && !locationError && results.length > 0 && (
           <Button type="button" variant="outline" className={styles.outlineOnDark} onClick={showDistances} disabled={locating}>
             {locating ? "Locating…" : "📍 Show how far each shop is"}
           </Button>
@@ -715,6 +726,9 @@ export default function SearchClient({
               ),
             )}
           </div>
+        )}
+        {!loading && !error && (nearMeActive || viewer) && results.length > 0 && results.every((salon) => salon.lat === null || salon.lng === null) && (
+          <p className={styles.availabilityNote}>These shops have not set their map location yet, so distance cannot be shown.</p>
         )}
         {!loading && !error && results.length > 0 && <p className={styles.availabilityNote}>Real availability appears when you book.{nearMeActive || viewer ? " Distances are straight-line from your location, not driving distance." : ""}</p>}
       </section>

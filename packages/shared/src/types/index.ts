@@ -1487,12 +1487,22 @@ export const NOTIFICATION_TYPES = [
   "talent.attendance",
   "talent.payment",
   "talent.dispute",
+  // FastQue Home (docs/home/) - customer, professional and provider events.
+  "home.booking.update",
+  "home.professional.update",
+  "home.provider.update",
+
   // Marketplace orders: FastQue deliveries (commerce.ts) and salon pickups (shop.ts).
   "commerce.order.updated",
   "commerce.return.updated",
   "commerce.ticket.updated",
   "commerce.stock.alert",
   "shop.order.updated",
+  // FastQue Connect (docs/connect/): a new chat message, a card update (action, quotation, ticket),
+  // and an urgent conversation for the salon. Push bodies carry no message text unless previews are on.
+  "connect.message",
+  "connect.update",
+  "connect.urgent",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 

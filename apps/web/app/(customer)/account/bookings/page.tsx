@@ -27,6 +27,8 @@ import { apiFetch, apiFetchBlob, ApiError } from "../../../../lib/api";
 import { getRealtimeSocket, onReconnect } from "../../../../lib/realtime";
 import { useAssistantRefresh } from "../../../../lib/assistant-events";
 import { triggerBlobDownload } from "../../../../components/owner/format";
+import { ChatWithSalonButton } from "../../../../components/connect/ChatWithSalonButton";
+import { CancelBookingButton } from "../../../../components/booking/CancelBookingButton";
 import { CancelBookingDialog } from "../../../../components/booking/CancelBookingDialog";
 import { RescheduleBookingDialog } from "../../../../components/booking/RescheduleBookingDialog";
 import { BookingActionsBar } from "../../../../components/booking/BookingActionsBar";
@@ -37,6 +39,8 @@ import { QueueStatusPanel } from "../../../../components/queue/QueueStatusPanel"
 import { QueueHistorySection } from "../../../../components/queue/QueueHistorySection";
 import { FavoriteButton } from "../../../../components/discovery/FavoriteButton";
 import { DashIcon } from "../../../../components/customer-dashboard/icons";
+import { PayButton } from "../../../../components/pay/PayButton";
+import { payLinksEnabled } from "../../../../lib/pay";
 import styles from "../../../../components/customer-dashboard/dash.module.css";
 
 type Tab = "upcoming" | "queue" | "completed" | "cancelled" | "all";
@@ -98,6 +102,8 @@ function Appointments() {
   const sort = (["newest", "oldest", "amountHigh", "amountLow"].includes(params.get("sort") ?? "") ? params.get("sort") : tab === "upcoming" ? "oldest" : "newest") as Sort;
 
   const [items, setItems] = useState<BookingDetailDto[] | null>(null);
+  // Bookings paid online in this visit keep showing their "Paid · receipt" confirmation.
+  const [paidNow, setPaidNow] = useState<ReadonlySet<string>>(new Set());
   const [cursor, setCursor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -458,10 +464,25 @@ function Appointments() {
                   </p>
                 )}
 
+                {payLinksEnabled() && (booking.status === "PENDING_PAYMENT" || paidNow.has(booking.id)) && (
+                  <div style={{ marginTop: 10 }}>
+                    {booking.status === "PENDING_PAYMENT" && <p className={styles.meta}>Pay the advance to confirm this booking.</p>}
+                    <PayButton
+                      input={{ purpose: "SALON_BOOKING", referenceId: booking.id, kind: "ADVANCE" }}
+                      label="Pay advance online"
+                      onPaid={() => {
+                        setPaidNow((cur) => new Set(cur).add(booking.id));
+                        setItems((cur) => cur?.map((b) => (b.id === booking.id ? { ...b, status: "CONFIRMED" } : b)) ?? null);
+                      }}
+                    />
+                  </div>
+                )}
+
                 <div className={styles.actions} style={{ marginTop: 10 }}>
                   {CANCELLABLE.has(booking.status) && isCustomerBookingActionable(booking) && (
-                    <button type="button" className={styles.btn} onClick={() => setCancelTarget(booking)}>Cancel</button>
+                    <CancelBookingButton onClick={() => setCancelTarget(booking)} />
                   )}
+                  <ChatWithSalonButton bookingId={booking.id} />
                 </div>
                 <BookingActionsBar booking={booking} onReschedule={setRescheduleTarget} />
                 {canCheckIn(booking) && <CheckInPanel booking={booking} />}

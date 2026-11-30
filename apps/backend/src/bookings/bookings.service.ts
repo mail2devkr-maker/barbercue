@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { configuredPayProvider, payPurposeEnabled } from '../pay/pay-config';
 import {
   forwardRef,
   HttpStatus,
@@ -185,6 +186,9 @@ export class BookingsService {
         input.offerId,
         services,
         source,
+        new Date(),
+        // Offer days, times and validity are judged at the appointment, not at booking time.
+        new Date(input.slotStart),
       );
     }
     const onlineBookingDiscountPercent = offerApplication
@@ -302,7 +306,13 @@ export class BookingsService {
     // payment QR; those bookings are confirmed normally and can be paid at the shop. A configured
     // QR only enables the prepayment path below — it is never a prerequisite for creating an
     // APP/WEB booking.
-    const hasOnlinePaymentSetup = Boolean(paymentPolicy?.paymentQrImageUrl);
+    // FastQue Pay (flag-gated, off by default): a salon that opted into gateway payments counts as
+    // having online payment set up, so its PARTIAL/FULL prepayment policy applies to bookings.
+    const hasOnlinePaymentSetup =
+      Boolean(paymentPolicy?.paymentQrImageUrl) ||
+      (Boolean(paymentPolicy?.gatewayEnabled) &&
+        payPurposeEnabled('SALON_BOOKING') &&
+        configuredPayProvider() !== 'none');
 
     // FastQue Credits / Wallet V1: the client-requested amount is never trusted as-is — it is only
     // ever an upper bound. The server independently computes the redemption cap from its own
@@ -355,6 +365,7 @@ export class BookingsService {
       await tx.$executeRaw(
         Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${input.salonId}))`,
       );
+      await this.assertNoCustomerOverlap(tx, customerId, slotStart, slotEnd);
 
       // External-source attribution is optional evidence, never an authentication credential.
       // The token is high entropy and only its SHA-256 digest is stored. FOR SHARE serializes
@@ -398,7 +409,7 @@ export class BookingsService {
         input.salonId,
         slotStart,
         slotEnd,
-        { bufferMinutes },
+        { bufferMinutes, serviceIds: input.serviceIds },
       );
       if (!isSlotBookable(slotCapacity, overlapping)) {
         throw new AppException(
@@ -443,6 +454,7 @@ export class BookingsService {
           services,
           source,
           new Date(),
+          new Date(input.slotStart),
         );
         if (
           !offerApplication ||
@@ -716,7 +728,7 @@ export class BookingsService {
           salonId,
           slotStart,
           slotEnd,
-          { bufferMinutes },
+          { bufferMinutes, serviceIds: input.serviceIds },
         );
         if (!isSlotBookable(slotCapacity, overlapping)) {
           throw new AppException(
@@ -1280,6 +1292,40 @@ export class BookingsService {
     };
   }
 
+  /**
+   * Owner rule (30 Nov 2026, security review H3): a customer may hold any number of bookings, but
+   * never two active ones whose times overlap, at any salon. Runs inside the booking transaction,
+   * after the salon lock; the per-customer advisory lock serialises two simultaneous requests from
+   * the same customer at different salons, which the salon lock alone would not.
+   */
+  private async assertNoCustomerOverlap(
+    tx: Prisma.TransactionClient,
+    customerId: string,
+    slotStart: Date,
+    slotEnd: Date,
+    excludeBookingId?: string,
+  ): Promise<void> {
+    await tx.$executeRaw(
+      Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`booking-customer:${customerId}`}))`,
+    );
+    const clash = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+      SELECT "id" FROM "bookings"
+      WHERE "customerId" = ${customerId}
+        AND "status"::text IN (${BookingStatus.CONFIRMED}, ${BookingStatus.PENDING_PAYMENT})
+        AND "slotStart" < ${slotEnd}
+        AND "slotEnd" > ${slotStart}
+        AND "id" <> ${excludeBookingId ?? ''}
+      LIMIT 1
+    `);
+    if (clash.length > 0) {
+      throw new AppException(
+        BookingErrorCode.CUSTOMER_BOOKING_OVERLAP,
+        'You already have a booking at this time. Choose a different time or cancel the other booking first.',
+        HttpStatus.CONFLICT,
+      );
+    }
+  }
+
   private async rescheduleLoaded(
     booking: BookingWithDetails,
     actorUserId: string,
@@ -1349,6 +1395,9 @@ export class BookingsService {
       await tx.$executeRaw(
         Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${booking.salonId}))`,
       );
+      if (booking.customerId) {
+        await this.assertNoCustomerOverlap(tx, booking.customerId, newSlotStart, newSlotEnd, bookingId);
+      }
 
       const slotCapacity = await this.availability.getSlotCapacityForServices(
         tx,
@@ -1366,7 +1415,11 @@ export class BookingsService {
         booking.salonId,
         newSlotStart,
         newSlotEnd,
-        { excludeBookingId: bookingId, bufferMinutes },
+        {
+          excludeBookingId: bookingId,
+          bufferMinutes,
+          serviceIds: effectiveServices.map((s) => s.serviceId),
+        },
       );
       if (!isSlotBookable(slotCapacity, overlapping)) {
         throw new AppException(

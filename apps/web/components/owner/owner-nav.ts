@@ -1,5 +1,6 @@
 import type { CapabilityMap, FeatureKey } from "../../lib/capabilities";
 import { isUsable } from "../../lib/capabilities";
+import { connectLinksEnabledFlag, homeServicesLinksEnabled } from "../../lib/dashboard-flags";
 import type { IconName } from "./icons";
 import { talentLinksEnabled } from "../../lib/dashboard-flags";
 
@@ -52,6 +53,19 @@ export const NAV_ITEMS: ReadonlyArray<NavItem> = [
   { id: "bookings", label: "Bookings", icon: "calendar", group: "OPERATIONS", audience: "owner", path: "bookings", keywords: ["appointments", "cancel"] },
   { id: "calendar", label: "Calendar", icon: "calendarGrid", group: "OPERATIONS", audience: "owner", path: "schedule", keywords: ["schedule", "day"] },
   { id: "customers", label: "Customers", icon: "users", group: "OPERATIONS", audience: "owner", path: "customers", keywords: ["clients", "dues"] },
+  // FastQue Connect: booking chat. Staff see it too; the API only opens it for staff with a Connect grant.
+  ...(connectLinksEnabledFlag()
+    ? [{ id: "connect", label: "FastQue Connect", icon: "chat", group: "OPERATIONS", audience: "both", path: "connect", keywords: ["messages", "chat", "inbox", "whatsapp"] } satisfies NavItem]
+    : []),
+  // Connect Recruitment: hiring over Connect. Owners only; the API also allows Connect managers.
+  ...(connectLinksEnabledFlag() && process.env.NEXT_PUBLIC_CONNECT_RECRUITMENT_ENABLED === "true"
+    ? [{ id: "hiring", label: "Hiring", icon: "chat", group: "OPERATIONS", audience: "owner", path: "hiring", keywords: ["jobs", "recruit", "staff", "shift", "hire"] } satisfies NavItem]
+    : []),
+
+  // FastQue Home: listed once the website switch is on (the page itself always opens for existing bookings).
+  ...(homeServicesLinksEnabled()
+    ? [{ id: "home-services", label: "Home Services", icon: "home", group: "OPERATIONS", audience: "owner", path: "home-services", keywords: ["doorstep", "home visit", "at home"] } satisfies NavItem]
+    : []),
 
   { id: "staff", label: "Staff / Barbers", icon: "team", group: "TEAM", audience: "owner", path: "staff", keywords: ["barbers", "invite", "access"] },
   { id: "staff-schedule", label: "Staff Schedule", icon: "clock", group: "TEAM", audience: "owner", path: "team", query: "tab=schedule", keywords: ["working hours", "shifts"] },

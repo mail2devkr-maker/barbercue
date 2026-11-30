@@ -105,6 +105,7 @@ interface PrismaMock {
     findFirst: jest.Mock<Promise<unknown>, [unknown]>;
   };
   $executeRaw: jest.Mock<Promise<unknown>, [unknown]>;
+  $queryRaw: jest.Mock<Promise<unknown[]>, [unknown]>;
   $transaction: jest.Mock;
 }
 
@@ -203,6 +204,8 @@ describe('BookingsService', () => {
         findFirst: jest.fn<Promise<unknown>, [unknown]>().mockResolvedValue(null),
       },
       $executeRaw: jest.fn<Promise<unknown>, [unknown]>(),
+      // Customer overlap check (H3): no other active booking overlaps unless a test says so.
+      $queryRaw: jest.fn<Promise<unknown[]>, [unknown]>().mockResolvedValue([]),
       $transaction: jest.fn(),
     };
     // Interactive-transaction mock: run the callback against `prisma` itself, since every model
@@ -494,6 +497,22 @@ describe('BookingsService', () => {
       expect(availability.assertStaffWithinWorkingHours).not.toHaveBeenCalled();
     });
 
+    it('rejects with CUSTOMER_BOOKING_OVERLAP when the customer already has an active booking at that time (H3)', async () => {
+      availability.getSlotCapacityForServices.mockResolvedValue(5);
+      prisma.$queryRaw.mockResolvedValueOnce([{ id: 'other-booking' }]);
+      await expect(
+        service.create(
+          'c1',
+          { salonId: 's1', serviceIds: ['sv1'], slotStart: futureSlot },
+          BookingSource.WEB,
+          'key-1',
+        ),
+      ).rejects.toMatchObject({ code: 'CUSTOMER_BOOKING_OVERLAP' });
+      expect(prisma.booking.create).not.toHaveBeenCalled();
+      // Serialised per customer, not only per salon.
+      expect(JSON.stringify(prisma.$executeRaw.mock.calls)).toContain('booking-customer:c1');
+    });
+
     it('rejects with SLOT_FULL when consumed capacity has reached the computed slot capacity', async () => {
       availability.getSlotCapacityForServices.mockResolvedValue(2);
       prisma.booking.count.mockResolvedValue(2);
@@ -587,7 +606,8 @@ describe('BookingsService', () => {
       // $executeRaw (the advisory lock) must run before either count call, and both counts must
       // run inside the same $transaction callback (the mock's $transaction just invokes the
       // callback against `prisma` itself, so this is really asserting call presence/order).
-      expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
+      // Two advisory locks: the per-salon one, then the per-customer one (H3 overlap guard).
+      expect(prisma.$executeRaw).toHaveBeenCalledTimes(2);
       expect(prisma.booking.count).toHaveBeenCalledTimes(2);
     });
 

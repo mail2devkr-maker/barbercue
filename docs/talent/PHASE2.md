@@ -3,7 +3,7 @@
 ## What it adds
 - Owner and employer tabs: Hiring board, Interviews, Offers, Hires, Assisted hiring; invitations from Find professionals.
 - Candidate tab "Interviews and offers"; admin tabs Assisted hiring, Interviews, Placements; recruiter roles.
-- Migration `20261127090000_fastque_talent_phase2`: new tables only. No existing table is altered.
+- Migration `20261202100000_fastque_talent_phase2`: new tables only. No existing table is altered.
 - One word added to a shared type (`talent` in the deadline scheduler), five notification types with EN/HI labels,
   and `/dashboard/admin/talent` opened to HR and sales admins (the server still decides what they see).
 

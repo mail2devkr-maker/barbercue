@@ -8,6 +8,7 @@ import { useAuth } from "../../../../../lib/auth-context";
 import { errorText, hoursBetween, money, PAY_TYPE_LABEL, timeRange, when, workGet, workSend } from "../../../../../lib/work";
 import { Badge, WorkNav } from "../../WorkUi";
 import styles from "../../work.module.css";
+import { AskFastQueOnWhatsApp } from "../../../../../components/whatsapp/AskOnWhatsApp";
 
 export default function WorkJobPage() {
   const { jobId } = useParams<{ jobId: string }>();
@@ -95,6 +96,7 @@ export default function WorkJobPage() {
           <p className={styles.meta}>
             Posted by <strong>{job.employer.displayName}</strong> {job.employer.verified && <Badge tone="green">✓ Verified business</Badge>}
           </p>
+          <AskFastQueOnWhatsApp topic={`gig "${job.title}"`} compact />
           <div className={styles.facts}>
             <span>📍 {job.locationType === "REMOTE" ? "Remote" : [job.addressLine, job.locality, job.city].filter(Boolean).join(", ")}</span>
             <span>🗓 {timeRange(job.startsAt, job.endsAt)}</span>

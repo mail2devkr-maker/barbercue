@@ -1,6 +1,7 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { ChatWithSalonButton } from "../connect/ChatWithSalonButton";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   BOOKING_PATHS,
@@ -36,6 +37,8 @@ import {
   validUntilText,
 } from "../../lib/public-offers";
 import { apiFetch, ApiError } from "../../lib/api";
+import { viTrack } from "../../lib/visitor-intel/tracker";
+import { trackMetaPixel } from "../../lib/meta-pixel";
 import { newIdempotencyKey } from "../../lib/idempotency";
 import { useAuth } from "../../lib/auth-context";
 import { Button } from "../ui/Button";
@@ -47,6 +50,7 @@ import { SlotStep } from "./SlotStep";
 import { CancelBookingDialog } from "./CancelBookingDialog";
 import { RescheduleBookingDialog } from "./RescheduleBookingDialog";
 import { BookingActionsBar } from "./BookingActionsBar";
+import { CancelBookingButton } from "./CancelBookingButton";
 import { BookingUpiAction } from "./BookingUpiAction";
 import { hasCustomerBookingSession } from "./booking-session";
 import { forgetCampaign, recallCampaign, sessionTokenStore } from "../../lib/campaign-token";
@@ -153,6 +157,7 @@ export function BookingFlow({
   const [selectedStaffId, setSelectedStaffId] = useState<string | null | undefined>(initialStaffId);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [selectedSlot, setSelectedSlot] = useState<AvailabilitySlotDto | null>(null);
+  const checkoutReported = useRef(false);
   const [googleSubmitting, setGoogleSubmitting] = useState(false);
 
   const [staffOptions, setStaffOptions] = useState<StaffOptionDto[]>([]);
@@ -334,6 +339,7 @@ export function BookingFlow({
     if (!isCustomerSession || selectedServiceIds.length === 0 || !selectedSlot) return;
     setSubmitting(true);
     setSubmitError(null);
+    viTrack("booking_start", { module: "SALON_BOOKING", salonId, props: { quantity: selectedServiceIds.length } });
     const tokenStore = sessionTokenStore();
     const attributionToken = campaignKey ? recallCampaign(tokenStore, campaignKey) : null;
     try {
@@ -355,6 +361,9 @@ export function BookingFlow({
       if (campaignKey) forgetCampaign(tokenStore, campaignKey);
       void refreshCurrentAvailability().catch(() => undefined);
       setConfirmedBooking(booking);
+      // Only the id is sent; the value is read from the booking on the server.
+      viTrack("booking_confirmed", { module: "SALON_BOOKING", entityType: "booking", entityId: booking.id, salonId });
+      if (booking.status === "CONFIRMED" && booking.id) trackMetaPixel("Schedule", booking.id);
       setCreditsToRedeem(0);
       // Redemption never fails/rejects — the server always clamps and the booking always succeeds
       // (see BookingsService.create) — so a successful response can still mean some or all of the
@@ -388,6 +397,7 @@ export function BookingFlow({
       // A failed create (e.g. SLOT_FULL) never reaches the redemption step at all — the whole
       // transaction rolls back — so the wallet balance is genuinely untouched and doesn't need
       // re-fetching here.
+      viTrack("booking_failed", { module: "SALON_BOOKING", salonId, props: { reason: err instanceof ApiError && (err.code === "SLOT_FULL" || err.code === "STAFF_SLOT_UNAVAILABLE") ? "no_slots" : err instanceof ApiError ? err.code.slice(0, 40).toLowerCase() : "network" } });
       if (err instanceof ApiError && isOfferError(err.code)) setOfferRefused(true);
       setSubmitError(err instanceof ApiError ? customerOfferErrorText(err.code, err.message) : "Could not create the booking. Please try again.");
     } finally {
@@ -421,6 +431,7 @@ export function BookingFlow({
   // create-fails-with-SLOT_FULL path (that already stays on the picker, unaffected) — only the
   // "start a genuinely new booking attempt" gap.
   function handleBookAnother() {
+    checkoutReported.current = false;
     setConfirmedBooking(null);
     setCancelResult(null);
     setSubmitError(null);
@@ -544,10 +555,9 @@ export function BookingFlow({
             </p>
           )}
           <div className={styles.confirmedActions}>
+            {!cancelled && <ChatWithSalonButton bookingId={booking.id} />}
             {(booking.status === "CONFIRMED" || booking.status === "PENDING_PAYMENT") && (
-              <Button type="button" variant="outline" onClick={() => setShowCancelDialog(true)}>
-                Cancel this booking
-              </Button>
+              <CancelBookingButton label="Cancel this booking" onClick={() => setShowCancelDialog(true)} />
             )}
             <Button type="button" variant="primary" onClick={handleBookAnother}>
               Book another service
@@ -620,15 +630,18 @@ export function BookingFlow({
         currency={currency}
         countryCode={countryCode}
         onlineBookingDiscountPercent={onlineBookingDiscountPercent}
+        onContinue={() => document.getElementById("booking-professional")?.focus()}
       />
 
       {selectedServiceIds.length > 0 && (
-        <StaffStep
-          options={staffOptions}
-          selectedStaffId={selectedStaffId}
-          onSelect={handleSelectStaff}
-          loading={staffLoading}
-        />
+        <div id="booking-professional" tabIndex={-1}>
+          <StaffStep
+            options={staffOptions}
+            selectedStaffId={selectedStaffId}
+            onSelect={handleSelectStaff}
+            loading={staffLoading}
+          />
+        </div>
       )}
 
       {selectedServiceIds.length > 0 && selectedStaffId !== undefined && (
@@ -644,7 +657,13 @@ export function BookingFlow({
         <SlotStep
           slots={slots}
           selectedSlot={selectedSlot}
-          onSelect={setSelectedSlot}
+          onSelect={(slot) => {
+            setSelectedSlot(slot);
+            if (slot && !checkoutReported.current) {
+              checkoutReported.current = true;
+              trackMetaPixel("InitiateCheckout");
+            }
+          }}
           loading={slotsLoading}
           salonTimezone={salonTimezone}
         />

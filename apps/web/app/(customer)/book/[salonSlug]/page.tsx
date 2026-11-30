@@ -5,11 +5,13 @@ import type { PublicSalonStatusDto, SalonProfileDto } from "@barbercue/shared";
 import { fetchDiscoveryOrNull } from "../../../../lib/discovery-api";
 import { BookingFlow } from "../../../../components/booking/BookingFlow";
 import { CustomerActionAssistant } from "../../../../components/assistant/CustomerActionAssistant";
+import { MetaSalonView } from "../../../../components/analytics/MetaPixel";
 import { CampaignCapture } from "../../../../components/booking/CampaignCapture";
 import { salonKey } from "../../../../lib/campaign-token";
 import { isOfferId } from "../../../../lib/public-offers";
 import { EditorialImage } from "../../../../components/editorial/EditorialImage";
 import { PublicSalonStatus } from "../../../../components/discovery/PublicSalonStatus";
+import { AskOnWhatsApp } from "../../../../components/whatsapp/AskOnWhatsApp";
 import styles from "./book.module.css";
 
 interface BookPageParams {
@@ -56,6 +58,7 @@ export default async function BookPage({
 
   return (
     <main className={styles.page}>
+      <MetaSalonView key={salon.id} />
       <div className={styles.banner} aria-hidden="true">
         <EditorialImage id="process-haircut" fill priority sizes="(max-width: 760px) 100vw, 760px" />
         <div className={styles.bannerScrim} />
@@ -66,6 +69,7 @@ export default async function BookPage({
         <p className={styles.eyebrow}>Booking</p>
         <h1>Book at {salon.name}</h1>
         <p className={styles.address}>{salon.addressLine}</p>
+        <AskOnWhatsApp compact phone={salon.phone} text={`Namaste ${salon.name}, booking se pehle ek sawaal hai: `} />
       </div>
 
       {salon.bookingsPaused && <p role="alert" className={styles.address}><strong>{BOOKINGS_PAUSED_MESSAGE}</strong></p>}

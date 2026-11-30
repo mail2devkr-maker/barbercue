@@ -64,10 +64,8 @@ export function SalonCard({ salon, styleName }: { salon: SalonListItemDto; style
               </h3>
             </Link>
             <p className={styles.address}>{salon.addressLine}</p>
-            {salon.salonType && (
-              <span className={salon.salonTypeConfirmed ? styles.typeChip : styles.typeChipUnset}>
-                {salon.salonTypeConfirmed ? SALON_TYPE_LABELS[salon.salonType] : "Type not set"}
-              </span>
+            {salon.salonType && salon.salonTypeConfirmed && (
+              <span className={styles.typeChip}>{SALON_TYPE_LABELS[salon.salonType]}</span>
             )}
           </div>
           {salon.ratingAverage !== null && (

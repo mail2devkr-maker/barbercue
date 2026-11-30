@@ -957,7 +957,9 @@ maybe('Owner operations (e2e, disposable local database)', () => {
     });
 
     it("a barber cannot cancel a colleague's appointment or another shop's booking", async () => {
-      const theirs = await createBookingAs('cust1', slot('16:00'), {
+      // Own day: cust1 already holds an earlier 16:00 booking in this suite, and a customer may not
+      // hold two overlapping bookings (security review H3). The slot itself is irrelevant here.
+      const theirs = await createBookingAs('cust1', slot('16:00', 6), {
         staffId: ids.sunilStaff,
       });
       await api('post', `dashboard/salons/${ids.salon}/bookings/${theirs.id}/cancel`, tok.ravi).send({}).expect(403);

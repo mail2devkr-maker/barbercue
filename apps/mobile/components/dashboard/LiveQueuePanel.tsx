@@ -14,6 +14,7 @@ import {
 } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../../lib/api';
 import { newIdempotencyKey } from '../../lib/idempotency';
+import { queueTurnWhatsAppText, whatsappLink, whatsappNumber } from '../../lib/whatsapp';
 import { getRealtimeSocket, joinSalonRoom, onReconnect } from '../../lib/realtime';
 import { friendlyQueueActionError, liveQueuePaths, type LiveQueueAction } from '../../lib/live-queue-actions';
 import { useLanguage } from '../../lib/language-context';
@@ -168,6 +169,18 @@ function EntryRow({
         </Text>
         {telHref && (
           <Button title={t.phoneCustomerAction} variant="outline" onPress={() => void phoneCustomer()} style={styles.phoneButton} />
+        )}
+        {active && whatsappNumber(entry.customerPhone) && (
+          <Button
+            title="WhatsApp"
+            variant="outline"
+            onPress={() =>
+              void Linking.openURL(
+                whatsappLink(queueTurnWhatsAppText({ customerName: entry.customerName, tokenNumber: entry.tokenNumber, position: entry.position }), entry.customerPhone),
+              ).catch(() => setError(t.couldNotCompleteAction))
+            }
+            style={styles.phoneButton}
+          />
         )}
       </View>
 

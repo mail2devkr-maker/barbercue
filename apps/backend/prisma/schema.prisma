@@ -713,6 +713,20 @@ model User {
   talentEmployerMemberships     TalentEmployerMember[]
   talentStaff                   TalentStaff?
 
+  homeProvider                  HomeProvider?            @relation("HomeProviderUser")
+  homeProfessionals             HomeProfessional[]       @relation("HomeProfessionalUser")
+  homeAddresses                 HomeAddress[]            @relation("HomeAddresses")
+  homeBookings                  HomeBooking[]            @relation("HomeBookingCustomer")
+  professionalCommitments       ProfessionalCommitment[] @relation("ProfessionalCommitments")
+
+  connectConversations          ConnectConversation[]    @relation("ConnectConversationCustomer")
+  // FastQue Connect Recruitment (the professional's side).
+  connectProProfile             ConnectProProfile?       @relation("ConnectProProfile")
+  connectJobApplications        ConnectJobApplication[]  @relation("ConnectApplicationPro")
+  connectConnectionRequests     ConnectConnectionRequest[] @relation("ConnectRequestPro")
+  connectOffers                 ConnectOffer[]           @relation("ConnectOfferPro")
+  connectAgreements             ConnectAgreement[]       @relation("ConnectAgreementPro")
+  connectInterviews             ConnectInterview[]       @relation("ConnectInterviewPro")
   @@map("users")
 }
 
@@ -1326,8 +1340,17 @@ model Salon {
   demoWorkspace               OwnerDemoWorkspace?
   onboardingApplication       SalonOnboardingApplication?
   talentEmployer              TalentEmployer?
+  homeProvider                HomeProvider?
 
   @@unique([cityId, slug])
+  connectConversations        ConnectConversation[]
+  // FastQue Connect Recruitment (the salon's side).
+  connectJobPosts             ConnectJobPost[]
+  connectShifts               ConnectShift[]
+  connectOffers               ConnectOffer[]
+  connectAgreements           ConnectAgreement[]
+  connectInterviews           ConnectInterview[]
+  connectConnectionRequests   ConnectConnectionRequest[]
   @@map("salons")
 }
 
@@ -1350,6 +1373,9 @@ model SalonPaymentPolicy {
   // Optional direct UPI routing. QR-only salons remain valid; no settlement verification.
   upiVpa                String?               @db.VarChar(255)
   upiPayeeName          String?               @db.VarChar(100)
+  // FastQue Pay (flag-gated, off by default): the salon accepts gateway payments for bookings.
+  // Only consulted when PAY_ENABLED and the SALON_BOOKING purpose are on.
+  gatewayEnabled        Boolean               @default(false)
 
   @@map("salon_payment_policies")
 }
@@ -1452,6 +1478,7 @@ model SalonStaff {
   // Phase 18 — at most one row (VerificationRequest.staffId is @@unique).
   verification         VerificationRequest?
   serviceUsages        ServiceUsage[]
+  homeProfessional     HomeProfessional?
 
   @@map("salon_staff")
 }
@@ -1732,7 +1759,9 @@ model Booking {
   @@index([salonId, status, cancelledAt])
   @@index([salonId, createdAt])
   @@index([salonId, attributionCampaignId, createdAt])
+  @@index([customerId, slotStart])
   @@unique([salonId, id])
+  connectConversation ConnectConversation?
   @@map("bookings")
 }
 
@@ -1757,6 +1786,14 @@ model Offer {
   validTo           DateTime          @db.Timestamptz(6)
   maxRedemptions    Int?
   perCustomerLimit  Int               @default(1)
+  // Booking rules (null / empty = no rule): minimum booked-services total, a cap on a percentage
+  // discount, and Happy Hours (salon-local weekdays 0=Sunday and an HH:mm window the appointment
+  // must fall in).
+  minimumBookingAmount  Decimal?      @db.Decimal(10, 2)
+  maximumDiscountAmount Decimal?      @db.Decimal(10, 2)
+  applicableDays        Int[]         @default([])
+  dailyStartTime        String?       @db.VarChar(5)
+  dailyEndTime          String?       @db.VarChar(5)
   createdByUserId   String
   createdAt         DateTime          @default(now()) @db.Timestamptz(6)
   updatedAt         DateTime          @updatedAt @db.Timestamptz(6)
@@ -2084,6 +2121,8 @@ model QueueEntry {
   addOns          QueueEntryAddOn[]
   addOnMinutes    Int               @default(0)
 
+  connectConversation ConnectConversation?
+  @@index([customerId, status])
   @@map("queue_entries")
 }
 
@@ -2433,6 +2472,8 @@ model InventoryProduct {
   recipeDefaults    ServiceProductRule[]
   serviceUsageItems ServiceUsageItem[]
   alerts            InventoryAlert[]
+  homeOfferingProducts HomeOfferingProduct[]
+  homeProductUses   HomeProductUse[]
 
   @@unique([id, salonId])
   @@unique([salonId, sku])
@@ -3695,6 +3736,8 @@ enum OnboardingMediaCategory {
   WAITING_AREA
   EQUIPMENT
   RETAIL_DISPLAY
+  BARBER_PORTRAIT
+  CONSENT_EVIDENCE
 }
 
 enum OnboardingServiceSource {
@@ -4074,6 +4117,7 @@ enum FinanceExpenseStatus {
 
 enum FinanceContributorType {
   FOUNDER
+  CO_FOUNDER
   DIRECTOR
   INVESTOR
   CITY_PARTNER
@@ -4936,884 +4980,1179 @@ model WorkAuditEvent {
   @@map("work_audit_events")
 }
 
-// ---------- FastQue Talent (docs/talent/) ----------
-// Independent vertical: recruitment. Deliberately separate from the work_* tables (prefunded gigs).
+// ============================ FastQue Home (home beauty services) ============================
+// Off unless FASTQUE_HOME_ENABLED=true. See docs/home/. Additive only: existing tables are not
+// changed (relation fields add no columns). Money is in paise; times are timestamptz (UTC).
 
-enum TalentVisibility {
-  PRIVATE
-  EMPLOYERS
-  PUBLIC
+enum HomeProviderKind {
+  SALON_MANAGED
+  INDEPENDENT_PROFESSIONAL
 }
 
-enum TalentProfileStatus {
-  ACTIVE
-  SUSPENDED
-  DELETED
-}
-
-enum TalentEmployerStatus {
-  PENDING
+enum HomeProviderStatus {
+  DRAFT
+  SUBMITTED
   APPROVED
   REJECTED
   SUSPENDED
 }
 
-enum TalentEmployerRole {
-  OWNER
-  RECRUITER
-}
-
-enum TalentVacancyStatus {
+enum HomeServiceStatus {
   DRAFT
-  PENDING_REVIEW
   ACTIVE
-  PAUSED
-  CLOSED
-  EXPIRED
-  REJECTED
+  INACTIVE
 }
 
-enum TalentStage {
-  APPLIED
-  UNDER_REVIEW
-  SHORTLISTED
-  INTERVIEW_SCHEDULED
-  INTERVIEW_COMPLETED
-  SKILL_ASSESSMENT
-  OFFER_MADE
-  OFFER_ACCEPTED
-  JOINED
-  PLACEMENT_CONFIRMED
-  REJECTED
-  WITHDRAWN
-  NO_SHOW
-  OFFER_DECLINED
-  JOINING_CANCELLED
-  POSITION_CLOSED
+enum HomeAreaKind {
+  RADIUS
+  PINCODE
+  LOCALITY
+  CITY
+  SOCIETY
 }
 
-enum TalentFileKind {
-  PHOTO
-  WORK
-  BEFORE_AFTER
-  VIDEO
-  CERTIFICATE
+enum HomeTravelMode {
+  WALK
+  BICYCLE
+  TWO_WHEELER
+  CAR
+  PUBLIC_TRANSPORT
 }
 
-enum TalentReportStatus {
-  OPEN
-  ACTIONED
-  DISMISSED
+enum ProfessionalCommitmentKind {
+  HOME_HOLD
+  HOME_BOOKING
+  BREAK
+  TIME_OFF
 }
 
-model TalentProfessional {
-  id                       String              @id @default(uuid())
-  userId                   String              @unique
-  user                     User                @relation(fields: [userId], references: [id], onDelete: Restrict)
-  slug                     String              @unique @db.VarChar(80)
-  fullName                 String              @db.VarChar(100)
-  dateOfBirth              DateTime            @db.Date
-  email                    String?             @db.VarChar(160)
-  city                     String              @db.VarChar(80)
-  locality                 String?             @db.VarChar(120)
-  preferredLocations       String[]
-  languages                String[]
-  category                 String              @db.VarChar(60)
-  specializations          String[]
-  experienceMonths         Int
-  employmentStatus         String              @db.VarChar(20)
-  expectedSalaryPaise      Int?
-  hourlyRatePaise          Int?
-  dailyRatePaise           Int?
-  jobTypes                 String[]
-  availability             String[]
-  availabilityUpdatedAt    DateTime            @default(now())
-  noticeDays               Int                 @default(0)
-  relocate                 Boolean             @default(false)
-  needsAccommodation       Boolean             @default(false)
-  workingHours             String?             @db.VarChar(120)
-  bio                      String?             @db.VarChar(1200)
-  visibility               TalentVisibility    @default(PRIVATE)
-  showRates                Boolean             @default(false)
-  showHistory              Boolean             @default(false)
-  featuredOptIn            Boolean             @default(false)
-  visibleToCurrentEmployer Boolean             @default(false)
-  status                   TalentProfileStatus @default(ACTIVE)
-  statusReason             String?             @db.VarChar(500)
-  deletedAt                DateTime?
-  createdAt                DateTime            @default(now())
-  updatedAt                DateTime            @updatedAt
-
-  skills       TalentSkill[]
-  files        TalentFile[]
-  history      TalentWorkHistory[]
-  references   TalentReference[]
-  blocks       TalentEmployerBlock[]
-  savedJobs    TalentSavedJob[]
-  applications TalentApplication[]
-  consents     TalentConsent[]
-  invitations  TalentInvitation[]
-  instant      TalentInstantProfile?
-  timeOff      TalentTimeOff[]
-  bookings     TalentShiftBooking[]
-
-  @@index([status, visibility, category])
-  @@index([status, visibility, city])
-  @@map("talent_professionals")
-}
-
-model TalentSkill {
-  id             String             @id @default(uuid())
-  professionalId String
-  professional   TalentProfessional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
-  name           String             @db.VarChar(60)
-  nameKey        String             @db.VarChar(60)
-  // Set only by a completed verification (Phase 4); self-declared until then.
-  verifiedAt     DateTime?
-
-  @@unique([professionalId, nameKey])
-  @@index([nameKey])
-  @@map("talent_skills")
-}
-
-/// Bytes live in private object storage; storageKey is never sent to a client.
-model TalentFile {
-  id              String             @id @default(uuid())
-  professionalId  String
-  professional    TalentProfessional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
-  kind            TalentFileKind
-  storageKey      String             @unique @db.VarChar(200)
-  mimeType        String             @db.VarChar(40)
-  sizeBytes       Int
-  sha256          String             @db.VarChar(64)
-  caption         String?            @db.VarChar(200)
-  skill           String?            @db.VarChar(60)
-  isPublic        Boolean            @default(false)
-  customerConsent Boolean            @default(false)
-  createdAt       DateTime           @default(now())
-
-  @@index([professionalId, kind])
-  @@map("talent_files")
-}
-
-model TalentWorkHistory {
-  id             String             @id @default(uuid())
-  professionalId String
-  professional   TalentProfessional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
-  employerName   String             @db.VarChar(120)
-  title          String             @db.VarChar(100)
-  fromMonth      String             @db.VarChar(7)
-  toMonth        String?            @db.VarChar(7)
-  description    String?            @db.VarChar(600)
-  isPublic       Boolean            @default(false)
-
-  @@index([professionalId])
-  @@map("talent_work_history")
-}
-
-model TalentReference {
-  id             String             @id @default(uuid())
-  professionalId String
-  professional   TalentProfessional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
-  name           String             @db.VarChar(100)
-  relationship   String             @db.VarChar(80)
-  phone          String             @db.VarChar(20)
-  consentedAt    DateTime           @default(now())
-
-  @@index([professionalId])
-  @@map("talent_references")
-}
-
-model TalentConsent {
-  id             String             @id @default(uuid())
-  professionalId String
-  professional   TalentProfessional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
-  kind           String             @db.VarChar(40)
-  version        String             @db.VarChar(20)
-  granted        Boolean
-  createdAt      DateTime           @default(now())
-
-  @@index([professionalId, kind, createdAt])
-  @@map("talent_consents")
-}
-
-model TalentEmployer {
-  id                 String               @id @default(uuid())
-  type               String               @db.VarChar(20)
-  displayName        String               @db.VarChar(120)
-  legalName          String?              @db.VarChar(160)
-  salonId            String?              @unique
-  salon              Salon?               @relation(fields: [salonId], references: [id], onDelete: Restrict)
-  contactName        String               @db.VarChar(100)
-  contactPhone       String               @db.VarChar(20)
-  contactEmail       String?              @db.VarChar(160)
-  city               String               @db.VarChar(80)
-  locality           String?              @db.VarChar(120)
-  addressLine        String               @db.VarChar(240)
-  lat                Float?
-  lng                Float?
-  about              String?              @db.VarChar(1200)
-  registrationNumber String?              @db.VarChar(60)
-  status             TalentEmployerStatus @default(PENDING)
-  reviewNote         String?              @db.VarChar(1000)
-  reviewedByUserId   String?
-  reviewedAt         DateTime?
-  createdAt          DateTime             @default(now())
-  updatedAt          DateTime             @updatedAt
-
-  members   TalentEmployerMember[]
-  vacancies       TalentVacancy[]
-  blockedBy       TalentEmployerBlock[]
-  managedRequests TalentManagedRequest[]
-  shifts          TalentShift[]
-
-  @@index([status, createdAt])
-  @@map("talent_employers")
-}
-
-model TalentEmployerMember {
-  id         String             @id @default(uuid())
-  employerId String
-  employer   TalentEmployer     @relation(fields: [employerId], references: [id], onDelete: Cascade)
-  userId     String
-  user       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role       TalentEmployerRole
-  createdAt  DateTime           @default(now())
-
-  @@unique([employerId, userId])
-  @@index([userId])
-  @@map("talent_employer_members")
-}
-
-model TalentEmployerBlock {
-  professionalId String
-  professional   TalentProfessional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
-  employerId     String
-  employer       TalentEmployer     @relation(fields: [employerId], references: [id], onDelete: Cascade)
-  createdAt      DateTime           @default(now())
-
-  @@id([professionalId, employerId])
-  @@index([employerId])
-  @@map("talent_employer_blocks")
-}
-
-model TalentVacancy {
-  id                  String              @id @default(uuid())
-  employerId          String
-  employer            TalentEmployer      @relation(fields: [employerId], references: [id], onDelete: Restrict)
-  title               String              @db.VarChar(120)
-  profession          String              @db.VarChar(60)
-  jobType             String              @db.VarChar(20)
-  city                String              @db.VarChar(80)
-  locality            String?             @db.VarChar(120)
-  lat                 Float?
-  lng                 Float?
-  salaryMinPaise      Int
-  salaryMaxPaise      Int?
-  payPeriod           String              @default("MONTH") @db.VarChar(8)
-  commissionText      String?             @db.VarChar(200)
-  incentiveText       String?             @db.VarChar(200)
-  experienceMinMonths Int                 @default(0)
-  skills              String[]
-  description         String              @db.VarChar(4000)
-  responsibilities    String?             @db.VarChar(3000)
-  workingHours        String              @db.VarChar(120)
-  workingDays         String              @db.VarChar(120)
-  weeklyLeave         String?             @db.VarChar(120)
-  accommodation       Boolean             @default(false)
-  food                Boolean             @default(false)
-  transport           Boolean             @default(false)
-  openings            Int                 @default(1)
-  joiningDate         DateTime?           @db.Date
-  immediateJoining    Boolean             @default(false)
-  urgent              Boolean             @default(false)
-  relocationOk        Boolean             @default(false)
-  applyBy             DateTime            @db.Date
-  status              TalentVacancyStatus @default(DRAFT)
-  flags               Json                @default("[]")
-  reviewNote          String?             @db.VarChar(1000)
-  postedAt            DateTime?
-  createdByUserId     String
-  createdAt           DateTime            @default(now())
-  updatedAt           DateTime            @updatedAt
-
-  applications    TalentApplication[]
-  savedBy         TalentSavedJob[]
-  invitations     TalentInvitation[]
-  managedRequests TalentManagedRequest[]
-
-  @@index([status, applyBy, postedAt])
-  @@index([status, profession])
-  @@index([status, city])
-  @@index([employerId, status])
-  @@index([lat, lng])
-  @@map("talent_vacancies")
-}
-
-model TalentSavedJob {
-  professionalId String
-  professional   TalentProfessional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
-  vacancyId      String
-  vacancy        TalentVacancy      @relation(fields: [vacancyId], references: [id], onDelete: Cascade)
-  createdAt      DateTime           @default(now())
-
-  @@id([professionalId, vacancyId])
-  @@map("talent_saved_jobs")
-}
-
-model TalentApplication {
-  id                   String             @id @default(uuid())
-  vacancyId            String
-  vacancy              TalentVacancy      @relation(fields: [vacancyId], references: [id], onDelete: Restrict)
-  professionalId       String
-  professional         TalentProfessional @relation(fields: [professionalId], references: [id], onDelete: Restrict)
-  stage                TalentStage        @default(APPLIED)
-  note                 String?            @db.VarChar(800)
-  sharePhone           Boolean            @default(false)
-  interviewRequestedAt DateTime?
-  createdAt            DateTime           @default(now())
-  updatedAt            DateTime           @updatedAt
-
-  notes       TalentApplicationNote[]
-  interviews  TalentInterview[]
-  assessments TalentAssessment[]
-  offers      TalentOffer[]
-  placement   TalentPlacement?
-
-  @@unique([vacancyId, professionalId])
-  @@index([professionalId, createdAt])
-  @@index([vacancyId, stage])
-  @@map("talent_applications")
-}
-
-model TalentReport {
-  id             String             @id @default(uuid())
-  reporterUserId String
-  targetType     String             @db.VarChar(20)
-  targetId       String
-  reason         String             @db.VarChar(30)
-  details        String?            @db.VarChar(1000)
-  status         TalentReportStatus @default(OPEN)
-  resolutionNote String?            @db.VarChar(1000)
-  resolvedById   String?
-  resolvedAt     DateTime?
-  createdAt      DateTime           @default(now())
-
-  @@unique([reporterUserId, targetType, targetId])
-  @@index([status, createdAt])
-  @@map("talent_reports")
-}
-
-/// Append-only (a trigger rejects UPDATE and DELETE).
-model TalentAuditEvent {
-  id          String   @id @default(uuid())
-  entityType  String   @db.VarChar(20)
-  entityId    String
-  action      String   @db.VarChar(60)
-  fromStatus  String?  @db.VarChar(30)
-  toStatus    String?  @db.VarChar(30)
-  actorUserId String?
-  note        String?  @db.VarChar(1000)
-  createdAt   DateTime @default(now())
-
-  @@index([entityType, entityId, createdAt])
-  @@map("talent_audit_events")
-}
-
-// FastQue Talent phase 2: hiring pipeline and managed recruitment.
-
-enum TalentInterviewStatus {
+enum HomeBookingMode {
+  INSTANT
   SCHEDULED
-  COMPLETED
-  CANCELLED
-  NO_SHOW
-  DISPUTED
 }
 
-enum TalentInterviewReply {
-  PENDING
-  CONFIRMED
-  RESCHEDULE_REQUESTED
-  DECLINED
+enum HomePreference {
+  SPECIFIC_PROFESSIONAL
+  SPECIFIC_PROVIDER
+  FASTEST
 }
 
-enum TalentOfferStatus {
-  SENT
-  ACCEPTED
-  DECLINED
-  WITHDRAWN
-  EXPIRED
-}
-
-enum TalentPlacementStatus {
-  AWAITING_JOINING
-  JOINED
-  CONFIRMED
-  CANCELLED
-  REPLACEMENT_REQUESTED
-  REPLACED
-}
-
-enum TalentInvitationStatus {
-  SENT
-  ACCEPTED
-  DECLINED
-  CANCELLED
-}
-
-enum TalentRequestStatus {
-  SUBMITTED
-  ACCEPTED
-  SOURCING
-  SCREENING
-  INTERVIEWING
-  OFFER
-  JOINING
-  FULFILLED
-  REPLACEMENT
-  ON_HOLD
-  CANCELLED
-}
-
-enum TalentStaffRole {
-  RECRUITMENT_ADMIN
-  RECRUITER
-}
-
-/// Employer-private. Never returned by a candidate route.
-model TalentApplicationNote {
-  id            String            @id @default(uuid())
-  applicationId String
-  application   TalentApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
-  authorUserId  String
-  body          String            @db.VarChar(2000)
-  createdAt     DateTime          @default(now())
-
-  @@index([applicationId, createdAt])
-  @@map("talent_application_notes")
-}
-
-model TalentInterview {
-  id                  String                @id @default(uuid())
-  applicationId       String
-  application         TalentApplication     @relation(fields: [applicationId], references: [id], onDelete: Cascade)
-  startsAt            DateTime
-  durationMinutes     Int
-  mode                String                @db.VarChar(12)
-  location            String                @db.VarChar(300)
-  message             String?               @db.VarChar(600)
-  status              TalentInterviewStatus @default(SCHEDULED)
-  reply               TalentInterviewReply  @default(PENDING)
-  replyNote           String?               @db.VarChar(400)
-  // Candidate's own statement that they attended; the employer cannot set it.
-  attendedConfirmedAt DateTime?
-  result              String?               @db.VarChar(8)
-  note                String?               @db.VarChar(1000)
-  reason              String?               @db.VarChar(600)
-  reminderSentAt      DateTime?
-  createdAt           DateTime              @default(now())
-  updatedAt           DateTime              @updatedAt
-
-  @@index([applicationId, startsAt])
-  @@index([status, reminderSentAt, startsAt])
-  @@map("talent_interviews")
-}
-
-model TalentAssessment {
-  id            String            @id @default(uuid())
-  applicationId String
-  application   TalentApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
-  title         String            @db.VarChar(120)
-  scheduledAt   DateTime?
-  instructions  String?           @db.VarChar(1000)
-  status        String            @default("OPEN") @db.VarChar(12)
-  scores        Json              @default("[]")
-  result        String?           @db.VarChar(8)
-  note          String?           @db.VarChar(1000)
-  createdAt     DateTime          @default(now())
-  updatedAt     DateTime          @updatedAt
-
-  @@index([applicationId])
-  @@map("talent_assessments")
-}
-
-model TalentOffer {
-  id             String            @id @default(uuid())
-  applicationId  String
-  application    TalentApplication @relation(fields: [applicationId], references: [id], onDelete: Restrict)
-  salaryPaise    Int
-  payPeriod      String            @db.VarChar(8)
-  commissionText String?           @db.VarChar(200)
-  terms          String            @db.VarChar(3000)
-  workingHours   String            @db.VarChar(120)
-  weeklyLeave    String?           @db.VarChar(120)
-  joiningDate    DateTime          @db.Date
-  replyBy        DateTime          @db.Date
-  status         TalentOfferStatus @default(SENT)
-  reason         String?           @db.VarChar(600)
-  respondedAt    DateTime?
-  createdAt      DateTime          @default(now())
-  updatedAt      DateTime          @updatedAt
-
-  placement TalentPlacement?
-
-  @@index([applicationId])
-  @@index([status, replyBy])
-  @@map("talent_offers")
-}
-
-model TalentPlacement {
-  id                      String                @id @default(uuid())
-  applicationId           String                @unique
-  application             TalentApplication     @relation(fields: [applicationId], references: [id], onDelete: Restrict)
-  offerId                 String                @unique
-  offer                   TalentOffer           @relation(fields: [offerId], references: [id], onDelete: Restrict)
-  requestId               String?
-  request                 TalentManagedRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
-  status                  TalentPlacementStatus @default(AWAITING_JOINING)
-  plannedDate             DateTime              @db.Date
-  // Each side states the start date itself; confirmed only when both match.
-  employerStartDate       DateTime?             @db.Date
-  professionalStartDate   DateTime?             @db.Date
-  confirmedAt             DateTime?
-  replacementUntil        DateTime?             @db.Date
-  reason                  String?               @db.VarChar(600)
-  createdAt               DateTime              @default(now())
-  updatedAt               DateTime              @updatedAt
-
-  @@index([requestId])
-  @@index([status])
-  @@map("talent_placements")
-}
-
-/// An employer or recruiter asks; the professional decides. Nothing is shared until they accept.
-model TalentInvitation {
-  id             String                 @id @default(uuid())
-  vacancyId      String
-  vacancy        TalentVacancy          @relation(fields: [vacancyId], references: [id], onDelete: Cascade)
-  professionalId String
-  professional   TalentProfessional     @relation(fields: [professionalId], references: [id], onDelete: Cascade)
-  requestId      String?
-  request        TalentManagedRequest?  @relation(fields: [requestId], references: [id], onDelete: SetNull)
-  invitedById    String
-  message        String?                @db.VarChar(600)
-  status         TalentInvitationStatus @default(SENT)
-  createdAt      DateTime               @default(now())
-  updatedAt      DateTime               @updatedAt
-
-  @@unique([vacancyId, professionalId])
-  @@index([professionalId, status])
-  @@index([requestId])
-  @@map("talent_invitations")
-}
-
-model TalentManagedRequest {
-  id              String              @id @default(uuid())
-  employerId      String
-  employer        TalentEmployer      @relation(fields: [employerId], references: [id], onDelete: Restrict)
-  vacancyId       String?
-  vacancy         TalentVacancy?      @relation(fields: [vacancyId], references: [id], onDelete: SetNull)
-  profession      String              @db.VarChar(60)
-  requirement     String              @db.VarChar(3000)
-  count           Int
-  city            String              @db.VarChar(80)
-  salaryMinPaise  Int
-  salaryMaxPaise  Int?
-  joiningDate     DateTime?           @db.Date
-  status          TalentRequestStatus @default(SUBMITTED)
-  recruiterUserId String?
-  // Null unless monetization is switched on and an admin records a fee.
-  feePaise        Int?
-  replacementDays Int                 @default(0)
-  replacementCost String              @default("CHARGEABLE") @db.VarChar(12)
-  followUpAt      DateTime?
-  createdByUserId String
-  createdAt       DateTime            @default(now())
-  updatedAt       DateTime            @updatedAt
-
-  invitations TalentInvitation[]
-  placements  TalentPlacement[]
-
-  @@index([status, createdAt])
-  @@index([recruiterUserId, status])
-  @@index([employerId])
-  @@map("talent_managed_requests")
-}
-
-/// Add-on to an existing internal admin login. Grants nothing by itself.
-model TalentStaff {
-  userId    String          @id
-  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  role      TalentStaffRole
-  grantedBy String
-  createdAt DateTime        @default(now())
-
-  @@map("talent_staff")
-}
-
-// FastQue Talent phase 3: instant hiring, attendance, offline payment records, disputes.
-
-enum TalentShiftStatus {
+enum HomeBookingStatus {
   DRAFT
-  PUBLISHED
-  FILLED
-  EXPIRED
-  CANCELLED
-  CLOSED
-}
-
-enum TalentBookingStatus {
-  APPLIED
-  SELECTED
+  REQUESTED
+  AWAITING_ASSIGNMENT
+  INVITED
   ACCEPTED
-  ARRIVAL_PENDING
+  CONFIRMED
+  PREPARING
+  ON_THE_WAY
+  ARRIVED
   CHECKED_IN
-  STARTED
+  IN_PROGRESS
   COMPLETED
   PAYMENT_PENDING
+  PAYMENT_CONFIRMED
   CLOSED
-  DECLINED
-  WITHDRAWN
+  NO_PROFESSIONAL
   EXPIRED
-  CANCELLED_BY_EMPLOYER
+  RESCHEDULE_REQUESTED
+  REPLACEMENT_REQUESTED
+  CANCELLED_BY_CUSTOMER
   CANCELLED_BY_PROFESSIONAL
-  NO_SHOW_PROFESSIONAL
-  NO_SHOW_EMPLOYER
-  DISPUTED
-  DISPUTE_RESOLVED
+  CANCELLED_BY_SALON
+  CANCELLED_BY_PLATFORM
+  CUSTOMER_NO_SHOW
+  PROFESSIONAL_NO_SHOW
+  ADDRESS_ISSUE
+  INTERRUPTED
 }
 
-enum TalentPaymentStatus {
+enum HomePaymentStatus {
+  NOT_DUE
   PENDING
-  EMPLOYER_MARKED_PAID
   PARTIAL
   CONFIRMED
   DISPUTED
+}
+
+enum HomePaymentMethod {
+  CASH
+  DIRECT_UPI
+  OTHER_OFFLINE
+}
+
+enum HomeComplaintStatus {
+  NONE
+  RAISED
+  UNDER_REVIEW
   RESOLVED
 }
 
-enum TalentParty {
-  EMPLOYER
-  PROFESSIONAL
+enum HomeRefundStatus {
+  NONE
+  APPROVED
+  RECORDED
 }
 
-model TalentInstantProfile {
-  professionalId    String             @id
-  professional      TalentProfessional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
-  enabled           Boolean            @default(false)
-  days              Int[]
-  fromMinute        Int
-  toMinute          Int
-  travelKm          Int                @default(10)
-  cities            String[]
-  // Rounded to about one kilometre, and only when the person shared it.
-  lat               Float?
-  lng               Float?
-  emergency         Boolean            @default(true)
-  alertsPerDay      Int                @default(5)
-  quietFrom         Int                @default(1320)
-  quietTo           Int                @default(480)
-  availableNowUntil DateTime?
-  // Availability lapses unless the person confirms it again.
-  expiresAt         DateTime
-  updatedAt         DateTime           @updatedAt
-
-  @@index([enabled, expiresAt])
-  @@map("talent_instant_profiles")
+enum HomeInvitationStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  EXPIRED
+  WITHDRAWN
 }
 
-model TalentTimeOff {
-  id             String             @id @default(uuid())
+enum HomeAssignmentStatus {
+  ACTIVE
+  RELEASED
+  COMPLETED
+}
+
+enum HomeCodePurpose {
+  START
+  COMPLETE
+}
+
+enum HomeVerificationScope {
+  MOBILE
+  IDENTITY
+  EXPERIENCE
+  TRAINING_CERTIFICATE
+  REFERENCES
+  SKILL_ASSESSMENT
+  EQUIPMENT
+  HYGIENE_TRAINING
+  SERVICE_QUALIFICATION
+  BACKGROUND_CHECK
+}
+
+enum HomeVerificationStatus {
+  NOT_SUBMITTED
+  PENDING
+  UNDER_REVIEW
+  VERIFIED
+  REJECTED
+  EXPIRED
+  SUSPENDED
+}
+
+enum HomeAdjustmentStatus {
+  PENDING
+  APPROVED
+  DECLINED
+}
+
+model HomeProvider {
+  id                  String             @id @default(uuid())
+  kind                HomeProviderKind
+  status              HomeProviderStatus @default(DRAFT)
+  // Exactly one of salonId / userId is set (CHECK constraint in the migration).
+  salonId             String?            @unique
+  salon               Salon?             @relation(fields: [salonId], references: [id], onDelete: Restrict)
+  userId              String?            @unique
+  user                User?              @relation("HomeProviderUser", fields: [userId], references: [id], onDelete: Restrict)
+  displayName         String             @db.VarChar(120)
+  bio                 String?            @db.VarChar(1000)
+  category            String?            @db.VarChar(60)
+  city                String             @db.VarChar(80)
+  locality            String?            @db.VarChar(120)
+  // Where travel normally starts. Never returned by a public API.
+  baseLat             Float?
+  baseLng             Float?
+  languages           String[]
+  equipment           String[]
+  productsCarried     String[]
+  travelMode          HomeTravelMode     @default(TWO_WHEELER)
+  maxTravelMinutes    Int                @default(60)
+  instantEnabled      Boolean            @default(false)
+  scheduledEnabled    Boolean            @default(true)
+  paused              Boolean            @default(false)
+  autoDispatch        Boolean            @default(true)
+  minOrderPaise       Int                @default(0)
+  travelFeePaise      Int                @default(0)
+  weekendSurchargePct Int                @default(0)
+  peakSurchargePct    Int                @default(0)
+  peakStart           String?            @db.VarChar(5)
+  peakEnd             String?            @db.VarChar(5)
+  groupDiscountPct    Int                @default(0)
+  groupDiscountMin    Int                @default(3)
+  upiVpa              String?            @db.VarChar(100)
+  invoiceIssuer       String?            @db.VarChar(160)
+  // Salon capacity protection (SALON_MANAGED only).
+  minStaffInSalon     Int                @default(1)
+  maxHomeStaff        Int                @default(1)
+  queueWaitingLimit   Int                @default(3)
+  manualApproval      Boolean            @default(false)
+  blockWeekends       Boolean            @default(false)
+  blockedStart        String?            @db.VarChar(5)
+  blockedEnd          String?            @db.VarChar(5)
+  // Emergency contact (independents): private, never public.
+  emergencyName       String?            @db.VarChar(120)
+  emergencyPhone      String?            @db.VarChar(20)
+  compensation        Json?
+  termsVersion        String?            @db.VarChar(20)
+  termsAcceptedAt     DateTime?          @db.Timestamptz(6)
+  publicConsentAt     DateTime?          @db.Timestamptz(6)
+  adultDeclaredAt     DateTime?          @db.Timestamptz(6)
+  assistedByUserId    String?
+  submittedAt         DateTime?          @db.Timestamptz(6)
+  reviewedByUserId    String?
+  reviewedAt          DateTime?          @db.Timestamptz(6)
+  reviewNote          String?            @db.VarChar(1000)
+  createdAt           DateTime           @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime           @updatedAt @db.Timestamptz(6)
+
+  professionals HomeProfessional[]
+  offerings     HomeOffering[]
+  areas         HomeServiceArea[]
+  bookings      HomeBooking[]
+  promotions    HomePromotion[]
+  packages      HomePackage[]
+  fees          HomePlatformFee[]
+  settlements   HomeSettlement[]
+  feeRules      HomeFeeRule[]
+  campaigns     HomeCampaign[]
+
+  @@index([status, city])
+  @@index([kind, status])
+  @@map("home_providers")
+}
+
+model HomeProfessional {
+  id              String       @id @default(uuid())
+  providerId      String
+  provider        HomeProvider @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  userId          String
+  user            User         @relation("HomeProfessionalUser", fields: [userId], references: [id], onDelete: Restrict)
+  salonStaffId    String?      @unique
+  salonStaff      SalonStaff?  @relation(fields: [salonStaffId], references: [id], onDelete: Restrict)
+  displayName     String       @db.VarChar(120)
+  photoUrl        String?      @db.VarChar(500)
+  bio             String?      @db.VarChar(1000)
+  yearsExperience Int?
+  skills          String[]
+  languages       String[]
+  portfolioUrls   String[]
+  // The professional's own consent to appear and be booked in this channel. No consent = never listed.
+  consentAt       DateTime?    @db.Timestamptz(6)
+  active          Boolean      @default(true)
+  suspendedAt     DateTime?    @db.Timestamptz(6)
+  dedicated       Boolean      @default(false)
+  isOnline        Boolean      @default(false)
+  onlineSince     DateTime?    @db.Timestamptz(6)
+  maxPerDay       Int          @default(6)
+  priceUpliftPct  Int          @default(0)
+  trustedContact  String?      @db.VarChar(20)
+  createdAt       DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime     @updatedAt @db.Timestamptz(6)
+
+  services      HomeProfessionalService[]
+  schedules     HomeSchedule[]
+  invitations   HomeInvitation[]
+  assignments   HomeAssignment[]
+  verifications HomeVerification[]
+  favorites     HomeFavorite[]
+  reviews       HomeReview[]
+  productUses   HomeProductUse[]
+  recurring     HomeRecurringPlan[]
+
+  @@unique([providerId, userId])
+  @@index([userId])
+  @@index([active, isOnline])
+  @@map("home_professionals")
+}
+
+model HomeCategory {
+  id                    String           @id @default(uuid())
+  code                  String           @unique @db.VarChar(60)
+  groupCode             String           @db.VarChar(30)
+  name                  String           @db.VarChar(120)
+  nameHi                String           @db.VarChar(120)
+  sortOrder             Int              @default(0)
+  active                Boolean          @default(true)
+  // Requires a VERIFIED SERVICE_QUALIFICATION before a professional may be booked for it.
+  requiresQualification Boolean          @default(false)
+  services              HomeServiceDef[]
+
+  @@map("home_categories")
+}
+
+model HomeServiceDef {
+  id                  String            @id @default(uuid())
+  categoryId          String
+  category            HomeCategory      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  code                String            @unique @db.VarChar(60)
+  name                String            @db.VarChar(120)
+  nameHi              String            @db.VarChar(120)
+  description         String?           @db.VarChar(1000)
+  imageUrl            String?           @db.VarChar(500)
+  synonyms            String[]
+  durationMinutes     Int
+  prepMinutes         Int               @default(5)
+  cleanupMinutes      Int               @default(5)
+  requiredSkills      String[]
+  requiredEquipment   String[]
+  productNotes        String?           @db.VarChar(500)
+  customerPreparation String?           @db.VarChar(500)
+  eligibility         String?           @db.VarChar(500)
+  safetyInstructions  String?           @db.VarChar(1000)
+  addOnCodes          String[]
+  cancellationNote    String?           @db.VarChar(500)
+  pricingModel        String            @default("FIXED") @db.VarChar(20)
+  customerProducts    Boolean           @default(false)
+  forChildren         Boolean           @default(false)
+  minPricePaise       Int?
+  maxPricePaise       Int?
+  status              HomeServiceStatus @default(ACTIVE)
+  createdAt           DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime          @updatedAt @db.Timestamptz(6)
+  offerings           HomeOffering[]
+
+  @@index([categoryId, status])
+  @@map("home_service_defs")
+}
+
+model HomeOffering {
+  id              String         @id @default(uuid())
+  providerId      String
+  provider        HomeProvider   @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  serviceDefId    String
+  serviceDef      HomeServiceDef @relation(fields: [serviceDefId], references: [id], onDelete: Restrict)
+  // The in-salon service it was created from, for reference. Home code never writes that service.
+  salonServiceId  String?
+  title           String?        @db.VarChar(120)
+  pricePaise      Int
+  productPaise    Int            @default(0)
+  disposablePaise Int            @default(0)
+  equipmentPaise  Int            @default(0)
+  durationMinutes Int
+  variants        Json?
+  active          Boolean        @default(true)
+  createdAt       DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime       @updatedAt @db.Timestamptz(6)
+
+  professionals HomeProfessionalService[]
+  items         HomeBookingItem[]
+  productRules  HomeOfferingProduct[]
+
+  @@unique([providerId, serviceDefId])
+  @@index([serviceDefId, active])
+  @@map("home_offerings")
+}
+
+model HomeOfferingProduct {
+  id         String           @id @default(uuid())
+  offeringId String
+  offering   HomeOffering     @relation(fields: [offeringId], references: [id], onDelete: Cascade)
+  productId  String
+  product    InventoryProduct @relation(fields: [productId], references: [id], onDelete: Restrict)
+  quantity   Decimal          @db.Decimal(12, 3)
+
+  @@unique([offeringId, productId])
+  @@map("home_offering_products")
+}
+
+model HomeProfessionalService {
   professionalId String
-  professional   TalentProfessional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
-  startsAt       DateTime
-  endsAt         DateTime
+  professional   HomeProfessional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  offeringId     String
+  offering       HomeOffering     @relation(fields: [offeringId], references: [id], onDelete: Cascade)
 
-  @@index([professionalId, startsAt])
-  @@map("talent_time_off")
+  @@id([professionalId, offeringId])
+  @@index([offeringId])
+  @@map("home_professional_services")
 }
 
-model TalentShift {
-  id                String            @id @default(uuid())
-  employerId        String
-  employer          TalentEmployer    @relation(fields: [employerId], references: [id], onDelete: Restrict)
-  seriesId          String?
-  kind              String            @db.VarChar(12)
-  title             String            @db.VarChar(120)
-  profession        String            @db.VarChar(60)
-  skills            String[]
-  description       String            @db.VarChar(2000)
-  city              String            @db.VarChar(80)
-  locality          String?           @db.VarChar(120)
-  addressLine       String            @db.VarChar(240)
-  lat               Float?
-  lng               Float?
-  startsAt          DateTime
-  endsAt            DateTime
-  breakMinutes      Int               @default(0)
-  positions         Int               @default(1)
-  payType           String            @db.VarChar(8)
-  ratePaise         Int
-  overtimeRatePaise Int               @default(0)
-  travelPaise       Int               @default(0)
-  lateCancelPaise   Int               @default(0)
-  freeCancelHours   Int               @default(6)
-  meals             Boolean           @default(false)
-  mode              String            @db.VarChar(8)
-  acceptMinutes     Int               @default(120)
-  status            TalentShiftStatus @default(DRAFT)
-  urgent            Boolean           @default(false)
-  notifiedAt        DateTime?
-  createdByUserId   String
-  createdAt         DateTime          @default(now())
-  updatedAt         DateTime          @updatedAt
+model HomeServiceArea {
+  id             String       @id @default(uuid())
+  providerId     String
+  provider       HomeProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  kind           HomeAreaKind
+  value          String       @db.VarChar(120)
+  radiusKm       Float?
+  excluded       Boolean      @default(false)
+  surchargePaise Int          @default(0)
+  minOrderPaise  Int          @default(0)
+  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
 
-  bookings TalentShiftBooking[]
-
-  @@index([status, startsAt])
-  @@index([status, city, profession])
-  @@index([employerId, startsAt])
-  @@map("talent_shifts")
+  @@unique([providerId, kind, value])
+  @@index([kind, value])
+  @@map("home_service_areas")
 }
 
-model TalentShiftBooking {
-  id              String              @id @default(uuid())
-  shiftId         String
-  shift           TalentShift         @relation(fields: [shiftId], references: [id], onDelete: Restrict)
-  professionalId  String
-  professional    TalentProfessional  @relation(fields: [professionalId], references: [id], onDelete: Restrict)
-  status          TalentBookingStatus @default(APPLIED)
-  // Copied from the shift so agreed times and pay cannot change under a worker.
-  startsAt        DateTime
-  endsAt          DateTime
-  terms           Json
-  sharePhone      Boolean             @default(false)
-  acceptBy        DateTime?
-  late            Boolean             @default(false)
-  reason          String?             @db.VarChar(600)
-  createdAt       DateTime            @default(now())
-  updatedAt       DateTime            @updatedAt
+model HomeSchedule {
+  id             String           @id @default(uuid())
+  professionalId String
+  professional   HomeProfessional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  dayOfWeek      Int
+  startTime      String           @db.VarChar(5)
+  endTime        String           @db.VarChar(5)
 
-  attendance TalentAttendance?
-  tokens     TalentAttendanceToken[]
-  changes    TalentShiftChange[]
-  payment    TalentPayment?
-  disputes   TalentDispute[]
-
-  @@unique([shiftId, professionalId])
-  @@index([professionalId, startsAt])
-  @@index([status, acceptBy])
-  @@index([status, startsAt])
-  @@map("talent_shift_bookings")
+  @@unique([professionalId, dayOfWeek])
+  @@map("home_schedules")
 }
 
-model TalentAttendance {
-  bookingId        String             @id
-  booking          TalentShiftBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  inAt             DateTime?
-  outAt            DateTime?
-  breakMinutes     Int                @default(0)
-  workedMinutes    Int?
-  startConfirmedAt DateTime?
-  hoursConfirmedAt DateTime?
-  // One consented reading at check-in, kept only as a distance.
-  distanceM        Int?
-  updatedAt        DateTime           @updatedAt
+// The one shared reservation ledger per PERSON (whichever provider they work for). The migration adds
+// an exclusion constraint: two unreleased rows of one person can never overlap.
+model ProfessionalCommitment {
+  id           String                     @id @default(uuid())
+  userId       String
+  user         User                       @relation("ProfessionalCommitments", fields: [userId], references: [id], onDelete: Restrict)
+  kind         ProfessionalCommitmentKind
+  startAt      DateTime                   @db.Timestamptz(6)
+  endAt        DateTime                   @db.Timestamptz(6)
+  // The visit itself (inside the blocked window) and where it happens, for travel checks.
+  serviceStart DateTime?                  @db.Timestamptz(6)
+  serviceEnd   DateTime?                  @db.Timestamptz(6)
+  lat          Float?
+  lng          Float?
+  postalCode   String?                    @db.VarChar(10)
+  bookingId    String?
+  booking      HomeBooking?               @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  note         String?                    @db.VarChar(200)
+  expiresAt    DateTime?                  @db.Timestamptz(6)
+  releasedAt   DateTime?                  @db.Timestamptz(6)
+  createdAt    DateTime                   @default(now()) @db.Timestamptz(6)
 
-  @@map("talent_attendance")
+  @@index([userId, startAt])
+  @@index([bookingId])
+  @@index([kind, expiresAt])
+  @@map("professional_commitments")
 }
 
-model TalentAttendanceToken {
-  id        String             @id @default(uuid())
-  bookingId String
-  booking   TalentShiftBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  purpose   String             @db.VarChar(4)
-  tokenHash String             @unique @db.VarChar(64)
-  expiresAt DateTime
-  usedAt    DateTime?
-  createdAt DateTime           @default(now())
+model HomeAddress {
+  id           String    @id @default(uuid())
+  userId       String?
+  user         User?     @relation("HomeAddresses", fields: [userId], references: [id], onDelete: Cascade)
+  label        String    @default("HOME") @db.VarChar(20)
+  house        String    @db.VarChar(120)
+  building     String?   @db.VarChar(160)
+  street       String?   @db.VarChar(200)
+  locality     String    @db.VarChar(120)
+  landmark     String?   @db.VarChar(160)
+  city         String    @db.VarChar(80)
+  state        String    @db.VarChar(80)
+  postalCode   String    @db.VarChar(10)
+  lat          Float?
+  lng          Float?
+  accessNotes  String?   @db.VarChar(300)
+  contactName  String?   @db.VarChar(120)
+  contactPhone String?   @db.VarChar(20)
+  archivedAt   DateTime? @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(6)
 
-  @@index([bookingId, purpose])
-  @@map("talent_attendance_tokens")
+  bookings HomeBooking[]
+
+  @@index([userId, archivedAt])
+  @@map("home_addresses")
 }
 
-/// A correction or an extension proposed by one side; nothing changes until the other side agrees.
-model TalentShiftChange {
-  id             String             @id @default(uuid())
+model HomeBooking {
+  id                      String              @id @default(uuid())
+  code                    String              @unique @db.VarChar(16)
+  customerId              String?
+  customer                User?               @relation("HomeBookingCustomer", fields: [customerId], references: [id], onDelete: Restrict)
+  guestName               String?             @db.VarChar(120)
+  guestPhone              String?             @db.VarChar(20)
+  guestPhoneVerifiedAt    DateTime?           @db.Timestamptz(6)
+  guestAccessHash         String?             @unique @db.VarChar(64)
+  groupKey                String?             @db.VarChar(40)
+  providerId              String
+  provider                HomeProvider        @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  addressId               String
+  address                 HomeAddress         @relation(fields: [addressId], references: [id], onDelete: Restrict)
+  mode                    HomeBookingMode
+  preference              HomePreference
+  preferredProfessionalId String?
+  allowAlternatives       Boolean             @default(false)
+  status                  HomeBookingStatus
+  paymentStatus           HomePaymentStatus   @default(NOT_DUE)
+  complaintStatus         HomeComplaintStatus @default(NONE)
+  refundStatus            HomeRefundStatus    @default(NONE)
+  paymentMethod           HomePaymentMethod
+  serviceStart            DateTime            @db.Timestamptz(6)
+  serviceEnd              DateTime            @db.Timestamptz(6)
+  etaFrom                 DateTime?           @db.Timestamptz(6)
+  etaTo                   DateTime?           @db.Timestamptz(6)
+  etaConfidence           String?             @db.VarChar(10)
+  etaBasis                Json?
+  totalPaise              Int
+  priceSnapshot           Json
+  termsSnapshot           Json
+  notes                   String?             @db.VarChar(500)
+  productPreference       String              @default("PROFESSIONAL") @db.VarChar(20)
+  forChild                Boolean             @default(false)
+  guardianConfirmed       Boolean             @default(false)
+  delayMinutes            Int                 @default(0)
+  travelStartedAt         DateTime?           @db.Timestamptz(6)
+  arrivedAt               DateTime?           @db.Timestamptz(6)
+  startedAt               DateTime?           @db.Timestamptz(6)
+  completedAt             DateTime?           @db.Timestamptz(6)
+  cancelledAt             DateTime?           @db.Timestamptz(6)
+  cancelReason            String?             @db.VarChar(500)
+  rescheduleTo            DateTime?           @db.Timestamptz(6)
+  replacementProposedId   String?
+  dispatchDeadline        DateTime?           @db.Timestamptz(6)
+  idempotencyKey          String              @unique @db.VarChar(80)
+  recurringPlanId         String?
+  recurringPlan           HomeRecurringPlan?  @relation(fields: [recurringPlanId], references: [id], onDelete: SetNull)
+  campaignId              String?
+  campaign                HomeCampaign?       @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  promotionId             String?
+  shareHash               String?             @unique @db.VarChar(64)
+  createdAt               DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt               DateTime            @updatedAt @db.Timestamptz(6)
+
+  items       HomeBookingItem[]
+  events      HomeBookingEvent[]
+  invitations HomeInvitation[]
+  assignments HomeAssignment[]
+  commitments ProfessionalCommitment[]
+  codes       HomeServiceCode[]
+  tracking    HomeTrackingSession[]
+  payments    HomePaymentRecord[]
+  earnings    HomeEarning[]
+  adjustments HomePriceAdjustment[]
+  hygiene     HomeHygieneRecord[]
+  review      HomeReview?
+  feedback    HomeProfessionalFeedback?
+  incidents   HomeIncident[]
+  tickets     HomeTicket[]
+  productUses HomeProductUse[]
+  fees        HomePlatformFee[]
+  refunds     HomeRefundRecord[]
+
+  @@index([customerId, createdAt])
+  @@index([providerId, status, serviceStart])
+  @@index([status, serviceStart])
+  @@index([status, dispatchDeadline])
+  @@index([groupKey])
+  connectConversation ConnectConversation?
+  @@map("home_bookings")
+}
+
+model HomeBookingItem {
+  id              String        @id @default(uuid())
+  bookingId       String
+  booking         HomeBooking   @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  offeringId      String?
+  offering        HomeOffering? @relation(fields: [offeringId], references: [id], onDelete: Restrict)
+  serviceDefId    String
+  serviceName     String        @db.VarChar(120)
+  variantCode     String?       @db.VarChar(40)
+  personName      String?       @db.VarChar(80)
+  quantity        Int           @default(1)
+  unitPaise       Int
+  lineTotalPaise  Int
+  durationMinutes Int
+  addedLater      Boolean       @default(false)
+
+  @@index([bookingId])
+  @@map("home_booking_items")
+}
+
+// Append-only: a trigger rejects UPDATE and DELETE.
+model HomeBookingEvent {
+  id          String      @id @default(uuid())
+  bookingId   String
+  booking     HomeBooking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  kind        String      @db.VarChar(40)
+  fromStatus  String?     @db.VarChar(40)
+  toStatus    String?     @db.VarChar(40)
+  actorUserId String?
+  actorParty  String      @db.VarChar(20)
+  note        String?     @db.VarChar(1000)
+  metadata    Json?
+  createdAt   DateTime    @default(now()) @db.Timestamptz(6)
+
+  @@index([bookingId, createdAt])
+  @@map("home_booking_events")
+}
+
+model HomeInvitation {
+  id             String               @id @default(uuid())
   bookingId      String
-  booking        TalentShiftBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  kind           String             @db.VarChar(12)
-  proposedBy     TalentParty
-  proposedById   String
-  minutes        Int?
-  inAt           DateTime?
-  outAt          DateTime?
-  breakMinutes   Int?
-  reason         String?            @db.VarChar(400)
-  status         String             @default("PENDING") @db.VarChar(10)
-  decidedById    String?
-  decidedAt      DateTime?
-  createdAt      DateTime           @default(now())
+  booking        HomeBooking          @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  professionalId String
+  professional   HomeProfessional     @relation(fields: [professionalId], references: [id], onDelete: Restrict)
+  round          Int                  @default(1)
+  status         HomeInvitationStatus @default(PENDING)
+  reason         String               @db.VarChar(200)
+  expiresAt      DateTime             @db.Timestamptz(6)
+  respondedAt    DateTime?            @db.Timestamptz(6)
+  declineNote    String?              @db.VarChar(300)
+  createdAt      DateTime             @default(now()) @db.Timestamptz(6)
+
+  @@unique([bookingId, professionalId, round])
+  @@index([professionalId, status])
+  @@index([status, expiresAt])
+  @@map("home_invitations")
+}
+
+// A partial unique index keeps at most ONE active assignment per booking.
+model HomeAssignment {
+  id               String               @id @default(uuid())
+  bookingId        String
+  booking          HomeBooking          @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  professionalId   String
+  professional     HomeProfessional     @relation(fields: [professionalId], references: [id], onDelete: Restrict)
+  status           HomeAssignmentStatus @default(ACTIVE)
+  assignedByUserId String?
+  assignedAt       DateTime             @default(now()) @db.Timestamptz(6)
+  releasedAt       DateTime?            @db.Timestamptz(6)
+  releaseReason    String?              @db.VarChar(300)
 
   @@index([bookingId, status])
-  @@map("talent_shift_changes")
+  @@index([professionalId, status])
+  @@map("home_assignments")
 }
 
-/// A record of money paid directly between the two sides. FastQue holds and moves nothing.
-model TalentPayment {
-  id              String              @id @default(uuid())
-  bookingId       String              @unique
-  booking         TalentShiftBooking  @relation(fields: [bookingId], references: [id], onDelete: Restrict)
-  basePaise       Int                 @default(0)
-  overtimePaise   Int                 @default(0)
-  travelPaise     Int                 @default(0)
-  incentivePaise  Int                 @default(0)
-  serviceFeePaise Int                 @default(0)
-  payablePaise    Int
-  status          TalentPaymentStatus @default(PENDING)
-  createdAt       DateTime            @default(now())
-  updatedAt       DateTime            @updatedAt
+model HomeServiceCode {
+  id        String          @id @default(uuid())
+  bookingId String
+  booking   HomeBooking     @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  purpose   HomeCodePurpose
+  codeHash  String          @db.VarChar(64)
+  attempts  Int             @default(0)
+  expiresAt DateTime        @db.Timestamptz(6)
+  usedAt    DateTime?       @db.Timestamptz(6)
+  revokedAt DateTime?       @db.Timestamptz(6)
+  createdAt DateTime        @default(now()) @db.Timestamptz(6)
 
-  entries TalentPaymentEntry[]
-
-  @@index([status])
-  @@map("talent_payments")
+  @@index([bookingId, purpose])
+  @@map("home_service_codes")
 }
 
-model TalentPaymentEntry {
-  id          String        @id @default(uuid())
-  paymentId   String
-  payment     TalentPayment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
-  amountPaise Int
-  method      String        @db.VarChar(16)
-  reference   String?       @db.VarChar(80)
-  status      String        @default("MARKED") @db.VarChar(10)
-  markedById  String
-  decidedAt   DateTime?
-  createdAt   DateTime      @default(now())
 
-  @@index([paymentId])
-  @@map("talent_payment_entries")
+// Only the LAST point is kept, and it is erased when the session ends.
+model HomeTrackingSession {
+  id                 String      @id @default(uuid())
+  bookingId          String
+  booking            HomeBooking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  professionalUserId String
+  consentAt          DateTime    @db.Timestamptz(6)
+  lastLat            Float?
+  lastLng            Float?
+  lastAccuracyM      Float?
+  lastAt             DateTime?   @db.Timestamptz(6)
+  endedAt            DateTime?   @db.Timestamptz(6)
+  endReason          String?     @db.VarChar(60)
+  createdAt          DateTime    @default(now()) @db.Timestamptz(6)
+
+  @@index([bookingId])
+  @@map("home_tracking_sessions")
 }
 
-model TalentDispute {
-  id           String             @id @default(uuid())
-  bookingId    String
-  booking      TalentShiftBooking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
-  openedBy     TalentParty
-  openedById   String
-  reason       String             @db.VarChar(20)
-  details      String             @db.VarChar(1500)
-  fromStatus   String             @db.VarChar(30)
-  status       String             @default("OPEN") @db.VarChar(10)
-  resolution   String?            @db.VarChar(1000)
-  resolvedById String?
-  resolvedAt   DateTime?
-  createdAt    DateTime           @default(now())
+model HomePaymentRecord {
+  id                  String            @id @default(uuid())
+  bookingId           String
+  booking             HomeBooking       @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  method              HomePaymentMethod
+  amountPaise         Int
+  tipPaise            Int               @default(0)
+  collectedBy         String            @db.VarChar(160)
+  reference           String?           @db.VarChar(80)
+  recordedByUserId    String
+  customerConfirmedAt DateTime?         @db.Timestamptz(6)
+  disputedAt          DateTime?         @db.Timestamptz(6)
+  disputeNote         String?           @db.VarChar(500)
+  voidedAt            DateTime?         @db.Timestamptz(6)
+  idempotencyKey      String            @unique @db.VarChar(80)
+  createdAt           DateTime          @default(now()) @db.Timestamptz(6)
+
+  @@index([bookingId])
+  @@map("home_payment_records")
+}
+
+model HomeEarning {
+  id               String      @id @default(uuid())
+  bookingId        String      @unique
+  booking          HomeBooking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  providerId       String
+  professionalId   String
+  servicePaise     Int
+  travelPaise      Int
+  productPaise     Int
+  discountPaise    Int
+  tipPaise         Int         @default(0)
+  platformFeePaise Int         @default(0)
+  staffPayoutPaise Int         @default(0)
+  productCostPaise Int         @default(0)
+  createdAt        DateTime    @default(now()) @db.Timestamptz(6)
+
+  @@index([providerId, createdAt])
+  @@index([professionalId, createdAt])
+  @@map("home_earnings")
+}
+
+model HomePriceAdjustment {
+  id                String               @id @default(uuid())
+  bookingId         String
+  booking           HomeBooking          @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  description       String               @db.VarChar(200)
+  offeringId        String?
+  amountPaise       Int
+  minutes           Int                  @default(0)
+  status            HomeAdjustmentStatus @default(PENDING)
+  requestedByUserId String
+  decidedAt         DateTime?            @db.Timestamptz(6)
+  createdAt         DateTime             @default(now()) @db.Timestamptz(6)
+
+  @@index([bookingId])
+  @@map("home_price_adjustments")
+}
+
+model HomeProductUse {
+  id             String            @id @default(uuid())
+  bookingId      String
+  booking        HomeBooking       @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  professionalId String
+  professional   HomeProfessional  @relation(fields: [professionalId], references: [id], onDelete: Restrict)
+  productId      String?
+  product        InventoryProduct? @relation(fields: [productId], references: [id], onDelete: Restrict)
+  productName    String            @db.VarChar(160)
+  quantity       Decimal           @db.Decimal(12, 3)
+  unit           String            @db.VarChar(20)
+  movementId     String?           @unique
+  createdAt      DateTime          @default(now()) @db.Timestamptz(6)
+
+  @@index([bookingId])
+  @@map("home_product_uses")
+}
+
+model HomeVerification {
+  id               String                 @id @default(uuid())
+  professionalId   String
+  professional     HomeProfessional       @relation(fields: [professionalId], references: [id], onDelete: Restrict)
+  scope            HomeVerificationScope
+  // For SERVICE_QUALIFICATION: the home category code it covers.
+  subject          String                 @default("") @db.VarChar(60)
+  status           HomeVerificationStatus @default(PENDING)
+  evidenceNote     String?                @db.VarChar(1000)
+  evidenceKey      String?                @db.VarChar(300)
+  evidenceType     String?                @db.VarChar(60)
+  submittedAt      DateTime               @default(now()) @db.Timestamptz(6)
+  verifiedByUserId String?
+  verifiedAt       DateTime?              @db.Timestamptz(6)
+  reviewNote       String?                @db.VarChar(1000)
+  expiresAt        DateTime?              @db.Timestamptz(6)
+  updatedAt        DateTime               @updatedAt @db.Timestamptz(6)
+
+  @@unique([professionalId, scope, subject])
+  @@index([status, submittedAt])
+  @@map("home_verifications")
+}
+
+model HomeHygieneRecord {
+  id               String      @id @default(uuid())
+  bookingId        String
+  booking          HomeBooking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  stage            String      @db.VarChar(10)
+  answers          Json
+  complete         Boolean
+  recordedByUserId String
+  createdAt        DateTime    @default(now()) @db.Timestamptz(6)
+
+  @@unique([bookingId, stage])
+  @@map("home_hygiene_records")
+}
+
+model HomeReview {
+  id                String           @id @default(uuid())
+  bookingId         String           @unique
+  booking           HomeBooking      @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  professionalId    String
+  professional      HomeProfessional @relation(fields: [professionalId], references: [id], onDelete: Restrict)
+  providerId        String
+  customerId        String?
+  overall           Int
+  quality           Int
+  behaviour         Int
+  punctuality       Int
+  hygiene           Int
+  transparency      Int
+  comment           String?          @db.VarChar(1000)
+  response          String?          @db.VarChar(1000)
+  status            String           @default("PUBLISHED") @db.VarChar(20)
+  reportReason      String?          @db.VarChar(300)
+  moderatedByUserId String?
+  moderationNote    String?          @db.VarChar(500)
+  createdAt         DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime         @updatedAt @db.Timestamptz(6)
+
+  @@index([professionalId, status])
+  @@index([providerId, status])
+  @@map("home_reviews")
+}
+
+// Private feedback from the professional about a visit; never shown to other customers.
+model HomeProfessionalFeedback {
+  bookingId       String      @id
+  booking         HomeBooking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  byUserId        String
+  communication   Int
+  addressAccuracy Int
+  conditions      Int
+  payment         Int
+  safetyConcern   Boolean     @default(false)
+  note            String?     @db.VarChar(500)
+  createdAt       DateTime    @default(now()) @db.Timestamptz(6)
+
+  @@map("home_professional_feedback")
+}
+
+model HomeIncident {
+  id              String       @id @default(uuid())
+  bookingId       String?
+  booking         HomeBooking? @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  reporterUserId  String?
+  reporterParty   String       @db.VarChar(20)
+  kind            String       @db.VarChar(40)
+  description     String       @db.VarChar(2000)
+  severity        String       @default("HIGH") @db.VarChar(10)
+  status          String       @default("OPEN") @db.VarChar(20)
+  handledByUserId String?
+  resolution      String?      @db.VarChar(2000)
+  createdAt       DateTime     @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime     @updatedAt @db.Timestamptz(6)
+
+  @@index([status, createdAt])
+  @@map("home_incidents")
+}
+
+model HomeTicket {
+  id               String              @id @default(uuid())
+  number           Int                 @unique @default(autoincrement())
+  bookingId        String
+  booking          HomeBooking         @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  category         String              @db.VarChar(40)
+  priority         String              @default("NORMAL") @db.VarChar(10)
+  status           String              @default("OPEN") @db.VarChar(20)
+  openedByUserId   String?
+  openedByParty    String              @db.VarChar(20)
+  assignedToUserId String?
+  escalatedAt      DateTime?           @db.Timestamptz(6)
+  resolution       String?             @db.VarChar(2000)
+  resolvedAt       DateTime?           @db.Timestamptz(6)
+  createdAt        DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime            @updatedAt @db.Timestamptz(6)
+  messages         HomeTicketMessage[]
 
   @@index([status, createdAt])
   @@index([bookingId])
-  @@map("talent_disputes")
+  @@map("home_tickets")
+}
+
+model HomeTicketMessage {
+  id             String     @id @default(uuid())
+  ticketId       String
+  ticket         HomeTicket @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  authorUserId   String?
+  authorParty    String     @db.VarChar(20)
+  internal       Boolean    @default(false)
+  body           String     @db.VarChar(2000)
+  attachmentKey  String?    @db.VarChar(300)
+  attachmentType String?    @db.VarChar(60)
+  createdAt      DateTime   @default(now()) @db.Timestamptz(6)
+
+  @@index([ticketId, createdAt])
+  @@map("home_ticket_messages")
+}
+
+model HomeRefundRecord {
+  id               String      @id @default(uuid())
+  bookingId        String
+  booking          HomeBooking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  kind             String      @db.VarChar(20)
+  amountPaise      Int
+  reason           String      @db.VarChar(500)
+  approvedByUserId String
+  settledAt        DateTime?   @db.Timestamptz(6)
+  createdAt        DateTime    @default(now()) @db.Timestamptz(6)
+
+  @@index([bookingId])
+  @@map("home_refund_records")
+}
+
+model HomeFavorite {
+  userId         String
+  professionalId String
+  professional   HomeProfessional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  createdAt      DateTime         @default(now()) @db.Timestamptz(6)
+
+  @@id([userId, professionalId])
+  @@map("home_favorites")
+}
+
+// Either side may stop being matched with the other. Private to the blocker and FastQue safety staff.
+model HomeBlock {
+  blockerUserId String
+  blockedUserId String
+  createdAt     DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([blockerUserId, blockedUserId])
+  @@index([blockedUserId])
+  @@map("home_blocks")
+}
+
+model HomePromotion {
+  id             String        @id @default(uuid())
+  providerId     String?
+  provider       HomeProvider? @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  code           String        @unique @db.VarChar(30)
+  title          String        @db.VarChar(120)
+  percentOff     Int?
+  amountOffPaise Int?
+  minOrderPaise  Int           @default(0)
+  maxUses        Int?
+  startsAt       DateTime      @db.Timestamptz(6)
+  endsAt         DateTime      @db.Timestamptz(6)
+  active         Boolean       @default(true)
+  createdAt      DateTime      @default(now()) @db.Timestamptz(6)
+
+  @@index([active, endsAt])
+  @@map("home_promotions")
+}
+
+model HomePackage {
+  id          String       @id @default(uuid())
+  providerId  String
+  provider    HomeProvider @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  title       String       @db.VarChar(120)
+  description String?      @db.VarChar(1000)
+  audience    String       @default("GENERAL") @db.VarChar(20)
+  offeringIds String[]
+  pricePaise  Int
+  active      Boolean      @default(true)
+  createdAt   DateTime     @default(now()) @db.Timestamptz(6)
+
+  @@index([active])
+  @@map("home_packages")
+}
+
+// Architecture only: nothing here can be activated while HOME_MEMBERSHIPS_ENABLED is off.
+model HomeMembershipPlan {
+  id           String           @id @default(uuid())
+  name         String           @db.VarChar(120)
+  pricePaise   Int
+  periodMonths Int              @default(1)
+  benefits     Json
+  active       Boolean          @default(false)
+  createdAt    DateTime         @default(now()) @db.Timestamptz(6)
+  memberships  HomeMembership[]
+
+  @@map("home_membership_plans")
+}
+
+model HomeMembership {
+  id               String             @id @default(uuid())
+  planId           String
+  plan             HomeMembershipPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  userId           String
+  startsAt         DateTime           @db.Timestamptz(6)
+  endsAt           DateTime           @db.Timestamptz(6)
+  status           String             @default("ACTIVE") @db.VarChar(20)
+  offlineReference String?            @db.VarChar(80)
+  createdAt        DateTime           @default(now()) @db.Timestamptz(6)
+
+  @@index([userId, endsAt])
+  @@map("home_memberships")
+}
+
+model HomeRecurringPlan {
+  id             String            @id @default(uuid())
+  customerId     String
+  professionalId String
+  professional   HomeProfessional  @relation(fields: [professionalId], references: [id], onDelete: Restrict)
+  addressId      String
+  items          Json
+  intervalDays   Int
+  nextStart      DateTime          @db.Timestamptz(6)
+  paymentMethod  HomePaymentMethod
+  status         String            @default("ACTIVE") @db.VarChar(20)
+  lastOutcome    String?           @db.VarChar(300)
+  createdAt      DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime          @updatedAt @db.Timestamptz(6)
+  bookings       HomeBooking[]
+
+  @@index([customerId])
+  @@index([status, nextStart])
+  @@map("home_recurring_plans")
+}
+
+model HomeSociety {
+  id         String         @id @default(uuid())
+  name       String         @db.VarChar(160)
+  locality   String         @db.VarChar(120)
+  city       String         @db.VarChar(80)
+  postalCode String         @db.VarChar(10)
+  lat        Float?
+  lng        Float?
+  active     Boolean        @default(true)
+  createdAt  DateTime       @default(now()) @db.Timestamptz(6)
+  campaigns  HomeCampaign[]
+
+  @@index([city, postalCode])
+  @@map("home_societies")
+}
+
+model HomeCampaign {
+  id              String                    @id @default(uuid())
+  societyId       String
+  society         HomeSociety               @relation(fields: [societyId], references: [id], onDelete: Restrict)
+  providerId      String
+  provider        HomeProvider              @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  title           String                    @db.VarChar(160)
+  offeringId      String
+  minParticipants Int
+  maxParticipants Int
+  discountPct     Int
+  startsAt        DateTime                  @db.Timestamptz(6)
+  endsAt          DateTime                  @db.Timestamptz(6)
+  joinBy          DateTime                  @db.Timestamptz(6)
+  // OPEN, CONFIRMED (minimum met), BELOW_MINIMUM (each customer must approve the full price), CANCELLED
+  status          String                    @default("OPEN") @db.VarChar(20)
+  createdByUserId String
+  createdAt       DateTime                  @default(now()) @db.Timestamptz(6)
+  participants    HomeCampaignParticipant[]
+  bookings        HomeBooking[]
+
+  @@index([status, startsAt])
+  @@index([societyId])
+  @@map("home_campaigns")
+}
+
+model HomeCampaignParticipant {
+  id         String       @id @default(uuid())
+  campaignId String
+  campaign   HomeCampaign @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  userId     String
+  addressId  String
+  // JOINED, PRICE_APPROVED, PRICE_DECLINED, BOOKED, LEFT
+  status     String       @default("JOINED") @db.VarChar(20)
+  bookingId  String?
+  createdAt  DateTime     @default(now()) @db.Timestamptz(6)
+
+  @@unique([campaignId, userId])
+  @@map("home_campaign_participants")
+}
+
+model HomeFeeRule {
+  id              String            @id @default(uuid())
+  kind            String            @db.VarChar(20)
+  providerKind    HomeProviderKind?
+  providerId      String?
+  provider        HomeProvider?     @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  percentBps      Int               @default(0)
+  fixedPaise      Int               @default(0)
+  active          Boolean           @default(false)
+  note            String?           @db.VarChar(300)
+  updatedByUserId String?
+  createdAt       DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime          @updatedAt @db.Timestamptz(6)
+
+  @@map("home_fee_rules")
+}
+
+model HomePlatformFee {
+  id           String          @id @default(uuid())
+  bookingId    String          @unique
+  booking      HomeBooking     @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  providerId   String
+  provider     HomeProvider    @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  ruleSnapshot Json
+  amountPaise  Int
+  settlementId String?
+  settlement   HomeSettlement? @relation(fields: [settlementId], references: [id], onDelete: SetNull)
+  createdAt    DateTime        @default(now()) @db.Timestamptz(6)
+
+  @@index([providerId, settlementId])
+  @@map("home_platform_fees")
+}
+
+model HomeSettlement {
+  id              String            @id @default(uuid())
+  providerId      String
+  provider        HomeProvider      @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  amountPaise     Int
+  status          String            @default("DUE") @db.VarChar(20)
+  reference       String?           @db.VarChar(80)
+  note            String?           @db.VarChar(300)
+  createdByUserId String
+  collectedAt     DateTime?         @db.Timestamptz(6)
+  createdAt       DateTime          @default(now()) @db.Timestamptz(6)
+  fees            HomePlatformFee[]
+
+  @@index([providerId, status])
+  @@map("home_settlements")
+}
+
+model HomeSetting {
+  key             String   @id @db.VarChar(60)
+  value           Json
+  updatedByUserId String?
+  updatedAt       DateTime @updatedAt @db.Timestamptz(6)
+
+  @@map("home_settings")
+}
+
+// Append-only admin/provider audit.
+model HomeAudit {
+  id          String   @id @default(uuid())
+  actorUserId String?
+  actorParty  String   @db.VarChar(20)
+  action      String   @db.VarChar(60)
+  entityType  String   @db.VarChar(40)
+  entityId    String   @db.VarChar(80)
+  note        String?  @db.VarChar(1000)
+  metadata    Json?
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("home_audits")
+}
+
+// Field-sales tracking for FastQue Home (who helped onboard whom, with the person's consent).
+model HomeFieldLead {
+  id             String    @id @default(uuid())
+  employeeUserId String
+  kind           String    @db.VarChar(20)
+  name           String    @db.VarChar(160)
+  phone          String?   @db.VarChar(20)
+  city           String    @db.VarChar(80)
+  locality       String?   @db.VarChar(120)
+  consentAt      DateTime? @db.Timestamptz(6)
+  providerId     String?
+  societyId      String?
+  stage          String    @default("IDENTIFIED") @db.VarChar(30)
+  nextStep       String?   @db.VarChar(300)
+  nextAt         DateTime? @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @db.Timestamptz(6)
+
+  @@index([employeeUserId, stage])
+  @@map("home_field_leads")
+}
+
+// Planned vs actual times of real completed visits; used for ETA improvement only.
+model HomeVisitMetric {
+  bookingId       String   @id
+  professionalId  String
+  serviceDefId    String
+  city            String   @db.VarChar(80)
+  hourOfDay       Int
+  plannedMinutes  Int
+  actualMinutes   Int
+  plannedTravel   Int?
+  actualTravel    Int?
+  etaErrorMinutes Int?
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([professionalId, serviceDefId])
+  @@index([serviceDefId])
+  @@map("home_visit_metrics")
 }
 
 // =============================================================================================
@@ -5860,6 +6199,8 @@ enum CommercePaymentStatus {
   REFUND_PENDING
   REFUNDED_OFFLINE
   VOID
+  PAID_ONLINE
+  REFUNDED_ONLINE
 }
 
 enum CommerceMovementKind {
@@ -6750,4 +7091,2883 @@ model CommercePickup {
 
   @@index([status, pickupOn])
   @@map("commerce_pickups")
+}
+
+// ======================================================================================
+// FastQue Visitor Intelligence (docs/visitor-intelligence/). Additive only: no existing table changes.
+// Like FastQue Commerce, user/salon/employee/expense ids are stored WITHOUT foreign keys so account
+// deletion and finance edits never have to touch analytics rows; services validate ids on write.
+// No raw IP address, raw user agent, email or phone is ever stored in these tables.
+// =============================================================================================
+
+enum ViGeoSource {
+  CDN_HEADER
+  OFFLINE_DB
+  BROWSER_PERMISSION
+  USER_SELECTED
+  NONE
+}
+
+enum ViCampaignStatus {
+  ACTIVE
+  PAUSED
+  ARCHIVED
+}
+
+enum ViConversionType {
+  REGISTRATION
+  BOOKING
+  QUEUE_JOIN
+  HOME_BOOKING
+  PURCHASE
+  PARTNER_REGISTRATION
+}
+
+enum ViInsightStatus {
+  NEW
+  ACCEPTED
+  REJECTED
+  DISMISSED
+}
+
+enum ViSeverity {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+enum ViStaffRoleKind {
+  MARKETING_HEAD
+  SALES_HEAD
+  OPERATIONS_HEAD
+  SUPPORT
+}
+
+enum ViPrivacyRequestType {
+  ACCESS
+  DELETE
+}
+
+enum ViPrivacyRequestStatus {
+  OPEN
+  COMPLETED
+  REJECTED
+}
+
+/// One pseudonymous browser. visitorKey = SHA-256(pepper + browser UUID); the UUID itself is not stored.
+model ViVisitor {
+  id               String    @id @default(uuid()) @db.Uuid
+  visitorKey       String    @unique @db.Char(64)
+  guestNumber      Int       @unique @default(autoincrement())
+  /// Linked after login only when analytics consent was given (no fingerprinting, no third-party matching).
+  userId           String?
+  linkedAt         DateTime? @db.Timestamptz(6)
+  firstSeenAt      DateTime  @default(now()) @db.Timestamptz(6)
+  lastSeenAt       DateTime  @default(now()) @db.Timestamptz(6)
+  sessionCount     Int       @default(0)
+  pageViews        Int       @default(0)
+  searches         Int       @default(0)
+  salonViews       Int       @default(0)
+  productViews     Int       @default(0)
+  bookingAttempts  Int       @default(0)
+  bookings         Int       @default(0)
+  purchases        Int       @default(0)
+  revenuePaise     BigInt    @default(0)
+  engagedMs        BigInt    @default(0)
+  firstChannel     String?   @db.VarChar(30)
+  firstSource      String?   @db.VarChar(120)
+  firstCampaign    String?   @db.VarChar(160)
+  firstCampaignId  String?   @db.Uuid
+  lastChannel      String?   @db.VarChar(30)
+  lastSource       String?   @db.VarChar(120)
+  lastCampaign     String?   @db.VarChar(160)
+  lastCampaignId   String?   @db.Uuid
+  country          String?   @db.VarChar(80)
+  state            String?   @db.VarChar(80)
+  city             String?   @db.VarChar(80)
+  deviceCategory   String?   @db.VarChar(10)
+  topServices      Json?
+  priceMinInr      Int?
+  priceMaxInr      Int?
+  consentAnalytics Boolean   @default(false)
+  consentMarketing Boolean   @default(false)
+  isBot            Boolean   @default(false)
+
+  sessions ViSession[]
+
+  @@index([lastSeenAt])
+  @@index([firstSeenAt])
+  @@index([userId])
+  @@index([city, lastSeenAt])
+  @@map("vi_visitors")
+}
+
+model ViSession {
+  id               String      @id @default(uuid()) @db.Uuid
+  clientSessionId  String      @unique @db.Uuid
+  visitorId        String      @db.Uuid
+  visitor          ViVisitor   @relation(fields: [visitorId], references: [id], onDelete: Cascade)
+  userId           String?
+  startedAt        DateTime    @db.Timestamptz(6)
+  lastActivityAt   DateTime    @db.Timestamptz(6)
+  engagedMs        Int         @default(0)
+  pageViews        Int         @default(0)
+  eventCount       Int         @default(0)
+  entryPath        String?     @db.VarChar(300)
+  currentPath      String?     @db.VarChar(300)
+  previousPath     String?     @db.VarChar(300)
+  referrerDomain   String?     @db.VarChar(120)
+  channel          String      @default("UNKNOWN") @db.VarChar(30)
+  utmSource        String?     @db.VarChar(120)
+  utmMedium        String?     @db.VarChar(120)
+  utmCampaign      String?     @db.VarChar(160)
+  utmContent       String?     @db.VarChar(160)
+  utmTerm          String?     @db.VarChar(160)
+  campaignId       String?     @db.Uuid
+  clickIdType      String?     @db.VarChar(10)
+  deviceCategory   String      @default("unknown") @db.VarChar(10)
+  browser          String?     @db.VarChar(30)
+  os               String?     @db.VarChar(30)
+  country          String?     @db.VarChar(80)
+  state            String?     @db.VarChar(80)
+  city             String?     @db.VarChar(80)
+  locality         String?     @db.VarChar(120)
+  geoSource        ViGeoSource @default(NONE)
+  isNewVisitor     Boolean     @default(true)
+  searched         Boolean     @default(false)
+  viewedSalon      Boolean     @default(false)
+  bookingStarted   Boolean     @default(false)
+  bookingConfirmed Boolean     @default(false)
+  bookingFailed    Boolean     @default(false)
+  addedToCart      Boolean     @default(false)
+  checkoutStarted  Boolean     @default(false)
+  purchased        Boolean     @default(false)
+  registered       Boolean     @default(false)
+  revenuePaise     BigInt      @default(0)
+  searchTerms      String[]    @default([])
+  salonsViewed     Int         @default(0)
+  productsViewed   Int         @default(0)
+  isBot            Boolean     @default(false)
+
+  @@index([lastActivityAt])
+  @@index([startedAt])
+  @@index([visitorId, startedAt])
+  @@index([city, startedAt])
+  @@index([channel, startedAt])
+  @@index([campaignId, startedAt])
+  @@map("vi_sessions")
+}
+
+/// Standard event schema. Page views are events of type page_view (one table, one index set).
+model ViEvent {
+  id             String      @id @default(uuid()) @db.Uuid
+  clientEventId  String      @unique @db.Uuid
+  visitorId      String      @db.Uuid
+  sessionId      String      @db.Uuid
+  userId         String?
+  type           String      @db.VarChar(40)
+  occurredAt     DateTime    @db.Timestamptz(6)
+  receivedAt     DateTime    @default(now()) @db.Timestamptz(6)
+  module         String?     @db.VarChar(30)
+  path           String      @db.VarChar(300)
+  entityType     String?     @db.VarChar(40)
+  entityId       String?     @db.VarChar(80)
+  salonId        String?     @db.VarChar(80)
+  country        String?     @db.VarChar(80)
+  state          String?     @db.VarChar(80)
+  city           String?     @db.VarChar(80)
+  geoSource      ViGeoSource @default(NONE)
+  channel        String?     @db.VarChar(30)
+  campaignId     String?     @db.Uuid
+  deviceCategory String?     @db.VarChar(10)
+  consentStatus  String      @default("analytics") @db.VarChar(20)
+  metadata       Json?
+
+  @@index([occurredAt])
+  @@index([type, occurredAt])
+  @@index([sessionId, occurredAt])
+  @@index([visitorId, occurredAt])
+  @@index([salonId, type, occurredAt])
+  @@index([city, type, occurredAt])
+  @@map("vi_events")
+}
+
+model ViSearchEvent {
+  id              String   @id @default(uuid()) @db.Uuid
+  eventId         String   @unique @db.Uuid
+  visitorId       String   @db.Uuid
+  sessionId       String   @db.Uuid
+  occurredAt      DateTime @db.Timestamptz(6)
+  kind            String   @db.VarChar(20)
+  rawQuery        String   @db.VarChar(120)
+  normalizedQuery String   @db.VarChar(120)
+  category        String?  @db.VarChar(60)
+  locationText    String?  @db.VarChar(120)
+  country         String?  @db.VarChar(80)
+  state           String?  @db.VarChar(80)
+  city            String?  @db.VarChar(80)
+  filters         Json?
+  priceMinInr     Int?
+  priceMaxInr     Int?
+  resultCount     Int?
+  zeroResult      Boolean  @default(false)
+  ledToSalonView  Boolean  @default(false)
+  ledToBooking    Boolean  @default(false)
+  ledToPurchase   Boolean  @default(false)
+
+  @@index([occurredAt])
+  @@index([normalizedQuery, occurredAt])
+  @@index([category, occurredAt])
+  @@index([city, occurredAt])
+  @@index([sessionId, occurredAt])
+  @@map("vi_search_events")
+}
+
+/// Verified outcomes. valuePaise always comes from the booking/order row, never from the browser.
+model ViConversion {
+  id              String           @id @default(uuid()) @db.Uuid
+  type            ViConversionType
+  entityId        String           @db.VarChar(80)
+  visitorId       String?          @db.Uuid
+  sessionId       String?          @db.Uuid
+  userId          String?
+  salonId         String?          @db.VarChar(80)
+  city            String?          @db.VarChar(80)
+  valuePaise      BigInt           @default(0)
+  occurredAt      DateTime         @db.Timestamptz(6)
+  firstChannel    String?          @db.VarChar(30)
+  lastChannel     String?          @db.VarChar(30)
+  firstCampaignId String?          @db.Uuid
+  lastCampaignId  String?          @db.Uuid
+  module          String?          @db.VarChar(30)
+  createdAt       DateTime         @default(now()) @db.Timestamptz(6)
+
+  @@unique([type, entityId])
+  @@index([occurredAt])
+  @@index([lastCampaignId, occurredAt])
+  @@index([firstCampaignId, occurredAt])
+  @@index([salonId, occurredAt])
+  @@map("vi_conversions")
+}
+
+model ViConsentRecord {
+  id              String   @id @default(uuid()) @db.Uuid
+  visitorKey      String   @db.Char(64)
+  analytics       Boolean
+  marketing       Boolean
+  preciseLocation Boolean?
+  policyVersion   String   @db.VarChar(20)
+  source          String   @db.VarChar(20)
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([visitorKey, createdAt])
+  @@map("vi_consent_records")
+}
+
+model ViCampaign {
+  id                  String           @id @default(uuid()) @db.Uuid
+  code                String           @unique @db.VarChar(40)
+  name                String           @db.VarChar(120)
+  kind                String           @db.VarChar(20)
+  status              ViCampaignStatus @default(ACTIVE)
+  landingPath         String           @default("/") @db.VarChar(300)
+  utmSource           String?          @db.VarChar(120)
+  utmMedium           String?          @db.VarChar(120)
+  utmCampaign         String?          @db.VarChar(160)
+  utmContent          String?          @db.VarChar(160)
+  utmTerm             String?          @db.VarChar(160)
+  salonId             String?          @db.VarChar(80)
+  employeeProfileId   String?          @db.Uuid
+  city                String?          @db.VarChar(80)
+  budgetPaise         BigInt?
+  startsAt            DateTime?        @db.Timestamptz(6)
+  endsAt              DateTime?        @db.Timestamptz(6)
+  googleAdsCampaignId String?          @db.VarChar(60)
+  metaCampaignId      String?          @db.VarChar(60)
+  notes               String?          @db.VarChar(500)
+  createdByUserId     String
+  createdAt           DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime         @updatedAt @db.Timestamptz(6)
+
+  expenseLinks ViCampaignExpenseLink[]
+
+  @@index([status, createdAt])
+  @@index([kind])
+  @@map("vi_campaigns")
+}
+
+/// Campaign spend lives in the Finance module (finance_expenses); this only links an expense to a campaign.
+model ViCampaignExpenseLink {
+  id               String     @id @default(uuid()) @db.Uuid
+  campaignId       String     @db.Uuid
+  campaign         ViCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  financeExpenseId String     @db.Uuid
+  linkedByUserId   String
+  createdAt        DateTime   @default(now()) @db.Timestamptz(6)
+
+  @@unique([campaignId, financeExpenseId])
+  @@index([financeExpenseId])
+  @@map("vi_campaign_expense_links")
+}
+
+model ViSegment {
+  id                  String    @id @default(uuid()) @db.Uuid
+  name                String    @db.VarChar(120)
+  description         String?   @db.VarChar(500)
+  rule                Json
+  isSystem            Boolean   @default(false)
+  frequencyCapPerWeek Int       @default(2)
+  memberCount         Int?
+  consentedCount      Int?
+  lastComputedAt      DateTime? @db.Timestamptz(6)
+  createdByUserId     String?
+  createdAt           DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime  @updatedAt @db.Timestamptz(6)
+
+  @@map("vi_segments")
+}
+
+/// Marketing opt-in/out per registered user and channel, plus suppression (never contact again).
+model ViMarketingPreference {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String
+  channel    String   @db.VarChar(20)
+  optedIn    Boolean
+  suppressed Boolean  @default(false)
+  reason     String?  @db.VarChar(200)
+  updatedAt  DateTime @updatedAt @db.Timestamptz(6)
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([userId, channel])
+  @@map("vi_marketing_preferences")
+}
+
+model ViInsight {
+  id              String          @id @default(uuid()) @db.Uuid
+  dedupeKey       String          @unique @db.VarChar(160)
+  kind            String          @db.VarChar(40)
+  title           String          @db.VarChar(200)
+  summary         String          @db.VarChar(2000)
+  supportingData  Json
+  periodFrom      DateTime        @db.Timestamptz(6)
+  periodTo        DateTime        @db.Timestamptz(6)
+  impact          String          @db.VarChar(300)
+  confidencePct   Int
+  priority        String          @db.VarChar(10)
+  action          String          @db.VarChar(500)
+  department      String          @db.VarChar(30)
+  source          String          @default("RULE") @db.VarChar(20)
+  status          ViInsightStatus @default(NEW)
+  decisionNote    String?         @db.VarChar(300)
+  decidedByUserId String?
+  decidedAt       DateTime?       @db.Timestamptz(6)
+  crmTaskId       String?         @db.Uuid
+  createdAt       DateTime        @default(now()) @db.Timestamptz(6)
+
+  @@index([status, createdAt])
+  @@index([kind, createdAt])
+  @@map("vi_insights")
+}
+
+model ViAlertRule {
+  id               String     @id @default(uuid()) @db.Uuid
+  kind             String     @db.VarChar(40)
+  name             String     @db.VarChar(120)
+  threshold        Float
+  windowMinutes    Int        @default(60)
+  severity         ViSeverity @default(WARNING)
+  channels         String[]   @default(["IN_APP"])
+  recipientUserIds String[]   @default([])
+  cooldownMinutes  Int        @default(240)
+  enabled          Boolean    @default(true)
+  lastFiredAt      DateTime?  @db.Timestamptz(6)
+  createdByUserId  String?
+  createdAt        DateTime   @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime   @updatedAt @db.Timestamptz(6)
+
+  events ViAlertEvent[]
+
+  @@map("vi_alert_rules")
+}
+
+model ViAlertEvent {
+  id                   String       @id @default(uuid()) @db.Uuid
+  ruleId               String?      @db.Uuid
+  rule                 ViAlertRule? @relation(fields: [ruleId], references: [id], onDelete: SetNull)
+  kind                 String       @db.VarChar(40)
+  severity             ViSeverity
+  message              String       @db.VarChar(500)
+  data                 Json?
+  firedAt              DateTime     @default(now()) @db.Timestamptz(6)
+  acknowledgedAt       DateTime?    @db.Timestamptz(6)
+  acknowledgedByUserId String?
+
+  @@index([firedAt])
+  @@index([acknowledgedAt, firedAt])
+  @@map("vi_alert_events")
+}
+
+/// Precomputed daily rollups (IST calendar day). dimType "all" + dimValue "" is the platform total.
+model ViDailyMetric {
+  day      DateTime @db.Date
+  metric   String   @db.VarChar(40)
+  dimType  String   @db.VarChar(20)
+  dimValue String   @db.VarChar(120)
+  value    Float
+
+  @@id([day, metric, dimType, dimValue])
+  @@index([metric, dimType, day])
+  @@map("vi_daily_metrics")
+}
+
+model ViIntegrationSetting {
+  provider        String    @id @db.VarChar(20)
+  enabled         Boolean   @default(false)
+  config          Json      @default("{}")
+  /// AES-256-GCM (CryptoService) JSON of the secret fields. Never returned by any API.
+  secretsCipher   String?
+  lastSyncAt      DateTime? @db.Timestamptz(6)
+  lastStatus      String?   @db.VarChar(20)
+  lastError       String?   @db.VarChar(500)
+  updatedByUserId String?
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(6)
+
+  @@map("vi_integration_settings")
+}
+
+/// Rows pulled from Search Console / Google Ads / Meta (aggregates only, no personal data).
+model ViExternalMetric {
+  id       String   @id @default(uuid()) @db.Uuid
+  provider String   @db.VarChar(20)
+  day      DateTime @db.Date
+  kind     String   @db.VarChar(20)
+  key      String   @db.VarChar(300)
+  dims     Json?
+  metrics  Json
+
+  @@unique([provider, day, kind, key])
+  @@index([provider, kind, day])
+  @@map("vi_external_metrics")
+}
+
+model ViConfig {
+  id              Int      @id @default(1)
+  settings        Json
+  updatedByUserId String?
+  updatedAt       DateTime @updatedAt @db.Timestamptz(6)
+
+  @@map("vi_config")
+}
+
+model ViStaffRole {
+  id              String          @id @default(uuid()) @db.Uuid
+  userId          String
+  role            ViStaffRoleKind
+  grantedByUserId String
+  createdAt       DateTime        @default(now()) @db.Timestamptz(6)
+
+  @@unique([userId, role])
+  @@map("vi_staff_roles")
+}
+
+model ViReportSchedule {
+  id               String    @id @default(uuid()) @db.Uuid
+  reportType       String    @db.VarChar(20)
+  format           String    @db.VarChar(5)
+  frequency        String    @db.VarChar(10)
+  period           String    @default("7d") @db.VarChar(10)
+  recipientUserIds String[]
+  nextRunAt        DateTime  @db.Timestamptz(6)
+  lastRunAt        DateTime? @db.Timestamptz(6)
+  lastStatus       String?   @db.VarChar(200)
+  enabled          Boolean   @default(true)
+  createdByUserId  String
+  createdAt        DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([enabled, nextRunAt])
+  @@map("vi_report_schedules")
+}
+
+model ViPrivacyRequest {
+  id                String                 @id @default(uuid()) @db.Uuid
+  type              ViPrivacyRequestType
+  visitorKey        String?                @db.Char(64)
+  userId            String?
+  status            ViPrivacyRequestStatus @default(OPEN)
+  note              String?                @db.VarChar(300)
+  result            Json?
+  requestedByUserId String
+  completedAt       DateTime?              @db.Timestamptz(6)
+  createdAt         DateTime               @default(now()) @db.Timestamptz(6)
+
+  @@index([status, createdAt])
+  @@map("vi_privacy_requests")
+}
+
+model ViOpportunityAssignment {
+  id                 String   @id @default(uuid()) @db.Uuid
+  city               String   @db.VarChar(80)
+  state              String?  @db.VarChar(80)
+  level              String   @db.VarChar(10)
+  score              Int
+  metrics            Json
+  crmTaskId          String   @db.Uuid
+  assigneeEmployeeId String   @db.Uuid
+  createdByUserId    String
+  createdAt          DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([city, createdAt])
+  @@map("vi_opportunity_assignments")
+}
+
+// ---------------------------------------------------------------------------------------------
+// FastQue Growth AI — customer acquisition, advisory mode (docs/growth-ai/README.md).
+// New tables only. No relation fields on existing models: user, city and salon ids are stored as
+// plain ids (like visitor-intelligence links), so no existing model changes. Off unless
+// GROWTH_AI_ENABLED=true. Nothing here spends money, publishes or sends anything.
+// ---------------------------------------------------------------------------------------------
+
+model GrowthStaffRole {
+  userId          String   @id
+  role            String   @db.VarChar(30)
+  grantedByUserId String
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(6)
+
+  @@map("growth_staff_roles")
+}
+
+/// Single row (id = 1): the emergency pause.
+model GrowthControl {
+  id             Int       @id
+  paused         Boolean   @default(false)
+  pausedReason   String?   @db.VarChar(300)
+  pausedByUserId String?
+  pausedAt       DateTime? @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @db.Timestamptz(6)
+
+  @@map("growth_controls")
+}
+
+/// Salons left out of matching (test shops, salons that asked not to be promoted).
+model GrowthSalonExclusion {
+  salonId         String   @id
+  reason          String   @db.VarChar(200)
+  createdByUserId String
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("growth_salon_exclusions")
+}
+
+model GrowthKeywordRun {
+  id                String               @id @default(uuid()) @db.Uuid
+  provider          String               @db.VarChar(20)
+  isMock            Boolean
+  cityId            String
+  locationLabel     String               @db.VarChar(160)
+  geoTargetConstant String?              @db.VarChar(40)
+  language          String               @db.VarChar(40)
+  serviceKey        String               @db.VarChar(30)
+  seeds             Json                 @db.JsonB
+  currencyCode      String               @default("INR") @db.VarChar(3)
+  dailyBudgetPaise  Int
+  status            String               @db.VarChar(20)
+  error             String?              @db.VarChar(500)
+  requestedByUserId String
+  createdAt         DateTime             @default(now()) @db.Timestamptz(6)
+  ideas             GrowthKeywordIdea[]
+  proposals         GrowthProposal[]
+
+  @@index([createdAt])
+  @@map("growth_keyword_runs")
+}
+
+model GrowthKeywordIdea {
+  id                 String           @id @default(uuid()) @db.Uuid
+  runId              String           @db.Uuid
+  run                GrowthKeywordRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  keyword            String           @db.VarChar(120)
+  avgMonthlySearches Int?
+  monthlyVolumes     Json             @db.JsonB
+  competition        String           @db.VarChar(10)
+  competitionIndex   Int?
+  lowBidMicros       BigInt?
+  highBidMicros      BigInt?
+  isMock             Boolean
+
+  @@unique([runId, keyword])
+  @@map("growth_keyword_ideas")
+}
+
+model GrowthProposal {
+  id               String                 @id @default(uuid()) @db.Uuid
+  name             String                 @db.VarChar(120)
+  status           String                 @db.VarChar(20)
+  channel          String                 @db.VarChar(20)
+  keywordRunId     String                 @db.Uuid
+  keywordRun       GrowthKeywordRun       @relation(fields: [keywordRunId], references: [id], onDelete: Restrict)
+  cityId           String
+  serviceKey       String                 @db.VarChar(30)
+  keywords         Json                   @db.JsonB
+  salons           Json                   @db.JsonB
+  dailyBudgetPaise Int
+  durationDays     Int
+  startsOn         DateTime               @db.Date
+  endsOn           DateTime               @db.Date
+  preview          Json                   @db.JsonB
+  assumptions      Json                   @db.JsonB
+  risks            Json                   @db.JsonB
+  usesMockData     Boolean
+  adCopy           Json?                  @db.JsonB
+  adCopySource     String?                @db.VarChar(20)
+  previewHash      String                 @db.Char(64)
+  createdByUserId  String
+  approvedByUserId String?
+  approvedAt       DateTime?              @db.Timestamptz(6)
+  approvalNote     String?                @db.VarChar(500)
+  approvedHash     String?                @db.Char(64)
+  createdAt        DateTime               @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime               @updatedAt @db.Timestamptz(6)
+  events           GrowthProposalEvent[]
+  measurements     GrowthMeasurement[]
+
+  @@index([status, createdAt])
+  @@map("growth_proposals")
+}
+
+/// Append-only (a trigger rejects UPDATE and DELETE).
+model GrowthProposalEvent {
+  id          String         @id @default(uuid()) @db.Uuid
+  proposalId  String         @db.Uuid
+  proposal    GrowthProposal @relation(fields: [proposalId], references: [id], onDelete: Restrict)
+  fromStatus  String?        @db.VarChar(20)
+  toStatus    String         @db.VarChar(20)
+  action      String         @db.VarChar(20)
+  actorUserId String
+  note        String?        @db.VarChar(500)
+  previewHash String         @db.Char(64)
+  createdAt   DateTime       @default(now()) @db.Timestamptz(6)
+
+  @@index([proposalId, createdAt])
+  @@map("growth_proposal_events")
+}
+
+/// Append-only snapshots of first-party measurement (the agent's memory is built from these).
+model GrowthMeasurement {
+  id               String         @id @default(uuid()) @db.Uuid
+  proposalId       String         @db.Uuid
+  proposal         GrowthProposal @relation(fields: [proposalId], references: [id], onDelete: Restrict)
+  result           Json           @db.JsonB
+  recordedByUserId String
+  createdAt        DateTime       @default(now()) @db.Timestamptz(6)
+
+  @@index([proposalId, createdAt])
+  @@map("growth_measurements")
+}
+
+/// Every model call: tokens and cost (micro-USD = tokens × USD per million tokens).
+model GrowthAiUsage {
+  id           String   @id @default(uuid()) @db.Uuid
+  feature      String   @db.VarChar(40)
+  provider     String   @db.VarChar(20)
+  model        String   @db.VarChar(80)
+  inputTokens  Int
+  outputTokens Int
+  costMicroUsd BigInt
+  ok           Boolean
+  error        String?  @db.VarChar(300)
+  actorUserId  String
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([createdAt])
+  @@map("growth_ai_usage")
+}
+
+// =====================================================================================
+// FastQue Connect (docs/connect/). Additive only: no existing column changes. Off unless
+// FASTQUE_CONNECT_ENABLED=true. Every salon-side read is scoped by salonId/homeProviderId and
+// passes through ConnectAccessService, which answers 404 to anyone who is not a participant.
+// =====================================================================================
+
+enum ConnectConversationKind {
+  SALON_BOOKING
+  LIVE_QUEUE
+  HOME_SERVICE
+  RECRUITMENT
+}
+
+enum ConnectInboxCategory {
+  RECRUITMENT
+  JOB_APPLICATIONS
+  PART_TIME
+  INSTANT_HIRING
+  EMPLOYEES
+  FREELANCERS
+  PARTNERS
+  SUPPORT
+}
+
+enum ConnectConversationStatus {
+  ACTIVE
+  READ_ONLY
+  CLOSED
+}
+
+enum ConnectPriority {
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum ConnectAwaiting {
+  NONE
+  CUSTOMER
+  SALON
+}
+
+enum ConnectSenderKind {
+  CUSTOMER
+  SALON
+  AI
+  SYSTEM
+}
+
+enum ConnectMessageKind {
+  TEXT
+  IMAGE
+  VOICE
+  FILE
+  LOCATION
+  ACTION
+  QUOTATION
+  SYSTEM
+  RECRUITMENT_CARD
+}
+
+enum ConnectSentiment {
+  POSITIVE
+  NEUTRAL
+  NEGATIVE
+  ATTENTION
+}
+
+enum ConnectStaffRole {
+  MANAGER
+  RECEPTIONIST
+  STYLIST
+}
+
+enum ConnectActionKind {
+  RESCHEDULE
+  CANCEL
+  ADD_SERVICE
+  REMOVE_SERVICE
+  CHANGE_STYLIST
+  LATE_ARRIVAL
+  JOIN_QUEUE_SLOT
+  ADD_FAMILY_MEMBER
+}
+
+enum ConnectActionStatus {
+  AWAITING_CUSTOMER
+  AWAITING_SALON
+  APPLIED
+  ACKNOWLEDGED
+  DECLINED
+  CANCELLED
+  EXPIRED
+  FAILED
+}
+
+enum ConnectQuotationStatus {
+  SENT
+  ACCEPTED
+  DECLINED
+  CHANGES_REQUESTED
+  WITHDRAWN
+  EXPIRED
+}
+
+enum ConnectReportStatus {
+  OPEN
+  REVIEWED
+  ACTIONED
+  DISMISSED
+}
+
+model ConnectConversation {
+  id                 String                    @id @default(uuid()) @db.Uuid
+  kind               ConnectConversationKind
+  // Tenant. A salon conversation (and a salon-managed home visit) has salonId; an independent home
+  // professional's conversation has homeProviderId only.
+  salonId            String?
+  salon              Salon?                    @relation(fields: [salonId], references: [id], onDelete: Restrict)
+  homeProviderId     String?
+  customerId         String
+  customer           User                      @relation("ConnectConversationCustomer", fields: [customerId], references: [id], onDelete: Restrict)
+  // Exactly one booking link is set (CHECK constraint in the migration).
+  bookingId          String?                   @unique
+  booking            Booking?                  @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  queueEntryId       String?                   @unique
+  queueEntry         QueueEntry?               @relation(fields: [queueEntryId], references: [id], onDelete: Restrict)
+  homeBookingId      String?                   @unique
+  homeBooking        HomeBooking?              @relation(fields: [homeBookingId], references: [id], onDelete: Restrict)
+  // A home group booking shares one conversation; the first booking of the group owns it.
+  groupKey           String?                   @db.VarChar(40)
+  status             ConnectConversationStatus @default(ACTIVE)
+  priority           ConnectPriority           @default(NORMAL)
+  awaiting           ConnectAwaiting           @default(NONE)
+  aiHandled          Boolean                   @default(false)
+  hasOpenComplaint   Boolean                   @default(false)
+  // Blocking: the customer blocked the salon, or the salon blocked the customer. New messages from
+  // the blocked side are refused; history stays readable.
+  customerBlockedAt  DateTime?                 @db.Timestamptz(6)
+  salonBlockedAt     DateTime?                 @db.Timestamptz(6)
+  sentiment          ConnectSentiment?
+  sentimentReason    String?                   @db.VarChar(200)
+  tags               String[]
+  assignedToUserId   String?
+  assignedAt         DateTime?                 @db.Timestamptz(6)
+  // Collision prevention: who is replying right now, until when.
+  lockUserId         String?
+  lockExpiresAt      DateTime?                 @db.Timestamptz(6)
+  lastMessageSeq     Int                       @default(0)
+  lastMessageAt      DateTime?                 @db.Timestamptz(6)
+  lastSalonReplySeq  Int                       @default(0)
+  firstCustomerMsgAt DateTime?                 @db.Timestamptz(6)
+  firstSalonReplyAt  DateTime?                 @db.Timestamptz(6)
+  resolvedAt         DateTime?                 @db.Timestamptz(6)
+  readOnlyAt         DateTime?                 @db.Timestamptz(6)
+  reopenedUntil      DateTime?                 @db.Timestamptz(6)
+  summary            String?                   @db.VarChar(1200)
+  summaryAt          DateTime?                 @db.Timestamptz(6)
+  // Last queue facts announced, so a message is only sent on a meaningful change.
+  queueState         Json?
+  createdAt          DateTime                  @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime                  @updatedAt @db.Timestamptz(6)
+
+  participants ConnectParticipant[]
+  messages     ConnectMessage[]
+  notes        ConnectInternalNote[]
+  actions      ConnectBookingAction[]
+  quotations   ConnectQuotation[]
+  complaints   ConnectComplaint[]
+  reports      ConnectReport[]
+  assignments  ConnectAssignmentEvent[]
+  attachments  ConnectAttachment[]
+  locations    ConnectLocationShare[]
+  followUps    ConnectFollowUp[]
+
+  // Recruitment (kind RECRUITMENT). One conversation per salon and professional; the professional
+  // is on the customer side (customerId). recruitmentKey = "<salonId>:<professionalUserId>".
+  recruitmentKey String?               @unique @db.VarChar(120)
+  category       ConnectInboxCategory?
+  jobPostId      String?               @db.Uuid
+  jobPost        ConnectJobPost?       @relation(fields: [jobPostId], references: [id], onDelete: SetNull)
+  offers         ConnectOffer[]
+  interviews     ConnectInterview[]
+  aiSuggestions  ConnectAiSuggestion[]
+
+  @@index([salonId, lastMessageAt])
+  @@index([homeProviderId, lastMessageAt])
+  @@index([customerId, lastMessageAt])
+  @@index([salonId, status, awaiting])
+  @@index([groupKey])
+  @@map("connect_conversations")
+}
+
+model ConnectParticipant {
+  id               String              @id @default(uuid()) @db.Uuid
+  conversationId   String              @db.Uuid
+  conversation     ConnectConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  userId           String
+  side             ConnectSenderKind
+  lastReadSeq      Int                 @default(0)
+  lastDeliveredSeq Int                 @default(0)
+  lastSeenAt       DateTime?           @db.Timestamptz(6)
+  muted            Boolean             @default(false)
+  archived         Boolean             @default(false)
+  // Inbox organisation (per person).
+  pinned           Boolean             @default(false)
+  favourite        Boolean             @default(false)
+  markedUnread     Boolean             @default(false)
+  labels           String[]            @default([])
+  createdAt        DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime            @updatedAt @db.Timestamptz(6)
+
+  @@unique([conversationId, userId])
+  @@index([userId])
+  @@map("connect_participants")
+}
+
+model ConnectMessage {
+  id              String              @id @default(uuid()) @db.Uuid
+  conversationId  String              @db.Uuid
+  conversation    ConnectConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  seq             Int
+  senderUserId    String?
+  senderKind      ConnectSenderKind
+  kind            ConnectMessageKind  @default(TEXT)
+  body            String?             @db.VarChar(4000)
+  language        String?             @db.VarChar(12)
+  intent          String?             @db.VarChar(40)
+  replyToId       String?             @db.Uuid
+  clientMessageId String?             @db.VarChar(64)
+  aiGenerated     Boolean             @default(false)
+  // Card payload (booking action id, quotation id, location id, template key). Never AI-typed prices.
+  meta            Json?
+  editedAt        DateTime?           @db.Timestamptz(6)
+  deletedAt       DateTime?           @db.Timestamptz(6)
+  createdAt       DateTime            @default(now()) @db.Timestamptz(6)
+
+  edits       ConnectMessageEdit[]
+  reactions   ConnectReaction[]
+  attachments ConnectAttachment[]
+
+  @@unique([conversationId, seq])
+  @@unique([conversationId, senderUserId, clientMessageId])
+  @@index([conversationId, createdAt])
+  @@map("connect_messages")
+}
+
+model ConnectMessageEdit {
+  id             String         @id @default(uuid()) @db.Uuid
+  messageId      String         @db.Uuid
+  message        ConnectMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  previousBody   String?        @db.VarChar(4000)
+  editedByUserId String
+  // EDIT | DELETE
+  action         String         @db.VarChar(10)
+  createdAt      DateTime       @default(now()) @db.Timestamptz(6)
+
+  @@index([messageId])
+  @@map("connect_message_edits")
+}
+
+model ConnectAttachment {
+  id             String              @id @default(uuid()) @db.Uuid
+  conversationId String              @db.Uuid
+  conversation   ConnectConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  messageId      String?             @db.Uuid
+  message        ConnectMessage?     @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  uploaderUserId String
+  storageKey     String              @db.VarChar(300)
+  mimeType       String              @db.VarChar(60)
+  sizeBytes      Int
+  sha256         String              @db.VarChar(64)
+  fileName       String?             @db.VarChar(120)
+  // NOT_SCANNED unless a malware scanner is configured (none is activated by default).
+  scanStatus     String              @default("NOT_SCANNED") @db.VarChar(16)
+  createdAt      DateTime            @default(now()) @db.Timestamptz(6)
+
+  @@index([conversationId])
+  @@index([createdAt])
+  @@map("connect_attachments")
+}
+
+model ConnectReaction {
+  id        String         @id @default(uuid()) @db.Uuid
+  messageId String         @db.Uuid
+  message   ConnectMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  userId    String
+  emoji     String         @db.VarChar(16)
+  createdAt DateTime       @default(now()) @db.Timestamptz(6)
+
+  @@unique([messageId, userId, emoji])
+  @@map("connect_reactions")
+}
+
+model ConnectInternalNote {
+  id             String              @id @default(uuid()) @db.Uuid
+  conversationId String              @db.Uuid
+  conversation   ConnectConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  authorUserId   String
+  body           String              @db.VarChar(2000)
+  createdAt      DateTime            @default(now()) @db.Timestamptz(6)
+
+  @@index([conversationId, createdAt])
+  @@map("connect_internal_notes")
+}
+
+model ConnectSavedReply {
+  id          String   @id @default(uuid()) @db.Uuid
+  salonId     String
+  title       String   @db.VarChar(80)
+  body        String   @db.VarChar(1000)
+  createdById String
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  @@index([salonId])
+  @@map("connect_saved_replies")
+}
+
+model ConnectAssignmentEvent {
+  id             String              @id @default(uuid()) @db.Uuid
+  conversationId String              @db.Uuid
+  conversation   ConnectConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  fromUserId     String?
+  toUserId       String?
+  byUserId       String
+  createdAt      DateTime            @default(now()) @db.Timestamptz(6)
+
+  @@index([conversationId])
+  @@map("connect_assignment_events")
+}
+
+model ConnectStaffGrant {
+  id          String           @id @default(uuid()) @db.Uuid
+  salonId     String
+  userId      String
+  role        ConnectStaffRole
+  grantedById String
+  createdAt   DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime         @updatedAt @db.Timestamptz(6)
+
+  @@unique([salonId, userId])
+  @@map("connect_staff_grants")
+}
+
+model ConnectAiInteraction {
+  id               String   @id @default(uuid()) @db.Uuid
+  salonId          String?
+  conversationId   String?  @db.Uuid
+  messageId        String?  @db.Uuid
+  feature          String   @db.VarChar(24)
+  // RULES | CACHE | LLM
+  engine           String   @db.VarChar(8)
+  provider         String?  @db.VarChar(24)
+  model            String?  @db.VarChar(80)
+  intent           String?  @db.VarChar(40)
+  confidence       Float?
+  escalated        Boolean  @default(false)
+  escalationReason String?  @db.VarChar(60)
+  injectionFlagged Boolean  @default(false)
+  inputTokens      Int      @default(0)
+  outputTokens     Int      @default(0)
+  costMicroUsd     Int      @default(0)
+  success          Boolean  @default(true)
+  error            String?  @db.VarChar(200)
+  createdAt        DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([salonId, createdAt])
+  @@index([createdAt])
+  @@map("connect_ai_interactions")
+}
+
+model ConnectTranslation {
+  id         String   @id @default(uuid()) @db.Uuid
+  // sha256(source text): the cache key, so the same text is never translated twice.
+  sourceHash String   @db.VarChar(64)
+  sourceLang String?  @db.VarChar(12)
+  targetLang String   @db.VarChar(12)
+  text       String   @db.VarChar(6000)
+  engine     String   @db.VarChar(8)
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([sourceHash, targetLang])
+  @@map("connect_translations")
+}
+
+model ConnectConsentRecord {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String
+  salonId   String?
+  // PROMOTIONAL_MESSAGES | LOCATION_SHARING | NOTIFICATION_PREVIEWS
+  purpose   String   @db.VarChar(32)
+  granted   Boolean
+  source    String   @db.VarChar(32)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([userId, purpose, createdAt])
+  @@map("connect_consent_records")
+}
+
+model ConnectBookingAction {
+  id                 String              @id @default(uuid()) @db.Uuid
+  conversationId     String              @db.Uuid
+  conversation       ConnectConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  kind               ConnectActionKind
+  status             ConnectActionStatus
+  requestedByUserId  String?
+  requestedBy        ConnectSenderKind
+  // Options offered (from the real availability engine) and the one chosen.
+  payload            Json
+  customerApprovedAt DateTime?           @db.Timestamptz(6)
+  salonApprovedAt    DateTime?           @db.Timestamptz(6)
+  salonApprovedById  String?
+  appliedAt          DateTime?           @db.Timestamptz(6)
+  resultNote         String?             @db.VarChar(300)
+  expiresAt          DateTime            @db.Timestamptz(6)
+  createdAt          DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime            @updatedAt @db.Timestamptz(6)
+
+  @@index([conversationId, status])
+  @@map("connect_booking_actions")
+}
+
+model ConnectQuotation {
+  id              String                 @id @default(uuid()) @db.Uuid
+  conversationId  String                 @db.Uuid
+  conversation    ConnectConversation    @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  salonId         String?
+  title           String                 @db.VarChar(120)
+  status          ConnectQuotationStatus @default(SENT)
+  currentVersion  Int                    @default(1)
+  acceptedVersion Int?
+  decidedAt       DateTime?              @db.Timestamptz(6)
+  customerNote    String?                @db.VarChar(500)
+  createdById     String
+  createdAt       DateTime               @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime               @updatedAt @db.Timestamptz(6)
+
+  versions ConnectQuotationVersion[]
+
+  @@index([conversationId])
+  @@index([salonId, createdAt])
+  @@map("connect_quotations")
+}
+
+model ConnectQuotationVersion {
+  id              String           @id @default(uuid()) @db.Uuid
+  quotationId     String           @db.Uuid
+  quotation       ConnectQuotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  version         Int
+  // [{ name, description, serviceId?, quantity, unitPaise, durationMinutes }]. Totals are computed
+  // by the server from these lines, never accepted from a client.
+  items           Json
+  subtotalPaise   Int
+  discountPaise   Int
+  taxPaise        Int
+  totalPaise      Int
+  durationMinutes Int
+  validUntil      DateTime         @db.Timestamptz(6)
+  terms           String?          @db.VarChar(1000)
+  createdById     String
+  createdAt       DateTime         @default(now()) @db.Timestamptz(6)
+
+  @@unique([quotationId, version])
+  @@map("connect_quotation_versions")
+}
+
+model ConnectComplaint {
+  id              String              @id @default(uuid()) @db.Uuid
+  conversationId  String              @db.Uuid
+  conversation    ConnectConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  supportTicketId String              @unique @db.Uuid
+  category        String              @db.VarChar(40)
+  reportedById    String
+  createdAt       DateTime            @default(now()) @db.Timestamptz(6)
+
+  @@index([conversationId])
+  @@map("connect_complaints")
+}
+
+model ConnectReport {
+  id             String              @id @default(uuid()) @db.Uuid
+  conversationId String              @db.Uuid
+  conversation   ConnectConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  messageId      String?             @db.Uuid
+  reporterUserId String
+  reason         String              @db.VarChar(40)
+  details        String?             @db.VarChar(1000)
+  status         ConnectReportStatus @default(OPEN)
+  reviewedById   String?
+  reviewedAt     DateTime?           @db.Timestamptz(6)
+  createdAt      DateTime            @default(now()) @db.Timestamptz(6)
+
+  @@index([status, createdAt])
+  @@map("connect_reports")
+}
+
+model ConnectAnalyticsEvent {
+  id             String   @id @default(uuid()) @db.Uuid
+  salonId        String?
+  homeProviderId String?
+  conversationId String?  @db.Uuid
+  type           String   @db.VarChar(40)
+  actorUserId    String?
+  valuePaise     Int?
+  seconds        Int?
+  meta           Json?
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([salonId, type, createdAt])
+  @@index([type, createdAt])
+  @@map("connect_analytics_events")
+}
+
+model ConnectAuditEvent {
+  id             String   @id @default(uuid()) @db.Uuid
+  salonId        String?
+  conversationId String?  @db.Uuid
+  actorUserId    String?
+  action         String   @db.VarChar(60)
+  purpose        String?  @db.VarChar(300)
+  meta           Json?
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([conversationId, createdAt])
+  @@index([salonId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@map("connect_audit_events")
+}
+
+model ConnectSalonSettings {
+  id                      String   @id @default(uuid()) @db.Uuid
+  // One row per tenant: a salon, or an independent home provider.
+  salonId                 String?  @unique
+  homeProviderId          String?  @unique
+  // OFF | SUGGEST | AUTO
+  aiMode                  String   @default("OFF") @db.VarChar(8)
+  // Intents the salon lets AI answer by itself (only low-risk ones are accepted).
+  autoReplyIntents        String[]
+  translationEnabled      Boolean  @default(false)
+  followUpsEnabled        Boolean  @default(false)
+  // Salon-verified facts the AI may quote: [{ q, a }].
+  faq                     Json?
+  parkingInfo             String?  @db.VarChar(500)
+  directions              String?  @db.VarChar(500)
+  aftercare               String?  @db.VarChar(800)
+  aiMonthlyBudgetMicroUsd Int?
+  updatedById             String?
+  createdAt               DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt               DateTime @updatedAt @db.Timestamptz(6)
+
+  @@map("connect_salon_settings")
+}
+
+model ConnectPlatformConfig {
+  id          String   @id @default("global") @db.VarChar(20)
+  config      Json
+  updatedById String?
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  @@map("connect_platform_config")
+}
+
+model ConnectLocationShare {
+  id             String              @id @default(uuid()) @db.Uuid
+  conversationId String              @db.Uuid
+  conversation   ConnectConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  userId         String
+  lat            Float
+  lng            Float
+  accuracyM      Int?
+  expiresAt      DateTime            @db.Timestamptz(6)
+  revokedAt      DateTime?           @db.Timestamptz(6)
+  createdAt      DateTime            @default(now()) @db.Timestamptz(6)
+
+  @@index([conversationId, expiresAt])
+  @@map("connect_location_shares")
+}
+
+model ConnectFollowUp {
+  id             String              @id @default(uuid()) @db.Uuid
+  conversationId String              @db.Uuid
+  conversation   ConnectConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  // THANKS | FEEDBACK | AFTERCARE | REBOOK
+  kind           String              @db.VarChar(16)
+  promotional    Boolean             @default(false)
+  dueAt          DateTime            @db.Timestamptz(6)
+  sentAt         DateTime?           @db.Timestamptz(6)
+  skippedReason  String?             @db.VarChar(60)
+  createdAt      DateTime            @default(now()) @db.Timestamptz(6)
+
+  @@unique([conversationId, kind])
+  @@index([sentAt, dueAt])
+  @@map("connect_follow_ups")
+}
+
+model ConnectUserPrefs {
+  userId               String   @id
+  // Presence is private by default.
+  showOnline           Boolean  @default(false)
+  showLastActive       Boolean  @default(false)
+  // Lock-screen notifications show no message text unless the user turns this on.
+  notificationPreviews Boolean  @default(false)
+  preferredLanguage    String?  @db.VarChar(12)
+  updatedAt            DateTime @updatedAt @db.Timestamptz(6)
+
+  @@map("connect_user_prefs")
+}
+
+// ======================================================================================
+// FastQue Connect Recruitment: recruitment and flexible staffing over Connect conversations.
+// Flag CONNECT_RECRUITMENT_ENABLED. Amounts in paise. Times are UTC instants.
+// ======================================================================================
+
+// A professional's recruitment profile. Not discoverable by salons until they opt in.
+model ConnectProProfile {
+  userId                    String    @id
+  user                      User      @relation("ConnectProProfile", fields: [userId], references: [id], onDelete: Cascade)
+  displayName               String    @db.VarChar(80)
+  profession                String    @db.VarChar(30)
+  headline                  String?   @db.VarChar(140)
+  skills                    String[]
+  experienceYears           Int       @default(0)
+  city                      String    @db.VarChar(80)
+  locality                  String?   @db.VarChar(80)
+  lat                       Float?
+  lng                       Float?
+  expectedPayPaise          Int?
+  expectedPayUnit           String?   @db.VarChar(10)
+  openToFullTime            Boolean   @default(false)
+  openToPartTime            Boolean   @default(true)
+  discoverable              Boolean   @default(false)
+  sharePhoneWithConnections Boolean   @default(false)
+  portfolioUrl              String?   @db.VarChar(300)
+  availability              String    @default("UNAVAILABLE") @db.VarChar(20)
+  availabilitySetAt         DateTime? @db.Timestamptz(6)
+  availableUntil            DateTime? @db.Timestamptz(6)
+  createdAt                 DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt                 DateTime  @updatedAt @db.Timestamptz(6)
+
+  @@index([discoverable, city])
+  @@index([profession])
+  @@map("connect_pro_profiles")
+}
+
+// A salon's public job or shift posting. Never edited by a negotiation.
+model ConnectJobPost {
+  id             String                  @id @default(uuid()) @db.Uuid
+  salonId        String
+  salon          Salon                   @relation(fields: [salonId], references: [id], onDelete: Restrict)
+  title          String                  @db.VarChar(120)
+  profession     String                  @db.VarChar(30)
+  employmentType String                  @db.VarChar(20)
+  description    String                  @db.VarChar(3000)
+  payMinPaise    Int
+  payMaxPaise    Int
+  payUnit        String                  @db.VarChar(10)
+  hours          String?                 @db.VarChar(120)
+  vacancies      Int
+  skills         String[]
+  status         String                  @default("OPEN") @db.VarChar(12)
+  createdById    String
+  closedAt       DateTime?               @db.Timestamptz(6)
+  createdAt      DateTime                @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime                @updatedAt @db.Timestamptz(6)
+  conversations  ConnectConversation[]
+  applications   ConnectJobApplication[]
+  saves          ConnectSavedJob[]
+
+  @@index([status, createdAt])
+  @@index([salonId, status])
+  @@map("connect_job_posts")
+}
+
+model ConnectSavedJob {
+  id        String         @id @default(uuid()) @db.Uuid
+  userId    String
+  jobPostId String         @db.Uuid
+  jobPost   ConnectJobPost @relation(fields: [jobPostId], references: [id], onDelete: Cascade)
+  createdAt DateTime       @default(now()) @db.Timestamptz(6)
+
+  @@unique([userId, jobPostId])
+  @@map("connect_saved_jobs")
+}
+
+model ConnectSalonFollow {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String
+  salonId   String
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([userId, salonId])
+  @@index([salonId])
+  @@map("connect_salon_follows")
+}
+
+model ConnectJobApplication {
+  id             String         @id @default(uuid()) @db.Uuid
+  jobPostId      String         @db.Uuid
+  jobPost        ConnectJobPost @relation(fields: [jobPostId], references: [id], onDelete: Restrict)
+  professionalId String
+  professional   User           @relation("ConnectApplicationPro", fields: [professionalId], references: [id], onDelete: Restrict)
+  salonId        String
+  conversationId String?        @db.Uuid
+  status         String         @default("APPLIED") @db.VarChar(20)
+  note           String?        @db.VarChar(600)
+  decidedAt      DateTime?      @db.Timestamptz(6)
+  createdAt      DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime       @updatedAt @db.Timestamptz(6)
+
+  @@unique([jobPostId, professionalId])
+  @@index([salonId, status])
+  @@index([professionalId, createdAt])
+  @@map("connect_job_applications")
+}
+
+// Unsolicited salon-to-professional outreach. Only one PENDING request per pair (partial unique
+// index in the migration).
+model ConnectConnectionRequest {
+  id             String    @id @default(uuid()) @db.Uuid
+  salonId        String
+  salon          Salon     @relation(fields: [salonId], references: [id], onDelete: Restrict)
+  professionalId String
+  professional   User      @relation("ConnectRequestPro", fields: [professionalId], references: [id], onDelete: Restrict)
+  requestedById  String
+  purpose        String    @default("CONNECT") @db.VarChar(20)
+  message        String?   @db.VarChar(500)
+  jobPostId      String?   @db.Uuid
+  status         String    @default("PENDING") @db.VarChar(12)
+  conversationId String?   @db.Uuid
+  decidedAt      DateTime? @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([professionalId, status])
+  @@index([salonId, createdAt])
+  @@map("connect_connection_requests")
+}
+
+// A block between a salon and a professional, from either side. Stops requests and messages.
+model ConnectRecruitBlock {
+  id             String   @id @default(uuid()) @db.Uuid
+  salonId        String
+  professionalId String
+  blockedBySide  String   @db.VarChar(12)
+  createdById    String
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([salonId, professionalId, blockedBySide])
+  @@index([professionalId])
+  @@map("connect_recruit_blocks")
+}
+
+// A shift requirement holding vacancies. filledCount only changes inside the row-locked booking
+// transaction; a CHECK keeps it within 0..vacancies.
+model ConnectShift {
+  id                   String         @id @default(uuid()) @db.Uuid
+  salonId              String
+  salon                Salon          @relation(fields: [salonId], references: [id], onDelete: Restrict)
+  jobPostId            String?        @db.Uuid
+  title                String         @db.VarChar(120)
+  startsAt             DateTime       @db.Timestamptz(6)
+  endsAt               DateTime       @db.Timestamptz(6)
+  terms                Json
+  vacancies            Int
+  filledCount          Int            @default(0)
+  status               String         @default("OPEN") @db.VarChar(12)
+  emergencyReplacement Boolean        @default(false)
+  expiresAt            DateTime       @db.Timestamptz(6)
+  createdById          String
+  createdAt            DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt            DateTime       @updatedAt @db.Timestamptz(6)
+  offers               ConnectOffer[]
+
+  @@index([salonId, startsAt])
+  @@map("connect_shifts")
+}
+
+// A negotiable offer (one shift, or a job) to one professional, with versioned revisions.
+model ConnectOffer {
+  id                   String                 @id @default(uuid()) @db.Uuid
+  conversationId       String                 @db.Uuid
+  conversation         ConnectConversation    @relation(fields: [conversationId], references: [id], onDelete: Restrict)
+  salonId              String
+  salon                Salon                  @relation(fields: [salonId], references: [id], onDelete: Restrict)
+  professionalId       String
+  professional         User                   @relation("ConnectOfferPro", fields: [professionalId], references: [id], onDelete: Restrict)
+  shiftId              String?                @db.Uuid
+  shift                ConnectShift?          @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+  jobPostId            String?                @db.Uuid
+  kind                 String                 @db.VarChar(12)
+  status               String                 @default("OPEN") @db.VarChar(12)
+  currentVersion       Int                    @default(1)
+  salonAcceptedVersion Int?
+  proAcceptedVersion   Int?
+  expiresAt            DateTime?              @db.Timestamptz(6)
+  createdById          String
+  decidedAt            DateTime?              @db.Timestamptz(6)
+  createdAt            DateTime               @default(now()) @db.Timestamptz(6)
+  updatedAt            DateTime               @updatedAt @db.Timestamptz(6)
+  revisions            ConnectOfferRevision[]
+  agreement            ConnectAgreement?
+
+  @@index([conversationId, createdAt])
+  @@index([professionalId, status])
+  @@index([status, expiresAt])
+  @@map("connect_offers")
+}
+
+model ConnectOfferRevision {
+  id             String       @id @default(uuid()) @db.Uuid
+  offerId        String       @db.Uuid
+  offer          ConnectOffer @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  version        Int
+  proposedBySide String       @db.VarChar(12)
+  proposedById   String
+  terms          Json
+  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
+
+  @@unique([offerId, version])
+  @@map("connect_offer_revisions")
+}
+
+// The confirmed shift or employment summary: the exact version both sides agreed.
+model ConnectAgreement {
+  id                    String            @id @default(uuid()) @db.Uuid
+  offerId               String            @unique @db.Uuid
+  offer                 ConnectOffer      @relation(fields: [offerId], references: [id], onDelete: Restrict)
+  salonId               String
+  salon                 Salon             @relation(fields: [salonId], references: [id], onDelete: Restrict)
+  professionalId        String
+  professional          User              @relation("ConnectAgreementPro", fields: [professionalId], references: [id], onDelete: Restrict)
+  shiftId               String?           @db.Uuid
+  conversationId        String            @db.Uuid
+  kind                  String            @db.VarChar(12)
+  version               Int
+  terms                 Json
+  startsAt              DateTime?         @db.Timestamptz(6)
+  endsAt                DateTime?         @db.Timestamptz(6)
+  totalPaise            Int?
+  status                String            @default("CONFIRMED") @db.VarChar(16)
+  completedAt           DateTime?         @db.Timestamptz(6)
+  paymentMarkedAt       DateTime?         @db.Timestamptz(6)
+  paymentConfirmedAt    DateTime?         @db.Timestamptz(6)
+  cancelledAt           DateTime?         @db.Timestamptz(6)
+  cancelledBySide       String?           @db.VarChar(12)
+  cancelReason          String?           @db.VarChar(300)
+  reminderSentAt        DateTime?         @db.Timestamptz(6)
+  paymentReminderSentAt DateTime?         @db.Timestamptz(6)
+  createdAt             DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt             DateTime          @updatedAt @db.Timestamptz(6)
+  feedback              ConnectFeedback[]
+
+  @@index([professionalId, status, startsAt])
+  @@index([salonId, status, startsAt])
+  @@map("connect_agreements")
+}
+
+model ConnectFeedback {
+  id          String           @id @default(uuid()) @db.Uuid
+  agreementId String           @db.Uuid
+  agreement   ConnectAgreement @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+  fromSide    String           @db.VarChar(12)
+  fromUserId  String
+  rating      Int
+  comment     String?          @db.VarChar(500)
+  createdAt   DateTime         @default(now()) @db.Timestamptz(6)
+
+  @@unique([agreementId, fromSide])
+  @@map("connect_feedback")
+}
+
+model ConnectInterview {
+  id              String                     @id @default(uuid()) @db.Uuid
+  conversationId  String                     @db.Uuid
+  conversation    ConnectConversation        @relation(fields: [conversationId], references: [id], onDelete: Restrict)
+  salonId         String
+  salon           Salon                      @relation(fields: [salonId], references: [id], onDelete: Restrict)
+  professionalId  String
+  professional    User                       @relation("ConnectInterviewPro", fields: [professionalId], references: [id], onDelete: Restrict)
+  applicationId   String?                    @db.Uuid
+  status          String                     @default("PROPOSED") @db.VarChar(12)
+  currentVersion  Int                        @default(1)
+  proposedBySide  String                     @db.VarChar(12)
+  mode            String                     @db.VarChar(12)
+  startsAt        DateTime                   @db.Timestamptz(6)
+  durationMinutes Int
+  location        String?                    @db.VarChar(300)
+  reminderSentAt  DateTime?                  @db.Timestamptz(6)
+  cancelledAt     DateTime?                  @db.Timestamptz(6)
+  cancelReason    String?                    @db.VarChar(300)
+  createdAt       DateTime                   @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime                   @updatedAt @db.Timestamptz(6)
+  proposals       ConnectInterviewProposal[]
+
+  @@index([conversationId])
+  @@index([salonId, startsAt])
+  @@index([professionalId, startsAt])
+  @@index([status, startsAt])
+  @@map("connect_interviews")
+}
+
+model ConnectInterviewProposal {
+  id              String           @id @default(uuid()) @db.Uuid
+  interviewId     String           @db.Uuid
+  interview       ConnectInterview @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  version         Int
+  proposedBySide  String           @db.VarChar(12)
+  proposedById    String
+  mode            String           @db.VarChar(12)
+  startsAt        DateTime         @db.Timestamptz(6)
+  durationMinutes Int
+  location        String?          @db.VarChar(300)
+  note            String?          @db.VarChar(500)
+  createdAt       DateTime         @default(now()) @db.Timestamptz(6)
+
+  @@unique([interviewId, version])
+  @@map("connect_interview_proposals")
+}
+
+// Suggestions (action extraction). Never applied without a person's explicit yes.
+model ConnectAiSuggestion {
+  id             String              @id @default(uuid()) @db.Uuid
+  conversationId String              @db.Uuid
+  conversation   ConnectConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  messageId      String?             @db.Uuid
+  forUserSide    String              @db.VarChar(12)
+  kind           String              @db.VarChar(30)
+  source         String              @db.VarChar(12)
+  payload        Json
+  status         String              @default("SUGGESTED") @db.VarChar(12)
+  decidedById    String?
+  decidedAt      DateTime?           @db.Timestamptz(6)
+  createdAt      DateTime            @default(now()) @db.Timestamptz(6)
+
+  @@index([conversationId, createdAt])
+  @@map("connect_ai_suggestions")
+}
+
+// ---------- FastQue Pay (central payment layer; Razorpay first, test mode only) ----------
+// Off by default (PAY_ENABLED). Amounts are integer paise computed by the server. No relation to
+// the legacy, unused `payments`/`refunds` tables. Ids of other domains (bookings, orders, salons,
+// users) are stored as plain strings so this module stays additive.
+
+enum PayPurpose {
+  SALON_BOOKING
+  SALON_INVOICE
+  HOME_BOOKING
+  SHOP_ORDER
+  COMMERCE_ORDER
+  SALON_SUBSCRIPTION
+  CUSTOMER_MEMBERSHIP
+}
+
+enum PayIntentKind {
+  FULL
+  ADVANCE
+  BALANCE
+}
+
+enum PayIntentStatus {
+  CREATED
+  ATTEMPTED
+  PAID
+  FAILED
+  EXPIRED
+  CANCELLED
+  PARTIALLY_REFUNDED
+  REFUNDED
+}
+
+enum PayFulfilment {
+  PENDING
+  FULFILLED
+  FAILED
+}
+
+enum PayPaymentStatus {
+  CREATED
+  AUTHORIZED
+  CAPTURED
+  FAILED
+}
+
+enum PayRefundStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  PROCESSING
+  PROCESSED
+  FAILED
+}
+
+enum PayRefundReason {
+  CUSTOMER_REQUEST
+  CANCELLED_BY_BUSINESS
+  SERVICE_ISSUE
+  DUPLICATE
+  FULFILMENT_FAILED
+  OTHER
+}
+
+enum PayTransferStatus {
+  PENDING
+  CREATED
+  PROCESSED
+  FAILED
+  REVERSED
+  PARTIALLY_REVERSED
+}
+
+enum PayPayeeType {
+  PLATFORM
+  SALON
+  HOME_PROVIDER
+  COMMERCE_SELLER
+}
+
+enum PayLinkedAccountStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+}
+
+enum PayCouponKind {
+  PERCENT
+  FIXED
+}
+
+// One payable: what is being paid for, how much, to whom, and the provider order behind it.
+model PayIntent {
+  id                  String          @id @default(uuid())
+  purpose             PayPurpose
+  referenceId         String          @db.VarChar(60)
+  kind                PayIntentKind   @default(FULL)
+  // Plan id for SALON_SUBSCRIPTION / CUSTOMER_MEMBERSHIP.
+  planId              String?         @db.VarChar(60)
+  customerUserId      String?
+  payeeType           PayPayeeType
+  payeeId             String?         @db.VarChar(60)
+  // Denormalised for owner dashboards (set for salon-paid purposes).
+  salonId             String?
+  grossPaise          Int
+  discountPaise       Int             @default(0)
+  amountPaise         Int
+  currency            String          @default("INR") @db.VarChar(3)
+  couponId            String?
+  commissionBps       Int             @default(0)
+  commissionFlatPaise Int             @default(0)
+  commissionPaise     Int             @default(0)
+  amountRefundedPaise Int             @default(0)
+  provider            String          @db.VarChar(20)
+  providerOrderId     String          @unique @db.VarChar(80)
+  receipt             String          @unique @db.VarChar(40)
+  idempotencyKey      String          @unique @db.VarChar(160)
+  status              PayIntentStatus @default(CREATED)
+  fulfilment          PayFulfilment   @default(PENDING)
+  description         String          @db.VarChar(200)
+  attemptCount        Int             @default(0)
+  failureCode         String?         @db.VarChar(60)
+  failureReason       String?         @db.VarChar(200)
+  expiresAt           DateTime        @db.Timestamptz(6)
+  paidAt              DateTime?       @db.Timestamptz(6)
+  fulfilledAt         DateTime?       @db.Timestamptz(6)
+  createdAt           DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime        @updatedAt @db.Timestamptz(6)
+
+  coupon     PayCoupon?           @relation(fields: [couponId], references: [id], onDelete: Restrict)
+  payments   PayPayment[]
+  refunds    PayRefund[]
+  transfers  PayTransfer[]
+  redemption PayCouponRedemption?
+
+  @@index([purpose, referenceId])
+  @@index([customerUserId, createdAt])
+  @@index([salonId, createdAt])
+  @@index([status, createdAt])
+  @@index([payeeType, payeeId])
+  @@map("pay_intents")
+}
+
+// A provider payment attempt against an intent's order. providerPaymentId is unique, so a repeat
+// webhook or a second verify call can never record the same payment twice.
+model PayPayment {
+  id                  String           @id @default(uuid())
+  intentId            String
+  intent              PayIntent        @relation(fields: [intentId], references: [id], onDelete: Restrict)
+  provider            String           @db.VarChar(20)
+  providerPaymentId   String           @unique @db.VarChar(80)
+  status              PayPaymentStatus @default(CREATED)
+  // The provider's method name only (upi, card, netbanking, wallet). Never card or UPI details.
+  method              String?          @db.VarChar(30)
+  amountPaise         Int
+  currency            String           @db.VarChar(3)
+  feePaise            Int?
+  taxPaise            Int?
+  errorCode           String?          @db.VarChar(60)
+  errorReason         String?          @db.VarChar(200)
+  signatureVerifiedAt DateTime?        @db.Timestamptz(6)
+  capturedAt          DateTime?        @db.Timestamptz(6)
+  createdAt           DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime         @updatedAt @db.Timestamptz(6)
+
+  refunds  PayRefund[]
+  transfer PayTransfer?
+
+  @@index([intentId])
+  @@map("pay_payments")
+}
+
+model PayRefund {
+  id               String          @id @default(uuid())
+  intentId         String
+  intent           PayIntent       @relation(fields: [intentId], references: [id], onDelete: Restrict)
+  paymentId        String
+  payment          PayPayment      @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  amountPaise      Int
+  reason           PayRefundReason
+  note             String?         @db.VarChar(500)
+  status           PayRefundStatus @default(REQUESTED)
+  // Null = requested by the system (fulfilment failure).
+  requestedById    String?
+  decidedById      String?
+  decidedAt        DateTime?       @db.Timestamptz(6)
+  decisionNote     String?         @db.VarChar(500)
+  providerRefundId String?         @unique @db.VarChar(80)
+  // Sent to the provider (X-Refund-Idempotency) so a retried call never refunds twice.
+  idempotencyKey   String          @unique @db.VarChar(80)
+  failureReason    String?         @db.VarChar(200)
+  processedAt      DateTime?       @db.Timestamptz(6)
+  createdAt        DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime        @updatedAt @db.Timestamptz(6)
+
+  @@index([intentId])
+  @@index([status, createdAt])
+  @@map("pay_refunds")
+}
+
+// Provider webhook deliveries keyed by the provider event id: a redelivery is a no-op.
+model PayWebhookEvent {
+  id              String    @id @default(uuid())
+  provider        String    @db.VarChar(20)
+  providerEventId String    @db.VarChar(120)
+  eventType       String    @db.VarChar(60)
+  payload         Json
+  processedAt     DateTime? @db.Timestamptz(6)
+  error           String?   @db.VarChar(300)
+  receivedAt      DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([provider, providerEventId])
+  @@index([receivedAt])
+  @@map("pay_webhook_events")
+}
+
+// A payee settlement account at the provider (Razorpay Route linked account, KYC done there).
+model PayLinkedAccount {
+  id                String                 @id @default(uuid())
+  payeeType         PayPayeeType
+  payeeId           String                 @db.VarChar(60)
+  provider          String                 @db.VarChar(20)
+  providerAccountId String                 @db.VarChar(60)
+  status            PayLinkedAccountStatus @default(PENDING)
+  createdById       String
+  createdAt         DateTime               @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime               @updatedAt @db.Timestamptz(6)
+
+  transfers PayTransfer[]
+
+  @@unique([payeeType, payeeId, provider])
+  @@map("pay_linked_accounts")
+}
+
+// FastQue commission. The most specific active rule wins: payee > payee type > purpose.
+model PayCommissionRule {
+  id          String        @id @default(uuid())
+  purpose     PayPurpose
+  payeeType   PayPayeeType?
+  payeeId     String?       @db.VarChar(60)
+  bps         Int
+  flatPaise   Int           @default(0)
+  isActive    Boolean       @default(true)
+  createdById String
+  createdAt   DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime      @updatedAt @db.Timestamptz(6)
+
+  @@index([purpose, isActive])
+  @@map("pay_commission_rules")
+}
+
+// Route transfer of the payee share after capture.
+model PayTransfer {
+  id                 String            @id @default(uuid())
+  intentId           String
+  intent             PayIntent         @relation(fields: [intentId], references: [id], onDelete: Restrict)
+  paymentId          String            @unique
+  payment            PayPayment        @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  linkedAccountId    String
+  linkedAccount      PayLinkedAccount  @relation(fields: [linkedAccountId], references: [id], onDelete: Restrict)
+  amountPaise        Int
+  commissionPaise    Int
+  reversedPaise      Int               @default(0)
+  status             PayTransferStatus @default(PENDING)
+  providerTransferId String?           @unique @db.VarChar(80)
+  idempotencyKey     String            @unique @db.VarChar(80)
+  failureReason      String?           @db.VarChar(200)
+  processedAt        DateTime?         @db.Timestamptz(6)
+  createdAt          DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime          @updatedAt @db.Timestamptz(6)
+
+  @@index([intentId])
+  @@index([status, createdAt])
+  @@map("pay_transfers")
+}
+
+// Platform coupons for FastQue Pay intents (salon offers and commerce coupons stay in their modules).
+model PayCoupon {
+  id               String        @id @default(uuid())
+  code             String        @unique @db.VarChar(30)
+  description      String?       @db.VarChar(200)
+  kind             PayCouponKind
+  // Percent (1-100) for PERCENT, paise for FIXED.
+  value            Int
+  maxDiscountPaise Int?
+  minAmountPaise   Int           @default(0)
+  purposes         PayPurpose[]
+  usageLimit       Int?
+  perCustomer      Int           @default(1)
+  startsAt         DateTime?     @db.Timestamptz(6)
+  endsAt           DateTime?     @db.Timestamptz(6)
+  isActive         Boolean       @default(true)
+  createdById      String
+  createdAt        DateTime      @default(now()) @db.Timestamptz(6)
+
+  intents     PayIntent[]
+  redemptions PayCouponRedemption[]
+
+  @@map("pay_coupons")
+}
+
+// Reserved when an intent is created; released (not deleted) if the intent never gets paid.
+model PayCouponRedemption {
+  id             String    @id @default(uuid())
+  couponId       String
+  coupon         PayCoupon @relation(fields: [couponId], references: [id], onDelete: Restrict)
+  intentId       String    @unique
+  intent         PayIntent @relation(fields: [intentId], references: [id], onDelete: Restrict)
+  customerUserId String
+  released       Boolean   @default(false)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([couponId, customerUserId])
+  @@map("pay_coupon_redemptions")
+}
+
+// Append-only (trigger in migration.sql): who did what to which payment object.
+model PayAuditLog {
+  id          String   @id @default(uuid())
+  actorUserId String?
+  action      String   @db.VarChar(60)
+  entityType  String   @db.VarChar(40)
+  entityId    String   @db.VarChar(80)
+  metadata    Json?
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("pay_audit_logs")
+}
+
+model PayReconciliationRun {
+  id            String    @id @default(uuid())
+  triggeredById String?
+  startedAt     DateTime  @default(now()) @db.Timestamptz(6)
+  finishedAt    DateTime? @db.Timestamptz(6)
+  checked       Int       @default(0)
+  recovered     Int       @default(0)
+  expired       Int       @default(0)
+  mismatches    Int       @default(0)
+  summary       Json?
+
+  items PayReconciliationItem[]
+
+  @@index([startedAt])
+  @@map("pay_reconciliation_runs")
+}
+
+model PayReconciliationItem {
+  id        String               @id @default(uuid())
+  runId     String
+  run       PayReconciliationRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  intentId  String?
+  kind      String               @db.VarChar(40)
+  detail    String               @db.VarChar(300)
+  createdAt DateTime             @default(now()) @db.Timestamptz(6)
+
+  @@index([runId])
+  @@map("pay_reconciliation_items")
+}
+
+// A salon paid FastQue plan period (SALON_SUBSCRIPTION). One row per paid intent.
+model PaySalonPlanPeriod {
+  id          String   @id @default(uuid())
+  salonId     String
+  planId      String
+  intentId    String   @unique
+  periodStart DateTime @db.Timestamptz(6)
+  periodEnd   DateTime @db.Timestamptz(6)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([salonId, periodEnd])
+  @@map("pay_salon_plan_periods")
+}
+
+// ---------- FastQue Talent (docs/talent/) ----------
+// Independent vertical: recruitment. Deliberately separate from the work_* tables (prefunded gigs)
+// and from Connect Recruitment (docs/talent/PHASE3.md explains the overlap).
+
+enum TalentVisibility {
+  PRIVATE
+  EMPLOYERS
+  PUBLIC
+}
+
+enum TalentProfileStatus {
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+enum TalentEmployerStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum TalentEmployerRole {
+  OWNER
+  RECRUITER
+}
+
+enum TalentVacancyStatus {
+  DRAFT
+  PENDING_REVIEW
+  ACTIVE
+  PAUSED
+  CLOSED
+  EXPIRED
+  REJECTED
+}
+
+enum TalentStage {
+  APPLIED
+  UNDER_REVIEW
+  SHORTLISTED
+  INTERVIEW_SCHEDULED
+  INTERVIEW_COMPLETED
+  SKILL_ASSESSMENT
+  OFFER_MADE
+  OFFER_ACCEPTED
+  JOINED
+  PLACEMENT_CONFIRMED
+  REJECTED
+  WITHDRAWN
+  NO_SHOW
+  OFFER_DECLINED
+  JOINING_CANCELLED
+  POSITION_CLOSED
+}
+
+enum TalentFileKind {
+  PHOTO
+  WORK
+  BEFORE_AFTER
+  VIDEO
+  CERTIFICATE
+}
+
+enum TalentReportStatus {
+  OPEN
+  ACTIONED
+  DISMISSED
+}
+
+model TalentProfessional {
+  id                       String              @id @default(uuid())
+  userId                   String              @unique
+  user                     User                @relation(fields: [userId], references: [id], onDelete: Restrict)
+  slug                     String              @unique @db.VarChar(80)
+  fullName                 String              @db.VarChar(100)
+  dateOfBirth              DateTime            @db.Date
+  email                    String?             @db.VarChar(160)
+  city                     String              @db.VarChar(80)
+  locality                 String?             @db.VarChar(120)
+  preferredLocations       String[]
+  languages                String[]
+  category                 String              @db.VarChar(60)
+  specializations          String[]
+  experienceMonths         Int
+  employmentStatus         String              @db.VarChar(20)
+  expectedSalaryPaise      Int?
+  hourlyRatePaise          Int?
+  dailyRatePaise           Int?
+  jobTypes                 String[]
+  availability             String[]
+  availabilityUpdatedAt    DateTime            @default(now())
+  noticeDays               Int                 @default(0)
+  relocate                 Boolean             @default(false)
+  needsAccommodation       Boolean             @default(false)
+  workingHours             String?             @db.VarChar(120)
+  bio                      String?             @db.VarChar(1200)
+  visibility               TalentVisibility    @default(PRIVATE)
+  showRates                Boolean             @default(false)
+  showHistory              Boolean             @default(false)
+  featuredOptIn            Boolean             @default(false)
+  visibleToCurrentEmployer Boolean             @default(false)
+  status                   TalentProfileStatus @default(ACTIVE)
+  statusReason             String?             @db.VarChar(500)
+  deletedAt                DateTime?
+  createdAt                DateTime            @default(now())
+  updatedAt                DateTime            @updatedAt
+
+  skills       TalentSkill[]
+  files        TalentFile[]
+  history      TalentWorkHistory[]
+  references   TalentReference[]
+  blocks       TalentEmployerBlock[]
+  savedJobs    TalentSavedJob[]
+  applications TalentApplication[]
+  consents     TalentConsent[]
+  invitations  TalentInvitation[]
+  instant      TalentInstantProfile?
+  timeOff      TalentTimeOff[]
+  bookings     TalentShiftBooking[]
+
+  @@index([status, visibility, category])
+  @@index([status, visibility, city])
+  @@map("talent_professionals")
+}
+
+model TalentSkill {
+  id             String             @id @default(uuid())
+  professionalId String
+  professional   TalentProfessional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  name           String             @db.VarChar(60)
+  nameKey        String             @db.VarChar(60)
+  // Set only by a completed verification (Phase 4); self-declared until then.
+  verifiedAt     DateTime?
+
+  @@unique([professionalId, nameKey])
+  @@index([nameKey])
+  @@map("talent_skills")
+}
+
+/// Bytes live in private object storage; storageKey is never sent to a client.
+model TalentFile {
+  id              String             @id @default(uuid())
+  professionalId  String
+  professional    TalentProfessional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  kind            TalentFileKind
+  storageKey      String             @unique @db.VarChar(200)
+  mimeType        String             @db.VarChar(40)
+  sizeBytes       Int
+  sha256          String             @db.VarChar(64)
+  caption         String?            @db.VarChar(200)
+  skill           String?            @db.VarChar(60)
+  isPublic        Boolean            @default(false)
+  customerConsent Boolean            @default(false)
+  createdAt       DateTime           @default(now())
+
+  @@index([professionalId, kind])
+  @@map("talent_files")
+}
+
+model TalentWorkHistory {
+  id             String             @id @default(uuid())
+  professionalId String
+  professional   TalentProfessional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  employerName   String             @db.VarChar(120)
+  title          String             @db.VarChar(100)
+  fromMonth      String             @db.VarChar(7)
+  toMonth        String?            @db.VarChar(7)
+  description    String?            @db.VarChar(600)
+  isPublic       Boolean            @default(false)
+
+  @@index([professionalId])
+  @@map("talent_work_history")
+}
+
+model TalentReference {
+  id             String             @id @default(uuid())
+  professionalId String
+  professional   TalentProfessional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  name           String             @db.VarChar(100)
+  relationship   String             @db.VarChar(80)
+  phone          String             @db.VarChar(20)
+  consentedAt    DateTime           @default(now())
+
+  @@index([professionalId])
+  @@map("talent_references")
+}
+
+model TalentConsent {
+  id             String             @id @default(uuid())
+  professionalId String
+  professional   TalentProfessional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  kind           String             @db.VarChar(40)
+  version        String             @db.VarChar(20)
+  granted        Boolean
+  createdAt      DateTime           @default(now())
+
+  @@index([professionalId, kind, createdAt])
+  @@map("talent_consents")
+}
+
+model TalentEmployer {
+  id                 String               @id @default(uuid())
+  type               String               @db.VarChar(20)
+  displayName        String               @db.VarChar(120)
+  legalName          String?              @db.VarChar(160)
+  salonId            String?              @unique
+  salon              Salon?               @relation(fields: [salonId], references: [id], onDelete: Restrict)
+  contactName        String               @db.VarChar(100)
+  contactPhone       String               @db.VarChar(20)
+  contactEmail       String?              @db.VarChar(160)
+  city               String               @db.VarChar(80)
+  locality           String?              @db.VarChar(120)
+  addressLine        String               @db.VarChar(240)
+  lat                Float?
+  lng                Float?
+  about              String?              @db.VarChar(1200)
+  registrationNumber String?              @db.VarChar(60)
+  status             TalentEmployerStatus @default(PENDING)
+  reviewNote         String?              @db.VarChar(1000)
+  reviewedByUserId   String?
+  reviewedAt         DateTime?
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+
+  members   TalentEmployerMember[]
+  vacancies       TalentVacancy[]
+  blockedBy       TalentEmployerBlock[]
+  managedRequests TalentManagedRequest[]
+  shifts          TalentShift[]
+
+  @@index([status, createdAt])
+  @@map("talent_employers")
+}
+
+model TalentEmployerMember {
+  id         String             @id @default(uuid())
+  employerId String
+  employer   TalentEmployer     @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role       TalentEmployerRole
+  createdAt  DateTime           @default(now())
+
+  @@unique([employerId, userId])
+  @@index([userId])
+  @@map("talent_employer_members")
+}
+
+model TalentEmployerBlock {
+  professionalId String
+  professional   TalentProfessional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  employerId     String
+  employer       TalentEmployer     @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  createdAt      DateTime           @default(now())
+
+  @@id([professionalId, employerId])
+  @@index([employerId])
+  @@map("talent_employer_blocks")
+}
+
+model TalentVacancy {
+  id                  String              @id @default(uuid())
+  employerId          String
+  employer            TalentEmployer      @relation(fields: [employerId], references: [id], onDelete: Restrict)
+  title               String              @db.VarChar(120)
+  profession          String              @db.VarChar(60)
+  jobType             String              @db.VarChar(20)
+  city                String              @db.VarChar(80)
+  locality            String?             @db.VarChar(120)
+  lat                 Float?
+  lng                 Float?
+  salaryMinPaise      Int
+  salaryMaxPaise      Int?
+  payPeriod           String              @default("MONTH") @db.VarChar(8)
+  commissionText      String?             @db.VarChar(200)
+  incentiveText       String?             @db.VarChar(200)
+  experienceMinMonths Int                 @default(0)
+  skills              String[]
+  description         String              @db.VarChar(4000)
+  responsibilities    String?             @db.VarChar(3000)
+  workingHours        String              @db.VarChar(120)
+  workingDays         String              @db.VarChar(120)
+  weeklyLeave         String?             @db.VarChar(120)
+  accommodation       Boolean             @default(false)
+  food                Boolean             @default(false)
+  transport           Boolean             @default(false)
+  openings            Int                 @default(1)
+  joiningDate         DateTime?           @db.Date
+  immediateJoining    Boolean             @default(false)
+  urgent              Boolean             @default(false)
+  relocationOk        Boolean             @default(false)
+  applyBy             DateTime            @db.Date
+  status              TalentVacancyStatus @default(DRAFT)
+  flags               Json                @default("[]")
+  reviewNote          String?             @db.VarChar(1000)
+  postedAt            DateTime?
+  createdByUserId     String
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  applications    TalentApplication[]
+  savedBy         TalentSavedJob[]
+  invitations     TalentInvitation[]
+  managedRequests TalentManagedRequest[]
+
+  @@index([status, applyBy, postedAt])
+  @@index([status, profession])
+  @@index([status, city])
+  @@index([employerId, status])
+  @@index([lat, lng])
+  @@map("talent_vacancies")
+}
+
+model TalentSavedJob {
+  professionalId String
+  professional   TalentProfessional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  vacancyId      String
+  vacancy        TalentVacancy      @relation(fields: [vacancyId], references: [id], onDelete: Cascade)
+  createdAt      DateTime           @default(now())
+
+  @@id([professionalId, vacancyId])
+  @@map("talent_saved_jobs")
+}
+
+model TalentApplication {
+  id                   String             @id @default(uuid())
+  vacancyId            String
+  vacancy              TalentVacancy      @relation(fields: [vacancyId], references: [id], onDelete: Restrict)
+  professionalId       String
+  professional         TalentProfessional @relation(fields: [professionalId], references: [id], onDelete: Restrict)
+  stage                TalentStage        @default(APPLIED)
+  note                 String?            @db.VarChar(800)
+  sharePhone           Boolean            @default(false)
+  interviewRequestedAt DateTime?
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  notes       TalentApplicationNote[]
+  interviews  TalentInterview[]
+  assessments TalentAssessment[]
+  offers      TalentOffer[]
+  placement   TalentPlacement?
+
+  @@unique([vacancyId, professionalId])
+  @@index([professionalId, createdAt])
+  @@index([vacancyId, stage])
+  @@map("talent_applications")
+}
+
+model TalentReport {
+  id             String             @id @default(uuid())
+  reporterUserId String
+  targetType     String             @db.VarChar(20)
+  targetId       String
+  reason         String             @db.VarChar(30)
+  details        String?            @db.VarChar(1000)
+  status         TalentReportStatus @default(OPEN)
+  resolutionNote String?            @db.VarChar(1000)
+  resolvedById   String?
+  resolvedAt     DateTime?
+  createdAt      DateTime           @default(now())
+
+  @@unique([reporterUserId, targetType, targetId])
+  @@index([status, createdAt])
+  @@map("talent_reports")
+}
+
+/// Append-only (a trigger rejects UPDATE and DELETE).
+model TalentAuditEvent {
+  id          String   @id @default(uuid())
+  entityType  String   @db.VarChar(20)
+  entityId    String
+  action      String   @db.VarChar(60)
+  fromStatus  String?  @db.VarChar(30)
+  toStatus    String?  @db.VarChar(30)
+  actorUserId String?
+  note        String?  @db.VarChar(1000)
+  createdAt   DateTime @default(now())
+
+  @@index([entityType, entityId, createdAt])
+  @@map("talent_audit_events")
+}
+
+enum TalentInterviewStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+  DISPUTED
+}
+
+enum TalentInterviewReply {
+  PENDING
+  CONFIRMED
+  RESCHEDULE_REQUESTED
+  DECLINED
+}
+
+enum TalentOfferStatus {
+  SENT
+  ACCEPTED
+  DECLINED
+  WITHDRAWN
+  EXPIRED
+}
+
+enum TalentPlacementStatus {
+  AWAITING_JOINING
+  JOINED
+  CONFIRMED
+  CANCELLED
+  REPLACEMENT_REQUESTED
+  REPLACED
+}
+
+enum TalentInvitationStatus {
+  SENT
+  ACCEPTED
+  DECLINED
+  CANCELLED
+}
+
+enum TalentRequestStatus {
+  SUBMITTED
+  ACCEPTED
+  SOURCING
+  SCREENING
+  INTERVIEWING
+  OFFER
+  JOINING
+  FULFILLED
+  REPLACEMENT
+  ON_HOLD
+  CANCELLED
+}
+
+enum TalentStaffRole {
+  RECRUITMENT_ADMIN
+  RECRUITER
+}
+
+/// Employer-private. Never returned by a candidate route.
+model TalentApplicationNote {
+  id            String            @id @default(uuid())
+  applicationId String
+  application   TalentApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  authorUserId  String
+  body          String            @db.VarChar(2000)
+  createdAt     DateTime          @default(now())
+
+  @@index([applicationId, createdAt])
+  @@map("talent_application_notes")
+}
+
+model TalentInterview {
+  id                  String                @id @default(uuid())
+  applicationId       String
+  application         TalentApplication     @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  startsAt            DateTime
+  durationMinutes     Int
+  mode                String                @db.VarChar(12)
+  location            String                @db.VarChar(300)
+  message             String?               @db.VarChar(600)
+  status              TalentInterviewStatus @default(SCHEDULED)
+  reply               TalentInterviewReply  @default(PENDING)
+  replyNote           String?               @db.VarChar(400)
+  // Candidate's own statement that they attended; the employer cannot set it.
+  attendedConfirmedAt DateTime?
+  result              String?               @db.VarChar(8)
+  note                String?               @db.VarChar(1000)
+  reason              String?               @db.VarChar(600)
+  reminderSentAt      DateTime?
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+
+  @@index([applicationId, startsAt])
+  @@index([status, reminderSentAt, startsAt])
+  @@map("talent_interviews")
+}
+
+model TalentAssessment {
+  id            String            @id @default(uuid())
+  applicationId String
+  application   TalentApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  title         String            @db.VarChar(120)
+  scheduledAt   DateTime?
+  instructions  String?           @db.VarChar(1000)
+  status        String            @default("OPEN") @db.VarChar(12)
+  scores        Json              @default("[]")
+  result        String?           @db.VarChar(8)
+  note          String?           @db.VarChar(1000)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  @@index([applicationId])
+  @@map("talent_assessments")
+}
+
+model TalentOffer {
+  id             String            @id @default(uuid())
+  applicationId  String
+  application    TalentApplication @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  salaryPaise    Int
+  payPeriod      String            @db.VarChar(8)
+  commissionText String?           @db.VarChar(200)
+  terms          String            @db.VarChar(3000)
+  workingHours   String            @db.VarChar(120)
+  weeklyLeave    String?           @db.VarChar(120)
+  joiningDate    DateTime          @db.Date
+  replyBy        DateTime          @db.Date
+  status         TalentOfferStatus @default(SENT)
+  reason         String?           @db.VarChar(600)
+  respondedAt    DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  placement TalentPlacement?
+
+  @@index([applicationId])
+  @@index([status, replyBy])
+  @@map("talent_offers")
+}
+
+model TalentPlacement {
+  id                      String                @id @default(uuid())
+  applicationId           String                @unique
+  application             TalentApplication     @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  offerId                 String                @unique
+  offer                   TalentOffer           @relation(fields: [offerId], references: [id], onDelete: Restrict)
+  requestId               String?
+  request                 TalentManagedRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  status                  TalentPlacementStatus @default(AWAITING_JOINING)
+  plannedDate             DateTime              @db.Date
+  // Each side states the start date itself; confirmed only when both match.
+  employerStartDate       DateTime?             @db.Date
+  professionalStartDate   DateTime?             @db.Date
+  confirmedAt             DateTime?
+  replacementUntil        DateTime?             @db.Date
+  reason                  String?               @db.VarChar(600)
+  createdAt               DateTime              @default(now())
+  updatedAt               DateTime              @updatedAt
+
+  @@index([requestId])
+  @@index([status])
+  @@map("talent_placements")
+}
+
+/// An employer or recruiter asks; the professional decides. Nothing is shared until they accept.
+model TalentInvitation {
+  id             String                 @id @default(uuid())
+  vacancyId      String
+  vacancy        TalentVacancy          @relation(fields: [vacancyId], references: [id], onDelete: Cascade)
+  professionalId String
+  professional   TalentProfessional     @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  requestId      String?
+  request        TalentManagedRequest?  @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  invitedById    String
+  message        String?                @db.VarChar(600)
+  status         TalentInvitationStatus @default(SENT)
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+
+  @@unique([vacancyId, professionalId])
+  @@index([professionalId, status])
+  @@index([requestId])
+  @@map("talent_invitations")
+}
+
+model TalentManagedRequest {
+  id              String              @id @default(uuid())
+  employerId      String
+  employer        TalentEmployer      @relation(fields: [employerId], references: [id], onDelete: Restrict)
+  vacancyId       String?
+  vacancy         TalentVacancy?      @relation(fields: [vacancyId], references: [id], onDelete: SetNull)
+  profession      String              @db.VarChar(60)
+  requirement     String              @db.VarChar(3000)
+  count           Int
+  city            String              @db.VarChar(80)
+  salaryMinPaise  Int
+  salaryMaxPaise  Int?
+  joiningDate     DateTime?           @db.Date
+  status          TalentRequestStatus @default(SUBMITTED)
+  recruiterUserId String?
+  // Null unless monetization is switched on and an admin records a fee.
+  feePaise        Int?
+  replacementDays Int                 @default(0)
+  replacementCost String              @default("CHARGEABLE") @db.VarChar(12)
+  followUpAt      DateTime?
+  createdByUserId String
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  invitations TalentInvitation[]
+  placements  TalentPlacement[]
+
+  @@index([status, createdAt])
+  @@index([recruiterUserId, status])
+  @@index([employerId])
+  @@map("talent_managed_requests")
+}
+
+/// Add-on to an existing internal admin login. Grants nothing by itself.
+model TalentStaff {
+  userId    String          @id
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      TalentStaffRole
+  grantedBy String
+  createdAt DateTime        @default(now())
+
+  @@map("talent_staff")
+}
+
+enum TalentShiftStatus {
+  DRAFT
+  PUBLISHED
+  FILLED
+  EXPIRED
+  CANCELLED
+  CLOSED
+}
+
+enum TalentBookingStatus {
+  APPLIED
+  SELECTED
+  ACCEPTED
+  ARRIVAL_PENDING
+  CHECKED_IN
+  STARTED
+  COMPLETED
+  PAYMENT_PENDING
+  CLOSED
+  DECLINED
+  WITHDRAWN
+  EXPIRED
+  CANCELLED_BY_EMPLOYER
+  CANCELLED_BY_PROFESSIONAL
+  NO_SHOW_PROFESSIONAL
+  NO_SHOW_EMPLOYER
+  DISPUTED
+  DISPUTE_RESOLVED
+}
+
+enum TalentPaymentStatus {
+  PENDING
+  EMPLOYER_MARKED_PAID
+  PARTIAL
+  CONFIRMED
+  DISPUTED
+  RESOLVED
+}
+
+enum TalentParty {
+  EMPLOYER
+  PROFESSIONAL
+}
+
+model TalentInstantProfile {
+  professionalId    String             @id
+  professional      TalentProfessional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  enabled           Boolean            @default(false)
+  days              Int[]
+  fromMinute        Int
+  toMinute          Int
+  travelKm          Int                @default(10)
+  cities            String[]
+  // Rounded to about one kilometre, and only when the person shared it.
+  lat               Float?
+  lng               Float?
+  emergency         Boolean            @default(true)
+  alertsPerDay      Int                @default(5)
+  quietFrom         Int                @default(1320)
+  quietTo           Int                @default(480)
+  availableNowUntil DateTime?
+  // Availability lapses unless the person confirms it again.
+  expiresAt         DateTime
+  updatedAt         DateTime           @updatedAt
+
+  @@index([enabled, expiresAt])
+  @@map("talent_instant_profiles")
+}
+
+model TalentTimeOff {
+  id             String             @id @default(uuid())
+  professionalId String
+  professional   TalentProfessional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  startsAt       DateTime
+  endsAt         DateTime
+
+  @@index([professionalId, startsAt])
+  @@map("talent_time_off")
+}
+
+model TalentShift {
+  id                String            @id @default(uuid())
+  employerId        String
+  employer          TalentEmployer    @relation(fields: [employerId], references: [id], onDelete: Restrict)
+  seriesId          String?
+  kind              String            @db.VarChar(12)
+  title             String            @db.VarChar(120)
+  profession        String            @db.VarChar(60)
+  skills            String[]
+  description       String            @db.VarChar(2000)
+  city              String            @db.VarChar(80)
+  locality          String?           @db.VarChar(120)
+  addressLine       String            @db.VarChar(240)
+  lat               Float?
+  lng               Float?
+  startsAt          DateTime
+  endsAt            DateTime
+  breakMinutes      Int               @default(0)
+  positions         Int               @default(1)
+  payType           String            @db.VarChar(8)
+  ratePaise         Int
+  overtimeRatePaise Int               @default(0)
+  travelPaise       Int               @default(0)
+  lateCancelPaise   Int               @default(0)
+  freeCancelHours   Int               @default(6)
+  meals             Boolean           @default(false)
+  mode              String            @db.VarChar(8)
+  acceptMinutes     Int               @default(120)
+  status            TalentShiftStatus @default(DRAFT)
+  urgent            Boolean           @default(false)
+  notifiedAt        DateTime?
+  createdByUserId   String
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  bookings TalentShiftBooking[]
+
+  @@index([status, startsAt])
+  @@index([status, city, profession])
+  @@index([employerId, startsAt])
+  @@map("talent_shifts")
+}
+
+model TalentShiftBooking {
+  id              String              @id @default(uuid())
+  shiftId         String
+  shift           TalentShift         @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+  professionalId  String
+  professional    TalentProfessional  @relation(fields: [professionalId], references: [id], onDelete: Restrict)
+  status          TalentBookingStatus @default(APPLIED)
+  // Copied from the shift so agreed times and pay cannot change under a worker.
+  startsAt        DateTime
+  endsAt          DateTime
+  terms           Json
+  sharePhone      Boolean             @default(false)
+  acceptBy        DateTime?
+  late            Boolean             @default(false)
+  reason          String?             @db.VarChar(600)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  attendance TalentAttendance?
+  tokens     TalentAttendanceToken[]
+  changes    TalentShiftChange[]
+  payment    TalentPayment?
+  disputes   TalentDispute[]
+
+  @@unique([shiftId, professionalId])
+  @@index([professionalId, startsAt])
+  @@index([status, acceptBy])
+  @@index([status, startsAt])
+  @@map("talent_shift_bookings")
+}
+
+model TalentAttendance {
+  bookingId        String             @id
+  booking          TalentShiftBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  inAt             DateTime?
+  outAt            DateTime?
+  breakMinutes     Int                @default(0)
+  workedMinutes    Int?
+  startConfirmedAt DateTime?
+  hoursConfirmedAt DateTime?
+  // One consented reading at check-in, kept only as a distance.
+  distanceM        Int?
+  updatedAt        DateTime           @updatedAt
+
+  @@map("talent_attendance")
+}
+
+model TalentAttendanceToken {
+  id        String             @id @default(uuid())
+  bookingId String
+  booking   TalentShiftBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  purpose   String             @db.VarChar(4)
+  tokenHash String             @unique @db.VarChar(64)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime           @default(now())
+
+  @@index([bookingId, purpose])
+  @@map("talent_attendance_tokens")
+}
+
+/// A correction or an extension proposed by one side; nothing changes until the other side agrees.
+model TalentShiftChange {
+  id             String             @id @default(uuid())
+  bookingId      String
+  booking        TalentShiftBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  kind           String             @db.VarChar(12)
+  proposedBy     TalentParty
+  proposedById   String
+  minutes        Int?
+  inAt           DateTime?
+  outAt          DateTime?
+  breakMinutes   Int?
+  reason         String?            @db.VarChar(400)
+  status         String             @default("PENDING") @db.VarChar(10)
+  decidedById    String?
+  decidedAt      DateTime?
+  createdAt      DateTime           @default(now())
+
+  @@index([bookingId, status])
+  @@map("talent_shift_changes")
+}
+
+/// A record of money paid directly between the two sides. FastQue holds and moves nothing.
+model TalentPayment {
+  id              String              @id @default(uuid())
+  bookingId       String              @unique
+  booking         TalentShiftBooking  @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  basePaise       Int                 @default(0)
+  overtimePaise   Int                 @default(0)
+  travelPaise     Int                 @default(0)
+  incentivePaise  Int                 @default(0)
+  serviceFeePaise Int                 @default(0)
+  payablePaise    Int
+  status          TalentPaymentStatus @default(PENDING)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  entries TalentPaymentEntry[]
+
+  @@index([status])
+  @@map("talent_payments")
+}
+
+model TalentPaymentEntry {
+  id          String        @id @default(uuid())
+  paymentId   String
+  payment     TalentPayment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  amountPaise Int
+  method      String        @db.VarChar(16)
+  reference   String?       @db.VarChar(80)
+  status      String        @default("MARKED") @db.VarChar(10)
+  markedById  String
+  decidedAt   DateTime?
+  createdAt   DateTime      @default(now())
+
+  @@index([paymentId])
+  @@map("talent_payment_entries")
+}
+
+model TalentDispute {
+  id           String             @id @default(uuid())
+  bookingId    String
+  booking      TalentShiftBooking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  openedBy     TalentParty
+  openedById   String
+  reason       String             @db.VarChar(20)
+  details      String             @db.VarChar(1500)
+  fromStatus   String             @db.VarChar(30)
+  status       String             @default("OPEN") @db.VarChar(10)
+  resolution   String?            @db.VarChar(1000)
+  resolvedById String?
+  resolvedAt   DateTime?
+  createdAt    DateTime           @default(now())
+
+  @@index([status, createdAt])
+  @@index([bookingId])
+  @@map("talent_disputes")
 }

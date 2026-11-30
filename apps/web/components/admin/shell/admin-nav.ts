@@ -1,7 +1,10 @@
 import { Role } from "@barbercue/shared";
 import type { IconName } from "../../owner/icons";
 import { canOpenAdminPath } from "../../../lib/admin-route-access";
-import { directCommerceLinksEnabled, talentLinksEnabled, workMarketplaceLinksEnabled } from "../../../lib/dashboard-flags";
+import { payLinksEnabled } from "../../../lib/dashboard-flags";
+import { connectLinksEnabledFlag, directCommerceLinksEnabled, growthAiLinksEnabled, homeServicesLinksEnabled, visitorIntelEnabled, workMarketplaceLinksEnabled } from "../../../lib/dashboard-flags";
+import { ADMIN_HOME_TABS } from "../../home/admin-home-tabs";
+import { talentLinksEnabled } from "../../../lib/dashboard-flags";
 
 // The ONE definition of the admin app's navigation (sidebar, icon rail and the "planned" pages all
 // read it). `live` items are real pages backed by real data. `planned` items exist so the structure
@@ -18,10 +21,13 @@ export type AdminNavGroupId =
   | "CUSTOMERS"
   | "SALES"
   | "OPERATIONS"
+  | "HOME_SERVICES"
   | "INVENTORY"
   | "COMMERCE"
+  | "GROWTH_AI"
   | "FINANCE"
   | "ANALYTICS"
+  | "VISITOR_INTEL"
   | "ALERTS"
   | "REPORTS"
   | "SETTINGS";
@@ -48,10 +54,13 @@ export const ADMIN_NAV_GROUPS: ReadonlyArray<{ id: AdminNavGroupId; label: strin
   { id: "CUSTOMERS", label: "Customers", icon: "users" },
   { id: "SALES", label: "Regional Sales", icon: "trend" },
   { id: "OPERATIONS", label: "Operations", icon: "queue" },
+  ...(homeServicesLinksEnabled() ? [{ id: "HOME_SERVICES" as const, label: "FastQue Home", icon: "home" as const }] : []),
   { id: "INVENTORY", label: "Inventory", icon: "tag" },
   ...(directCommerceLinksEnabled() ? [{ id: "COMMERCE" as const, label: "FastQue Commerce", icon: "store" as const }] : []),
+  ...(growthAiLinksEnabled() ? [{ id: "GROWTH_AI" as const, label: "Growth AI", icon: "trend" as const }] : []),
   { id: "FINANCE", label: "Finance", icon: "card" },
   { id: "ANALYTICS", label: "Analytics", icon: "chart" },
+  ...(visitorIntelEnabled() ? [{ id: "VISITOR_INTEL" as const, label: "Visitor Intelligence", icon: "eye" as const }] : []),
   { id: "ALERTS", label: "Alerts", icon: "alert" },
   { id: "REPORTS", label: "Reports", icon: "receipt" },
   { id: "SETTINGS", label: "Settings", icon: "settings" },
@@ -68,7 +77,25 @@ const planned = (group: AdminNavGroupId, id: string, label: string, needs: strin
   needs,
 });
 
+// FastQue Visitor Intelligence (docs/visitor-intelligence/): one page, one tab per sub-item.
+const VISITOR_INTEL = "/dashboard/admin/visitor-intelligence";
+export const VISITOR_INTEL_TABS: ReadonlyArray<readonly [string, string]> = [
+  ["overview", "Overview"],
+  ["live", "Live Visitors"],
+  ["history", "Visitor History"],
+  ["geo", "Geographic Analytics"],
+  ["search", "Search Intelligence"],
+  ["journey", "Customer Journey"],
+  ["sources", "Traffic Sources"],
+  ["conversions", "Conversion Analytics"],
+  ["marketing", "Marketing Performance"],
+  ["ai", "AI Insights"],
+  ["reports", "Reports"],
+  ["settings", "Tracking Settings"],
+];
+
 const COMMERCE = "/dashboard/admin/commerce";
+const GROWTH = "/dashboard/admin/growth";
 const COMMERCE_TABS: ReadonlyArray<readonly [string, string]> = [
   ["overview", "Overview"],
   ["products", "Products & Pricing"],
@@ -130,9 +157,18 @@ export const ADMIN_NAV_ITEMS: ReadonlyArray<AdminNavItem> = [
   workMarketplaceLinksEnabled()
     ? { id: "work-marketplace", label: "FastQue Work", group: "OPERATIONS", href: "/dashboard/admin/work", status: "live" }
     : planned("OPERATIONS", "work-marketplace", "FastQue Work", "Switched off: set WORK_MARKETPLACE_ENABLED on the backend and NEXT_PUBLIC_WORK_MARKETPLACE_ENABLED on the website."),
+  ...(connectLinksEnabledFlag() ? [{ id: "connect", label: "Communication Management", group: "OPERATIONS" as const, href: "/dashboard/admin/connect", status: "live" as const }] : []),
   planned("OPERATIONS", "chair-utilization", "Chair Utilization", "Phase 3 utilisation model (chairs × operating hours × sessions)."),
 
+  // FastQue Home (docs/home/): listed only once the website flag is on, like Commerce and Work.
+  ...(homeServicesLinksEnabled()
+    ? ADMIN_HOME_TABS.map(
+    (tab): AdminNavItem => ({ id: `home-${tab.id}`, label: tab.label, group: "HOME_SERVICES", href: "/dashboard/admin/home", query: tab.id === "overview" ? undefined : `tab=${tab.id}`, status: "live" }),
+      )
+    : []),
+
   { id: "chart-builder", label: "Chart Builder", group: "ANALYTICS", href: CHARTS, status: "live" },
+  ...(visitorIntelEnabled() ? VISITOR_INTEL_TABS : []).map(([id, label]): AdminNavItem => ({ id: `vi-${id}`, label, group: "VISITOR_INTEL", href: VISITOR_INTEL, ...(id === "overview" ? {} : { query: `tab=${id}` }), status: "live" })),
   planned("ANALYTICS", "saved-reports", "Saved Reports", "Server-side saved chart preferences (stored per browser today)."),
 
   { id: "inventory-overview", label: "Inventory Statistics", group: "INVENTORY", href: "/dashboard/admin/inventory", status: "live" },
@@ -155,7 +191,24 @@ export const ADMIN_NAV_ITEMS: ReadonlyArray<AdminNavItem> = [
       ]
     : []),
 
+  // Growth AI → Customer Acquisition appears only once it is switched on for this website build.
+  ...(growthAiLinksEnabled()
+    ? [
+        { id: "growth-acquisition", label: "Customer Acquisition", group: "GROWTH_AI" as const, href: GROWTH, status: "live" as const },
+        { id: "growth-research", label: "Keyword Research", group: "GROWTH_AI" as const, href: GROWTH, query: "tab=research", status: "live" as const },
+        { id: "growth-proposals", label: "Campaign Proposals", group: "GROWTH_AI" as const, href: GROWTH, query: "tab=proposals", status: "live" as const },
+        { id: "growth-settings", label: "Settings & Cost", group: "GROWTH_AI" as const, href: GROWTH, query: "tab=settings", status: "live" as const },
+      ]
+    : []),
+
   { id: "finance-overview", label: "Overview", group: "FINANCE", href: "/dashboard/admin/finance", status: "live" },
+  ...(payLinksEnabled()
+    ? [
+        { id: "pay-overview", label: "Online Payments", group: "FINANCE" as const, href: "/dashboard/admin/payments", status: "live" as const },
+        { id: "pay-refunds", label: "Refund Approvals", group: "FINANCE" as const, href: "/dashboard/admin/payments", query: "tab=refunds", status: "live" as const },
+        { id: "pay-reconciliation", label: "Payment Reconciliation", group: "FINANCE" as const, href: "/dashboard/admin/payments", query: "tab=reconciliation", status: "live" as const },
+      ]
+    : []),
   { id: "finance-expenses", label: "Expenses", group: "FINANCE", href: "/dashboard/admin/finance", query: "tab=expenses", status: "live" },
   { id: "finance-funding", label: "Contributions & Funding", group: "FINANCE", href: "/dashboard/admin/finance", query: "tab=funding", status: "live" },
   { id: "finance-reimbursements", label: "Reimbursements", group: "FINANCE", href: "/dashboard/admin/finance", query: "tab=reimbursements", status: "live" },

@@ -28,6 +28,9 @@ export function canOpenAdminPath(roles: Role[], pathname: string): boolean {
   if (pathname.startsWith("/dashboard/admin/analytics")) {
     return superAdmin || coFounder || roles.includes(Role.PLATFORM_VIEWER);
   }
+  // Visitor Intelligence: every internal admin role may open it; each tab and every API route checks a
+  // Visitor Intelligence capability on the server (VI_ROLE_CAPABILITIES + vi_staff_roles), which also hides tabs.
+  if (pathname.startsWith("/dashboard/admin/visitor-intelligence")) return superAdmin || coFounder || sales || roles.includes(Role.PLATFORM_VIEWER);
   // Executive Command Center: mirrors GET admin/analytics/overview (PLATFORM_ADMIN, CO_FOUNDER, PLATFORM_VIEWER).
   if (pathname.startsWith("/dashboard/admin/command-center")) {
     return superAdmin || coFounder || roles.includes(Role.PLATFORM_VIEWER);
@@ -40,12 +43,16 @@ export function canOpenAdminPath(roles: Role[], pathname: string): boolean {
   }
   // FastQue Commerce: every internal admin may open it; each tab needs a permission the server checks.
   if (pathname.startsWith("/dashboard/admin/commerce")) return true;
+  // Growth AI: every internal admin may open it; the server answers 403 unless they hold a Growth role.
+  if (pathname.startsWith("/dashboard/admin/growth")) return true;
   if (pathname.startsWith("/dashboard/admin/inventory")) {
     return superAdmin || coFounder || roles.includes(Role.PLATFORM_VIEWER);
   }
   // Finance: every internal role may file and track its OWN expenses and claims; company-wide figures are
   // limited server-side (FINANCE_PERMISSION_ROLES) and the page hides the tabs a role cannot use.
   if (pathname.startsWith("/dashboard/admin/finance")) return true;
+  // FastQue Pay: mirrors GET admin/pay/* (PLATFORM_ADMIN, CO_FOUNDER, PLATFORM_VIEWER; writes PLATFORM_ADMIN).
+  if (pathname.startsWith("/dashboard/admin/payments")) return superAdmin || coFounder || roles.includes(Role.PLATFORM_VIEWER);
   // Live queue monitoring is counts-only: every internal admin role, like shop activity (GET admin/live-queue).
   if (pathname.startsWith("/dashboard/admin/live-queue")) return true;
   // All Bookings: mirrors GET admin/bookings (PLATFORM_ADMIN, CO_FOUNDER, PLATFORM_VIEWER).
@@ -57,6 +64,10 @@ export function canOpenAdminPath(roles: Role[], pathname: string): boolean {
   // FastQue Talent moderation: mirrors GET talent/admin/* (writes PLATFORM_ADMIN only).
   // HR and sales admins may open it because they can hold a recruiter role (checked on the server).
   if (pathname.startsWith("/dashboard/admin/talent")) return superAdmin || coFounder || hr || sales || roles.includes(Role.PLATFORM_VIEWER);
+  // FastQue Home: mirrors GET admin/home/* (addresses, documents and safety reports are limited further on the server).
+  if (pathname.startsWith("/dashboard/admin/home")) return superAdmin || coFounder || roles.includes(Role.PLATFORM_VIEWER);
+  // FastQue Connect: mirrors GET connect/admin/overview (PLATFORM_ADMIN, CO_FOUNDER, PLATFORM_VIEWER; writes PLATFORM_ADMIN).
+  if (pathname.startsWith("/dashboard/admin/connect")) return superAdmin || coFounder || roles.includes(Role.PLATFORM_VIEWER);
   if (pathname.startsWith("/dashboard/admin/access")) return superAdmin;
   // Salon onboarding review queue: mirrors GET admin/onboarding-applications (decisions stay PLATFORM_ADMIN / CO_FOUNDER server-side).
   if (pathname.startsWith("/dashboard/admin/onboarding-review")) {

@@ -16,6 +16,18 @@ const REFRESH_COOKIE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days, matches 
 const CROSS_SITE_COOKIES = false;
 
 /**
+ * Secure in production (fastque.com is HTTPS-only), plain http only for local development, where
+ * browsers would otherwise drop the cookie on http://localhost. Read at call time so tests and
+ * scripts that set NODE_ENV after import behave the same as the server.
+ */
+export function refreshCookieSecure(env: NodeJS.ProcessEnv = process.env): boolean {
+  return CROSS_SITE_COOKIES || env.NODE_ENV === 'production';
+}
+
+/** Set on res.locals whenever a refresh cookie is issued; WebRefreshTokenInterceptor reads it. */
+export const REFRESH_COOKIE_ISSUED = 'refreshCookieIssued';
+
+/**
  * Extracted from AuthController so SalonsController's registerSalon (which also mints a fresh
  * token pair — the customer-to-owner audience transition) can set the exact same web session
  * cookie every login endpoint already does, with zero risk of the two ever drifting apart.
@@ -32,7 +44,7 @@ export function setRefreshCookie(response: Response, refreshToken: string): void
     // is only legal alongside `secure` — hence both flags derive from the same condition
     // rather than being set independently.
     sameSite: CROSS_SITE_COOKIES ? 'none' : 'lax',
-    secure: CROSS_SITE_COOKIES,
+    secure: refreshCookieSecure(),
     // Path is deliberately "/", not "/api/v1/auth": cookies are scoped by (domain, path), never
     // by port, so this same cookie jar is shared between the backend (localhost:3000) and
     // apps/web's proxy.ts (localhost:3001) in dev. proxy.ts's coarse "is there a session at
@@ -43,6 +55,8 @@ export function setRefreshCookie(response: Response, refreshToken: string): void
     path: '/',
     maxAge: REFRESH_COOKIE_MAX_AGE_MS,
   });
+  // Express always provides res.locals; tolerate minimal test doubles that omit it.
+  (response.locals ??= {})[REFRESH_COOKIE_ISSUED] = true;
 }
 
 export function clearRefreshCookie(response: Response): void {
@@ -52,7 +66,7 @@ export function clearRefreshCookie(response: Response): void {
   response.clearCookie(REFRESH_TOKEN_COOKIE_NAME, {
     httpOnly: true,
     sameSite: CROSS_SITE_COOKIES ? 'none' : 'lax',
-    secure: CROSS_SITE_COOKIES,
+    secure: refreshCookieSecure(),
     path: '/',
   });
 }

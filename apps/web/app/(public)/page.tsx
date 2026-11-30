@@ -14,7 +14,7 @@ import { HeroSearchField } from "../../components/landing/HeroSearchField";
 import { PlayStoreQr } from "../../components/layout/PlayStoreQr";
 import { SearchIcon, PlayIcon } from "../../components/landing/icons";
 import { EditorialImage } from "../../components/editorial/EditorialImage";
-import { workMarketplaceLinksEnabled } from "../../lib/dashboard-flags";
+import { homeServicesLinksEnabled, workMarketplaceLinksEnabled } from "../../lib/dashboard-flags";
 import styles from "../../components/landing/landing.module.css";
 
 const TITLE = "Find a barbershop, salon or spa near you";
@@ -112,6 +112,7 @@ const HOME_FAQS = [
 
 export default async function HomePage() {
   const workLinks = workMarketplaceLinksEnabled();
+  const homeLinks = homeServicesLinksEnabled();
   const [cities, featured, liveStats] = await Promise.all([
     fetchDiscoveryOrNull<CityDto[]>(DISCOVERY_PATHS.cities, DISCOVERY_REVALIDATE_SECONDS).catch(() => null),
     fetchDiscoveryOrNull<PaginatedResult<SalonListItemDto>>(
@@ -144,6 +145,13 @@ export default async function HomePage() {
               Reserve a chair for later, or join a live queue now and follow your place before
               you leave.
             </p>
+
+            {homeLinks && (
+              <nav className={styles.placeSwitch} aria-label="Where do you want the service?">
+                <Link href="/search" aria-current="page">At Salon</Link>
+                <Link href="/home-services">At Home <span className={styles.glowShopNew}>New</span></Link>
+              </nav>
+            )}
 
             {/* Reference A's CTA pair — shown at the wide tier alongside the booking card. */}
             <div className={styles.heroCtaRow}>
@@ -236,8 +244,7 @@ export default async function HomePage() {
               <p style={{ color: "#ffb073", letterSpacing: ".1em", fontWeight: 700, fontSize: 12, margin: "0 0 8px" }}>FASTQUE FOR ANDROID</p>
               <h2 style={{ fontSize: "clamp(24px, 4vw, 34px)", margin: "0 0 9px", lineHeight: 1.18 }}>Scan to find FastQue on Google Play.</h2>
               <p style={{ color: "#e6dae2", fontSize: 14, lineHeight: 1.6, margin: 0 }}>
-                This QR opens our direct Google Play link. The Install option will be available after
-                the Android app is published publicly; it is still in testing.
+                Scan this QR on your Android phone to open FastQue on Google Play, then tap Install.
               </p>
             </div>
           </div>

@@ -450,6 +450,8 @@ export const BookingErrorCode = {
   // booking at this time — distinct from SLOT_FULL, which is about salon-wide pool capacity.
   // Pool capacity can have room while this one named barber is still unavailable, and vice versa.
   STAFF_SLOT_UNAVAILABLE: 'STAFF_SLOT_UNAVAILABLE',
+  // The customer already holds another active booking (any salon) whose time overlaps this one.
+  CUSTOMER_BOOKING_OVERLAP: 'CUSTOMER_BOOKING_OVERLAP',
   OUTSTANDING_BALANCE: 'OUTSTANDING_BALANCE',
   BOOKING_NOT_CANCELLABLE: 'BOOKING_NOT_CANCELLABLE',
   BOOKING_NOT_RESCHEDULABLE: 'BOOKING_NOT_RESCHEDULABLE',

@@ -27,6 +27,7 @@ import { IntakeControls } from "./IntakeControls";
 import ui from "./owner.module.css";
 import { claimOwnerAlert } from "../../lib/owner-alert-dedupe";
 import { setVisibleInterval } from "../../lib/visible-interval";
+import { queueTurnWhatsAppText, whatsappLink } from "../../lib/whatsapp";
 
 type View = "waiting" | "in-service" | "completed" | "no-show" | "history";
 const VIEWS: ReadonlyArray<View> = ["waiting", "in-service", "completed", "no-show", "history"];
@@ -815,6 +816,16 @@ function EntryCard({
           {entry.customerPhone && (
             <a className={`${ui.entryMeta} ${ui.entryPhone}`} href={`tel:${entry.customerPhone}`}>
               {entry.customerPhone}
+            </a>
+          )}
+          {entry.customerPhone && (entry.status === "WAITING" || entry.status === "CALLED") && (
+            <a
+              className={`${ui.entryMeta} ${ui.waLink}`}
+              href={whatsappLink(queueTurnWhatsAppText({ customerName: entry.customerName, tokenNumber: entry.tokenNumber, position: entry.position }), entry.customerPhone)}
+              target="_blank" rel="noopener noreferrer"
+              aria-label={`WhatsApp ${whoLabel(entry)} that their turn is close`}
+            >
+              WhatsApp: your turn is close
             </a>
           )}
           {entry.assignedStaffName && (

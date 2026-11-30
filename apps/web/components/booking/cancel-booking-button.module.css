@@ -1,0 +1,35 @@
+.cancel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid #f5c2c0;
+  background: #fdecea;
+  color: #b3261e;
+  font-family: inherit;
+  font-size: var(--bc-text-sm, 0.875rem);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cancel:hover {
+  background: #fbd9d5;
+}
+
+.cancel:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.cancel:focus-visible {
+  outline: 2px solid #b3261e;
+  outline-offset: 2px;
+}
+
+.icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}

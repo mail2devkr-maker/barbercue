@@ -10,6 +10,7 @@ import {
 } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../../lib/api';
 import { newIdempotencyKey } from '../../lib/idempotency';
+import { bookingWhatsAppKind, bookingWhatsAppText, whatsappLink } from '../../lib/whatsapp';
 import { color, font, fontSize, radius, space } from '../../lib/theme';
 import { Button, InlineError } from '../ui';
 import { CreateInvoiceButton } from './InvoiceTools';
@@ -74,6 +75,14 @@ function timeText(iso: string, timeZone: string | null): string {
   }
 }
 
+function shortDate(iso: string, timeZone: string | null): string {
+  try {
+    return new Date(iso).toLocaleDateString('en-IN', { timeZone: timeZone ?? undefined, day: 'numeric', month: 'short' });
+  } catch {
+    return new Date(iso).toLocaleDateString();
+  }
+}
+
 function dayText(day: string): string {
   const [y, m, d] = day.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-IN', { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'short' });
@@ -91,6 +100,17 @@ export function BookingActions({ booking, language, onChanged, onOpenInvoice }: 
   const [mode, setMode] = useState<'cancel' | 'move' | null>(null);
   const live = booking.status === 'CONFIRMED' || booking.status === 'PENDING_PAYMENT';
   const phone = booking.customerPhone ?? booking.guestPhone ?? null;
+  const waKind = bookingWhatsAppKind(booking.status);
+  const waHref = waKind && phone
+    ? whatsappLink(
+        bookingWhatsAppText(waKind, {
+          customerName: booking.guestName ?? null,
+          serviceName: booking.serviceName,
+          when: `${shortDate(booking.slotStart, booking.salonTimezone)}, ${timeText(booking.slotStart, booking.salonTimezone)}`,
+        }),
+        phone,
+      )
+    : null;
 
   return (
     <View style={styles.wrap}>
@@ -103,6 +123,7 @@ export function BookingActions({ booking, language, onChanged, onOpenInvoice }: 
       {mode === null && (
         <View style={styles.row}>
           {phone && <Button title={c.call} variant="outline" onPress={() => void Linking.openURL(`tel:${phone}`)} style={styles.btn} />}
+          {waHref && <Button title="WhatsApp" variant="outline" onPress={() => void Linking.openURL(waHref).catch(() => Alert.alert('WhatsApp', 'WhatsApp could not be opened on this phone.'))} style={styles.btn} />}
           {live && <Button title={c.reschedule} variant="secondary" onPress={() => setMode('move')} style={styles.btn} />}
           {live && <Button title={c.cancel} variant="outline" onPress={() => setMode('cancel')} style={styles.btn} />}
         </View>
