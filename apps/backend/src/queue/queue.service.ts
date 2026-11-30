@@ -394,22 +394,36 @@ export class QueueService {
       );
     }
 
-    const entryId = await this.prisma.$transaction(async (tx) => {
-      const tokenNumber = await this.nextTokenNumber(tx, salonId);
-      const created = await tx.queueEntry.create({
-        data: {
-          salonId,
-          customerId,
-          ...services.entryData,
-          source: QueueEntrySource.WALK_IN,
-          tokenNumber,
-          status: QueueEntryStatus.WAITING,
-          contactName: contact?.name ?? null,
-          contactPhone,
-        },
-      });
-      return created.id;
-    }, TRANSACTION_OPTIONS);
+    let entryId: string;
+    try {
+      entryId = await this.prisma.$transaction(async (tx) => {
+        const tokenNumber = await this.nextTokenNumber(tx, salonId);
+        const created = await tx.queueEntry.create({
+          data: {
+            salonId,
+            customerId,
+            ...services.entryData,
+            source: QueueEntrySource.WALK_IN,
+            tokenNumber,
+            status: QueueEntryStatus.WAITING,
+            contactName: contact?.name ?? null,
+            contactPhone,
+          },
+        });
+        return created.id;
+      }, TRANSACTION_OPTIONS);
+    } catch (err) {
+      // queue_entries_one_active_walkin_per_customer (security review H4): a second request that
+      // raced past assertNotAlreadyInQueue lands here instead of creating a second token.
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        throw new AppException(
+          QueueErrorCode.ALREADY_IN_QUEUE,
+          'You already have an active queue token. Please finish or cancel it first.',
+          HttpStatus.CONFLICT,
+        );
+      }
+      throw err;
+    }
 
     await this.recomputeEtas(salonId);
     this.realtime.emitQueueUpdated(salonId);
