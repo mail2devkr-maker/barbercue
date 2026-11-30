@@ -481,6 +481,6 @@ ALTER TABLE "connect_shifts" ADD CONSTRAINT "connect_shifts_filled_range" CHECK 
 ALTER TABLE "connect_shifts" ADD CONSTRAINT "connect_shifts_time_order" CHECK ("endsAt" > "startsAt");
 ALTER TABLE "connect_job_posts" ADD CONSTRAINT "connect_job_posts_pay_range" CHECK ("payMinPaise" >= 0 AND "payMaxPaise" >= "payMinPaise" AND "vacancies" >= 1);
 ALTER TABLE "connect_feedback" ADD CONSTRAINT "connect_feedback_rating_range" CHECK ("rating" BETWEEN 1 AND 5);
-ALTER TABLE "connect_offers" ADD CONSTRAINT "connect_offers_kind" CHECK ("kind" IN ('SHIFT', 'EMPLOYMENT') AND ("kind" <> 'SHIFT' OR "shiftId" IS NOT NULL));
+ALTER TABLE "connect_offers" ADD CONSTRAINT "connect_offers_kind" CHECK ("kind"::text IN ('SHIFT'::text, 'EMPLOYMENT'::text) AND ("kind" <> 'SHIFT' OR "shiftId" IS NOT NULL));
 -- One live (confirmed) agreement per shift and professional.
-CREATE UNIQUE INDEX "connect_agreements_one_per_shift" ON "connect_agreements"("shiftId", "professionalId") WHERE "shiftId" IS NOT NULL AND "status" IN ('CONFIRMED', 'COMPLETED');
+CREATE UNIQUE INDEX "connect_agreements_one_per_shift" ON "connect_agreements"("shiftId", "professionalId") WHERE "shiftId" IS NOT NULL AND "status"::text IN ('CONFIRMED'::text, 'COMPLETED'::text);

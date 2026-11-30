@@ -420,7 +420,7 @@ ALTER TABLE "pay_intents" ADD CONSTRAINT "pay_intents_amounts_chk" CHECK (
 ALTER TABLE "pay_payments" ADD CONSTRAINT "pay_payments_amount_chk" CHECK ("amountPaise" > 0);
 ALTER TABLE "pay_refunds" ADD CONSTRAINT "pay_refunds_amount_chk" CHECK ("amountPaise" > 0);
 ALTER TABLE "pay_transfers" ADD CONSTRAINT "pay_transfers_amount_chk" CHECK ("amountPaise" > 0 AND "reversedPaise" >= 0 AND "reversedPaise" <= "amountPaise");
-ALTER TABLE "pay_commission_rules" ADD CONSTRAINT "pay_commission_rules_chk" CHECK ("bps" BETWEEN 0 AND 5000 AND "flatPaise" >= 0);
+ALTER TABLE "pay_commission_rules" ADD CONSTRAINT "pay_commission_rules_chk" CHECK ("bps" >= 0 AND "bps" <= 5000 AND "flatPaise" >= 0);
 ALTER TABLE "pay_coupons" ADD CONSTRAINT "pay_coupons_value_chk" CHECK ("value" > 0 AND ("kind" <> 'PERCENT' OR "value" <= 100));
 
 -- At most one live payable per (purpose, reference, kind): two tabs or a double tap can never
