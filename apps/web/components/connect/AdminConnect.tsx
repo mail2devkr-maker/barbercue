@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { CONNECT_FEATURES, formatPaise, type ConnectPlatformConfigDto } from "@barbercue/shared";
 import { connectApi, connectErrorText, whenLabel } from "../../lib/connect";
+import { recruitApi, recruitmentEnabled } from "../../lib/connect-recruitment";
 import s from "./connect.module.css";
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- read-only rendering of a server report */
@@ -45,9 +46,10 @@ export function AdminConnect() {
     <div className={`${s.root} ${s.darkDefault} ${s.page}`}>
       <h1 className={s.h1}>Communication Management</h1>
       <nav className={s.tabs} aria-label="Sections">
-        {[["overview", "Overview"], ["config", "Configuration"], ["moderation", "Moderation"], ["access", "Purpose-limited access"]].map(([id, l]) => <button key={id} type="button" className={s.tab} aria-pressed={tab === id} onClick={() => { setTab(id); setMsg(null); }}>{l}</button>)}
+        {[["overview", "Overview"], ...(recruitmentEnabled() ? [["recruitment", "Recruitment"]] : []), ["config", "Configuration"], ["moderation", "Moderation"], ["access", "Purpose-limited access"]].map(([id, l]) => <button key={id} type="button" className={s.tab} aria-pressed={tab === id} onClick={() => { setTab(id); setMsg(null); }}>{l}</button>)}
       </nav>
       {msg && <p className={s.banner} role="status">{msg}</p>}
+      {tab === "recruitment" && <AdminRecruitment />}
 
       {tab === "overview" && (
         !o ? <div className={s.skeleton} /> : (
@@ -161,6 +163,36 @@ export function AdminConnect() {
           )}
         </section>
       )}
+    </div>
+  );
+}
+
+/** Recruitment health: counts only. Rule flags land in the Moderation tab; reading content uses purpose-limited access. */
+function AdminRecruitment() {
+  const [d, setD] = useState<any>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    recruitApi("admin/overview").then(setD).catch((e) => setErr(connectErrorText(e)));
+  }, []);
+  if (err) return <p className={s.bannerError}>{err}</p>;
+  if (!d) return <div className={s.skeleton} />;
+  const map = (o: Record<string, number>) => (Object.keys(o).length ? Object.entries(o).map(([k, v]) => `${k.replace(/_/g, " ").toLowerCase()} ${v}`).join(" · ") : "none");
+  return (
+    <div style={{ display: "grid", gap: 12 }}>
+      <p className={s.muted}>Last 30 days. Switches: {Object.entries(d.flags).map(([k, v]) => `${k} ${v ? "on" : "off"}`).join(" · ")}.</p>
+      <div className={s.stats}>
+        <div className={s.stat}><span className={s.muted}>Recruitment conversations</span><span className={s.statValue}>{d.recruitmentConversations}</span></div>
+        <div className={s.stat}><span className={s.muted}>Active (7 days)</span><span className={s.statValue}>{d.activeLast7Days}</span></div>
+      </div>
+      <section className={s.card}>
+        <div><b>Connection requests:</b> {map(d.connectionRequests)}</div>
+        <div><b>Offers:</b> {map(d.offers)}</div>
+        <div><b>Agreements:</b> {map(d.agreements)}</div>
+        <div><b>User reports:</b> {map(d.reports)}</div>
+        <div><b>Rule flags (spam, advance payment, phishing, harassment):</b> {map(d.ruleFlags)}</div>
+        <div><b>Notification delivery (Connect):</b> {map(d.notificationDelivery)}</div>
+      </section>
+      <p className={s.muted}>Flagged messages are queued in Moderation. Opening a conversation requires a stated purpose and is audited.</p>
     </div>
   );
 }

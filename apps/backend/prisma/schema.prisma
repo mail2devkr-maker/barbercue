@@ -715,6 +715,13 @@ model User {
   professionalCommitments       ProfessionalCommitment[] @relation("ProfessionalCommitments")
 
   connectConversations          ConnectConversation[]    @relation("ConnectConversationCustomer")
+  // FastQue Connect Recruitment (the professional's side).
+  connectProProfile             ConnectProProfile?       @relation("ConnectProProfile")
+  connectJobApplications        ConnectJobApplication[]  @relation("ConnectApplicationPro")
+  connectConnectionRequests     ConnectConnectionRequest[] @relation("ConnectRequestPro")
+  connectOffers                 ConnectOffer[]           @relation("ConnectOfferPro")
+  connectAgreements             ConnectAgreement[]       @relation("ConnectAgreementPro")
+  connectInterviews             ConnectInterview[]       @relation("ConnectInterviewPro")
   @@map("users")
 }
 
@@ -1331,6 +1338,13 @@ model Salon {
 
   @@unique([cityId, slug])
   connectConversations        ConnectConversation[]
+  // FastQue Connect Recruitment (the salon's side).
+  connectJobPosts             ConnectJobPost[]
+  connectShifts               ConnectShift[]
+  connectOffers               ConnectOffer[]
+  connectAgreements           ConnectAgreement[]
+  connectInterviews           ConnectInterview[]
+  connectConnectionRequests   ConnectConnectionRequest[]
   @@map("salons")
 }
 
@@ -1353,6 +1367,9 @@ model SalonPaymentPolicy {
   // Optional direct UPI routing. QR-only salons remain valid; no settlement verification.
   upiVpa                String?               @db.VarChar(255)
   upiPayeeName          String?               @db.VarChar(100)
+  // FastQue Pay (flag-gated, off by default): the salon accepts gateway payments for bookings.
+  // Only consulted when PAY_ENABLED and the SALON_BOOKING purpose are on.
+  gatewayEnabled        Boolean               @default(false)
 
   @@map("salon_payment_policies")
 }
@@ -6174,6 +6191,8 @@ enum CommercePaymentStatus {
   REFUND_PENDING
   REFUNDED_OFFLINE
   VOID
+  PAID_ONLINE
+  REFUNDED_ONLINE
 }
 
 enum CommerceMovementKind {
@@ -7766,6 +7785,18 @@ enum ConnectConversationKind {
   SALON_BOOKING
   LIVE_QUEUE
   HOME_SERVICE
+  RECRUITMENT
+}
+
+enum ConnectInboxCategory {
+  RECRUITMENT
+  JOB_APPLICATIONS
+  PART_TIME
+  INSTANT_HIRING
+  EMPLOYEES
+  FREELANCERS
+  PARTNERS
+  SUPPORT
 }
 
 enum ConnectConversationStatus {
@@ -7802,6 +7833,7 @@ enum ConnectMessageKind {
   ACTION
   QUOTATION
   SYSTEM
+  RECRUITMENT_CARD
 }
 
 enum ConnectSentiment {
@@ -7918,6 +7950,16 @@ model ConnectConversation {
   locations    ConnectLocationShare[]
   followUps    ConnectFollowUp[]
 
+  // Recruitment (kind RECRUITMENT). One conversation per salon and professional; the professional
+  // is on the customer side (customerId). recruitmentKey = "<salonId>:<professionalUserId>".
+  recruitmentKey String?               @unique @db.VarChar(120)
+  category       ConnectInboxCategory?
+  jobPostId      String?               @db.Uuid
+  jobPost        ConnectJobPost?       @relation(fields: [jobPostId], references: [id], onDelete: SetNull)
+  offers         ConnectOffer[]
+  interviews     ConnectInterview[]
+  aiSuggestions  ConnectAiSuggestion[]
+
   @@index([salonId, lastMessageAt])
   @@index([homeProviderId, lastMessageAt])
   @@index([customerId, lastMessageAt])
@@ -7937,6 +7979,11 @@ model ConnectParticipant {
   lastSeenAt       DateTime?           @db.Timestamptz(6)
   muted            Boolean             @default(false)
   archived         Boolean             @default(false)
+  // Inbox organisation (per person).
+  pinned           Boolean             @default(false)
+  favourite        Boolean             @default(false)
+  markedUnread     Boolean             @default(false)
+  labels           String[]            @default([])
   createdAt        DateTime            @default(now()) @db.Timestamptz(6)
   updatedAt        DateTime            @updatedAt @db.Timestamptz(6)
 
@@ -8335,4 +8382,707 @@ model ConnectUserPrefs {
   updatedAt            DateTime @updatedAt @db.Timestamptz(6)
 
   @@map("connect_user_prefs")
+}
+
+// ======================================================================================
+// FastQue Connect Recruitment: recruitment and flexible staffing over Connect conversations.
+// Flag CONNECT_RECRUITMENT_ENABLED. Amounts in paise. Times are UTC instants.
+// ======================================================================================
+
+// A professional's recruitment profile. Not discoverable by salons until they opt in.
+model ConnectProProfile {
+  userId                    String    @id
+  user                      User      @relation("ConnectProProfile", fields: [userId], references: [id], onDelete: Cascade)
+  displayName               String    @db.VarChar(80)
+  profession                String    @db.VarChar(30)
+  headline                  String?   @db.VarChar(140)
+  skills                    String[]
+  experienceYears           Int       @default(0)
+  city                      String    @db.VarChar(80)
+  locality                  String?   @db.VarChar(80)
+  lat                       Float?
+  lng                       Float?
+  expectedPayPaise          Int?
+  expectedPayUnit           String?   @db.VarChar(10)
+  openToFullTime            Boolean   @default(false)
+  openToPartTime            Boolean   @default(true)
+  discoverable              Boolean   @default(false)
+  sharePhoneWithConnections Boolean   @default(false)
+  portfolioUrl              String?   @db.VarChar(300)
+  availability              String    @default("UNAVAILABLE") @db.VarChar(20)
+  availabilitySetAt         DateTime? @db.Timestamptz(6)
+  availableUntil            DateTime? @db.Timestamptz(6)
+  createdAt                 DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt                 DateTime  @updatedAt @db.Timestamptz(6)
+
+  @@index([discoverable, city])
+  @@index([profession])
+  @@map("connect_pro_profiles")
+}
+
+// A salon's public job or shift posting. Never edited by a negotiation.
+model ConnectJobPost {
+  id             String                  @id @default(uuid()) @db.Uuid
+  salonId        String
+  salon          Salon                   @relation(fields: [salonId], references: [id], onDelete: Restrict)
+  title          String                  @db.VarChar(120)
+  profession     String                  @db.VarChar(30)
+  employmentType String                  @db.VarChar(20)
+  description    String                  @db.VarChar(3000)
+  payMinPaise    Int
+  payMaxPaise    Int
+  payUnit        String                  @db.VarChar(10)
+  hours          String?                 @db.VarChar(120)
+  vacancies      Int
+  skills         String[]
+  status         String                  @default("OPEN") @db.VarChar(12)
+  createdById    String
+  closedAt       DateTime?               @db.Timestamptz(6)
+  createdAt      DateTime                @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime                @updatedAt @db.Timestamptz(6)
+  conversations  ConnectConversation[]
+  applications   ConnectJobApplication[]
+  saves          ConnectSavedJob[]
+
+  @@index([status, createdAt])
+  @@index([salonId, status])
+  @@map("connect_job_posts")
+}
+
+model ConnectSavedJob {
+  id        String         @id @default(uuid()) @db.Uuid
+  userId    String
+  jobPostId String         @db.Uuid
+  jobPost   ConnectJobPost @relation(fields: [jobPostId], references: [id], onDelete: Cascade)
+  createdAt DateTime       @default(now()) @db.Timestamptz(6)
+
+  @@unique([userId, jobPostId])
+  @@map("connect_saved_jobs")
+}
+
+model ConnectSalonFollow {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String
+  salonId   String
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([userId, salonId])
+  @@index([salonId])
+  @@map("connect_salon_follows")
+}
+
+model ConnectJobApplication {
+  id             String         @id @default(uuid()) @db.Uuid
+  jobPostId      String         @db.Uuid
+  jobPost        ConnectJobPost @relation(fields: [jobPostId], references: [id], onDelete: Restrict)
+  professionalId String
+  professional   User           @relation("ConnectApplicationPro", fields: [professionalId], references: [id], onDelete: Restrict)
+  salonId        String
+  conversationId String?        @db.Uuid
+  status         String         @default("APPLIED") @db.VarChar(20)
+  note           String?        @db.VarChar(600)
+  decidedAt      DateTime?      @db.Timestamptz(6)
+  createdAt      DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime       @updatedAt @db.Timestamptz(6)
+
+  @@unique([jobPostId, professionalId])
+  @@index([salonId, status])
+  @@index([professionalId, createdAt])
+  @@map("connect_job_applications")
+}
+
+// Unsolicited salon-to-professional outreach. Only one PENDING request per pair (partial unique
+// index in the migration).
+model ConnectConnectionRequest {
+  id             String    @id @default(uuid()) @db.Uuid
+  salonId        String
+  salon          Salon     @relation(fields: [salonId], references: [id], onDelete: Restrict)
+  professionalId String
+  professional   User      @relation("ConnectRequestPro", fields: [professionalId], references: [id], onDelete: Restrict)
+  requestedById  String
+  purpose        String    @default("CONNECT") @db.VarChar(20)
+  message        String?   @db.VarChar(500)
+  jobPostId      String?   @db.Uuid
+  status         String    @default("PENDING") @db.VarChar(12)
+  conversationId String?   @db.Uuid
+  decidedAt      DateTime? @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([professionalId, status])
+  @@index([salonId, createdAt])
+  @@map("connect_connection_requests")
+}
+
+// A block between a salon and a professional, from either side. Stops requests and messages.
+model ConnectRecruitBlock {
+  id             String   @id @default(uuid()) @db.Uuid
+  salonId        String
+  professionalId String
+  blockedBySide  String   @db.VarChar(12)
+  createdById    String
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([salonId, professionalId, blockedBySide])
+  @@index([professionalId])
+  @@map("connect_recruit_blocks")
+}
+
+// A shift requirement holding vacancies. filledCount only changes inside the row-locked booking
+// transaction; a CHECK keeps it within 0..vacancies.
+model ConnectShift {
+  id                   String         @id @default(uuid()) @db.Uuid
+  salonId              String
+  salon                Salon          @relation(fields: [salonId], references: [id], onDelete: Restrict)
+  jobPostId            String?        @db.Uuid
+  title                String         @db.VarChar(120)
+  startsAt             DateTime       @db.Timestamptz(6)
+  endsAt               DateTime       @db.Timestamptz(6)
+  terms                Json
+  vacancies            Int
+  filledCount          Int            @default(0)
+  status               String         @default("OPEN") @db.VarChar(12)
+  emergencyReplacement Boolean        @default(false)
+  expiresAt            DateTime       @db.Timestamptz(6)
+  createdById          String
+  createdAt            DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt            DateTime       @updatedAt @db.Timestamptz(6)
+  offers               ConnectOffer[]
+
+  @@index([salonId, startsAt])
+  @@map("connect_shifts")
+}
+
+// A negotiable offer (one shift, or a job) to one professional, with versioned revisions.
+model ConnectOffer {
+  id                   String                 @id @default(uuid()) @db.Uuid
+  conversationId       String                 @db.Uuid
+  conversation         ConnectConversation    @relation(fields: [conversationId], references: [id], onDelete: Restrict)
+  salonId              String
+  salon                Salon                  @relation(fields: [salonId], references: [id], onDelete: Restrict)
+  professionalId       String
+  professional         User                   @relation("ConnectOfferPro", fields: [professionalId], references: [id], onDelete: Restrict)
+  shiftId              String?                @db.Uuid
+  shift                ConnectShift?          @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+  jobPostId            String?                @db.Uuid
+  kind                 String                 @db.VarChar(12)
+  status               String                 @default("OPEN") @db.VarChar(12)
+  currentVersion       Int                    @default(1)
+  salonAcceptedVersion Int?
+  proAcceptedVersion   Int?
+  expiresAt            DateTime?              @db.Timestamptz(6)
+  createdById          String
+  decidedAt            DateTime?              @db.Timestamptz(6)
+  createdAt            DateTime               @default(now()) @db.Timestamptz(6)
+  updatedAt            DateTime               @updatedAt @db.Timestamptz(6)
+  revisions            ConnectOfferRevision[]
+  agreement            ConnectAgreement?
+
+  @@index([conversationId, createdAt])
+  @@index([professionalId, status])
+  @@index([status, expiresAt])
+  @@map("connect_offers")
+}
+
+model ConnectOfferRevision {
+  id             String       @id @default(uuid()) @db.Uuid
+  offerId        String       @db.Uuid
+  offer          ConnectOffer @relation(fields: [offerId], references: [id], onDelete: Cascade)
+  version        Int
+  proposedBySide String       @db.VarChar(12)
+  proposedById   String
+  terms          Json
+  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
+
+  @@unique([offerId, version])
+  @@map("connect_offer_revisions")
+}
+
+// The confirmed shift or employment summary: the exact version both sides agreed.
+model ConnectAgreement {
+  id                    String            @id @default(uuid()) @db.Uuid
+  offerId               String            @unique @db.Uuid
+  offer                 ConnectOffer      @relation(fields: [offerId], references: [id], onDelete: Restrict)
+  salonId               String
+  salon                 Salon             @relation(fields: [salonId], references: [id], onDelete: Restrict)
+  professionalId        String
+  professional          User              @relation("ConnectAgreementPro", fields: [professionalId], references: [id], onDelete: Restrict)
+  shiftId               String?           @db.Uuid
+  conversationId        String            @db.Uuid
+  kind                  String            @db.VarChar(12)
+  version               Int
+  terms                 Json
+  startsAt              DateTime?         @db.Timestamptz(6)
+  endsAt                DateTime?         @db.Timestamptz(6)
+  totalPaise            Int?
+  status                String            @default("CONFIRMED") @db.VarChar(16)
+  completedAt           DateTime?         @db.Timestamptz(6)
+  paymentMarkedAt       DateTime?         @db.Timestamptz(6)
+  paymentConfirmedAt    DateTime?         @db.Timestamptz(6)
+  cancelledAt           DateTime?         @db.Timestamptz(6)
+  cancelledBySide       String?           @db.VarChar(12)
+  cancelReason          String?           @db.VarChar(300)
+  reminderSentAt        DateTime?         @db.Timestamptz(6)
+  paymentReminderSentAt DateTime?         @db.Timestamptz(6)
+  createdAt             DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt             DateTime          @updatedAt @db.Timestamptz(6)
+  feedback              ConnectFeedback[]
+
+  @@index([professionalId, status, startsAt])
+  @@index([salonId, status, startsAt])
+  @@map("connect_agreements")
+}
+
+model ConnectFeedback {
+  id          String           @id @default(uuid()) @db.Uuid
+  agreementId String           @db.Uuid
+  agreement   ConnectAgreement @relation(fields: [agreementId], references: [id], onDelete: Cascade)
+  fromSide    String           @db.VarChar(12)
+  fromUserId  String
+  rating      Int
+  comment     String?          @db.VarChar(500)
+  createdAt   DateTime         @default(now()) @db.Timestamptz(6)
+
+  @@unique([agreementId, fromSide])
+  @@map("connect_feedback")
+}
+
+model ConnectInterview {
+  id              String                     @id @default(uuid()) @db.Uuid
+  conversationId  String                     @db.Uuid
+  conversation    ConnectConversation        @relation(fields: [conversationId], references: [id], onDelete: Restrict)
+  salonId         String
+  salon           Salon                      @relation(fields: [salonId], references: [id], onDelete: Restrict)
+  professionalId  String
+  professional    User                       @relation("ConnectInterviewPro", fields: [professionalId], references: [id], onDelete: Restrict)
+  applicationId   String?                    @db.Uuid
+  status          String                     @default("PROPOSED") @db.VarChar(12)
+  currentVersion  Int                        @default(1)
+  proposedBySide  String                     @db.VarChar(12)
+  mode            String                     @db.VarChar(12)
+  startsAt        DateTime                   @db.Timestamptz(6)
+  durationMinutes Int
+  location        String?                    @db.VarChar(300)
+  reminderSentAt  DateTime?                  @db.Timestamptz(6)
+  cancelledAt     DateTime?                  @db.Timestamptz(6)
+  cancelReason    String?                    @db.VarChar(300)
+  createdAt       DateTime                   @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime                   @updatedAt @db.Timestamptz(6)
+  proposals       ConnectInterviewProposal[]
+
+  @@index([conversationId])
+  @@index([salonId, startsAt])
+  @@index([professionalId, startsAt])
+  @@index([status, startsAt])
+  @@map("connect_interviews")
+}
+
+model ConnectInterviewProposal {
+  id              String           @id @default(uuid()) @db.Uuid
+  interviewId     String           @db.Uuid
+  interview       ConnectInterview @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  version         Int
+  proposedBySide  String           @db.VarChar(12)
+  proposedById    String
+  mode            String           @db.VarChar(12)
+  startsAt        DateTime         @db.Timestamptz(6)
+  durationMinutes Int
+  location        String?          @db.VarChar(300)
+  note            String?          @db.VarChar(500)
+  createdAt       DateTime         @default(now()) @db.Timestamptz(6)
+
+  @@unique([interviewId, version])
+  @@map("connect_interview_proposals")
+}
+
+// Suggestions (action extraction). Never applied without a person's explicit yes.
+model ConnectAiSuggestion {
+  id             String              @id @default(uuid()) @db.Uuid
+  conversationId String              @db.Uuid
+  conversation   ConnectConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  messageId      String?             @db.Uuid
+  forUserSide    String              @db.VarChar(12)
+  kind           String              @db.VarChar(30)
+  source         String              @db.VarChar(12)
+  payload        Json
+  status         String              @default("SUGGESTED") @db.VarChar(12)
+  decidedById    String?
+  decidedAt      DateTime?           @db.Timestamptz(6)
+  createdAt      DateTime            @default(now()) @db.Timestamptz(6)
+
+  @@index([conversationId, createdAt])
+  @@map("connect_ai_suggestions")
+}
+
+// ---------- FastQue Pay (central payment layer; Razorpay first, test mode only) ----------
+// Off by default (PAY_ENABLED). Amounts are integer paise computed by the server. No relation to
+// the legacy, unused `payments`/`refunds` tables. Ids of other domains (bookings, orders, salons,
+// users) are stored as plain strings so this module stays additive.
+
+enum PayPurpose {
+  SALON_BOOKING
+  SALON_INVOICE
+  HOME_BOOKING
+  SHOP_ORDER
+  COMMERCE_ORDER
+  SALON_SUBSCRIPTION
+  CUSTOMER_MEMBERSHIP
+}
+
+enum PayIntentKind {
+  FULL
+  ADVANCE
+  BALANCE
+}
+
+enum PayIntentStatus {
+  CREATED
+  ATTEMPTED
+  PAID
+  FAILED
+  EXPIRED
+  CANCELLED
+  PARTIALLY_REFUNDED
+  REFUNDED
+}
+
+enum PayFulfilment {
+  PENDING
+  FULFILLED
+  FAILED
+}
+
+enum PayPaymentStatus {
+  CREATED
+  AUTHORIZED
+  CAPTURED
+  FAILED
+}
+
+enum PayRefundStatus {
+  REQUESTED
+  APPROVED
+  REJECTED
+  PROCESSING
+  PROCESSED
+  FAILED
+}
+
+enum PayRefundReason {
+  CUSTOMER_REQUEST
+  CANCELLED_BY_BUSINESS
+  SERVICE_ISSUE
+  DUPLICATE
+  FULFILMENT_FAILED
+  OTHER
+}
+
+enum PayTransferStatus {
+  PENDING
+  CREATED
+  PROCESSED
+  FAILED
+  REVERSED
+  PARTIALLY_REVERSED
+}
+
+enum PayPayeeType {
+  PLATFORM
+  SALON
+  HOME_PROVIDER
+  COMMERCE_SELLER
+}
+
+enum PayLinkedAccountStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+}
+
+enum PayCouponKind {
+  PERCENT
+  FIXED
+}
+
+// One payable: what is being paid for, how much, to whom, and the provider order behind it.
+model PayIntent {
+  id                  String          @id @default(uuid())
+  purpose             PayPurpose
+  referenceId         String          @db.VarChar(60)
+  kind                PayIntentKind   @default(FULL)
+  // Plan id for SALON_SUBSCRIPTION / CUSTOMER_MEMBERSHIP.
+  planId              String?         @db.VarChar(60)
+  customerUserId      String?
+  payeeType           PayPayeeType
+  payeeId             String?         @db.VarChar(60)
+  // Denormalised for owner dashboards (set for salon-paid purposes).
+  salonId             String?
+  grossPaise          Int
+  discountPaise       Int             @default(0)
+  amountPaise         Int
+  currency            String          @default("INR") @db.VarChar(3)
+  couponId            String?
+  commissionBps       Int             @default(0)
+  commissionFlatPaise Int             @default(0)
+  commissionPaise     Int             @default(0)
+  amountRefundedPaise Int             @default(0)
+  provider            String          @db.VarChar(20)
+  providerOrderId     String          @unique @db.VarChar(80)
+  receipt             String          @unique @db.VarChar(40)
+  idempotencyKey      String          @unique @db.VarChar(160)
+  status              PayIntentStatus @default(CREATED)
+  fulfilment          PayFulfilment   @default(PENDING)
+  description         String          @db.VarChar(200)
+  attemptCount        Int             @default(0)
+  failureCode         String?         @db.VarChar(60)
+  failureReason       String?         @db.VarChar(200)
+  expiresAt           DateTime        @db.Timestamptz(6)
+  paidAt              DateTime?       @db.Timestamptz(6)
+  fulfilledAt         DateTime?       @db.Timestamptz(6)
+  createdAt           DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime        @updatedAt @db.Timestamptz(6)
+
+  coupon     PayCoupon?           @relation(fields: [couponId], references: [id], onDelete: Restrict)
+  payments   PayPayment[]
+  refunds    PayRefund[]
+  transfers  PayTransfer[]
+  redemption PayCouponRedemption?
+
+  @@index([purpose, referenceId])
+  @@index([customerUserId, createdAt])
+  @@index([salonId, createdAt])
+  @@index([status, createdAt])
+  @@index([payeeType, payeeId])
+  @@map("pay_intents")
+}
+
+// A provider payment attempt against an intent's order. providerPaymentId is unique, so a repeat
+// webhook or a second verify call can never record the same payment twice.
+model PayPayment {
+  id                  String           @id @default(uuid())
+  intentId            String
+  intent              PayIntent        @relation(fields: [intentId], references: [id], onDelete: Restrict)
+  provider            String           @db.VarChar(20)
+  providerPaymentId   String           @unique @db.VarChar(80)
+  status              PayPaymentStatus @default(CREATED)
+  // The provider's method name only (upi, card, netbanking, wallet). Never card or UPI details.
+  method              String?          @db.VarChar(30)
+  amountPaise         Int
+  currency            String           @db.VarChar(3)
+  feePaise            Int?
+  taxPaise            Int?
+  errorCode           String?          @db.VarChar(60)
+  errorReason         String?          @db.VarChar(200)
+  signatureVerifiedAt DateTime?        @db.Timestamptz(6)
+  capturedAt          DateTime?        @db.Timestamptz(6)
+  createdAt           DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime         @updatedAt @db.Timestamptz(6)
+
+  refunds  PayRefund[]
+  transfer PayTransfer?
+
+  @@index([intentId])
+  @@map("pay_payments")
+}
+
+model PayRefund {
+  id               String          @id @default(uuid())
+  intentId         String
+  intent           PayIntent       @relation(fields: [intentId], references: [id], onDelete: Restrict)
+  paymentId        String
+  payment          PayPayment      @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  amountPaise      Int
+  reason           PayRefundReason
+  note             String?         @db.VarChar(500)
+  status           PayRefundStatus @default(REQUESTED)
+  // Null = requested by the system (fulfilment failure).
+  requestedById    String?
+  decidedById      String?
+  decidedAt        DateTime?       @db.Timestamptz(6)
+  decisionNote     String?         @db.VarChar(500)
+  providerRefundId String?         @unique @db.VarChar(80)
+  // Sent to the provider (X-Refund-Idempotency) so a retried call never refunds twice.
+  idempotencyKey   String          @unique @db.VarChar(80)
+  failureReason    String?         @db.VarChar(200)
+  processedAt      DateTime?       @db.Timestamptz(6)
+  createdAt        DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime        @updatedAt @db.Timestamptz(6)
+
+  @@index([intentId])
+  @@index([status, createdAt])
+  @@map("pay_refunds")
+}
+
+// Provider webhook deliveries keyed by the provider event id: a redelivery is a no-op.
+model PayWebhookEvent {
+  id              String    @id @default(uuid())
+  provider        String    @db.VarChar(20)
+  providerEventId String    @db.VarChar(120)
+  eventType       String    @db.VarChar(60)
+  payload         Json
+  processedAt     DateTime? @db.Timestamptz(6)
+  error           String?   @db.VarChar(300)
+  receivedAt      DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([provider, providerEventId])
+  @@index([receivedAt])
+  @@map("pay_webhook_events")
+}
+
+// A payee settlement account at the provider (Razorpay Route linked account, KYC done there).
+model PayLinkedAccount {
+  id                String                 @id @default(uuid())
+  payeeType         PayPayeeType
+  payeeId           String                 @db.VarChar(60)
+  provider          String                 @db.VarChar(20)
+  providerAccountId String                 @db.VarChar(60)
+  status            PayLinkedAccountStatus @default(PENDING)
+  createdById       String
+  createdAt         DateTime               @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime               @updatedAt @db.Timestamptz(6)
+
+  transfers PayTransfer[]
+
+  @@unique([payeeType, payeeId, provider])
+  @@map("pay_linked_accounts")
+}
+
+// FastQue commission. The most specific active rule wins: payee > payee type > purpose.
+model PayCommissionRule {
+  id          String        @id @default(uuid())
+  purpose     PayPurpose
+  payeeType   PayPayeeType?
+  payeeId     String?       @db.VarChar(60)
+  bps         Int
+  flatPaise   Int           @default(0)
+  isActive    Boolean       @default(true)
+  createdById String
+  createdAt   DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime      @updatedAt @db.Timestamptz(6)
+
+  @@index([purpose, isActive])
+  @@map("pay_commission_rules")
+}
+
+// Route transfer of the payee share after capture.
+model PayTransfer {
+  id                 String            @id @default(uuid())
+  intentId           String
+  intent             PayIntent         @relation(fields: [intentId], references: [id], onDelete: Restrict)
+  paymentId          String            @unique
+  payment            PayPayment        @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  linkedAccountId    String
+  linkedAccount      PayLinkedAccount  @relation(fields: [linkedAccountId], references: [id], onDelete: Restrict)
+  amountPaise        Int
+  commissionPaise    Int
+  reversedPaise      Int               @default(0)
+  status             PayTransferStatus @default(PENDING)
+  providerTransferId String?           @unique @db.VarChar(80)
+  idempotencyKey     String            @unique @db.VarChar(80)
+  failureReason      String?           @db.VarChar(200)
+  processedAt        DateTime?         @db.Timestamptz(6)
+  createdAt          DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime          @updatedAt @db.Timestamptz(6)
+
+  @@index([intentId])
+  @@index([status, createdAt])
+  @@map("pay_transfers")
+}
+
+// Platform coupons for FastQue Pay intents (salon offers and commerce coupons stay in their modules).
+model PayCoupon {
+  id               String        @id @default(uuid())
+  code             String        @unique @db.VarChar(30)
+  description      String?       @db.VarChar(200)
+  kind             PayCouponKind
+  // Percent (1-100) for PERCENT, paise for FIXED.
+  value            Int
+  maxDiscountPaise Int?
+  minAmountPaise   Int           @default(0)
+  purposes         PayPurpose[]
+  usageLimit       Int?
+  perCustomer      Int           @default(1)
+  startsAt         DateTime?     @db.Timestamptz(6)
+  endsAt           DateTime?     @db.Timestamptz(6)
+  isActive         Boolean       @default(true)
+  createdById      String
+  createdAt        DateTime      @default(now()) @db.Timestamptz(6)
+
+  intents     PayIntent[]
+  redemptions PayCouponRedemption[]
+
+  @@map("pay_coupons")
+}
+
+// Reserved when an intent is created; released (not deleted) if the intent never gets paid.
+model PayCouponRedemption {
+  id             String    @id @default(uuid())
+  couponId       String
+  coupon         PayCoupon @relation(fields: [couponId], references: [id], onDelete: Restrict)
+  intentId       String    @unique
+  intent         PayIntent @relation(fields: [intentId], references: [id], onDelete: Restrict)
+  customerUserId String
+  released       Boolean   @default(false)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([couponId, customerUserId])
+  @@map("pay_coupon_redemptions")
+}
+
+// Append-only (trigger in migration.sql): who did what to which payment object.
+model PayAuditLog {
+  id          String   @id @default(uuid())
+  actorUserId String?
+  action      String   @db.VarChar(60)
+  entityType  String   @db.VarChar(40)
+  entityId    String   @db.VarChar(80)
+  metadata    Json?
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("pay_audit_logs")
+}
+
+model PayReconciliationRun {
+  id            String    @id @default(uuid())
+  triggeredById String?
+  startedAt     DateTime  @default(now()) @db.Timestamptz(6)
+  finishedAt    DateTime? @db.Timestamptz(6)
+  checked       Int       @default(0)
+  recovered     Int       @default(0)
+  expired       Int       @default(0)
+  mismatches    Int       @default(0)
+  summary       Json?
+
+  items PayReconciliationItem[]
+
+  @@index([startedAt])
+  @@map("pay_reconciliation_runs")
+}
+
+model PayReconciliationItem {
+  id        String               @id @default(uuid())
+  runId     String
+  run       PayReconciliationRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+  intentId  String?
+  kind      String               @db.VarChar(40)
+  detail    String               @db.VarChar(300)
+  createdAt DateTime             @default(now()) @db.Timestamptz(6)
+
+  @@index([runId])
+  @@map("pay_reconciliation_items")
+}
+
+// A salon paid FastQue plan period (SALON_SUBSCRIPTION). One row per paid intent.
+model PaySalonPlanPeriod {
+  id          String   @id @default(uuid())
+  salonId     String
+  planId      String
+  intentId    String   @unique
+  periodStart DateTime @db.Timestamptz(6)
+  periodEnd   DateTime @db.Timestamptz(6)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([salonId, periodEnd])
+  @@map("pay_salon_plan_periods")
 }

@@ -119,7 +119,9 @@ export class ConnectNotifyService {
           preview ??
           (opts.urgent
             ? 'A customer conversation needs attention.'
-            : 'You have a new message about a booking.'),
+            : conv.kind === 'RECRUITMENT'
+              ? 'You have a new message about a job.'
+              : 'You have a new message about a booking.'),
         deepLink:
           t.side === 'CUSTOMER' ? customerLink(conv.id) : salonLink(conv),
         conversationId: conv.id,
@@ -156,6 +158,17 @@ export class ConnectNotifyService {
     }
   }
 
+  /** A recruitment notice that is not tied to a conversation yet (a connection request). */
+  async toUser(n: {
+    dedupeKey: string;
+    userId: string;
+    title: string;
+    body: string;
+    deepLink: string;
+  }): Promise<void> {
+    await this.deliver({ ...n, type: 'connect.update', conversationId: '' });
+  }
+
   private async title(
     conv: ConnectConversation,
   ): Promise<{ forCustomer: string; forSalon: string }> {
@@ -176,7 +189,13 @@ export class ConnectNotifyService {
             select: { displayName: true },
           })
         )?.displayName ?? name;
-    return { forCustomer: name, forSalon: 'FastQue Connect' };
+    return {
+      forCustomer: name,
+      forSalon:
+        conv.kind === 'RECRUITMENT'
+          ? 'FastQue Connect · Recruitment'
+          : 'FastQue Connect',
+    };
   }
 
   private async deliver(n: {
