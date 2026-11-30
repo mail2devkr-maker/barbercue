@@ -2,11 +2,22 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { ChatWithSalonButton } from "../connect/ChatWithSalonButton";
+import { Button } from "../ui/Button";
+import { CancelBookingButton } from "./CancelBookingButton";
 import { isCustomerBookingActionable, telHrefFor, type BookingDetailDto } from "@barbercue/shared";
 import { directionsUrl, rebookUrl, salonPageUrl, shareOrCopy, whatsappShareUrl } from "../../lib/booking-actions";
 import styles from "./booking.module.css";
 
 const CANCELLABLE_STATUSES = new Set(["CONFIRMED", "PENDING_PAYMENT"]);
+
+type BookingConfirmationActions = {
+  /** Chat is hidden for cancelled bookings; the component also honours the Connect feature flag. */
+  showChat: boolean;
+  onBookAnother: () => void;
+  /** Passed only while the booking is genuinely cancellable. */
+  onCancel?: () => void;
+};
 
 // Small inline icons so each action is recognisable at a glance: a map pin for directions, a phone
 // handset for calling, the WhatsApp chat bubble, a share node, a repeat arrow and a calendar.
@@ -80,9 +91,12 @@ function WhatsAppIcon() {
 export function BookingActionsBar({
   booking,
   onReschedule,
+  confirmation,
 }: {
   booking: BookingDetailDto;
   onReschedule?: (booking: BookingDetailDto) => void;
+  /** When present, renders the unified post-confirmation action order. Other booking-list usages keep their existing layout. */
+  confirmation?: BookingConfirmationActions;
 }) {
   const [shareStatus, setShareStatus] = useState<string | null>(null);
 
@@ -96,6 +110,129 @@ export function BookingActionsBar({
     else if (result === "copied") setShareStatus("Link copied to clipboard.");
     else if (result === "unsupported") setShareStatus("Sharing isn't supported on this browser.");
     else setShareStatus(null);
+  }
+
+  // The confirmation screen uses one DOM tree so visual order, keyboard order and screen-reader
+  // order cannot drift between the old two action groups.
+  if (confirmation) {
+    const phoneHref = telHrefFor(booking.shopPhone);
+    const canReschedule =
+      !!onReschedule &&
+      CANCELLABLE_STATUSES.has(booking.status) &&
+      isCustomerBookingActionable(booking);
+
+    return (
+      <div className={styles.confirmationActions} aria-label="Booking actions" data-testid="booking-confirmation-actions">
+        <div className={styles.confirmationActionItem} data-action="directions">
+          <a
+            href={directionsUrl(booking)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`${styles.actionPill} ${styles.actionMaps} ${styles.confirmationAction}`}
+          >
+            <PinIcon />
+            Get Directions
+          </a>
+        </div>
+
+        <div className={styles.confirmationContactRow} data-testid="booking-confirmation-contact-actions">
+          {confirmation.showChat && (
+            <div className={styles.confirmationContactItem} data-action="chat">
+              <ChatWithSalonButton
+                bookingId={booking.id}
+                className={`${styles.actionPill} ${styles.confirmationAction} ${styles.actionChat}`}
+              />
+            </div>
+          )}
+          {phoneHref && (
+            <div className={styles.confirmationContactItem} data-action="call">
+              <a href={phoneHref} className={`${styles.actionPill} ${styles.actionCall} ${styles.confirmationAction}`}>
+                <PhoneIcon />
+                Call shop
+              </a>
+            </div>
+          )}
+        </div>
+
+        <div className={styles.confirmationActionItem} data-action="book-another">
+          <Button
+            type="button"
+            variant="primary"
+            className={`${styles.confirmationAction} ${styles.confirmationBookAnother}`}
+            onClick={confirmation.onBookAnother}
+          >
+            Book another service
+          </Button>
+        </div>
+
+        <div className={styles.confirmationActionItem} data-action="view-bookings">
+          <Link
+            href="/account/bookings"
+            className={`${styles.actionPill} ${styles.confirmationAction} ${styles.confirmationViewBookings}`}
+          >
+            View my bookings
+          </Link>
+        </div>
+
+        <div className={styles.confirmationShareRow}>
+          <div className={styles.confirmationActionItem} data-action="share">
+            <button
+              type="button"
+              className={`${styles.actionPill} ${styles.actionShare} ${styles.confirmationAction}`}
+              onClick={() => void handleShare()}
+            >
+              <ShareIcon />
+              Share
+            </button>
+          </div>
+          <div className={styles.confirmationActionItem} data-action="whatsapp">
+            <a
+              href={whatsappShareUrl(`Check out ${booking.salonName} on FastQue: ${salonPageUrl(booking)}`)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`${styles.actionPill} ${styles.actionWhatsApp} ${styles.confirmationAction}`}
+            >
+              <WhatsAppIcon />
+              Share on WhatsApp
+            </a>
+          </div>
+        </div>
+
+        {shareStatus && <span className={styles.shareStatus} role="status">{shareStatus}</span>}
+
+        {canReschedule && (
+          <div className={styles.confirmationActionItem} data-action="reschedule">
+            <button
+              type="button"
+              className={`${styles.actionPill} ${styles.actionReschedule} ${styles.confirmationAction}`}
+              onClick={() => onReschedule?.(booking)}
+            >
+              <CalendarIcon />
+              Reschedule
+            </button>
+          </div>
+        )}
+
+        {confirmation.onCancel && (
+          <div className={styles.confirmationActionItem} data-action="cancel">
+            <CancelBookingButton
+              label="Cancel this booking"
+              onClick={confirmation.onCancel}
+            />
+          </div>
+        )}
+
+        <div className={styles.confirmationActionItem} data-action="book-again">
+          <Link
+            href={rebookUrl(booking)}
+            className={`${styles.actionPill} ${styles.actionRebook} ${styles.confirmationAction}`}
+          >
+            <RepeatIcon />
+            Book again
+          </Link>
+        </div>
+      </div>
+    );
   }
 
   return (

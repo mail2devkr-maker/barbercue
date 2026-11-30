@@ -678,6 +678,94 @@
   color: var(--bc-muted);
 }
 
+/* Post-confirmation actions: one ordered responsive grid keeps buttons aligned and preserves the
+   same visual, keyboard and assistive-technology order on narrow mobile screens. */
+.confirmationActions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin-top: var(--bc-space-4);
+  min-width: 0;
+}
+
+.confirmationActionItem {
+  min-width: 0;
+  display: flex;
+}
+
+.confirmationAction {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 10px 12px;
+  gap: 7px;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+
+.confirmationActionItem :global(button) {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  padding: 10px 12px;
+  gap: 7px;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+
+.confirmationContactRow,
+.confirmationShareRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+
+.confirmationContactItem {
+  display: flex;
+  min-width: 0;
+}
+
+.confirmationContactItem:empty {
+  display: none;
+}
+
+.confirmationContactItem:only-child {
+  grid-column: 1 / -1;
+}
+
+.confirmationViewBookings {
+  justify-content: flex-start;
+  color: var(--bc-ink);
+  background: #fff;
+  border-color: var(--bc-border);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.confirmationBookAnother {
+  justify-content: center;
+}
+
+@media (max-width: 360px) {
+  .confirmationContactRow,
+  .confirmationShareRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .serviceCartLayout {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
