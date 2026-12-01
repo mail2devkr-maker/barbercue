@@ -4,7 +4,7 @@ import { JwtModule, JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types';
-import { Role } from '@barbercue/shared';
+import { Role, SessionAudience } from '@barbercue/shared';
 import { JwtAuthGuard } from '../src/auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../src/auth/guards/roles.guard';
 import { JwtStrategy } from '../src/auth/strategies/jwt.strategy';
@@ -93,8 +93,15 @@ describe('RBAC (e2e)', () => {
     await app.close();
   });
 
+  // Every real session carries the audience it was issued for; the JWT strategy rejects tokens
+  // without one. Pick the audience the matching login surface would issue for these roles.
   function tokenFor(sub: string, roles: Role[]): string {
-    return jwt.sign({ sub, roles });
+    const audience = roles.includes(Role.PLATFORM_ADMIN)
+      ? SessionAudience.ADMIN
+      : roles.some((r) => r === Role.SALON_STAFF || r === Role.SALON_OWNER)
+        ? SessionAudience.STAFF
+        : SessionAudience.CUSTOMER;
+    return jwt.sign({ sub, roles, audience });
   }
 
   it('allows an unauthenticated request to a @Public() route', async () => {
