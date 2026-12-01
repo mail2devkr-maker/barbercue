@@ -478,13 +478,16 @@ function Appointments() {
                   </div>
                 )}
 
-                <div className={styles.actions} style={{ marginTop: 10 }}>
-                  {CANCELLABLE.has(booking.status) && isCustomerBookingActionable(booking) && (
-                    <CancelBookingButton onClick={() => setCancelTarget(booking)} />
-                  )}
-                  <ChatWithSalonButton bookingId={booking.id} />
-                </div>
-                <BookingActionsBar booking={booking} onReschedule={setRescheduleTarget} />
+                <BookingActionsBar
+                  booking={booking}
+                  onReschedule={setRescheduleTarget}
+                  chatSlot={<ChatWithSalonButton bookingId={booking.id} />}
+                  cancelSlot={
+                    CANCELLABLE.has(booking.status) && isCustomerBookingActionable(booking) ? (
+                      <CancelBookingButton onClick={() => setCancelTarget(booking)} />
+                    ) : null
+                  }
+                />
                 {canCheckIn(booking) && <CheckInPanel booking={booking} />}
                 <ReviewPanel booking={booking} onReviewed={(id) => setItems((cur) => cur?.map((b) => (b.id === id ? { ...b, hasReview: true } : b)) ?? null)} />
               </article>

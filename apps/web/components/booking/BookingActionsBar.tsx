@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { isCustomerBookingActionable, telHrefFor, type BookingDetailDto } from "@barbercue/shared";
 import { directionsUrl, rebookUrl, salonPageUrl, shareOrCopy, whatsappShareUrl } from "../../lib/booking-actions";
@@ -80,9 +80,15 @@ function WhatsAppIcon() {
 export function BookingActionsBar({
   booking,
   onReschedule,
+  chatSlot,
+  cancelSlot,
 }: {
   booking: BookingDetailDto;
   onReschedule?: (booking: BookingDetailDto) => void;
+  /** "Chat with Salon" — placed right before "Call shop" so both ways to reach the shop sit together. */
+  chatSlot?: ReactNode;
+  /** The page's cancel control — placed second last, just before "Book again". */
+  cancelSlot?: ReactNode;
 }) {
   const [shareStatus, setShareStatus] = useState<string | null>(null);
 
@@ -104,6 +110,7 @@ export function BookingActionsBar({
         <PinIcon />
         Get Directions
       </a>
+      {chatSlot}
       {/* Present only when the shop owner chose to publish their number (see Shop settings). */}
       {telHrefFor(booking.shopPhone) && (
         <a href={telHrefFor(booking.shopPhone)!} className={`${styles.actionPill} ${styles.actionCall}`}>
@@ -124,16 +131,17 @@ export function BookingActionsBar({
         <WhatsAppIcon />
         Share on WhatsApp
       </a>
-      <Link href={rebookUrl(booking)} className={`${styles.actionPill} ${styles.actionRebook}`}>
-        <RepeatIcon />
-        Book again
-      </Link>
       {onReschedule && CANCELLABLE_STATUSES.has(booking.status) && isCustomerBookingActionable(booking) && (
         <button type="button" className={`${styles.actionPill} ${styles.actionReschedule}`} onClick={() => onReschedule(booking)}>
           <CalendarIcon />
           Reschedule
         </button>
       )}
+      {cancelSlot}
+      <Link href={rebookUrl(booking)} className={`${styles.actionPill} ${styles.actionRebook}`}>
+        <RepeatIcon />
+        Book again
+      </Link>
       {shareStatus && <span className={styles.shareStatus}>{shareStatus}</span>}
     </div>
   );
