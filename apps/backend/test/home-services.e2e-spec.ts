@@ -77,13 +77,18 @@ maybe('FastQue Home (real AppModule, disposable PostgreSQL)', () => {
   /**
    * INSTANT quotes start from "now" and must finish inside the shop's 00:00-23:59 IST hours, so they
    * found nothing when CI ran late at night (after ~22:40 IST an 80-minute visit no longer fits).
-   * Pin only the Date clock to today's 12:00 IST for those tests; real timers, HTTP and the database
+   * Pin only the Date clock to the latest past 12:00 IST for those tests; real timers, HTTP and the database
    * keep running normally.
    */
   async function atNoonIst<T>(fn: () => Promise<T>): Promise<T> {
-    const today = utcToZonedDateStr(new Date(), 'Asia/Kolkata');
+    // The most recent 12:00 IST that is already in the past: a clock ahead of real time would make
+    // the suite's real-time JWTs look expired (401), as happened when CI ran just after midnight.
+    const now = new Date();
+    const today = utcToZonedDateStr(now, 'Asia/Kolkata');
+    let noon = zonedWallTimeToUtc(today, '12:00', 'Asia/Kolkata')!;
+    if (noon.getTime() > now.getTime()) noon = new Date(noon.getTime() - DAY);
     jest.useFakeTimers({
-      now: zonedWallTimeToUtc(today, '12:00', 'Asia/Kolkata')!,
+      now: noon,
       doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask', 'hrtime', 'performance'],
     });
     try {
