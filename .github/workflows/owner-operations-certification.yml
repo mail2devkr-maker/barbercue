@@ -226,6 +226,17 @@ jobs:
           export JWT_ACCESS_SECRET="$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")"
           export TOTP_ENCRYPTION_KEY="$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")"
           npx jest --config ./test/jest-e2e.json --runInBand --ci test/admin-crm-analytics.e2e-spec.ts
+      - name: Seed demo data for the discovery E2E suite (disposable database only)
+        working-directory: apps/backend
+        env:
+          DATABASE_URL: ${{ env.CHAIN_DATABASE_URL }}
+          ADMIN_SEED_EMAIL: seed-admin@example.test
+        run: |
+          # The discovery suite asserts against the seeded Bengaluru demo salon; seed it into this
+          # throwaway CI database. Throwaway secrets, generated per run, never reused anywhere.
+          export TOTP_ENCRYPTION_KEY="$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")"
+          export ADMIN_SEED_PASSWORD="Ci-$(node -e "console.log(require('crypto').randomBytes(12).toString('hex'))")"
+          npx prisma db seed > /dev/null
       - name: Remaining backend E2E suites (regressions vs the recorded baseline)
         working-directory: apps/backend
         env:
