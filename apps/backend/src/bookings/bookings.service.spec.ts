@@ -1,6 +1,6 @@
 import { Test } from '@nestjs/testing';
 import { BookingSource } from '@barbercue/shared';
-import { BookingsService } from './bookings.service';
+import { BookingsService, maxBookingsPerSalonPerDay } from './bookings.service';
 import { AvailabilityService } from './availability.service';
 import { ReservationService } from './reservation.service';
 import { CancellationPolicyService } from './cancellation-policy.service';
@@ -499,7 +499,7 @@ describe('BookingsService', () => {
 
     it('rejects with CUSTOMER_BOOKING_OVERLAP when the customer already has an active booking at that time (H3)', async () => {
       availability.getSlotCapacityForServices.mockResolvedValue(5);
-      prisma.$queryRaw.mockResolvedValueOnce([{ id: 'other-booking' }]);
+      prisma.$queryRaw.mockResolvedValueOnce([{ overlap: true, sameDay: 0 }]);
       await expect(
         service.create(
           'c1',
@@ -511,6 +511,29 @@ describe('BookingsService', () => {
       expect(prisma.booking.create).not.toHaveBeenCalled();
       // Serialised per customer, not only per salon.
       expect(JSON.stringify(prisma.$executeRaw.mock.calls)).toContain('booking-customer:c1');
+    });
+
+    it('rejects with CUSTOMER_DAILY_BOOKING_LIMIT when the customer already has 2 active bookings at this salon that day (H3)', async () => {
+      availability.getSlotCapacityForServices.mockResolvedValue(5);
+      prisma.$queryRaw.mockResolvedValueOnce([{ overlap: false, sameDay: 2 }]);
+      await expect(
+        service.create('c1', { salonId: 's1', serviceIds: ['sv1'], slotStart: futureSlot }, BookingSource.WEB, 'key-1'),
+      ).rejects.toMatchObject({ code: 'CUSTOMER_DAILY_BOOKING_LIMIT' });
+      expect(prisma.booking.create).not.toHaveBeenCalled();
+    });
+
+    it('uses 2 per day unless BOOKING_MAX_PER_SALON_PER_DAY is a positive integer (test-only override)', () => {
+      expect(maxBookingsPerSalonPerDay({} as NodeJS.ProcessEnv)).toBe(2);
+      expect(maxBookingsPerSalonPerDay({ BOOKING_MAX_PER_SALON_PER_DAY: 'x' } as NodeJS.ProcessEnv)).toBe(2);
+      expect(maxBookingsPerSalonPerDay({ BOOKING_MAX_PER_SALON_PER_DAY: '0' } as NodeJS.ProcessEnv)).toBe(2);
+      expect(maxBookingsPerSalonPerDay({ BOOKING_MAX_PER_SALON_PER_DAY: '50' } as NodeJS.ProcessEnv)).toBe(50);
+    });
+
+    it('allows a second booking the same day at the same salon when it does not overlap (H3)', async () => {
+      availability.getSlotCapacityForServices.mockResolvedValue(5);
+      prisma.$queryRaw.mockResolvedValueOnce([{ overlap: false, sameDay: 1 }]);
+      await service.create('c1', { salonId: 's1', serviceIds: ['sv1'], slotStart: futureSlot }, BookingSource.WEB, 'key-1');
+      expect(prisma.booking.create).toHaveBeenCalled();
     });
 
     it('rejects with SLOT_FULL when consumed capacity has reached the computed slot capacity', async () => {

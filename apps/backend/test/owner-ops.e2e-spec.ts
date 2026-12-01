@@ -13,6 +13,10 @@ import { NotificationDeliveryService } from '../src/notifications/notification-d
 import { QueueAutoAssignTrigger } from '../src/queue/queue-auto-assign.trigger';
 import { addZonedCalendarDays, utcToZonedDateStr, zonedWallTimeToUtc } from '../src/common/timezone/timezone';
 
+// This suite books many fixture appointments for one test customer at one salon on the same day to
+// exercise owner operations; the 2-per-day customer limit (H3) is covered by the bookings unit tests.
+process.env.BOOKING_MAX_PER_SALON_PER_DAY = '50';
+
 /**
  * Owner-operations e2e: the REAL AppModule, real Prisma, real PostgreSQL, real JWT + roles guards.
  *

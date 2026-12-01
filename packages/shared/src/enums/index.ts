@@ -452,6 +452,8 @@ export const BookingErrorCode = {
   STAFF_SLOT_UNAVAILABLE: 'STAFF_SLOT_UNAVAILABLE',
   // The customer already holds another active booking (any salon) whose time overlaps this one.
   CUSTOMER_BOOKING_OVERLAP: 'CUSTOMER_BOOKING_OVERLAP',
+  // The customer already holds MAX_BOOKINGS_PER_SALON_PER_DAY active bookings at this salon that day.
+  CUSTOMER_DAILY_BOOKING_LIMIT: 'CUSTOMER_DAILY_BOOKING_LIMIT',
   OUTSTANDING_BALANCE: 'OUTSTANDING_BALANCE',
   BOOKING_NOT_CANCELLABLE: 'BOOKING_NOT_CANCELLABLE',
   BOOKING_NOT_RESCHEDULABLE: 'BOOKING_NOT_RESCHEDULABLE',
