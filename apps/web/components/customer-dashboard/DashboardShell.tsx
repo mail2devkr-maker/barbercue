@@ -36,6 +36,7 @@ export const PRIMARY_NAV: NavItem[] = [
 const SECONDARY_NAV: NavItem[] = [
   { href: "/account/premium", label: "Premium", icon: "crown" },
   { href: "/style-advisor", label: "AI Style Advisor", icon: "sparkle" },
+  { href: "/report-problem", label: "Report a Problem", icon: "chat" },
 ];
 
 const MOBILE_NAV: NavItem[] = [
