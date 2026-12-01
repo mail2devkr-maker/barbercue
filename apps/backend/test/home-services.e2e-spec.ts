@@ -8,7 +8,7 @@ import { AppModule } from '../src/app.module';
 import { OTP_SENDER } from '../src/auth/services/otp-sender';
 import { TokenService } from '../src/auth/services/token.service';
 import { AllExceptionsFilter } from '../src/common/filters/all-exceptions.filter';
-import { zonedWallTimeToUtc } from '../src/common/timezone/timezone';
+import { utcToZonedDateStr, zonedWallTimeToUtc } from '../src/common/timezone/timezone';
 import { HomeBookingService } from '../src/home/home-booking.service';
 import { HomeCustomerService } from '../src/home/home-customer.service';
 import { HomeRoutingService } from '../src/home/home-routing.service';
@@ -74,6 +74,24 @@ maybe('FastQue Home (real AppModule, disposable PostgreSQL)', () => {
     return zonedWallTimeToUtc(d, hhmm, 'Asia/Kolkata')!;
   };
   const nextDay = () => (dayOffset = dayOffset >= 55 ? 2 : dayOffset + 1);
+  /**
+   * INSTANT quotes start from "now" and must finish inside the shop's 00:00-23:59 IST hours, so they
+   * found nothing when CI ran late at night (after ~22:40 IST an 80-minute visit no longer fits).
+   * Pin only the Date clock to today's 12:00 IST for those tests; real timers, HTTP and the database
+   * keep running normally.
+   */
+  async function atNoonIst<T>(fn: () => Promise<T>): Promise<T> {
+    const today = utcToZonedDateStr(new Date(), 'Asia/Kolkata');
+    jest.useFakeTimers({
+      now: zonedWallTimeToUtc(today, '12:00', 'Asia/Kolkata')!,
+      doNotFake: ['nextTick', 'setImmediate', 'clearImmediate', 'setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'queueMicrotask', 'hrtime', 'performance'],
+    });
+    try {
+      return await fn();
+    } finally {
+      jest.useRealTimers();
+    }
+  }
 
   async function user(label: string, roles: Role[], audience: SessionAudience) {
     const u = await db.user.create({ data: { phone: `+919${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`, phoneVerifiedAt: new Date(), status: UserStatus.ACTIVE, email: `home-${run}-${label}@example.test` } });
@@ -324,7 +342,7 @@ maybe('FastQue Home (real AppModule, disposable PostgreSQL)', () => {
     await expect(db.homeBookingEvent.updateMany({ data: { note: 'x' } })).rejects.toThrow(/append-only/);
   });
 
-  it('10,13 instant booking gives a window, not a promise; multi-service and family quantity add up', async () => {
+  it('10,13 instant booking gives a window, not a promise; multi-service and family quantity add up', () => atNoonIst(async () => {
     await api('post', `home/pro/profiles/${staff.s1.pro}/online`, 's1', { online: true }).expect(201);
     const q = quote({ mode: 'INSTANT', startAt: undefined, items: [{ serviceCode: 'mens-haircut', quantity: 2 }, { serviceCode: 'beard-trim', quantity: 1 }], preference: 'SPECIFIC_PROVIDER', providerId: salonProviderId });
     const r = await getQuote(q);
@@ -339,7 +357,7 @@ maybe('FastQue Home (real AppModule, disposable PostgreSQL)', () => {
     await api('post', `home/me/bookings/${b.code}/cancel`, 'cust', { reason: 'Test over' }).expect(200);
     await api('post', `home/pro/profiles/${staff.s1.pro}/online`, 's1', { online: false }).expect(201);
     expect((await getQuote(q)).options).toHaveLength(0);
-  });
+  }));
 
   it('12 services nobody can combine are refused with an explicit split message', async () => {
     const r = await api('post', 'home/me/quote', 'cust', indQuote({ items: [{ serviceCode: 'mens-haircut', quantity: 1 }, { serviceCode: 'beard-trim', quantity: 1 }] }));
@@ -466,7 +484,7 @@ maybe('FastQue Home (real AppModule, disposable PostgreSQL)', () => {
     expect((await app.get(ReservationService).isStaffFreeForInterval(db, salonId, staff.s1.id, at('15:00'), at('15:30'))).free).toBe(true);
   });
 
-  it('35q live queue: someone serving or assigned a queue customer is not dispatched now', async () => {
+  it('35q live queue: someone serving or assigned a queue customer is not dispatched now', () => atNoonIst(async () => {
     await api('post', `home/pro/profiles/${staff.s2.pro}/online`, 's2', { online: true }).expect(201);
     const q = quote({ mode: 'INSTANT', startAt: undefined, preference: 'SPECIFIC_PROFESSIONAL', professionalId: staff.s2.pro });
     const before = (await getQuote(q)).options[0];
@@ -482,7 +500,7 @@ maybe('FastQue Home (real AppModule, disposable PostgreSQL)', () => {
     expect((await getQuote(q)).unavailable[0].reason).toBe('QUEUE_DEMAND');
     await db.queueEntry.updateMany({ where: { salonId, status: 'WAITING' }, data: { status: 'CANCELLED' } });
     await api('post', `home/pro/profiles/${staff.s2.pro}/online`, 's2', { online: false });
-  });
+  }));
 
   it('36 FastQue Work on-site gig blocks a home visit (Talent shifts are not on this branch)', async () => {
     nextDay();
