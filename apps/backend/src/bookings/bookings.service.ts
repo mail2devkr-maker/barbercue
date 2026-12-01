@@ -46,6 +46,13 @@ import { resolveSalonTimeZone } from '../common/timezone/timezone';
 
 /** Owner rule (1 Dec 2026): active bookings one customer may hold at one salon on one salon-local day. */
 export const MAX_BOOKINGS_PER_SALON_PER_DAY = 2;
+
+/** The limit in force. BOOKING_MAX_PER_SALON_PER_DAY exists only so end-to-end suites that create
+ * many fixture bookings for one test customer can raise it; production does not set it. */
+export function maxBookingsPerSalonPerDay(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = Number(env.BOOKING_MAX_PER_SALON_PER_DAY);
+  return Number.isInteger(raw) && raw > 0 ? raw : MAX_BOOKINGS_PER_SALON_PER_DAY;
+}
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PushDispatchService } from '../push-notifications/push-dispatch.service';
@@ -1344,10 +1351,11 @@ export class BookingsService {
         ) AS "sameDay"
     `);
     const result = rows[0];
-    if (result && result.sameDay >= MAX_BOOKINGS_PER_SALON_PER_DAY) {
+    const maxPerDay = maxBookingsPerSalonPerDay();
+    if (result && result.sameDay >= maxPerDay) {
       throw new AppException(
         BookingErrorCode.CUSTOMER_DAILY_BOOKING_LIMIT,
-        `You can book up to ${MAX_BOOKINGS_PER_SALON_PER_DAY} appointments at this salon on one day. Choose another day or cancel one first.`,
+        `You can book up to ${maxPerDay} appointments at this salon on one day. Choose another day or cancel one first.`,
         HttpStatus.CONFLICT,
       );
     }

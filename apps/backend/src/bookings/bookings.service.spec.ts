@@ -1,6 +1,6 @@
 import { Test } from '@nestjs/testing';
 import { BookingSource } from '@barbercue/shared';
-import { BookingsService } from './bookings.service';
+import { BookingsService, maxBookingsPerSalonPerDay } from './bookings.service';
 import { AvailabilityService } from './availability.service';
 import { ReservationService } from './reservation.service';
 import { CancellationPolicyService } from './cancellation-policy.service';
@@ -520,6 +520,13 @@ describe('BookingsService', () => {
         service.create('c1', { salonId: 's1', serviceIds: ['sv1'], slotStart: futureSlot }, BookingSource.WEB, 'key-1'),
       ).rejects.toMatchObject({ code: 'CUSTOMER_DAILY_BOOKING_LIMIT' });
       expect(prisma.booking.create).not.toHaveBeenCalled();
+    });
+
+    it('uses 2 per day unless BOOKING_MAX_PER_SALON_PER_DAY is a positive integer (test-only override)', () => {
+      expect(maxBookingsPerSalonPerDay({} as NodeJS.ProcessEnv)).toBe(2);
+      expect(maxBookingsPerSalonPerDay({ BOOKING_MAX_PER_SALON_PER_DAY: 'x' } as NodeJS.ProcessEnv)).toBe(2);
+      expect(maxBookingsPerSalonPerDay({ BOOKING_MAX_PER_SALON_PER_DAY: '0' } as NodeJS.ProcessEnv)).toBe(2);
+      expect(maxBookingsPerSalonPerDay({ BOOKING_MAX_PER_SALON_PER_DAY: '50' } as NodeJS.ProcessEnv)).toBe(50);
     });
 
     it('allows a second booking the same day at the same salon when it does not overlap (H3)', async () => {
