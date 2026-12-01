@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ReportProblem } from "../../../components/problem-reports/ReportProblem";
 
 export const metadata: Metadata = {
-  title: "Report a problem | FastQue",
+  title: "FastQue Issue DropBox",
   robots: { index: false, follow: false },
 };
 

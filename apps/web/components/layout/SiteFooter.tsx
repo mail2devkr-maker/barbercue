@@ -126,7 +126,7 @@ export function SiteFooter() {
             <Link href="/employee/login">Employee Login</Link>
             <Link href="/about-us">About Us</Link>
             <Link href="/contact-us">Contact Us</Link>
-            <Link href="/report-problem">Report a Problem</Link>
+            <Link href="/issue-dropbox">FastQue Issue DropBox</Link>
             <Link href="/careers">Careers</Link>
             <Link href="/faq">FAQ</Link>
             <Link href="/hr-policy">HR Policy</Link>

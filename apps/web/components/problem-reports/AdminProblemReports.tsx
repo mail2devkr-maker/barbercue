@@ -139,8 +139,8 @@ export function AdminProblemReports() {
 
   return (
     <main className={s.page} style={{ maxWidth: 1000 }}>
-      <h1 className={s.title}>Problem reports</h1>
-      <p className={s.lead}>Problems reported from inside FastQue, with screenshots. Co-founder issues are handled first.</p>
+      <h1 className={s.title}>FastQue Issue DropBox</h1>
+      <p className={s.lead}>Issues dropped from inside FastQue, with screenshots. Co-founder issues are handled first.</p>
       <div className={s.tabs} role="tablist">
         {TABS.map((t) => (
           <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={`${s.tab} ${tab === t.id ? s.tabOn : ""}`} onClick={() => setTab(t.id)}>

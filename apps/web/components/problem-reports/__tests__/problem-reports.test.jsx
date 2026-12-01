@@ -18,7 +18,7 @@ const textOf = (node) => (typeof node === "string" ? node : (node.children ?? []
 
 describe("Problem reports access", () => {
   it("only platform admins and co-founders open the admin inbox", () => {
-    const path = "/dashboard/admin/problem-reports";
+    const path = "/dashboard/admin/issue-dropbox";
     expect(canOpenAdminPath([Role.PLATFORM_ADMIN], path)).toBe(true);
     expect(canOpenAdminPath([Role.CO_FOUNDER], path)).toBe(true);
     expect(canOpenAdminPath([Role.PLATFORM_VIEWER], path)).toBe(false);
@@ -38,7 +38,7 @@ describe("ReportProblem", () => {
     useAuth.mockReturnValue({ status: "unauthenticated", user: null });
     let tree;
     act(() => { tree = TestRenderer.create(<ReportProblem />); });
-    expect(tree.root.findByType("a").props.href).toBe("/login?next=%2Freport-problem");
+    expect(tree.root.findByType("a").props.href).toBe("/login?next=%2Fissue-dropbox");
   });
 
   it("sends the description as a multipart report and shows the report number", async () => {
@@ -51,14 +51,14 @@ describe("ReportProblem", () => {
     await act(async () => { tree = TestRenderer.create(<ReportProblem />); });
     const textarea = tree.root.findByProps({ id: "problem-text" });
     await act(async () => { textarea.props.onChange({ target: { value: "The confirm button does nothing" } }); });
-    const send = tree.root.findAllByType("button").find((b) => textOf(b) === "Send report");
+    const send = tree.root.findAllByType("button").find((b) => textOf(b) === "Drop issue");
     expect(send.props.disabled).toBe(false);
     await act(async () => { await send.props.onClick(); });
     const post = apiFetch.mock.calls.find(([, o]) => o?.method === "POST");
     expect(post[0]).toBe("problem-reports");
     expect(post[1].body.get("description")).toBe("The confirm button does nothing");
     expect(post[1].body.get("platform")).toBe("web");
-    expect(textOf(tree.root.findByProps({ role: "status" }))).toContain("Report #42");
+    expect(textOf(tree.root.findByProps({ role: "status" }))).toContain("Issue #42");
   });
 
   it("keeps the send button disabled for a too-short description", async () => {
@@ -67,6 +67,6 @@ describe("ReportProblem", () => {
     let tree;
     await act(async () => { tree = TestRenderer.create(<ReportProblem />); });
     await act(async () => { tree.root.findByProps({ id: "problem-text" }).props.onChange({ target: { value: "short" } }); });
-    expect(tree.root.findAllByType("button").find((b) => textOf(b) === "Send report").props.disabled).toBe(true);
+    expect(tree.root.findAllByType("button").find((b) => textOf(b) === "Drop issue").props.disabled).toBe(true);
   });
 });

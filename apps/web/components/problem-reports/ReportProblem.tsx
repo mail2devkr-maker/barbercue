@@ -159,7 +159,7 @@ export function ReportProblem() {
       body.set("platform", "web");
       files.forEach((f) => body.append("images", f));
       const created = await apiFetch<ProblemReportDto>(P.root, { method: "POST", body });
-      setNotice(`Thank you. Report #${created.number} was sent. You can follow it below.`);
+      setNotice(`Thank you. Issue #${created.number} was dropped in the FastQue Issue DropBox. You can follow it below.`);
       setDescription("");
       setFiles([]);
       setOpen(created.id);
@@ -175,21 +175,21 @@ export function ReportProblem() {
   if (status === "unauthenticated") {
     return (
       <main className={s.page}>
-        <h1 className={s.title}>Report a problem</h1>
+        <h1 className={s.title}>FastQue Issue DropBox</h1>
         <p className={s.lead}>Please sign in first so we can reply to you about your report.</p>
-        <Link className={s.btn} href="/login?next=%2Freport-problem">Sign in</Link>
+        <Link className={s.btn} href="/login?next=%2Fissue-dropbox">Sign in</Link>
       </main>
     );
   }
 
   return (
     <main className={s.page}>
-      <h1 className={s.title}>Report a problem</h1>
+      <h1 className={s.title}>FastQue Issue DropBox</h1>
       <p className={s.lead}>
-        Tell us what went wrong in FastQue. Add screenshots if you can. The team checks every report and replies here.
+        Drop any problem you find in FastQue here. Add screenshots if you can. The team checks every report and replies here.
       </p>
 
-      <section className={s.card} aria-label="New report">
+      <section className={s.card} aria-label="New issue">
         <label className={s.label} htmlFor="problem-text">What happened?</label>
         <textarea
           id="problem-text"
@@ -218,16 +218,16 @@ export function ReportProblem() {
           </div>
         )}
         <button type="button" className={s.btn} disabled={busy || description.trim().length < 10} onClick={() => void submit()}>
-          {busy ? "Sending…" : "Send report"}
+          {busy ? "Sending…" : "Drop issue"}
         </button>
         {description.trim().length > 0 && description.trim().length < 10 && <p className={s.muted}>Please write at least 10 characters.</p>}
         {error && <p role="alert" className={s.error}>{error}</p>}
         {notice && <p role="status" className={s.ok}>{notice}</p>}
       </section>
 
-      <h2 className={s.subtitle}>My reports</h2>
+      <h2 className={s.subtitle}>My issues</h2>
       {mine === null && <p className={s.muted}>Loading…</p>}
-      {mine?.length === 0 && <p className={s.muted}>You have not reported any problem yet.</p>}
+      {mine?.length === 0 && <p className={s.muted}>You have not dropped any issue yet.</p>}
       <ul className={s.list}>
         {mine?.map((r) => (
           <li key={r.id} className={s.card}>

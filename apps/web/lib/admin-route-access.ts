@@ -69,8 +69,8 @@ export function canOpenAdminPath(roles: Role[], pathname: string): boolean {
   // Company Documents (AOA, MOA, PAN, bank details...): mirrors admin/company-documents/* (COMPANY_DOCUMENT_ROLES:
   // PLATFORM_ADMIN, CO_FOUNDER). PLATFORM_VIEWER, HR and Sales may not see these sensitive papers.
   if (pathname.startsWith("/dashboard/admin/company-documents")) return canManageCompanyDocuments(roles);
-  // Problem reports inbox: mirrors admin/problem-reports/* (PROBLEM_REPORT_ADMIN_ROLES).
-  if (pathname.startsWith("/dashboard/admin/problem-reports")) return canManageProblemReports(roles);
+  // FastQue Issue DropBox inbox: mirrors admin/problem-reports/* (PROBLEM_REPORT_ADMIN_ROLES).
+  if (pathname.startsWith("/dashboard/admin/issue-dropbox")) return canManageProblemReports(roles);
   // Salon onboarding review queue: mirrors GET admin/onboarding-applications (decisions stay PLATFORM_ADMIN / CO_FOUNDER server-side).
   if (pathname.startsWith("/dashboard/admin/onboarding-review")) {
     return superAdmin || coFounder || sales || roles.includes(Role.PLATFORM_VIEWER);
