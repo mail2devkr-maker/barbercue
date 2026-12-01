@@ -722,6 +722,7 @@ model User {
   connectOffers                 ConnectOffer[]           @relation("ConnectOfferPro")
   connectAgreements             ConnectAgreement[]       @relation("ConnectAgreementPro")
   connectInterviews             ConnectInterview[]       @relation("ConnectInterviewPro")
+  problemReports ProblemReport[] @relation("ProblemReportReporter")
   @@map("users")
 }
 
@@ -9122,4 +9123,75 @@ model CompanyDocumentVersion {
 
   @@unique([documentId, version])
   @@map("company_document_versions")
+}
+
+/// "Report a problem" (any signed-in person). Co-founder/platform-admin reports are CO_FOUNDER
+/// priority. Screenshots live in private object storage; the thread is reporter <-> FastQue.
+enum ProblemReportPriority {
+  CO_FOUNDER
+  GENERAL
+}
+
+enum ProblemReportStatus {
+  NEW
+  IN_REVIEW
+  FIXED
+  NOT_VALID
+  WAITING_FOR_OWNER
+  PLANNED
+  CLOSED
+}
+
+model ProblemReport {
+  id             String                @id @default(uuid()) @db.Uuid
+  number         Int                   @unique @default(autoincrement())
+  reporterUserId String
+  reporter       User                  @relation("ProblemReportReporter", fields: [reporterUserId], references: [id], onDelete: Cascade)
+  priority       ProblemReportPriority
+  status         ProblemReportStatus   @default(NEW)
+  category       String?               @db.VarChar(40)
+  description    String                @db.VarChar(3000)
+  pageUrl        String?               @db.VarChar(500)
+  platform       String?               @db.VarChar(40)
+  appVersion     String?               @db.VarChar(40)
+  userAgent      String?               @db.VarChar(300)
+  internalNote   String?               @db.VarChar(4000)
+  fixReference   String?               @db.VarChar(300)
+  resolvedAt     DateTime?             @db.Timestamptz(6)
+  createdAt      DateTime              @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime              @updatedAt @db.Timestamptz(6)
+
+  images   ProblemReportImage[]
+  messages ProblemReportMessage[]
+
+  @@index([reporterUserId, createdAt])
+  @@index([priority, status, createdAt])
+  @@map("problem_reports")
+}
+
+model ProblemReportImage {
+  id         String        @id @default(uuid()) @db.Uuid
+  reportId   String        @db.Uuid
+  report     ProblemReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  storageKey String        @unique @db.VarChar(300)
+  mimeType   String        @db.VarChar(60)
+  sizeBytes  Int
+  createdAt  DateTime      @default(now()) @db.Timestamptz(6)
+
+  @@index([reportId])
+  @@map("problem_report_images")
+}
+
+model ProblemReportMessage {
+  id           String        @id @default(uuid()) @db.Uuid
+  reportId     String        @db.Uuid
+  report       ProblemReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  /// null = written by the FastQue team (an admin or the automated fixer) rather than a person account.
+  authorUserId String?
+  fromFastQue  Boolean       @default(false)
+  body         String        @db.VarChar(2000)
+  createdAt    DateTime      @default(now()) @db.Timestamptz(6)
+
+  @@index([reportId, createdAt])
+  @@map("problem_report_messages")
 }

@@ -97,6 +97,7 @@ export const NAV_ITEMS: ReadonlyArray<NavItem> = [
   // signed-in owner area. (There is deliberately no "Account settings" link into /account: that area
   // is the customer's, gated to customer accounts, and would bounce an owner to the customer login.)
   { id: "help", label: "Help & Support", icon: "help", group: "OTHER", audience: "both", href: "/contact-us", newTab: true, keywords: ["contact", "faq"] },
+  { id: "report-problem", label: "Issue DropBox", icon: "help", group: "OTHER", audience: "both", href: "/issue-dropbox", newTab: true, keywords: ["bug", "issue", "problem", "screenshot", "report", "dropbox"] },
 ];
 
 /** Items a given kind of user may see (presentation only - every API re-checks on the server). */
