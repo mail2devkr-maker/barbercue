@@ -33,6 +33,8 @@ const SECURITY_HEADERS = [
 const nextConfig: NextConfig = {
   // No "X-Powered-By: Next.js" banner (M1).
   poweredByHeader: false,
+  // server.cjs compresses with zstd -> br -> gzip; Next must not gzip on top of it.
+  compress: false,
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },
