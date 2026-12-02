@@ -5,6 +5,7 @@ import cookieParser from 'cookie-parser';
 import { mkdirSync } from 'node:fs';
 import { AppModule } from './app.module';
 import { resolveCorsOrigins } from './common/cors-origins';
+import { trustProxyHops } from './common/trust-proxy';
 import {
   adaptiveCompressionMiddleware,
   getRuntimeSupportedEncodings,
@@ -29,6 +30,13 @@ async function bootstrap() {
 
   // Baseline security headers on every API response (M1). The API returns JSON only, so it can be
   // locked down fully: never framed, never sniffed, no referrer leakage, and no framework banner.
+  // H2: Railway puts exactly two hops in front of every request (measured 2 Dec 2026 with a
+  // temporary diagnostic, both for direct app traffic and for web traffic through the Next proxy):
+  // X-Forwarded-For = '<client>, <railway edge>' and the socket is Railway's internal network. The
+  // edge REPLACES any client-supplied X-Forwarded-For (a spoofed value never survived), so trusting
+  // two hops makes req.ip the real client IP and every rate limit per-client instead of one shared
+  // bucket. TRUST_PROXY_HOPS overrides it if the hosting path ever changes.
+  app.set('trust proxy', trustProxyHops());
   app.disable('x-powered-by');
   app.use((_req: unknown, res: { setHeader(name: string, value: string): void }, next: () => void) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
