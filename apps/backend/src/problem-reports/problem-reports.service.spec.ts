@@ -25,7 +25,7 @@ function setup() {
       update: jest.fn().mockResolvedValue(row()),
     },
     problemReportMessage: { create: jest.fn().mockResolvedValue({}) },
-    problemReportImage: { findFirst: jest.fn(), findUnique: jest.fn() },
+    problemReportImage: { findFirst: jest.fn(), findUnique: jest.fn(), create: jest.fn().mockResolvedValue({}) },
     user: { findUnique: jest.fn().mockResolvedValue({ email: 'a@x.test', phone: null, roles: [] }) },
   };
   const storage = { put: jest.fn().mockResolvedValue(undefined), get: jest.fn(), delete: jest.fn().mockResolvedValue(undefined) };
@@ -78,6 +78,32 @@ describe('ProblemReportsService', () => {
     await svc.replyAsReporter('u1', 'r1', 'Still broken');
     expect(prisma.problemReportMessage.create).toHaveBeenCalledWith({ data: { reportId: 'r1', authorUserId: 'u1', fromFastQue: false, body: 'Still broken' } });
     expect(prisma.problemReport.update).toHaveBeenCalledWith({ where: { id: 'r1' }, data: { status: 'IN_REVIEW', resolvedAt: null } });
+  });
+
+  // Issue DropBox #5: the app attaches screenshots one per request after creating the report.
+  it('a reporter adds one screenshot at a time to their own report, up to 3', async () => {
+    const { prisma, storage, svc } = setup();
+    await svc.addImageAsReporter('u1', 'r1', file(PNG));
+    expect(prisma.problemReport.findFirst.mock.calls[0][0].where).toEqual({ id: 'r1', reporterUserId: 'u1' });
+    expect(storage.put).toHaveBeenCalledWith(expect.stringMatching(/^problem-reports\//), PNG, 'image/png');
+    expect(prisma.problemReportImage.create).toHaveBeenCalledWith({
+      data: { reportId: 'r1', storageKey: expect.stringMatching(/^problem-reports\//), mimeType: 'image/png', sizeBytes: PNG.length },
+    });
+
+    prisma.problemReport.findFirst.mockResolvedValueOnce(null);
+    await expect(svc.addImageAsReporter('u2', 'r1', file(PNG))).rejects.toMatchObject({ code: 'PROBLEM_REPORT_NOT_FOUND' });
+    prisma.problemReport.findFirst.mockResolvedValueOnce(row({ images: [{}, {}, {}] }));
+    await expect(svc.addImageAsReporter('u1', 'r1', file(PNG))).rejects.toMatchObject({ code: 'PROBLEM_REPORT_TOO_MANY_IMAGES' });
+    await expect(svc.addImageAsReporter('u1', 'r1', file(Buffer.from('not an image')))).rejects.toMatchObject({ code: 'PROBLEM_REPORT_IMAGE_TYPE' });
+    await expect(svc.addImageAsReporter('u1', 'r1', undefined)).rejects.toMatchObject({ code: 'PROBLEM_REPORT_IMAGE_MISSING' });
+    expect(storage.put).toHaveBeenCalledTimes(1);
+  });
+
+  it('removes the uploaded screenshot when saving the image row fails', async () => {
+    const { prisma, storage, svc } = setup();
+    prisma.problemReportImage.create.mockRejectedValue(new Error('db down'));
+    await expect(svc.addImageAsReporter('u1', 'r1', file(PNG))).rejects.toThrow('db down');
+    expect(storage.delete).toHaveBeenCalledTimes(1);
   });
 
   it('admin reply is from FastQue, and closing statuses stamp resolvedAt', async () => {

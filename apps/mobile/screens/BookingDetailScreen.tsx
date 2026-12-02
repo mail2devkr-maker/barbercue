@@ -10,6 +10,7 @@ import {
   formatMoney,
   formatZonedDateTime,
   isCustomerBookingActionable,
+  isCustomerBookingPastUnfinished,
   isBookingSlotInFuture,
   telHrefFor,
 } from '@barbercue/shared';
@@ -211,7 +212,11 @@ export default function BookingDetailScreen({ route }: Props) {
       <SectionHeader eyebrow={t.bookingTitle} title={booking.serviceName} subtitle={booking.salonName} />
 
       <Card style={styles.card}>
-        <Text style={[styles.status, { color: statusColor(color, booking.status) }]}>{t.statusLabelPrefix}{booking.status}</Text>
+        {isCustomerBookingPastUnfinished(booking) ? (
+          <Text style={[styles.status, { color: color.muted }]}>{t.statusLabelPrefix}{t.bookingPastNotCompleted}</Text>
+        ) : (
+          <Text style={[styles.status, { color: statusColor(color, booking.status) }]}>{t.statusLabelPrefix}{booking.status}</Text>
+        )}
         {/* Part 5 (show arrival time after booking): converted through the salon's own timezone,
             never the device's — a customer booking a shop outside their own city/timezone must
             never be shown a silently-wrong arrival time. */}

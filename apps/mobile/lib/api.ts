@@ -122,6 +122,10 @@ async function fetchOrOffline(path: string, options: RequestInit): Promise<Respo
         error: error instanceof Error ? error.message : String(error),
       });
     }
+    // A failed FormData request is usually React Native's own multipart transport, not lost
+    // connectivity: only flag the whole app offline when the backend is really unreachable.
+    const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
+    if (isFormData && (await probeBackendReachability())) throw new NativeUploadError();
     reportNetworkFailure();
     throw networkOfflineError();
   }

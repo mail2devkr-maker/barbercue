@@ -10,10 +10,11 @@ import {
   Query,
   Res,
   StreamableFile,
+  UploadedFile,
   UploadedFiles,
   UseInterceptors,
 } from '@nestjs/common';
-import { FilesInterceptor } from '@nestjs/platform-express';
+import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { memoryStorage } from 'multer';
@@ -42,6 +43,11 @@ const uuid = new ParseUUIDPipe({ version: '4' });
 const upload = FilesInterceptor('images', PROBLEM_REPORT_MAX_IMAGES + 1, {
   storage: memoryStorage(),
   limits: { fileSize: PROBLEM_REPORT_IMAGE_MAX_BYTES + 1, files: PROBLEM_REPORT_MAX_IMAGES + 1, fields: 8 },
+});
+// One screenshot per request — the field name the app's native uploader sends.
+const uploadOne = FileInterceptor('image', {
+  storage: memoryStorage(),
+  limits: { fileSize: PROBLEM_REPORT_IMAGE_MAX_BYTES + 1, files: 1, fields: 4 },
 });
 
 function sendImage(res: Response, f: { body: Buffer; mimeType: string }) {
@@ -88,6 +94,17 @@ export class ProblemReportsController {
     @Body(new ZodValidationPipe(problemReportMessageSchema)) b: ProblemReportMessageInput,
   ) {
     return this.reports.replyAsReporter(u.id, id, b.body);
+  }
+
+  @Post(`${P.mine}/:id/${P.images}`)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @UseInterceptors(uploadOne)
+  addImage(
+    @CurrentUser() u: AuthenticatedUser,
+    @Param('id', uuid) id: string,
+    @UploadedFile() file: Express.Multer.File | undefined,
+  ) {
+    return this.reports.addImageAsReporter(u.id, id, file);
   }
 
   @Get(`${P.images}/:imageId`)

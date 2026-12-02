@@ -8,7 +8,7 @@ import {
   PROBLEM_REPORT_STATUS_LABEL,
   type ProblemReportDto,
 } from '@barbercue/shared';
-import { apiFetch, ApiError } from '../lib/api';
+import { apiFetch, apiUploadImage, ApiError, NativeUploadError } from '../lib/api';
 import { font, fontSize, radius, space } from '../lib/theme';
 import { useThemedStyles, type ThemeTokens } from '../lib/theme-mode';
 import { Button, Card, Screen } from '../components/ui';
@@ -26,7 +26,7 @@ const STATUS_TONE: Record<string, string> = {
 };
 
 function errorText(e: unknown): string {
-  return e instanceof ApiError ? e.message : 'Something went wrong. Please try again.';
+  return e instanceof ApiError || e instanceof NativeUploadError ? e.message : 'Something went wrong. Please try again.';
 }
 
 /** FastQue Issue DropBox — the same reports as fastque.com/issue-dropbox, from inside the app. */
@@ -85,15 +85,31 @@ export default function IssueDropBoxScreen() {
     setError(null);
     setNotice(null);
     try {
-      const form = new FormData();
-      form.append('description', text.trim());
-      form.append('platform', 'app');
+      // Plain JSON first, then each screenshot through the native uploader: React Native's fetch
+      // with FormData file parts fails on Android and showed "You're offline" (Issue DropBox #5).
+      const created = await apiFetch<ProblemReportDto>(P.root, {
+        method: 'POST',
+        body: JSON.stringify({ description: text.trim(), platform: 'app' }),
+      });
+      let attached = 0;
+      let uploadError: unknown = null;
       for (const img of images) {
-        // React Native's FormData accepts a { uri, name, type } file part.
-        form.append('images', { uri: img.uri, name: img.name, type: img.mimeType } as unknown as Blob);
+        try {
+          await apiUploadImage<ProblemReportDto>(`${P.root}/${P.mine}/${created.id}/${P.images}`, {
+            uri: img.uri,
+            name: img.name,
+            type: img.mimeType,
+          });
+          attached += 1;
+        } catch (e) {
+          uploadError = e;
+          break;
+        }
       }
-      const created = await apiFetch<ProblemReportDto>(P.root, { method: 'POST', body: form });
       setNotice(`Issue #${created.number} was dropped in the FastQue Issue DropBox.`);
+      if (uploadError) {
+        setError(`${attached} of ${images.length} screenshots attached. ${errorText(uploadError)}`);
+      }
       setText('');
       setImages([]);
       setOpen(created.id);

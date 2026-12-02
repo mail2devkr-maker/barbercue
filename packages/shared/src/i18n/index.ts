@@ -686,6 +686,7 @@ export interface UiStrings {
   prepaymentRequiredPrefix: string;
   cancellationChargePrefix: string;
   bookingIdPrefix: string;
+  bookingPastNotCompleted: string;
   couldNotLoadBooking: string;
   couldNotShare: string;
   couldNotLoadCancellationPolicy: string;
@@ -1515,6 +1516,7 @@ const enUi: UiStrings = {
   prepaymentRequiredPrefix: 'Prepayment required: ',
   cancellationChargePrefix: 'Cancellation charge: ',
   bookingIdPrefix: 'Booking ID: ',
+  bookingPastNotCompleted: 'Time passed – not marked completed',
   couldNotLoadBooking: 'Could not load this booking.',
   couldNotShare: 'Could not open the share sheet.',
   couldNotLoadCancellationPolicy: 'Could not load the cancellation policy.',
@@ -2294,6 +2296,7 @@ const hiUi: UiStrings = {
   prepaymentRequiredPrefix: 'अग्रिम भुगतान आवश्यक: ',
   cancellationChargePrefix: 'रद्दीकरण शुल्क: ',
   bookingIdPrefix: 'बुकिंग आईडी: ',
+  bookingPastNotCompleted: 'समय निकल गया – पूरा दर्ज नहीं हुआ',
   couldNotLoadBooking: 'यह बुकिंग लोड नहीं हो सकी।',
   couldNotShare: 'शेयर शीट नहीं खुल सकी।',
   couldNotLoadCancellationPolicy: 'रद्दीकरण नीति लोड नहीं हो सकी।',

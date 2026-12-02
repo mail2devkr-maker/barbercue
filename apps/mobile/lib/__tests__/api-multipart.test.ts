@@ -188,6 +188,28 @@ describe('authenticated file response transport', () => {
     expect(setItem).toHaveBeenCalledWith('barbercue_refresh_token', 'rotated-refresh-token');
   });
 
+  // Issue DropBox #5: one failed FormData request turned the whole app "offline".
+  it('does not flag the app offline when a FormData request fails but the backend is reachable', async () => {
+    fetchMock
+      .mockRejectedValueOnce(new Error('Network request failed'))
+      .mockResolvedValueOnce(response(401, { error: { code: 'UNAUTHORIZED', message: 'Unauthorized' } }));
+
+    await expect(apiFetchResponse('premium/style-advisor', { method: 'POST', body: new FormData() })).rejects.toBeInstanceOf(
+      NativeUploadError,
+    );
+    expect(reportNetworkFailureMock).not.toHaveBeenCalled();
+  });
+
+  it('still reports offline when a FormData request fails and the backend is unreachable', async () => {
+    getCurrentUiStringsMock.mockReturnValue({ networkOfflineMessage: 'You appear to be offline.' });
+    fetchMock.mockRejectedValue(new Error('Network request failed'));
+
+    await expect(apiFetchResponse('premium/style-advisor', { method: 'POST', body: new FormData() })).rejects.toMatchObject({
+      code: 'NETWORK_OFFLINE',
+    });
+    expect(reportNetworkFailureMock).toHaveBeenCalled();
+  });
+
   it('uses normal API error codes for denied file access', async () => {
     fetchMock.mockResolvedValue(response(403, { error: { code: 'FORBIDDEN', message: 'Shop access denied.' } }));
 
