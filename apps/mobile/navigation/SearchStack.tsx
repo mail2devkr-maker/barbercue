@@ -29,7 +29,7 @@ export default function SearchStack() {
   const { t } = useLanguage();
   return (
     <Stack.Navigator initialRouteName="SalonSearch" screenOptions={stackOptions}>
-      <Stack.Screen name="SalonSearch" component={SalonSearchScreen} options={{ title: t.findASalonTitle, headerLeft: () => <TabBackButton compact /> }} />
+      <Stack.Screen name="SalonSearch" component={SalonSearchScreen} options={{ title: '', headerLeft: () => <TabBackButton compact /> }} />
       <Stack.Screen name="Offers" component={OffersScreen} options={{ title: t.trustOffersLabel }} />
       <Stack.Screen name="SalonProfile" component={SalonProfileScreen} options={{ title: t.salonTitle, ...homeAction }} />
       <Stack.Screen name="StaffSelect" component={StaffSelectScreen} options={{ title: t.chooseABarberTitle, ...homeAction }} />
