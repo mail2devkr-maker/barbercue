@@ -42,6 +42,8 @@ import { useAuth } from '../lib/auth-context';
 import { DEFAULT_DISCOVERY_FILTERS, buildDiscoveryQuery, type DiscoveryFilters } from '../lib/discovery-search';
 import { cityQueryParams, getLocationChoice, locationChoiceLabel, setLocationChoice, useLocationChoice, type LocationChoice } from '../lib/location-choice';
 import { LocationPickerModal } from '../components/location/LocationPickerModal';
+import { TwoPaneFilters, FilterOption } from '../components/search/TwoPaneFilters';
+import { EDITORIAL_ASSET_URL } from '../lib/editorial';
 import { findCityForDeviceLocation, buildCityFallbackQuery, appendCityMatchesToNearby, getSearchGpsCoordinates, getViewerCoordinatesIfAllowed } from '../lib/nearby-city-fallback';
 import type { SearchStackParamList } from '../navigation/types';
 import { useThemedStyles, useThemeTokens, type ThemeTokens } from '../lib/theme-mode';
@@ -131,6 +133,16 @@ const SORT_LABEL_KEYS: Record<SalonSortOption, 'sortRecommended' | 'sortDistance
 // clipping the button off the right edge (the owner-reported hard-FAIL screenshot) — stack the
 // button under the field instead of forcing both into an oversized row.
 const NARROW_SEARCH_ROW_WIDTH = 380;
+
+// Same image-backed shortcuts as Home's Popular services (real search terms, editorial images).
+const SEARCH_POPULAR_SERVICES = [
+  { key: 'categoryHaircut', value: 'Haircut', imageUrl: EDITORIAL_ASSET_URL.categoryHaircut },
+  { key: 'categoryBeardTrim', value: 'Beard Trim', imageUrl: EDITORIAL_ASSET_URL.categoryBeardTrim },
+  { key: 'categoryFade', value: 'Fade', imageUrl: EDITORIAL_ASSET_URL.categoryFade },
+  { key: 'categoryShave', value: 'Shave', imageUrl: EDITORIAL_ASSET_URL.categoryShave },
+  { key: 'categoryNails', value: 'Nails', imageUrl: EDITORIAL_ASSET_URL.categoryNails },
+  { key: 'categorySpa', value: 'Spa', imageUrl: EDITORIAL_ASSET_URL.categorySpa },
+] as const;
 
 function pricePresetLabel(preset: PricePreset, t: UiStrings): string {
   if (preset.id === 'any') return t.priceFilterAny;
@@ -536,9 +548,18 @@ export default function SalonSearchScreen({ navigation, route }: Props) {
   // not on every param change, so returning to this same screen instance later doesn't re-fire a
   // stale search.
   useEffect(() => {
-    if (initialQuery || (initialLat !== undefined && initialLng !== undefined) || getLocationChoice()?.kind === 'city') {
-      void runSearch(false, initialLat !== undefined && initialLng !== undefined ? { lat: initialLat, lng: initialLng } : null);
-    }
+    // Owner (2 Dec): always load salons on open so the tab is never blank. A favorites-only
+    // handoff waits for the favorites ids instead (effect below).
+    if (initialFavoritesOnly) return;
+    const saved = getLocationChoice();
+    const coords =
+      initialLat !== undefined && initialLng !== undefined
+        ? { lat: initialLat, lng: initialLng }
+        : saved?.kind === 'gps'
+          ? saved.coords
+          : null;
+    if (coords && saved?.kind === 'gps') setNearMe(coords);
+    void runSearch(false, coords);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -704,34 +725,179 @@ export default function SalonSearchScreen({ navigation, route }: Props) {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void handleSearch(true)} tintColor={color.accent} />}
         ListHeaderComponent={
           <>
-        <PremiumSectionHeader eyebrow={t.discoveryEyebrow} title={t.findASalonSearchTitle} />
+        {/* Owner (2 Dec): the Search tab opened almost blank (only a Filters button until a search
+            ran). It now opens like the owner's design: title + city, a search box with a
+            "Search salons" button, Near me / Open now / Filters chips, popular services and the
+            salons list (loaded straight away). Filters opens the two-pane screen below. */}
+        <View style={styles.topRow}>
+          <Text style={styles.pageTitle} accessibilityRole="header">{hi ? 'सैलून खोजें' : 'Find a salon'}</Text>
+          <Pressable
+            style={styles.cityChip}
+            onPress={() => setLocationPickerOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={hi ? 'शहर / लोकेशन बदलें' : 'Change city / location'}
+          >
+            <Text style={styles.cityChipPin}>📍</Text>
+            <Text style={styles.cityChipText} numberOfLines={1}>
+              {locationChoiceLabel(locationChoice) ?? (hi ? 'सभी शहर' : 'All cities')}
+            </Text>
+            <Text style={styles.cityChipCaret}>▾</Text>
+          </Pressable>
+        </View>
         {selectedStyleName && (
           <Text style={styles.styleNote}>
             {t.bookingForTheLookPrefix}<Text style={styles.styleNoteBold}>{selectedStyleName}</Text>{t.bookingForTheLookSuffix}
           </Text>
         )}
 
-        {/* Owner (18 Nov, same as the website): every search option behind ONE Filters button. */}
-        <View style={styles.filterBarRow}>
+        <View style={styles.searchBox}>
+          <Text style={styles.searchGlyph} accessible={false}>⌕</Text>
+          <TextInput
+            style={styles.searchInput}
+            placeholder={hi ? 'सर्विस या सैलून खोजें' : 'Search services or salons'}
+            placeholderTextColor={fastQue.textMuted}
+            value={q}
+            onChangeText={(value) => {
+              setQ(value);
+              setSuggestionsOpen(true);
+            }}
+            onSubmitEditing={() => {
+              setSuggestionsOpen(false);
+              void handleSearch();
+            }}
+            returnKeyType="search"
+            accessibilityLabel={hi ? 'सर्विस या सैलून खोजें' : 'Search services or salons'}
+            testID="search-input"
+          />
+          {q.length > 0 ? (
+            <Pressable
+              onPress={() => {
+                setQ('');
+                setSuggestionsOpen(false);
+                void runSearch(false, nearMe, {}, '');
+              }}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel={hi ? 'खोज साफ़ करें' : 'Clear search'}
+            >
+              <Text style={styles.searchClear}>✕</Text>
+            </Pressable>
+          ) : null}
+        </View>
+
+        {suggestionsOpen && q.trim().length >= 2 && serviceSuggestions.length > 0 && (
+          <ScrollView style={styles.suggestionsBox} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+            {serviceSuggestions.map((suggestion) => (
+              <Pressable
+                key={`${suggestion.name}-${suggestion.category ?? ''}`}
+                style={styles.suggestionItem}
+                onPress={() => {
+                  setQ(suggestion.name);
+                  setService(null);
+                  setSuggestionsOpen(false);
+                  void runSearch(false, nearMe, { radiusKm, priceMin, priceMax, service: null }, suggestion.name);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={suggestion.name}
+              >
+                <Text style={styles.suggestionName}>{suggestion.name}</Text>
+                {suggestion.category ? <Text style={styles.suggestionCategory}>{suggestion.category}</Text> : null}
+              </Pressable>
+            ))}
+          </ScrollView>
+        )}
+
+        <PremiumButton
+          title={hi ? 'सैलून खोजें' : 'Search salons'}
+          onPress={() => {
+            setSuggestionsOpen(false);
+            void handleSearch();
+          }}
+          loading={loading && !refreshing}
+          style={styles.searchSalonsButton}
+        />
+
+        <View style={styles.chipRow}>
           <Pressable
-            style={[styles.filtersButton, filtersOpen && styles.filtersButtonOpen]}
-            onPress={() => setFiltersOpen((open) => !open)}
+            style={[styles.quickChip, nearMe && styles.quickChipOn]}
+            onPress={() => void handleNearMe()}
+            disabled={locating}
             accessibilityRole="button"
-            accessibilityState={{ expanded: filtersOpen }}
+            accessibilityState={{ selected: !!nearMe, busy: locating }}
+            testID="chip-near-me"
+          >
+            <Text style={[styles.quickChipIcon, nearMe && styles.quickChipTextOn]}>➤</Text>
+            <Text style={[styles.quickChipText, nearMe && styles.quickChipTextOn]} numberOfLines={1}>
+              {locating ? t.locatingAction : t.nearMe}
+            </Text>
+          </Pressable>
+          <Pressable
+            style={[styles.quickChip, discovery.openNow && styles.quickChipOn]}
+            onPress={() => selectDiscovery({ openNow: !discovery.openNow })}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: discovery.openNow }}
+            testID="chip-open-now"
+          >
+            <Text style={[styles.quickChipIcon, discovery.openNow && styles.quickChipTextOn]}>◷</Text>
+            <Text style={[styles.quickChipText, discovery.openNow && styles.quickChipTextOn]} numberOfLines={1}>
+              {t.openNowLabel}
+            </Text>
+          </Pressable>
+          <Pressable
+            style={[styles.quickChip, activeFilterCount > 0 && styles.quickChipOn]}
+            onPress={() => setFiltersOpen(true)}
+            accessibilityRole="button"
             accessibilityLabel={`${hi ? 'फ़िल्टर' : 'Filters'}${activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}`}
+            testID="chip-filters"
           >
             <View style={styles.filtersIcon} accessible={false}>
-              <View style={[styles.filtersIconLine, { width: 18 }]} />
-              <View style={[styles.filtersIconLine, { width: 12 }]} />
-              <View style={[styles.filtersIconLine, { width: 6 }]} />
+              <View style={[styles.filtersIconLine, { width: 14 }]} />
+              <View style={[styles.filtersIconLine, { width: 10 }]} />
+              <View style={[styles.filtersIconLine, { width: 5 }]} />
             </View>
-            <Text style={styles.filtersButtonText}>{hi ? 'फ़िल्टर' : 'Filters'}</Text>
+            <Text style={[styles.quickChipText, activeFilterCount > 0 && styles.quickChipTextOn]} numberOfLines={1}>
+              {hi ? 'फ़िल्टर' : 'Filters'}
+            </Text>
             {activeFilterCount > 0 ? (
               <View style={styles.filtersBadge}>
                 <Text style={styles.filtersBadgeText}>{activeFilterCount}</Text>
               </View>
             ) : null}
           </Pressable>
+        </View>
+
+        <Text style={styles.sectionTitle}>{t.popularServicesTitle}</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.serviceRow}>
+          {SEARCH_POPULAR_SERVICES.map((entry) => {
+            const on = q.trim().toLowerCase() === entry.value.toLowerCase();
+            return (
+              <Pressable
+                key={entry.key}
+                style={[styles.serviceCard, on && styles.serviceCardOn]}
+                onPress={() => {
+                  const next = on ? '' : entry.value;
+                  setQ(next);
+                  setService(null);
+                  setSuggestionsOpen(false);
+                  void runSearch(false, nearMe, { service: null }, next);
+                }}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={t[entry.key]}
+              >
+                <SafeImage url={entry.imageUrl} alt={t[entry.key]} style={styles.serviceImage} />
+                <View style={styles.serviceLabelRow}>
+                  <Text style={styles.serviceLabel} numberOfLines={1}>{t[entry.key]}</Text>
+                </View>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+
+        <View style={styles.resultsHeader}>
+          <Text style={styles.sectionTitleInline}>
+            {nearMe ? (hi ? 'आपके पास के सैलून' : 'Salons near you') : hi ? 'सैलून' : 'Salons'}
+          </Text>
           <View style={styles.sortSlot}>
             <FilterDropdown
               label={t.sortLabel}
@@ -743,210 +909,178 @@ export default function SalonSearchScreen({ navigation, route }: Props) {
             />
           </View>
         </View>
-        {!filtersOpen ? (
-          <Text style={styles.filterHint}>
-            {hi ? 'सर्विस · दुकान · शहर · दूरी · कीमत और भी' : 'Service · Shop · City · Distance · Price and more'}
-          </Text>
-        ) : null}
 
-        {filtersOpen && (
-        <View style={styles.filterPanel}>
-        <Text style={styles.filterPanelLabel}>{hi ? 'सर्विस से फ़िल्टर करें' : 'Filter by service'}</Text>
-        <View style={[styles.searchRow, stackSearchRow && styles.searchRowStacked]}>
-          <PremiumTextField
-            style={styles.input}
-            placeholder={t.searchByNamePlaceholder}
-            placeholderTextColor={fastQue.textMuted}
-            value={q}
-            onChangeText={(value) => {
-              setQ(value);
-              setSuggestionsOpen(true);
-            }}
-            onSubmitEditing={() => {
-              setSuggestionsOpen(false);
-              setFiltersOpen(false);
-              void handleSearch();
-            }}
-            returnKeyType="search"
-            accessibilityLabel={hi ? 'सर्विस से फ़िल्टर करें' : 'Filter by service'}
-          />
-        </View>
-
-        {suggestionsOpen && q.trim().length >= 2 && serviceSuggestions.length > 0 && (
-          <ScrollView
-            style={styles.suggestionsBox}
-            nestedScrollEnabled
-            keyboardShouldPersistTaps="handled"
-          >
-            {serviceSuggestions.map((suggestion) => (
-              <Pressable
-                key={`${suggestion.name}-${suggestion.category ?? ''}`}
-                style={styles.suggestionItem}
-                onPress={() => {
-                  setQ(suggestion.name);
-                  setService(null);
-                  setSuggestionsOpen(false);
-                  setFiltersOpen(false);
-                  void runSearch(
-                    false,
-                    nearMe,
-                    { radiusKm, priceMin, priceMax, service: null },
-                    suggestion.name,
-                  );
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={suggestion.name}
-              >
-                <Text style={styles.suggestionName}>{suggestion.name}</Text>
-                {suggestion.category ? (
-                  <Text style={styles.suggestionCategory}>{suggestion.category}</Text>
-                ) : null}
-              </Pressable>
-            ))}
-          </ScrollView>
-        )}
-
-        <Text style={styles.filterPanelLabel}>{hi ? 'दुकान से फ़िल्टर करें' : 'Filter by shop'}</Text>
-        <PremiumTextField
-          style={styles.input}
-          placeholder={hi ? 'दुकान का नाम लिखें…' : 'Type a shop name…'}
-          placeholderTextColor={fastQue.textMuted}
-          value={shopName}
-          onChangeText={setShopName}
-          onSubmitEditing={() => {
-            setFiltersOpen(false);
-            void handleSearch();
-          }}
-          returnKeyType="search"
-          accessibilityLabel={hi ? 'दुकान से फ़िल्टर करें' : 'Filter by shop'}
-        />
-
-        <Text style={styles.filterPanelLabel}>{hi ? 'शहर / लोकेशन' : 'City / location'}</Text>
-        <View style={styles.locationRow}>
-          <Pressable
-            style={styles.cityButton}
-            onPress={() => setLocationPickerOpen(true)}
-            accessibilityRole="button"
-            accessibilityLabel={language === 'HI' ? 'शहर / लोकेशन बदलें' : 'Change city / location'}
-          >
-            <Text style={styles.cityButtonText} numberOfLines={1}>
-              {`📍 ${locationChoiceLabel(locationChoice) ?? (language === 'HI' ? 'सभी शहर' : 'All cities')} ▾`}
-            </Text>
-          </Pressable>
-          <PremiumButton
-            title={locating ? t.locatingAction : nearMe ? t.nearMeFound : t.nearMe}
-            variant="quiet"
-            onPress={() => void handleNearMe()}
-            loading={locating}
-            style={styles.nearMeButton}
-          />
-        </View>
         <LocationPickerModal
           visible={locationPickerOpen}
           onClose={() => setLocationPickerOpen(false)}
           onChosen={applyLocationChoice}
-          hindi={language === 'HI'}
+          hindi={hi}
         />
 
-        {/* Owner-reported discoverability fix: always visible, not gated behind "Near me" already
-            being set — selectRadius itself requests location the moment a real radius is picked, so
-            the filter is reachable from the very first visit to this screen. Owner-reported cropping
-            fix: these were horizontally-scrolling chip rows that clipped off the right edge on
-            narrow phones — now three compact dropdown triggers that wrap onto a second row instead
-            of overflowing (each has flexBasis/minWidth via FilterDropdown's own style). */}
-        <View style={styles.filterRow}>
-          <FilterDropdown
-            label={t.distanceFilterLabel}
-            valueLabel={distanceValueLabel}
-            options={distanceOptions}
-            selectedId={distanceIdFor(radiusKm)}
-            onSelect={(id) => void selectRadius(distanceValueFor(id))}
-            disabled={locating}
-            closeLabel={t.closeFilterMenu}
-          />
-          <PriceFilterDropdown activeMin={priceMin} activeMax={priceMax} onApply={selectPrice} />
-          <FilterDropdown
-            label={t.serviceFilterLabel}
-            valueLabel={serviceValueLabel}
-            options={serviceOptions}
-            selectedId={service ? (activeServiceCategory?.id ?? null) : SERVICE_ALL_ID}
-            onSelect={(id) => {
-              if (id === SERVICE_ALL_ID) {
-                selectService(null);
-                return;
-              }
-              const category = SALON_DISCOVERY_CATEGORIES.find((entry) => entry.id === id);
-              selectService(category?.query ?? null);
-            }}
-            closeLabel={t.closeFilterMenu}
-          />
-        </View>
-        <View style={styles.filterRow}>
-          <FilterDropdown
-            label={t.salonTypeFilterLabel}
-            valueLabel={discovery.salonType ? t[SALON_TYPE_LABEL_KEYS[discovery.salonType]] : t.salonTypeAll}
-            options={salonTypeOptions}
-            selectedId={discovery.salonType ?? ANY_ID}
-            onSelect={(id) => selectDiscovery({ salonType: id === ANY_ID ? null : (id as SalonTypeFilter) })}
-            closeLabel={t.closeFilterMenu}
-          />
-          <FilterDropdown
-            label={t.compareServiceLabel}
-            valueLabel={comparedService?.label ?? t.compareServiceNone}
-            options={compareOptions}
-            selectedId={discovery.popularService ?? ANY_ID}
-            onSelect={(id) => selectDiscovery({ popularService: id === ANY_ID ? null : id })}
-            closeLabel={t.closeFilterMenu}
-          />
-          <FilterDropdown
-            label={t.ratingFilterLabel}
-            valueLabel={discovery.minRating === null ? t.ratingFilterAny : `${discovery.minRating}★+`}
-            options={ratingOptions}
-            selectedId={discovery.minRating === null ? ANY_ID : String(discovery.minRating)}
-            onSelect={(id) => selectDiscovery({ minRating: id === ANY_ID ? null : Number(id) })}
-            closeLabel={t.closeFilterMenu}
-          />
-        </View>
-        <View style={styles.toggleRow}>
-          {[
-            { key: 'openNow' as const, label: t.openNowLabel },
-            { key: 'favoritesOnly' as const, label: t.favoritesOnlyLabel },
-          ].map((toggle) => {
-            const on = discovery[toggle.key];
-            return (
-              <Pressable
-                key={toggle.key}
-                style={[styles.toggleChip, on && styles.toggleChipOn]}
-                onPress={() => selectDiscovery({ [toggle.key]: !on })}
-                accessibilityRole="switch"
-                accessibilityState={{ checked: on }}
-              >
-                <Text style={[styles.toggleChipText, on && styles.toggleChipTextOn]}>{toggle.label}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-        {!nearMe && <Text style={styles.filterHint}>{t.distanceFilterLocationHint}</Text>}
-        <View style={styles.filterPanelFooter}>
-          <PremiumButton
-            title={hi ? 'सब हटाएं' : 'Clear all'}
-            variant="secondary"
-            onPress={clearAllFilters}
-            style={styles.filterPanelFooterButton}
-          />
-          <PremiumButton
-            title={hi ? 'नतीजे देखें' : 'Show results'}
-            onPress={() => {
-              setSuggestionsOpen(false);
-              setFiltersOpen(false);
-              void handleSearch();
-            }}
-            loading={loading}
-            style={styles.filterPanelFooterButton}
-          />
-        </View>
-        </View>
-        )}
+        <TwoPaneFilters
+          visible={filtersOpen}
+          title={hi ? 'फ़िल्टर' : 'Filters'}
+          onClose={() => setFiltersOpen(false)}
+          onClear={clearAllFilters}
+          onApply={() => {
+            setFiltersOpen(false);
+            void handleSearch();
+          }}
+          applying={loading}
+          clearLabel={hi ? 'सब हटाएं' : 'Clear all'}
+          applyLabel={hi ? 'नतीजे देखें' : 'Show results'}
+          closeLabel={t.closeFilterMenu}
+          tabs={[
+            {
+              id: 'service',
+              label: t.serviceFilterLabel,
+              active: !!service,
+              content: serviceOptions.map((option) => (
+                <FilterOption
+                  key={option.id}
+                  label={option.label}
+                  selected={option.id === (service ? (activeServiceCategory?.id ?? null) : SERVICE_ALL_ID)}
+                  onPress={() => {
+                    if (option.id === SERVICE_ALL_ID) {
+                      selectService(null);
+                      return;
+                    }
+                    const category = SALON_DISCOVERY_CATEGORIES.find((entry) => entry.id === option.id);
+                    selectService(category?.query ?? null);
+                  }}
+                />
+              )),
+            },
+            {
+              id: 'location',
+              label: hi ? 'शहर / लोकेशन' : 'City / location',
+              active: !!locationChoice,
+              content: (
+                <>
+                  <FilterOption
+                    label={`📍 ${locationChoiceLabel(locationChoice) ?? (hi ? 'सभी शहर' : 'All cities')}`}
+                    selected={!!locationChoice && locationChoice.kind !== 'gps'}
+                    onPress={() => setLocationPickerOpen(true)}
+                  />
+                  <FilterOption
+                    label={locating ? t.locatingAction : nearMe ? t.nearMeFound : t.nearMe}
+                    selected={!!nearMe}
+                    onPress={() => void handleNearMe()}
+                  />
+                </>
+              ),
+            },
+            {
+              id: 'distance',
+              label: t.distanceFilterLabel,
+              active: radiusKm !== null,
+              content: (
+                <>
+                  {distanceOptions.map((option) => (
+                    <FilterOption
+                      key={option.id}
+                      label={option.label}
+                      selected={option.id === distanceIdFor(radiusKm)}
+                      disabled={locating}
+                      onPress={() => void selectRadius(distanceValueFor(option.id))}
+                    />
+                  ))}
+                  {!nearMe ? <Text style={styles.filterHint}>{t.distanceFilterLocationHint}</Text> : null}
+                </>
+              ),
+            },
+            {
+              id: 'price',
+              label: t.priceFilterLabel,
+              active: priceMin !== null || priceMax !== null,
+              content: (
+                <>
+                  {PRICE_FILTER_PRESETS.map((preset) => (
+                    <FilterOption
+                      key={preset.id}
+                      label={pricePresetLabel(preset, t)}
+                      selected={preset.min === priceMin && preset.max === priceMax}
+                      onPress={() => selectPrice(preset.min, preset.max)}
+                    />
+                  ))}
+                  <PriceFilterDropdown activeMin={priceMin} activeMax={priceMax} onApply={selectPrice} />
+                </>
+              ),
+            },
+            {
+              id: 'rating',
+              label: t.ratingFilterLabel,
+              active: discovery.minRating !== null,
+              content: ratingOptions.map((option) => (
+                <FilterOption
+                  key={option.id}
+                  label={option.label}
+                  selected={option.id === (discovery.minRating === null ? ANY_ID : String(discovery.minRating))}
+                  onPress={() => selectDiscovery({ minRating: option.id === ANY_ID ? null : Number(option.id) })}
+                />
+              )),
+            },
+            {
+              id: 'type',
+              label: t.salonTypeFilterLabel,
+              active: !!discovery.salonType,
+              content: salonTypeOptions.map((option) => (
+                <FilterOption
+                  key={option.id}
+                  label={option.label}
+                  selected={option.id === (discovery.salonType ?? ANY_ID)}
+                  onPress={() => selectDiscovery({ salonType: option.id === ANY_ID ? null : (option.id as SalonTypeFilter) })}
+                />
+              )),
+            },
+            {
+              id: 'compare',
+              label: t.compareServiceLabel,
+              active: !!discovery.popularService,
+              content: compareOptions.map((option) => (
+                <FilterOption
+                  key={option.id}
+                  label={option.label}
+                  selected={option.id === (discovery.popularService ?? ANY_ID)}
+                  onPress={() => selectDiscovery({ popularService: option.id === ANY_ID ? null : option.id })}
+                />
+              )),
+            },
+            {
+              id: 'shop',
+              label: hi ? 'दुकान' : 'Shop name',
+              active: shopName.trim().length > 0,
+              content: (
+                <PremiumTextField
+                  style={styles.input}
+                  placeholder={hi ? 'दुकान का नाम लिखें…' : 'Type a shop name…'}
+                  placeholderTextColor={fastQue.textMuted}
+                  value={shopName}
+                  onChangeText={setShopName}
+                  returnKeyType="search"
+                  accessibilityLabel={hi ? 'दुकान से फ़िल्टर करें' : 'Filter by shop'}
+                />
+              ),
+            },
+            {
+              id: 'more',
+              label: hi ? 'और' : 'More',
+              active: discovery.openNow || discovery.favoritesOnly,
+              content: [
+                { key: 'openNow' as const, label: t.openNowLabel },
+                { key: 'favoritesOnly' as const, label: t.favoritesOnlyLabel },
+              ].map((toggle) => (
+                <FilterOption
+                  key={toggle.key}
+                  multi
+                  label={toggle.label}
+                  selected={discovery[toggle.key]}
+                  onPress={() => selectDiscovery({ [toggle.key]: !discovery[toggle.key] })}
+                />
+              )),
+            },
+          ]}
+        />
         {!nearMe && !viewerKnown && results.some((item) => item.lat != null && item.lng != null) ? (
           <PremiumButton
             title={language === 'HI' ? '📍 हर दुकान की दूरी देखें' : '📍 Show how far each shop is'}
@@ -1083,6 +1217,32 @@ const makeDropdownStyles = ({ fastQue }: ThemeTokens) => StyleSheet.create({
 });
 
 const makeStyles = ({ color, fastQue }: ThemeTokens) => StyleSheet.create({
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[2], marginTop: space[2], marginBottom: space[4] },
+  pageTitle: { flexShrink: 1, fontFamily: font.displaySemiBold, fontSize: 30, color: fastQue.text },
+  cityChip: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '52%', minHeight: 40, paddingHorizontal: space[3], borderRadius: 20, borderWidth: 1, borderColor: fastQue.border, backgroundColor: fastQue.card },
+  cityChipPin: { fontSize: 13 },
+  cityChipText: { flexShrink: 1, fontFamily: font.bodySemiBold, fontSize: fontSize.sm, color: fastQue.text },
+  cityChipCaret: { fontSize: 12, color: fastQue.textMuted },
+  searchBox: { flexDirection: 'row', alignItems: 'center', gap: space[2], minHeight: 54, paddingHorizontal: space[4], borderRadius: radius.md, borderWidth: 1, borderColor: fastQue.border, backgroundColor: fastQue.input },
+  searchGlyph: { fontSize: 22, color: fastQue.textMuted, marginTop: -2 },
+  searchInput: { flex: 1, minHeight: 50, fontFamily: font.bodyRegular, fontSize: fontSize.base, color: fastQue.text },
+  searchClear: { fontSize: 14, color: fastQue.textMuted, paddingHorizontal: 4 },
+  searchSalonsButton: { marginTop: space[3] },
+  chipRow: { flexDirection: 'row', gap: space[2], marginTop: space[3] },
+  quickChip: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44, paddingHorizontal: space[2], borderRadius: radius.md, borderWidth: 1, borderColor: fastQue.border, backgroundColor: fastQue.card },
+  quickChipOn: { borderColor: color.accent, backgroundColor: color.accent },
+  quickChipIcon: { fontSize: 13, color: fastQue.text },
+  quickChipText: { flexShrink: 1, fontFamily: font.bodySemiBold, fontSize: fontSize.sm, color: fastQue.text },
+  quickChipTextOn: { color: '#ffffff' },
+  sectionTitle: { fontFamily: font.displaySemiBold, fontSize: fontSize.xl, color: fastQue.text, marginTop: space[5], marginBottom: space[3] },
+  sectionTitleInline: { flexShrink: 1, fontFamily: font.displaySemiBold, fontSize: fontSize.xl, color: fastQue.text },
+  serviceRow: { gap: space[3], paddingRight: space[2] },
+  serviceCard: { width: 112, borderRadius: radius.md, overflow: 'hidden', borderWidth: 1, borderColor: fastQue.border, backgroundColor: fastQue.card },
+  serviceCardOn: { borderColor: color.accent, borderWidth: 2 },
+  serviceImage: { width: '100%', height: 92 },
+  serviceLabelRow: { paddingHorizontal: space[2], paddingVertical: space[2] },
+  serviceLabel: { fontFamily: font.bodySemiBold, fontSize: fontSize.sm, color: fastQue.text },
+  resultsHeader: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: space[3], marginTop: space[5], marginBottom: space[3] },
   screenContent: { padding: space[5] },
   // Owner (18 Nov): the one Filters button and the panel it opens (website parity).
   filterBarRow: { flexDirection: 'row', alignItems: 'flex-end', flexWrap: 'wrap', gap: space[2], marginBottom: space[2] },
@@ -1097,11 +1257,11 @@ const makeStyles = ({ color, fastQue }: ThemeTokens) => StyleSheet.create({
   },
   filtersButtonOpen: { backgroundColor: fastQue.coral },
   filtersIcon: { width: 18, alignItems: 'center', gap: 3 },
-  filtersIconLine: { height: 2, borderRadius: 1, backgroundColor: '#ffffff' },
+  filtersIconLine: { height: 2, borderRadius: 1, backgroundColor: fastQue.text },
   filtersButtonText: { fontFamily: font.bodySemiBold, fontSize: 16, color: '#ffffff' },
   filtersBadge: { minWidth: 22, height: 22, paddingHorizontal: 6, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: '#ffffff' },
   filtersBadgeText: { fontFamily: font.bodySemiBold, fontSize: 12, color: fastQue.background },
-  sortSlot: { flex: 1, minWidth: 150 },
+  sortSlot: { width: 150 },
   filterPanel: {
     padding: space[3],
     marginBottom: space[3],

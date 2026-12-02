@@ -6,6 +6,7 @@ import SalonSearchScreen from '../SalonSearchScreen';
 import { apiFetch } from '../../lib/api';
 import { useAuth } from '../../lib/auth-context';
 import * as Location from 'expo-location';
+import { setLocationChoice } from '../../lib/location-choice';
 
 // Discovery upgrade on mobile: the new filters reach the search API, the compared service's own
 // price shows on each card, and the heart saves a favorite (rolling back if the server refuses).
@@ -50,6 +51,26 @@ jest.mock('../../components/ui', () => {
   };
 });
 
+// Owner (2 Dec): Filters is a two-pane screen (tabs left, options right). The mock renders every
+// tab's options at once while open; options read "• <label>" so a test can pick one.
+jest.mock('../../components/search/TwoPaneFilters', () => {
+  const { createElement } = require('react');
+  const { Pressable, Text, View } = require('react-native');
+  return {
+    TwoPaneFilters: ({ visible, tabs, onClear, onApply, clearLabel, applyLabel }: any) =>
+      visible
+        ? createElement(
+            View,
+            null,
+            ...tabs.map((tab: any) => createElement(View, { key: tab.id }, createElement(Text, null, `[${tab.label}]`), tab.content)),
+            createElement(Pressable, { onPress: onClear }, createElement(Text, null, clearLabel)),
+            createElement(Pressable, { onPress: onApply }, createElement(Text, null, applyLabel)),
+          )
+        : null,
+    FilterOption: ({ label, onPress }: any) => createElement(Pressable, { onPress }, createElement(Text, null, `• ${label}`)),
+  };
+});
+
 const mockedApi = apiFetch as jest.Mock;
 const mockedAuth = useAuth as jest.Mock;
 
@@ -88,14 +109,11 @@ const press = (text: string) => {
   });
 };
 const searchCalls = () => mockedApi.mock.calls.map((call) => call[0]).filter((path: string) => path.startsWith('salons?'));
-// Owner (18 Nov): every search option sits in the panel behind the one Filters button.
-const filtersButton = () =>
-  tree.root.findAll(
-    (n: any) => typeof n.props.onPress === 'function' && /^Filters/.test(n.props.accessibilityLabel ?? '') && n.props.accessibilityState,
-  )[0];
+const filtersButton = () => tree.root.findAll((n: any) => n.props.testID === 'chip-filters' && typeof n.props.onPress === 'function')[0];
+const filtersOpen = () => tree.root.findAll((n: any) => n.props.accessibilityLabel === 'Filter by shop').length > 0;
 const openFilters = () =>
   act(async () => {
-    if (!filtersButton().props.accessibilityState.expanded) await filtersButton().props.onPress();
+    if (!filtersOpen()) await filtersButton().props.onPress();
   });
 
 async function render() {
@@ -118,6 +136,7 @@ afterEach(async () => {
 });
 
 beforeEach(() => {
+  setLocationChoice(null); // a Near me from an earlier test must not leak into the next one
   mockedApi.mockReset();
   mockedAuth.mockReturnValue({ user: { id: 'u1', roles: [Role.CUSTOMER] }, status: 'authenticated' });
   jest.clearAllMocks();
@@ -129,11 +148,11 @@ it('sends the new filters and shows the compared service price and salon type', 
   );
   await render();
   await openFilters();
-  await press('Salon type: Male');
-  await press('Compare price: Haircut');
+  await press('• Male');
+  await press('• Haircut');
   await press('Sort by: Price');
-  await press('Rating: 4★+');
-  await press('Open now');
+  await press('• 4★+');
+  await press('• Open now');
   expect(searchCalls().at(-1)).toBe('salons?salonType=GENTS&popularService=haircut&sort=price&minRating=4&openNow=true');
   const text = textOf(tree.root);
   expect(text).toContain('Classic Haircut · ₹180');
@@ -149,13 +168,13 @@ it('saves a favorite from the heart, rolls back when refused, and searches favor
   });
   await render();
   await openFilters();
-  await press('Salon type: All salons');
+  await press('• All salons');
   const heart = () => tree.root.findAll((n: any) => typeof n.props.onPress === 'function' && /favorites: Sharp Gents$/.test(n.props.accessibilityLabel ?? ''))[0];
   await act(async () => heart().props.onPress());
   expect(mockedApi).toHaveBeenCalledWith('favorites/s1', { method: 'POST' });
   expect(heart().props.accessibilityState).toEqual({ selected: true });
 
-  await press('♥ Favorites');
+  await press('• ♥ Favorites');
   expect(searchCalls().at(-1)).toBe(`salons?ids=s1`);
 
   refuse = true;
@@ -168,9 +187,10 @@ it('asks a signed-out visitor to sign in instead of searching favorites', async 
   mockedAuth.mockReturnValue({ user: null, status: 'unauthenticated' });
   mockedApi.mockResolvedValue({ items: [], nextCursor: null });
   await render();
+  const before = searchCalls().length; // the tab loads salons on open
   await openFilters();
-  await press('♥ Favorites');
-  expect(searchCalls()).toHaveLength(0);
+  await press('• ♥ Favorites');
+  expect(searchCalls()).toHaveLength(before);
   expect(textOf(tree.root)).toContain('Sign in as a customer to save and see favorite salons.');
 });
 
@@ -187,35 +207,34 @@ it('supplements an unrestricted GPS search with same-city shops and labels unkno
     return Promise.resolve({ items: [], nextCursor: null });
   });
   await render();
-  await openFilters();
-  await press('Near me');
-  expect(searchCalls()).toHaveLength(2);
-  expect(searchCalls()[0]).toContain('lat=25.69');
-  expect(searchCalls()[1]).toContain('city=hajipur');
-  expect(searchCalls()[1]).toContain('countryCode=IN');
+  const before = searchCalls().length; // the tab loads salons on open
+  await act(async () => tree.root.findAll((n: any) => n.props.testID === 'chip-near-me')[0].props.onPress());
+  const calls = searchCalls().slice(before);
+  expect(calls).toHaveLength(2);
+  expect(calls[0]).toContain('lat=25.69');
+  expect(calls[1]).toContain('city=hajipur');
+  expect(calls[1]).toContain('countryCode=IN');
   expect(textOf(tree.root)).toContain('Distance unavailable (shop pin missing)');
 });
 
-it('shows ONE Filters button; its panel holds service, shop, city, distance and price, and Clear all resets', async () => {
+it('opens salons straight away, and Filters opens a tabbed screen whose Clear all resets', async () => {
   mockedApi.mockImplementation((path: string) =>
     Promise.resolve(path === 'favorites/ids' ? { salonIds: [] } : { items: [salon], nextCursor: null }),
   );
   await render();
-  const buttons = tree.root.findAll(
-    (n: any) => typeof n.props.onPress === 'function' && /^Filters/.test(n.props.accessibilityLabel ?? '') && n.props.accessibilityState,
-  );
-  expect(buttons).toHaveLength(1);
-  // Closed: no filter fields on screen.
-  expect(tree.root.findAll((n: any) => n.props.accessibilityLabel === 'Filter by shop')).toHaveLength(0);
+  // Never blank: the list loads on open, without a search tap.
+  expect(searchCalls()[0]).toBe('salons?');
+  expect(textOf(tree.root)).toContain('Sharp Gents');
+  expect(tree.root.findAll((n: any) => n.props.testID === 'chip-filters' && typeof n.props.onPress === 'function')).toHaveLength(1);
+  expect(filtersOpen()).toBe(false);
   await openFilters();
   const text = textOf(tree.root);
-  for (const section of ['Filter by service', 'Filter by shop', 'City / location']) expect(text).toContain(section);
+  for (const tab of ['[City / location]', '[Shop name]', '[More]']) expect(text).toContain(tab);
   const shopField = tree.root.findAll((n: any) => n.props.accessibilityLabel === 'Filter by shop' && typeof n.props.onChangeText === 'function')[0];
   await act(async () => shopField.props.onChangeText('Sharp'));
   await press('Show results');
   expect(searchCalls().at(-1)).toBe('salons?shopName=Sharp');
-  // The panel closed and the badge counts the shop filter.
-  expect(filtersButton().props.accessibilityState).toEqual({ expanded: false });
+  expect(filtersOpen()).toBe(false);
   expect(filtersButton().props.accessibilityLabel).toBe('Filters (1)');
   await openFilters();
   await press('Clear all');
