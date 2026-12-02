@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-// Response compression for the FastQue web server: zstd -> br -> gzip -> identity.
+// Response compression for the FastQue web server: br -> zstd -> gzip -> identity.
 //
 // Next.js `next start` only does gzip. This wraps the raw Node response so every text response
 // (HTML, RSC payloads, JS, CSS, JSON, SVG...) is compressed with the best encoding the browser
@@ -22,7 +22,10 @@ const STATIC_BUFFER_MAX_BYTES = 8 * 1024 * 1024;
 const hasZstd = typeof zlib.createZstdCompress === "function" && typeof zlib.zstdCompressSync === "function";
 
 function supportedEncodings() {
-  return hasZstd ? ["zstd", "br", "gzip"] : ["br", "gzip"];
+  // Measured on the real build: br beat zstd for both static assets (q11 vs 19: 357 KB vs 381 KB of
+  // JS/CSS on the home page; gzip 429 KB) and streamed HTML (q5 vs 3). zstd stays as the choice for
+  // clients that do not accept br.
+  return hasZstd ? ["br", "zstd", "gzip"] : ["br", "gzip"];
 }
 
 /** RFC 9110 negotiation; q-values respected, q=0 disables, server preference breaks ties. */

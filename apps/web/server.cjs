@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 // FastQue web production server: Next.js + zstd/brotli/gzip response compression.
-// `next start` only compresses with gzip; this server negotiates zstd -> br -> gzip per request
+// `next start` only compresses with gzip; this server negotiates br -> zstd -> gzip per request
 // (see server/compression.cjs). next.config.ts sets `compress: false` so Next does not gzip too.
 "use strict";
 

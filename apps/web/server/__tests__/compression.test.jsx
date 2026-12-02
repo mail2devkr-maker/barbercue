@@ -36,14 +36,16 @@ async function serve(handler, cache) {
 }
 
 describe("negotiate", () => {
-  const all = ["zstd", "br", "gzip"];
-  it("prefers zstd, then br, then gzip", () => {
-    expect(negotiate("gzip, deflate, br, zstd", all)).toBe("zstd");
+  const all = ["br", "zstd", "gzip"];
+  it("prefers br, then zstd, then gzip", () => {
+    expect(negotiate("gzip, deflate, br, zstd", all)).toBe("br");
+    expect(negotiate("gzip, zstd", all)).toBe("zstd");
     expect(negotiate("gzip, br", all)).toBe("br");
     expect(negotiate("gzip", all)).toBe("gzip");
   });
   it("respects q-values and q=0", () => {
     expect(negotiate("zstd;q=0, br;q=0.5, gzip;q=1", all)).toBe("gzip");
+    expect(negotiate("br;q=0, zstd, gzip", all)).toBe("zstd");
     expect(negotiate("br;q=0", ["br", "gzip"])).toBe("identity");
   });
   it("falls back to identity", () => {
