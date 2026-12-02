@@ -8,6 +8,7 @@ import MyReviewsScreen from '../screens/MyReviewsScreen';
 import CreditsHistoryScreen from '../screens/CreditsHistoryScreen';
 import RegisterShopScreen from '../screens/RegisterShopScreen';
 import AssistantScreen from '../screens/AssistantScreen';
+import IssueDropBoxScreen from '../screens/IssueDropBoxScreen';
 import { useStackOptions } from './screenOptions';
 import { HomeHeaderButton } from './HomeHeaderButton';
 import { useLanguage } from '../lib/language-context';
@@ -32,6 +33,7 @@ export default function AccountStack() {
       <Stack.Screen name="CustomerDashboard" component={CustomerDashboardScreen} options={{ title: t.tabAccount === 'Account' ? 'Dashboard' : t.tabAccount }} />
       <Stack.Screen name="RecentlyViewed" component={RecentlyViewedScreen} options={{ title: 'Recently viewed' }} />
       <Stack.Screen name="MyReviews" component={MyReviewsScreen} options={{ title: 'My reviews' }} />
+      <Stack.Screen name="IssueDropBox" component={IssueDropBoxScreen} options={{ title: 'Issue DropBox' }} />
       {/* Google Play release gate (see lib/feature-flags.ts): the route itself is unregistered in
           the production build, not just hidden from menus — navigation.navigate('CreditsHistory')
           from anywhere (a stray link, a queued notification replay) has nowhere to go.

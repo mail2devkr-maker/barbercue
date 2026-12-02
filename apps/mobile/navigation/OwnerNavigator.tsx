@@ -102,6 +102,7 @@ function ownerMenuSections(hi: boolean, nav: () => TabNav | null): AppMenuSectio
         { key: 'account', label: L('My account', 'मेरा खाता'), onPress: tab('OwnerAccountTab', { screen: 'DashboardAccount' }) },
         { key: 'notifications', label: L('Notifications', 'सूचनाएँ'), onPress: tab('OwnerAccountTab', { screen: 'Notifications', initial: false }) },
         { key: 'assistant', label: L('FastQue Assistant', 'FastQue असिस्टेंट'), onPress: tab('OwnerAccountTab', { screen: 'Assistant', initial: false }) },
+        { key: 'issue-dropbox', label: L('Issue DropBox', 'Issue DropBox (समस्या बताएँ)'), onPress: tab('OwnerAccountTab', { screen: 'IssueDropBox', initial: false }) },
       ],
     },
   ];
