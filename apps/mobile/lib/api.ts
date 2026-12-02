@@ -1,7 +1,7 @@
 import { AUTH_PATHS } from '@barbercue/shared';
 import * as FileSystem from 'expo-file-system/legacy';
 import { deleteItem, getItem, setItem } from './secure-storage';
-import { reportNetworkFailure, reportNetworkSuccess } from './network-status';
+import { reportNetworkFailure, reportNetworkSuccess, setReachabilityProbe } from './network-status';
 import { checkMaintenance, setMaintenance } from './maintenance';
 import { getCurrentUiStrings } from './current-language';
 
@@ -106,13 +106,25 @@ async function tryRefresh(): Promise<boolean> {
 function networkOfflineError(): ApiError {
   return new ApiError(0, { error: { code: 'NETWORK_OFFLINE', message: getCurrentUiStrings().networkOfflineMessage } });
 }
+async function deliver(path: string, options: RequestInit): Promise<Response> {
+  const res = await rawFetch(path, options);
+  reportNetworkSuccess();
+  if (res.ok) setMaintenance(false);
+  else await checkMaintenance(res);
+  return res;
+}
+
+const TRANSIENT_RETRY_DELAY_MS = 700;
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+function isRetryableMethod(options: RequestInit): boolean {
+  const method = (options.method ?? 'GET').toUpperCase();
+  return method === 'GET' || method === 'HEAD';
+}
+
 async function fetchOrOffline(path: string, options: RequestInit): Promise<Response> {
   try {
-    const res = await rawFetch(path, options);
-    reportNetworkSuccess();
-    if (res.ok) setMaintenance(false);
-    else await checkMaintenance(res);
-    return res;
+    return await deliver(path, options);
   } catch (error) {
     if (typeof __DEV__ !== 'undefined' && __DEV__) {
       // Transport diagnostics are development-only and deliberately exclude headers/bodies, so
@@ -122,11 +134,24 @@ async function fetchOrOffline(path: string, options: RequestInit): Promise<Respo
         error: error instanceof Error ? error.message : String(error),
       });
     }
+    // Owner (2 Dec, Issue DropBox #5 follow-up): the app kept showing "You're offline" while the
+    // phone was online. One failed request used to flag the WHOLE app offline, and the most common
+    // failure is not lost connectivity at all: a stale keep-alive socket right after the app comes
+    // back from the background, or a mobile network handover. So: a read is retried once, and the
+    // app is flagged offline only when the backend is confirmed unreachable.
+    if (isRetryableMethod(options)) {
+      await sleep(TRANSIENT_RETRY_DELAY_MS);
+      try {
+        return await deliver(path, options);
+      } catch {
+        // fall through to the reachability check
+      }
+    }
+    const reachable = await probeBackendReachability();
     // A failed FormData request is usually React Native's own multipart transport, not lost
-    // connectivity: only flag the whole app offline when the backend is really unreachable.
+    // connectivity.
     const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
-    if (isFormData && (await probeBackendReachability())) throw new NativeUploadError();
-    reportNetworkFailure();
+    if (isFormData && reachable) throw new NativeUploadError();
     throw networkOfflineError();
   }
 }
@@ -234,18 +259,28 @@ export async function apiDownloadFile(path: string, fileName: string): Promise<s
   throw new ApiError(result.status, body);
 }
 
+const PROBE_TIMEOUT_MS = 6000;
+
+/**
+ * Is the backend reachable at all? Any HTTP response (2xx/4xx/5xx) proves it. Uses the public,
+ * tiny health endpoint with a timeout, and is the ONLY place that flags the app offline; while
+ * offline, network-status re-runs it in the background so the banner clears by itself.
+ */
 async function probeBackendReachability(): Promise<boolean> {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS) : null;
   try {
-    // A 2xx/4xx/5xx response all prove transport reachability. auth/me is deliberately used as a
-    // small existing endpoint rather than introducing a new health API or changing auth behavior.
-    await rawFetch('auth/me', { method: 'GET' });
+    await fetch(`${API_BASE_URL}/health`, { method: 'GET', signal: controller?.signal });
     reportNetworkSuccess();
     return true;
   } catch {
     reportNetworkFailure();
     return false;
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
+setReachabilityProbe(probeBackendReachability);
 
 async function nativeMultipartUpload(
   path: string,
