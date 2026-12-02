@@ -554,11 +554,19 @@ export function BookingFlow({
                 : "No cancellation charge was applied."}
             </p>
           )}
+          {/* Issue DropBox #1 (owner): one ordered row — Directions first, Chat + Call together,
+              Cancel second last, Book again last. */}
+          <BookingActionsBar
+            booking={booking}
+            onReschedule={() => setShowRescheduleDialog(true)}
+            chatSlot={!cancelled ? <ChatWithSalonButton bookingId={booking.id} /> : null}
+            cancelSlot={
+              booking.status === "CONFIRMED" || booking.status === "PENDING_PAYMENT" ? (
+                <CancelBookingButton label="Cancel this booking" onClick={() => setShowCancelDialog(true)} />
+              ) : null
+            }
+          />
           <div className={styles.confirmedActions}>
-            {!cancelled && <ChatWithSalonButton bookingId={booking.id} />}
-            {(booking.status === "CONFIRMED" || booking.status === "PENDING_PAYMENT") && (
-              <CancelBookingButton label="Cancel this booking" onClick={() => setShowCancelDialog(true)} />
-            )}
             <Button type="button" variant="primary" onClick={handleBookAnother}>
               Book another service
             </Button>
@@ -566,7 +574,6 @@ export function BookingFlow({
               View my bookings
             </Link>
           </div>
-          <BookingActionsBar booking={booking} onReschedule={() => setShowRescheduleDialog(true)} />
         </div>
         {canCheckIn(booking) && <CheckInPanel booking={booking} />}
         {showCancelDialog && (
