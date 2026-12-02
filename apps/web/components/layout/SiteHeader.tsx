@@ -23,6 +23,8 @@ import styles from "../landing/landing.module.css";
 const SALON_SCOPED_PATH = /^\/dashboard\/salons\/([^/]+)(\/.*)?$/;
 // The owner/staff shell (components/owner/OwnerShell) and the admin shell supply their own header.
 const OWNER_SHELL_PATH = /^\/dashboard\/(salons\/[^/]+|admin)(\/.*)?$/;
+// The customer area renders its own app top bar (DashboardShell); see HideOnOwnerShell.
+const CUSTOMER_SHELL_PATH = /^\/account(\/.*)?$/;
 
 const PRIMARY_LINKS: ReadonlyArray<{
   href: string;
@@ -108,7 +110,7 @@ export function SiteHeader() {
   const showListShop = !workspaceUser;
 
   // Inside the owner/staff dashboard the shell renders its own header (after all hooks above ran).
-  if (OWNER_SHELL_PATH.test(pathname)) return null;
+  if (OWNER_SHELL_PATH.test(pathname) || CUSTOMER_SHELL_PATH.test(pathname)) return null;
 
   const closeMobileMenu = () => setMobileOpen(false);
 
