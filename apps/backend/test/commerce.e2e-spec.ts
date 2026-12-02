@@ -286,7 +286,9 @@ maybe('FastQue direct commerce (real AppModule, disposable PostgreSQL)', () => {
     const found = await api('get', `commerce/products?q=shampoo%20${run}`).expect(200);
     const item = found.body.items.find((i: { listingId: string }) => i.listingId === a.id);
     expect(item).toMatchObject({ sellerName: 'FastQue', price: '500.00', discountPercent: 50, availableQuantity: 10 });
-    expect(JSON.stringify(found.body)).not.toMatch(/unitCost|costTotal|supplier|"300/);
+    // The unit cost (300) must never appear as a VALUE. The old pattern /"300/ also matched any
+    // random UUID that happens to start with "300" (a real CI flake on 2 Dec).
+    expect(JSON.stringify(found.body)).not.toMatch(/unitCost|costTotal|supplier|:"300(\.0+)?"|:300[,}]/);
     await prisma.globalProduct.update({ where: { id: a.globalProductId }, data: { isTestData: true } });
     await api('get', `commerce/products/${a.globalProductId}`).expect(404);
     const q = await api('post', 'commerce/quote').send({ items: [{ listingId: a.id, quantity: 1 }] }).expect(200);
