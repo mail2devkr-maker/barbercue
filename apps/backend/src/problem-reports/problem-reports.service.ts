@@ -173,6 +173,44 @@ export class ProblemReportsService {
     return this.getMine(userId, id);
   }
 
+  /**
+   * The app attaches screenshots one at a time after creating the report: React Native's fetch
+   * multipart with file parts fails on Android, and the app's native uploader sends one file per
+   * request (see apiUploadImage in apps/mobile/lib/api.ts).
+   */
+  async addImageAsReporter(
+    userId: string,
+    id: string,
+    file: Express.Multer.File | undefined,
+  ): Promise<ProblemReportDto> {
+    const row = await this.ownRow(userId, id);
+    if (!file) throw new AppException('PROBLEM_REPORT_IMAGE_MISSING', 'Choose a screenshot to attach.');
+    if (row.images.length >= PROBLEM_REPORT_MAX_IMAGES) {
+      throw new AppException(
+        'PROBLEM_REPORT_TOO_MANY_IMAGES',
+        `Attach at most ${PROBLEM_REPORT_MAX_IMAGES} screenshots.`,
+      );
+    }
+    if (file.size > PROBLEM_REPORT_IMAGE_MAX_BYTES) {
+      throw new AppException('PROBLEM_REPORT_IMAGE_TOO_LARGE', 'Each screenshot must be 5 MB or smaller.');
+    }
+    const mime = detectImageMimeType(file.buffer);
+    if (!mime) {
+      throw new AppException('PROBLEM_REPORT_IMAGE_TYPE', 'Screenshots must be JPG, PNG or WebP images.');
+    }
+    const key = `problem-reports/${randomUUID()}`;
+    await this.storage.put(key, file.buffer, mime);
+    try {
+      await this.prisma.problemReportImage.create({
+        data: { reportId: row.id, storageKey: key, mimeType: mime, sizeBytes: file.buffer.length },
+      });
+    } catch (err) {
+      await this.storage.delete(key).catch(() => undefined);
+      throw err;
+    }
+    return this.getMine(userId, id);
+  }
+
   async imageForReporter(userId: string, imageId: string) {
     const img = await this.prisma.problemReportImage.findFirst({
       where: { id: imageId, report: { reporterUserId: userId } },
