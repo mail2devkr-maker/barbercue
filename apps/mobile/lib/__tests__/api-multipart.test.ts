@@ -12,6 +12,7 @@ jest.mock('../secure-storage', () => ({
 jest.mock('../network-status', () => ({
   reportNetworkFailure: jest.fn(),
   reportNetworkSuccess: jest.fn(),
+  setReachabilityProbe: jest.fn(),
 }));
 
 jest.mock('../current-language', () => ({
