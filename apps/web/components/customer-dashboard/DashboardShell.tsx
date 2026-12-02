@@ -7,6 +7,9 @@ import { useCustomerPrefs } from "../../lib/customer-preferences";
 import { connectLinksEnabledFlag, giftCardsEnabled, homeServicesLinksEnabled } from "../../lib/dashboard-flags";
 import { DashIcon, type IconName } from "./icons";
 import { payLinksEnabled } from "../../lib/pay";
+import { BrandLockup } from "../ui/BrandLockup";
+import { NotificationBell } from "../layout/NotificationBell";
+import { ThemeSwitcher } from "../theme/ThemeSwitcher";
 import styles from "./dashboard-shell.module.css";
 
 interface NavItem {
@@ -130,6 +133,9 @@ export function DashboardShell({ children }: { children: ReactNode }) {
 
       <div className={styles.main}>
         <div className={styles.topbar}>
+          <Link href="/" className={styles.brand} aria-label="FastQue home">
+            <BrandLockup compact />
+          </Link>
           <form className={styles.search} role="search" onSubmit={submit}>
             <DashIcon name="search" size={18} />
             <input
@@ -145,6 +151,10 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             <DashIcon name="pin" size={18} />
             <span>{prefs.preferredCity ? prefs.preferredCity.name : "Set your city"}</span>
           </Link>
+          <div className={styles.topActions}>
+            <NotificationBell />
+            <ThemeSwitcher />
+          </div>
         </div>
         <div className={styles.content}>{children}</div>
       </div>
