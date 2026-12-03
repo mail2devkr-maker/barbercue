@@ -16,7 +16,7 @@ import {
   type OwnerSignupInput,
   type StaffLoginInput,
 } from "@barbercue/shared";
-import { apiFetch, setAccessToken } from "./api";
+import { apiFetch, getAccessToken, setAccessToken, tryRefresh } from "./api";
 
 type AuthStatus = "loading" | "authenticated" | "unauthenticated";
 
@@ -57,6 +57,29 @@ function authPath(p: string): string {
   return `auth/${p}`;
 }
 
+// Perf (3 Dec 2026): a small hint of whether this browser had a session last time, so a page load
+// does not always start with a doomed /auth/me (401) -> /auth/refresh -> /auth/me chain.
+//   "in"  -> refresh first, then /auth/me (2 calls instead of 3)
+//   "out" -> known signed out: no auth calls at all on public pages
+//   null  -> unknown (first visit after this change): the old self-healing path, then remember.
+// It is only a hint, never a security decision: the server cookie stays the source of truth.
+const SESSION_HINT_KEY = "fq_session_hint";
+function readSessionHint(): "in" | "out" | null {
+  try {
+    const v = window.localStorage.getItem(SESSION_HINT_KEY);
+    return v === "in" || v === "out" ? v : null;
+  } catch {
+    return null;
+  }
+}
+export function writeSessionHint(v: "in" | "out"): void {
+  try {
+    window.localStorage.setItem(SESSION_HINT_KEY, v);
+  } catch {
+    /* storage blocked: fall back to the unknown path next time */
+  }
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<MeResponse | null>(null);
   const [status, setStatus] = useState<AuthStatus>("loading");
@@ -81,8 +104,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     const startedAtVersion = authMutationVersionRef.current;
-    fetchMe().then((me) => {
+    const hint = readSessionHint();
+    const restore = async (): Promise<MeResponse | null> => {
+      if (hint === "out" && !getAccessToken()) return null;
+      if (hint === "in" && !getAccessToken()) {
+        if (!(await tryRefresh())) return null;
+      }
+      return fetchMe();
+    };
+    void restore().then((me) => {
       if (cancelled || authMutationVersionRef.current !== startedAtVersion) return;
+      writeSessionHint(me ? "in" : "out");
       setUser(me);
       setStatus(me ? "authenticated" : "unauthenticated");
     });
@@ -95,6 +127,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // An explicit refresh is authoritative over any still-pending mount bootstrap.
     authMutationVersionRef.current += 1;
     const me = await fetchMe();
+    writeSessionHint(me ? "in" : "out");
     setUser(me);
     setStatus(me ? "authenticated" : "unauthenticated");
   }, [fetchMe]);
@@ -103,6 +136,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Invalidate any stale mount-time /auth/me before publishing the successful login state.
     authMutationVersionRef.current += 1;
     setAccessToken(result.tokens.accessToken);
+    writeSessionHint("in");
     setUser(result.user);
     setStatus("authenticated");
     return result.user;
@@ -266,6 +300,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await apiFetch(authPath(AUTH_PATHS.logout), { method: "POST", body: "{}" });
     } finally {
       setAccessToken(null);
+      writeSessionHint("out");
       setUser(null);
       setStatus("unauthenticated");
     }
