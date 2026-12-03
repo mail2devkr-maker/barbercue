@@ -270,7 +270,8 @@ maybe('Action Assistant batch 3 (e2e, disposable local database)', () => {
     expect(await prisma.notification.count({ where: { userId: ids.custA, readAt: null } })).toBe(custBefore);
     expect(await prisma.notification.count({ where: { userId: ids.salonOwner, readAt: null } })).toBe(0);
     // The owner clearing theirs must not touch anyone else's (the no-show above notified the customer).
-    const custUnread = await prisma.notification.count({ where: { userId: ids.custA, readAt: null } });
+    expect(await prisma.notification.count({ where: { userId: ids.custA, readAt: null } })).toBeGreaterThanOrEqual(1);
+    const custUnread = await notificationsService.unreadCount(ids.custA);
     expect(custUnread).toBeGreaterThanOrEqual(1);
     expect((await say('custA', 'notifications dikhao', { surface: 'customer', salonId: null })).message).toBe(
       `${custUnread} unread notification${custUnread === 1 ? '' : 's'}.`,
