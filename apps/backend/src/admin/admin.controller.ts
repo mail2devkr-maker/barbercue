@@ -7,6 +7,7 @@ import {
   Get,
   Header,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -57,6 +58,9 @@ import { AdminVerificationService } from './admin-verification.service';
 import { AdminSalonManagementService } from './admin-salon-management.service';
 import { SalonActivationService } from '../salon-setup/salon-activation.service';
 import { AdminEmployeeManagementService } from './admin-employee-management.service';
+import { AdminOwnerPasswordLinkService } from './admin-owner-password-link.service';
+import { Throttle } from '@nestjs/throttler';
+
 import { AdminCrmService } from './admin-crm.service';
 import { AdminAccessManagementService } from './admin-access-management.service';
 import { SalonLocationService } from '../salon-setup/salon-location.service';
@@ -76,6 +80,10 @@ import {
   type ExportCategory,
 } from './analytics/admin-data-export.service';
 import type { Response } from 'express';
+
+const ownerPasswordLinkSchema = z
+  .object({ totpCode: z.string().regex(/^\d{6}$/, 'Enter the 6-digit authenticator code') })
+  .strict();
 
 /** Authentication is global; authorization is admin-role only. Monitoring routes are read-only;
  * the verification routes (Phase 18) and shop deletion are this controller's mutating surfaces —
@@ -120,6 +128,7 @@ export class AdminController {
     private readonly liveQueue?: AdminLiveQueueService,
     private readonly allBookings?: AdminBookingsService,
     private readonly onboarding?: AdminOnboardingService,
+    private readonly ownerPasswordLinks?: AdminOwnerPasswordLinkService,
   ) {}
 
   @Get(ADMIN_PATHS.overview)
@@ -557,5 +566,18 @@ export class AdminController {
     body: UpdateSalonStatusInput,
   ) {
     return this.activation.updateStatusAsAdmin(user.id, id, body);
+  }
+
+  /** Issue DropBox #7: single-use owner reset link (platform admin + fresh authenticator code). */
+  @Post(`${ADMIN_PATHS.shops}/:id/owner-password-link`)
+  @Roles(Role.PLATFORM_ADMIN)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  issueOwnerPasswordLink(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(ownerPasswordLinkSchema)) body: { totpCode: string },
+  ) {
+    if (!this.ownerPasswordLinks) throw new Error('AdminOwnerPasswordLinkService is not wired');
+    return this.ownerPasswordLinks.issue(user.id, id, body.totpCode);
   }
 }

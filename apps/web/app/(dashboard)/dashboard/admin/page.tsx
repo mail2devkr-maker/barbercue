@@ -6,6 +6,7 @@ import { useAuth } from "../../../../lib/auth-context";
 import { apiFetch, ApiError } from "../../../../lib/api";
 import { Button, LinkButton } from "../../../../components/ui/Button";
 import { ShopActivityPanel } from "../../../../components/admin/ShopActivityPanel";
+import { OwnerResetLinkButton } from "../../../../components/admin/shops/OwnerResetLinkButton";
 import styles from "./admin.module.css";
 import { getNextShopStatus } from "./admin-actions";
 
@@ -223,6 +224,7 @@ export default function AdminDashboardPage() {
                       <>
                         <LinkButton href={`/dashboard/salons/${shop.id}`} variant="secondary">Manage</LinkButton>
                         <LinkButton href={`/dashboard/salons/${shop.id}/offers`} variant="secondary">Offers</LinkButton>
+                        {superAdmin && <OwnerResetLinkButton shopId={shop.id} shopName={shop.name} />}
                         {getNextShopStatus(shop.status) && (
                           <Button type="button" variant={shop.status === SalonStatus.ACTIVE ? "outline" : "primary"} disabled={statusShopId === shop.id} onClick={() => void handleStatusChange(shop.id, shop.name, shop.status)}>
                             {statusShopId === shop.id ? "Saving…" : getNextShopStatus(shop.status)?.label}
