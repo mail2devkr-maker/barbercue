@@ -21,6 +21,7 @@ import { Button, LinkButton } from "../../../../../../components/ui/Button";
 import styles from "../../admin.module.css";
 import local from "../onboarding-admin.module.css";
 import { EditTrigger, ReviewSectionEditor, type EditField } from "../../../../../../components/admin/onboarding/ReviewSectionEditor";
+import { CorrectFieldDialog, type CorrectFieldGroup } from "../../../../../../components/admin/onboarding/CorrectFieldDialog";
 
 type Dialog = null | "approve" | "changes" | "reject" | "correct" | "suspend";
 type Json = Record<string, unknown>;
@@ -84,9 +85,11 @@ const SERVICE_FIELDS: EditField[] = [
   { key: "durationMinutes", label: "Minutes", type: "number", min: 1, max: 600 },
   { key: "isActive", label: "Offered", type: "bool" },
 ];
-const CORRECTABLE_FIELDS = [
-  "salonName", "ownerName", "ownerPhone", "ownerEmail", "streetAddress", "locality", "city", "state", "postalCode",
-  "landmark", "employeeCount", "chairCount", "description",
+const CORRECT_FIELD_GROUPS: CorrectFieldGroup[] = [
+  { label: "Salon identity", fields: SECTION_FIELDS.identity },
+  { label: "Owner contact", fields: SECTION_FIELDS.owner },
+  { label: "Address", fields: SECTION_FIELDS.address },
+  { label: "Staff, chairs and hours", fields: SECTION_FIELDS.staff },
 ];
 
 function when(value: string | null): string {
@@ -114,7 +117,6 @@ export default function AdminOnboardingReviewPage() {
   const [internalNotes, setInternalNotes] = useState("");
   const [reason, setReason] = useState("");
   const [changeItems, setChangeItems] = useState<Array<{ field: string; message: string }>>([{ field: "postalCode", message: "" }]);
-  const [correction, setCorrection] = useState({ field: "postalCode", value: "", reason: "" });
   const [editing, setEditing] = useState<EditSection | `service:${string}` | null>(null);
   const [menuIndex, setMenuIndex] = useState(0);
   const [selectedPhotos, setSelectedPhotos] = useState<string[]>([]);
@@ -307,30 +309,14 @@ export default function AdminOnboardingReviewPage() {
       {dialog === "correct" && (
         <section className={local.dialog} aria-label="Correct a field">
           <h3>Correct a field (recorded in the audit trail)</h3>
-          <div className={local.changeItem}>
-            <select aria-label="Field" value={correction.field} onChange={(e) => setCorrection({ ...correction, field: e.target.value })}>
-              {CORRECTABLE_FIELDS.map((k) => <option key={k} value={k}>{ONBOARDING_FIELD_LABELS[k] ?? k}</option>)}
-            </select>
-            <input aria-label="New value" value={correction.value} placeholder="Corrected value" onChange={(e) => setCorrection({ ...correction, value: e.target.value })} />
-          </div>
-          <label className={local.formField}>Why<input value={correction.reason} onChange={(e) => setCorrection({ ...correction, reason: e.target.value })} /></label>
-          <div>
-            <Button
-              type="button"
-              disabled={!!busy || correction.reason.trim().length < 3}
-              onClick={() => {
-                const numeric = ["employeeCount", "chairCount"].includes(correction.field);
-                void act("correct", "corrections", {
-                  changes: { [correction.field]: numeric ? Number(correction.value) : correction.value },
-                  reason: correction.reason,
-                  applicationVersion: app.version,
-                }, "Correction saved.");
-              }}
-            >
-              Save correction
-            </Button>
-            <Button type="button" variant="outline" onClick={() => setDialog(null)}>Cancel</Button>
-          </div>
+          <CorrectFieldDialog
+            groups={CORRECT_FIELD_GROUPS}
+            values={app as unknown as Json}
+            busy={busy === "correct"}
+            selectClassName={local.formField}
+            onSave={(changes, why) => void act("correct", "corrections", { changes, reason: why, applicationVersion: app.version }, "Correction saved.")}
+            onCancel={() => setDialog(null)}
+          />
         </section>
       )}
       {dialog === "suspend" && (

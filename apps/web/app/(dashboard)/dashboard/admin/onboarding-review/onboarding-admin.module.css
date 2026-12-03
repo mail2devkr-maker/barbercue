@@ -23,7 +23,9 @@
 .filterGrid select,
 .formField input,
 .formField select,
-.formField textarea {
+.formField textarea,
+.changeItem input,
+.changeItem select {
   min-height: 40px;
   box-sizing: border-box;
   border: 1px solid #33333f;
