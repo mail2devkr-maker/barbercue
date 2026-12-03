@@ -20,11 +20,70 @@ import { PrivateImage } from "../../../../../../components/onboarding/PrivateIma
 import { Button, LinkButton } from "../../../../../../components/ui/Button";
 import styles from "../../admin.module.css";
 import local from "../onboarding-admin.module.css";
+import { EditTrigger, ReviewSectionEditor, type EditField } from "../../../../../../components/admin/onboarding/ReviewSectionEditor";
 
 type Dialog = null | "approve" | "changes" | "reject" | "correct" | "suspend";
 type Json = Record<string, unknown>;
 
 const REVIEWABLE = ["SUBMITTED", "UNDER_REVIEW", "RESUBMITTED"];
+
+// Owner request (3 Dec 2026): every review section can be edited in place.
+type EditSection = "identity" | "owner" | "address" | "staff";
+const GENDER_OPTIONS = [
+  { value: "MEN", label: "Men" },
+  { value: "WOMEN", label: "Women" },
+  { value: "UNISEX", label: "Unisex" },
+];
+const SECTION_FIELDS: Record<EditSection, EditField[]> = {
+  identity: [
+    { key: "salonName", label: "Salon name", type: "text", max: 160 },
+    { key: "genderCategory", label: "Category", type: "select", options: GENDER_OPTIONS },
+    { key: "brandName", label: "Brand", type: "text", max: 160 },
+    { key: "isFranchise", label: "Franchise", type: "bool" },
+    { key: "branchCount", label: "Branches", type: "number", min: 1, max: 10000 },
+    { key: "websiteUrl", label: "Website (https://…)", type: "url" },
+    { key: "instagramUrl", label: "Instagram (https://…)", type: "url" },
+    { key: "description", label: "Description", type: "textarea", max: 2000 },
+  ],
+  owner: [
+    { key: "ownerName", label: "Owner", type: "text", max: 160 },
+    { key: "ownerPhone", label: "Mobile", type: "tel" },
+    { key: "ownerWhatsapp", label: "WhatsApp", type: "tel" },
+    { key: "ownerEmail", label: "Email", type: "email" },
+    { key: "alternatePhone", label: "Alternate", type: "tel" },
+    { key: "managerName", label: "Manager name", type: "text", max: 160 },
+    { key: "managerPhone", label: "Manager mobile", type: "tel" },
+    { key: "preferredLanguage", label: "Language", type: "text", max: 40 },
+  ],
+  address: [
+    { key: "shopNumber", label: "Shop number", type: "text", max: 60 },
+    { key: "buildingName", label: "Building", type: "text", max: 160 },
+    { key: "streetAddress", label: "Street", type: "text", max: 300 },
+    { key: "landmark", label: "Landmark", type: "text", max: 200 },
+    { key: "locality", label: "Locality", type: "text", max: 160 },
+    { key: "city", label: "City", type: "text", max: 120 },
+    { key: "district", label: "District", type: "text", max: 120 },
+    { key: "state", label: "State", type: "text", max: 120 },
+    { key: "postalCode", label: "PIN", type: "text", max: 10 },
+    { key: "country", label: "Country", type: "text", max: 80 },
+    { key: "mapsUrl", label: "Maps link (https://…)", type: "url" },
+  ],
+  staff: [
+    { key: "employeeCount", label: "Employees", type: "number", min: 0, max: 5000 },
+    { key: "chairCount", label: "Chairs", type: "number", min: 0, max: 1000 },
+    { key: "activeChairCount", label: "Active chairs", type: "number", min: 0, max: 1000 },
+    { key: "walkInsAccepted", label: "Walk-ins", type: "bool" },
+    { key: "bookingsAccepted", label: "Bookings", type: "bool" },
+    { key: "liveQueueSupported", label: "Live queue", type: "bool" },
+    { key: "specialTimings", label: "Special timings", type: "textarea", max: 1000 },
+  ],
+};
+const SERVICE_FIELDS: EditField[] = [
+  { key: "serviceName", label: "Service", type: "text", max: 120 },
+  { key: "basePrice", label: "Price (₹)", type: "number", min: 0, max: 1000000 },
+  { key: "durationMinutes", label: "Minutes", type: "number", min: 1, max: 600 },
+  { key: "isActive", label: "Offered", type: "bool" },
+];
 const CORRECTABLE_FIELDS = [
   "salonName", "ownerName", "ownerPhone", "ownerEmail", "streetAddress", "locality", "city", "state", "postalCode",
   "landmark", "employeeCount", "chairCount", "description",
@@ -56,6 +115,7 @@ export default function AdminOnboardingReviewPage() {
   const [reason, setReason] = useState("");
   const [changeItems, setChangeItems] = useState<Array<{ field: string; message: string }>>([{ field: "postalCode", message: "" }]);
   const [correction, setCorrection] = useState({ field: "postalCode", value: "", reason: "" });
+  const [editing, setEditing] = useState<EditSection | `service:${string}` | null>(null);
   const [menuIndex, setMenuIndex] = useState(0);
   const [selectedPhotos, setSelectedPhotos] = useState<string[]>([]);
   const superAdmin = !!user?.roles.includes("PLATFORM_ADMIN");
@@ -81,14 +141,14 @@ export default function AdminOnboardingReviewPage() {
     return () => clearTimeout(timer);
   }, [load]);
 
-  const act = async (key: string, path: string, body?: Json, success?: string) => {
-    if (!app) return;
+  const act = async (key: string, path: string, body?: Json, success?: string): Promise<boolean> => {
+    if (!app) return false;
     setBusy(key);
     setError(null);
     setNotice(null);
     try {
       const result = await apiFetch<AdminOnboardingApplicationDto | OnboardingApprovalResultDto>(`${ADMIN_ONBOARDING}/${app.id}/${path}`, {
-        method: path === "corrections" ? "PATCH" : "POST",
+        method: path === "corrections" || path.startsWith("services/") ? "PATCH" : "POST",
         body: JSON.stringify(body ?? {}),
       });
       if ("application" in result) {
@@ -114,11 +174,13 @@ export default function AdminOnboardingReviewPage() {
       }
       setDialog(null);
       await load();
+      return true;
     } catch (err) {
       if (err instanceof ApiError && err.details && typeof err.details === "object" && "checks" in err.details) {
         setReadiness({ ready: false, checks: (err.details as OnboardingPublishReadinessDto).checks });
       }
       setError(err instanceof ApiError ? err.message : "That action failed.");
+      return false;
     } finally {
       setBusy(null);
     }
@@ -128,6 +190,22 @@ export default function AdminOnboardingReviewPage() {
   if (!app) return <main className={styles.page}><p className={styles.empty} aria-busy="true">Loading application…</p></main>;
 
   const menus = app.media.filter((m) => m.category === "MENU");
+  const saveSection = async (section: EditSection, changes: Json, reason: string) => {
+    if (await act(`edit-${section}`, "corrections", { changes, reason, applicationVersion: app.version }, "Changes saved.")) setEditing(null);
+  };
+  const saveService = async (serviceId: string, changes: Json, reason: string) => {
+    if (await act(`edit-service-${serviceId}`, `services/${serviceId}`, { changes, reason, applicationVersion: app.version }, "Service updated.")) setEditing(null);
+  };
+  const sectionEditor = (section: EditSection, title: string) => (
+    <ReviewSectionEditor
+      title={title}
+      fields={SECTION_FIELDS[section]}
+      values={app as unknown as Json}
+      busy={busy === `edit-${section}`}
+      onSave={(changes, reason) => void saveSection(section, changes, reason)}
+      onCancel={() => setEditing(null)}
+    />
+  );
   const photos = app.media.filter((m) => m.category !== "MENU" && m.category !== "CONSENT_EVIDENCE");
   const consentEvidence = app.media.filter((m) => m.category === "CONSENT_EVIDENCE");
   const reviewable = REVIEWABLE.includes(app.status);
@@ -275,8 +353,8 @@ export default function AdminOnboardingReviewPage() {
       <div className={local.review}>
         <div className={local.column}>
           <section className={local.card}>
-            <h2>Salon identity</h2>
-            <dl>
+            <h2>Salon identity{reviewable && editing !== "identity" && <EditTrigger label="Salon identity" onClick={() => setEditing("identity")} />}</h2>
+            {editing === "identity" ? sectionEditor("identity", "Salon identity") : (<dl>
               <dt>Category</dt><dd><Value v={app.genderCategory} /></dd>
               <dt>Type</dt><dd><Value v={salonKindsText(app.salonKinds, app.salonKindOther) || null} /></dd>
               <dt>Brand</dt><dd><Value v={app.brandName} /></dd>
@@ -285,11 +363,11 @@ export default function AdminOnboardingReviewPage() {
               <dt>Website</dt><dd><Value v={app.websiteUrl} /></dd>
               <dt>Instagram</dt><dd><Value v={app.instagramUrl} /></dd>
               <dt>Description</dt><dd><Value v={app.description} /></dd>
-            </dl>
+            </dl>)}
           </section>
           <section className={local.card}>
-            <h2>Owner contact</h2>
-            <dl>
+            <h2>Owner contact{reviewable && editing !== "owner" && <EditTrigger label="Owner contact" onClick={() => setEditing("owner")} />}</h2>
+            {editing === "owner" ? sectionEditor("owner", "Owner contact") : (<dl>
               <dt>Owner</dt><dd><Value v={app.ownerName} /></dd>
               <dt>Mobile</dt><dd><Value v={app.ownerPhone} /></dd>
               <dt>WhatsApp</dt><dd><Value v={app.ownerWhatsapp} /></dd>
@@ -297,11 +375,11 @@ export default function AdminOnboardingReviewPage() {
               <dt>Alternate</dt><dd><Value v={app.alternatePhone} /></dd>
               <dt>Manager</dt><dd><Value v={app.managerName} /> <Value v={app.managerPhone} /></dd>
               <dt>Language</dt><dd><Value v={app.preferredLanguage} /></dd>
-            </dl>
+            </dl>)}
           </section>
           <section className={local.card}>
-            <h2>Address</h2>
-            <dl>
+            <h2>Address{reviewable && editing !== "address" && <EditTrigger label="Address" onClick={() => setEditing("address")} />}</h2>
+            {editing === "address" ? sectionEditor("address", "Address") : (<dl>
               <dt>Shop / building</dt><dd><Value v={[app.shopNumber, app.buildingName].filter(Boolean).join(", ")} /></dd>
               <dt>Street</dt><dd><Value v={app.streetAddress} /></dd>
               <dt>Landmark</dt><dd><Value v={app.landmark} /></dd>
@@ -312,11 +390,11 @@ export default function AdminOnboardingReviewPage() {
               <dt>Coordinates</dt><dd>{app.coordinates ? `${app.coordinates.latitude}, ${app.coordinates.longitude} (${app.coordinates.source}${app.coordinates.accuracyMeters != null ? ` · ±${Math.round(app.coordinates.accuracyMeters)} m` : ""})` : <Value v={null} />}</dd>
               <dt>Location check</dt><dd>{app.coordinates ? (app.locationVerified ? "Employee confirmed at the entrance" : "Not confirmed at the entrance") : <Value v={null} />}{app.coordinates?.accuracyMeters != null && app.coordinates.accuracyMeters > 50 ? " · weak GPS fix" : ""}</dd>
               <dt>Maps link</dt><dd>{app.mapsUrl ? <a href={app.mapsUrl} target="_blank" rel="noreferrer noopener">Open map</a> : <Value v={null} />}</dd>
-            </dl>
+            </dl>)}
           </section>
           <section className={local.card}>
-            <h2>Staff, chairs and hours</h2>
-            <dl>
+            <h2>Staff, chairs and hours{reviewable && editing !== "staff" && <EditTrigger label="Staff, chairs and hours" onClick={() => setEditing("staff")} />}</h2>
+            {editing === "staff" ? sectionEditor("staff", "Staff, chairs and hours") : (<dl>
               <dt>Employees</dt><dd><Value v={app.employeeCount} /></dd>
               <dt>Chairs (active)</dt><dd><Value v={app.chairCount} /> (<Value v={app.activeChairCount} />)</dd>
               <dt>Walk-ins / bookings / queue</dt><dd><Value v={app.walkInsAccepted} /> / <Value v={app.bookingsAccepted} /> / <Value v={app.liveQueueSupported} /></dd>
@@ -330,7 +408,7 @@ export default function AdminOnboardingReviewPage() {
                 );
               })}
               <dt>Special timings</dt><dd><Value v={app.specialTimings} /></dd>
-            </dl>
+            </dl>)}
           </section>
           <section className={local.card}>
             <h2>Employee notes</h2>
@@ -369,9 +447,23 @@ export default function AdminOnboardingReviewPage() {
                 )}
               </div>
               <table className={local.miniTable}>
-                <thead><tr><th>Service</th><th>Price</th><th>Min</th><th>Source</th></tr></thead>
+                <thead><tr><th>Service</th><th>Price</th><th>Min</th><th>Source</th>{reviewable && <th aria-label="Edit" />}</tr></thead>
                 <tbody>
                   {app.services.map((s) => (
+                    editing === `service:${s.id}` ? (
+                      <tr key={s.id}>
+                        <td colSpan={5}>
+                          <ReviewSectionEditor
+                            title={`service ${s.serviceName}`}
+                            fields={SERVICE_FIELDS}
+                            values={{ serviceName: s.serviceName, basePrice: s.basePrice === null ? null : Number(s.basePrice), durationMinutes: s.durationMinutes, isActive: s.isActive }}
+                            busy={busy === `edit-service-${s.id}`}
+                            onSave={(changes, reason) => void saveService(s.id, changes, reason)}
+                            onCancel={() => setEditing(null)}
+                          />
+                        </td>
+                      </tr>
+                    ) : (
                     <tr key={s.id} className={s.isActive ? undefined : local.missing}>
                       <td>{s.serviceName}<small style={{ display: "block", color: "#a7a7b4" }}>{[s.category, s.applicableGender].filter(Boolean).join(" · ")}</small></td>
                       <td>{s.priceType === "STARTS_FROM" ? "from " : ""}{formatInr(s.basePrice)}{s.discountedPrice !== null ? ` (${formatInr(s.discountedPrice)})` : ""}</td>
@@ -380,7 +472,9 @@ export default function AdminOnboardingReviewPage() {
                         {s.sourceType === "AI_EXTRACTED" ? `Menu photo${s.extractionConfidence !== null ? ` ${Math.round(s.extractionConfidence * 100)}%` : ""}` : "Manual"}
                         {!s.confirmedByEmployee && <small className={local.warn} style={{ display: "block" }}>Unconfirmed</small>}
                       </td>
+                      {reviewable && <td><EditTrigger label={s.serviceName} onClick={() => setEditing(`service:${s.id}`)} /></td>}
                     </tr>
+                    )
                   ))}
                 </tbody>
               </table>

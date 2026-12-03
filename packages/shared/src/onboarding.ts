@@ -589,6 +589,24 @@ export const onboardingCorrectionSchema = z
   })
   .strict();
 export type OnboardingCorrectionInput = z.infer<typeof onboardingCorrectionSchema>;
+
+/** Admin edits one service row during review (owner request 3 Dec 2026), recorded in the review trail. */
+export const onboardingServiceCorrectionSchema = z
+  .object({
+    changes: z
+      .object({
+        serviceName: z.string().trim().min(1, "Service name is required").max(120),
+        basePrice: money.nullable(),
+        durationMinutes: z.number().int().min(1).max(600).nullable(),
+        isActive: z.boolean(),
+      })
+      .partial()
+      .strict(),
+    reason: z.string().trim().min(3, "Say why this correction is needed").max(1000),
+    applicationVersion: z.number().int().min(1),
+  })
+  .strict();
+export type OnboardingServiceCorrectionInput = z.infer<typeof onboardingServiceCorrectionSchema>;
 export const onboardingSuspendSchema = z.object({ reason: z.string().trim().min(5).max(1000) }).strict();
 
 // ---------- Missing-information check (shared by server submit and the wizard review step) ----------
