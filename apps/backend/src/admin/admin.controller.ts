@@ -59,6 +59,7 @@ import { AdminSalonManagementService } from './admin-salon-management.service';
 import { SalonActivationService } from '../salon-setup/salon-activation.service';
 import { AdminEmployeeManagementService } from './admin-employee-management.service';
 import { AdminOwnerPasswordLinkService } from './admin-owner-password-link.service';
+import { AdminShopDeletionService } from './admin-shop-deletion.service';
 import { Throttle } from '@nestjs/throttler';
 
 import { AdminCrmService } from './admin-crm.service';
@@ -80,6 +81,9 @@ import {
   type ExportCategory,
 } from './analytics/admin-data-export.service';
 import type { Response } from 'express';
+
+const shopDeletionRequestSchema = z.object({ reason: z.string().trim().min(3).max(500) }).strict();
+const totpBodySchema = z.object({ totpCode: z.string().regex(/^\d{6}$/, 'Enter the 6-digit authenticator code') }).strict();
 
 const ownerPasswordLinkSchema = z
   .object({ totpCode: z.string().regex(/^\d{6}$/, 'Enter the 6-digit authenticator code') })
@@ -129,6 +133,7 @@ export class AdminController {
     private readonly allBookings?: AdminBookingsService,
     private readonly onboarding?: AdminOnboardingService,
     private readonly ownerPasswordLinks?: AdminOwnerPasswordLinkService,
+    private readonly shopDeletions?: AdminShopDeletionService,
   ) {}
 
   @Get(ADMIN_PATHS.overview)
@@ -579,5 +584,55 @@ export class AdminController {
   ) {
     if (!this.ownerPasswordLinks) throw new Error('AdminOwnerPasswordLinkService is not wired');
     return this.ownerPasswordLinks.issue(user.id, id, body.totpCode);
+  }
+
+  private deletions(): AdminShopDeletionService {
+    if (!this.shopDeletions) throw new Error('AdminShopDeletionService is not wired');
+    return this.shopDeletions;
+  }
+
+  /** Shop deletion workflow, step 1: a co-founder or platform admin requests deletion. */
+  @Post(`${ADMIN_PATHS.shops}/:id/deletion-request`)
+  @Roles(Role.PLATFORM_ADMIN, Role.CO_FOUNDER)
+  requestShopDeletion(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(shopDeletionRequestSchema)) body: { reason: string },
+  ) {
+    return this.deletions().request(user.id, id, body.reason);
+  }
+
+  @Get('shop-deletions')
+  @Roles(Role.PLATFORM_ADMIN)
+  listShopDeletions() {
+    return this.deletions().list();
+  }
+
+  @Post('shop-deletions/:id/confirm')
+  @Roles(Role.PLATFORM_ADMIN)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  confirmShopDeletion(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(totpBodySchema)) body: { totpCode: string },
+  ) {
+    return this.deletions().confirm(user.id, id, body.totpCode);
+  }
+
+  @Post('shop-deletions/:id/cancel')
+  @Roles(Role.PLATFORM_ADMIN)
+  cancelShopDeletion(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.deletions().cancel(user.id, id);
+  }
+
+  @Post('shop-deletions/:id/restore')
+  @Roles(Role.PLATFORM_ADMIN)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  restoreShop(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(totpBodySchema)) body: { totpCode: string },
+  ) {
+    return this.deletions().restore(user.id, id, body.totpCode);
   }
 }

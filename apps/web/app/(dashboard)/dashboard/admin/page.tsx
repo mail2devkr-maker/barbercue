@@ -7,6 +7,7 @@ import { apiFetch, ApiError } from "../../../../lib/api";
 import { Button, LinkButton } from "../../../../components/ui/Button";
 import { ShopActivityPanel } from "../../../../components/admin/ShopActivityPanel";
 import { OwnerResetLinkButton } from "../../../../components/admin/shops/OwnerResetLinkButton";
+import { ShopDeletionQueue } from "../../../../components/admin/shops/ShopDeletionQueue";
 import styles from "./admin.module.css";
 import { getNextShopStatus } from "./admin-actions";
 
@@ -46,6 +47,31 @@ export default function AdminDashboardPage() {
   const [statusSuccess, setStatusSuccess] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshToken, setRefreshToken] = useState(0);
+
+  const [deletionRefresh, setDeletionRefresh] = useState(0);
+  const [deletingShopId, setDeletingShopId] = useState<string | null>(null);
+  // Owner decision (3 Dec): a co-founder or super admin requests deletion; the shop leaves this
+  // list and waits in the Super Admin's deletion queue for Confirm or Cancel.
+  async function handleDeleteShop(shopId: string, shopName: string) {
+    const reason = window.prompt(`Delete shop "${shopName}"?
+
+Why should this shop be deleted? (The Super Admin confirms or cancels; a confirmed deletion can be restored for 30 days.)`);
+    if (reason === null) return;
+    if (reason.trim().length < 3) {
+      window.alert("Please write a short reason (at least 3 characters).");
+      return;
+    }
+    setDeletingShopId(shopId);
+    try {
+      await apiFetch(`${ADMIN_PATHS.admin}/${ADMIN_PATHS.shops}/${shopId}/deletion-request`, { method: "POST", body: JSON.stringify({ reason: reason.trim() }) });
+      setData((current) => current ? { ...current, shops: current.shops.filter((shop) => shop.id !== shopId) } : current);
+      setDeletionRefresh((n) => n + 1);
+    } catch (e) {
+      window.alert(e instanceof ApiError ? e.message : "Could not request deletion. Try again.");
+    } finally {
+      setDeletingShopId(null);
+    }
+  }
 
   async function handleStatusChange(shopId: string, shopName: string, currentStatus: SalonStatus) {
     const transition = getNextShopStatus(currentStatus);
@@ -205,6 +231,7 @@ export default function AdminDashboardPage() {
 
           <ShopActivityPanel search={query} refreshToken={refreshToken} />
 
+          {superAdmin && <ShopDeletionQueue refreshKey={deletionRefresh} onChanged={() => void loadOverview(true)} />}
           <section className={styles.section}>
             <div className={styles.sectionHeader}><h2>Shops</h2><span>{shops.length} shown · latest 100</span></div>
             {statusError && <p className={styles.error} role="alert">{statusError}</p>}
@@ -230,9 +257,11 @@ export default function AdminDashboardPage() {
                             {statusShopId === shop.id ? "Saving…" : getNextShopStatus(shop.status)?.label}
                           </Button>
                         )}
-                        <span className={styles.readOnlyBadge} title="Shop deletion needs a Co-Founder request, a different Super Admin's fresh TOTP approval, and a 30-day recovery period.">
-                          Deletion approval required
-                        </span>
+                        {(superAdmin || coFounder) && (
+                          <Button type="button" variant="outline" disabled={deletingShopId === shop.id} onClick={() => void handleDeleteShop(shop.id, shop.name)}>
+                            {deletingShopId === shop.id ? "Requesting…" : "DELETE SHOP"}
+                          </Button>
+                        )}
                       </>
                     )}
                   </td>
