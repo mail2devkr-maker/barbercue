@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import {
@@ -9,6 +9,7 @@ import {
   type ProblemReportDto,
 } from '@barbercue/shared';
 import { apiFetch, apiUploadImage, ApiError, NativeUploadError } from '../lib/api';
+import { newIdempotencyKey } from '../lib/idempotency';
 import { font, fontSize, radius, space } from '../lib/theme';
 import { useThemedStyles, type ThemeTokens } from '../lib/theme-mode';
 import { Button, Card, Screen } from '../components/ui';
@@ -33,6 +34,7 @@ function errorText(e: unknown): string {
 export default function IssueDropBoxScreen() {
   const styles = useThemedStyles(makeStyles);
   const [text, setText] = useState('');
+  const draftKey = useRef(newIdempotencyKey());
   const [images, setImages] = useState<Picked[]>([]);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -90,7 +92,10 @@ export default function IssueDropBoxScreen() {
       const created = await apiFetch<ProblemReportDto>(P.root, {
         method: 'POST',
         body: JSON.stringify({ description: text.trim(), platform: 'app' }),
+        // One key per draft: a retried or double-tapped "Drop issue" never creates the issue twice.
+        headers: { 'Idempotency-Key': draftKey.current },
       });
+      draftKey.current = newIdempotencyKey();
       let attached = 0;
       let uploadError: unknown = null;
       for (const img of images) {
@@ -147,7 +152,10 @@ export default function IssueDropBoxScreen() {
           multiline
           maxLength={3000}
           value={text}
-          onChangeText={setText}
+          onChangeText={(value) => {
+            setText(value);
+            draftKey.current = newIdempotencyKey();
+          }}
           placeholder="Which page, what you did, and what happened"
           placeholderTextColor="#8a8580"
           accessibilityLabel="Describe the problem"

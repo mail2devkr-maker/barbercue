@@ -1,3 +1,4 @@
+import { Idempotent } from '../common/decorators/idempotent.decorator';
 import {
   Body,
   Controller,
@@ -414,6 +415,7 @@ export class HomeCustomerController {
     return this.bookings.view(code(c), this.v(u));
   }
   @Post('bookings/:code/cancel')
+  @Idempotent({ optional: true })
   @HttpCode(HttpStatus.OK)
   cancel(
     @CurrentUser() u: AuthenticatedUser,
@@ -423,6 +425,7 @@ export class HomeCustomerController {
     return this.bookings.cancel(code(c), this.v(u), b.reason);
   }
   @Post('bookings/:code/reschedule')
+  @Idempotent({ optional: true })
   @HttpCode(HttpStatus.OK)
   reschedule(
     @CurrentUser() u: AuthenticatedUser,
@@ -437,6 +440,7 @@ export class HomeCustomerController {
     );
   }
   @Post('bookings/:code/reschedule/answer')
+  @Idempotent({ optional: true })
   @HttpCode(HttpStatus.OK)
   answer(
     @CurrentUser() u: AuthenticatedUser,
@@ -446,6 +450,7 @@ export class HomeCustomerController {
     return this.bookings.answerReschedule(code(c), this.v(u), b.approve);
   }
   @Post('bookings/:code/replacement')
+  @Idempotent({ optional: true })
   @HttpCode(HttpStatus.OK)
   replacement(
     @CurrentUser() u: AuthenticatedUser,
@@ -490,6 +495,7 @@ export class HomeCustomerController {
     return this.visits.issueCode(code(c), this.v(u), 'COMPLETE');
   }
   @Post('bookings/:code/extras/:id')
+  @Idempotent({ optional: true })
   @HttpCode(HttpStatus.OK)
   extra(
     @CurrentUser() u: AuthenticatedUser,
@@ -500,6 +506,7 @@ export class HomeCustomerController {
     return this.visits.decideAdjustment(code(c), this.v(u), id, b.approve);
   }
   @Post('bookings/:code/payments/:id')
+  @Idempotent({ optional: true })
   @HttpCode(HttpStatus.OK)
   payment(
     @CurrentUser() u: AuthenticatedUser,
@@ -526,6 +533,7 @@ export class HomeCustomerController {
     );
   }
   @Post('bookings/:code/review')
+  @Idempotent({ optional: true })
   review(
     @CurrentUser() u: AuthenticatedUser,
     @Param('code') c: string,
@@ -534,6 +542,7 @@ export class HomeCustomerController {
     return this.customers.review(code(c), this.v(u), b);
   }
   @Post('bookings/:code/tickets')
+  @Idempotent({ optional: true })
   @UseInterceptors(FILE())
   ticket(
     @CurrentUser() u: AuthenticatedUser,

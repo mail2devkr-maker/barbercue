@@ -35,11 +35,15 @@ export class IdempotencyInterceptor implements NestInterceptor {
   ) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
-    const isIdempotent = this.reflector.getAllAndOverride<boolean | undefined>(
+    const meta = this.reflector.getAllAndOverride<boolean | { optional?: boolean } | undefined>(
       IDEMPOTENT_KEY,
       [context.getHandler(), context.getClass()],
     );
-    if (!isIdempotent) return next.handle();
+    if (!meta) return next.handle();
+    const optional = typeof meta === 'object' && meta.optional === true;
+    if (optional && !context.switchToHttp().getRequest<Request>().header('Idempotency-Key')) {
+      return next.handle();
+    }
 
     return from(this.handleIdempotent(context, next));
   }
@@ -58,9 +62,12 @@ export class IdempotencyInterceptor implements NestInterceptor {
       );
     }
 
+    // The caller is part of the fingerprint: a key replayed by a DIFFERENT signed-in user (or a
+    // guest) never matches, so it can never be handed another person's cached response.
+    const caller = (request as Request & { user?: { id?: string } }).user?.id ?? 'anonymous';
     const requestHash = createHash('sha256')
       .update(
-        `${request.method}:${request.originalUrl}:${JSON.stringify(request.body ?? {})}`,
+        `${caller}:${request.method}:${request.originalUrl}:${JSON.stringify(request.body ?? {})}`,
       )
       .digest('hex');
 

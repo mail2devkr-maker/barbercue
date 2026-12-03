@@ -10,6 +10,7 @@ import {
   type ProblemReportDto,
 } from "@barbercue/shared";
 import { apiFetch, apiFetchBlob, ApiError } from "../../lib/api";
+import { newIdempotencyKey } from "../../lib/idempotency";
 import { useAuth } from "../../lib/auth-context";
 import s from "./problem-reports.module.css";
 
@@ -114,6 +115,8 @@ export function ReportProblem() {
   const [mine, setMine] = useState<ProblemReportDto[] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  // One key per draft: a retried or double-clicked "Drop issue" never creates the issue twice.
+  const draftKey = useRef(newIdempotencyKey());
 
   const load = useCallback(async () => {
     try {
@@ -158,7 +161,12 @@ export function ReportProblem() {
       body.set("pageUrl", ref && ref.startsWith(window.location.origin) ? new URL(ref).pathname.slice(0, 500) : "");
       body.set("platform", "web");
       files.forEach((f) => body.append("images", f));
-      const created = await apiFetch<ProblemReportDto>(P.root, { method: "POST", body });
+      const created = await apiFetch<ProblemReportDto>(P.root, {
+        method: "POST",
+        body,
+        headers: { "Idempotency-Key": draftKey.current },
+      });
+      draftKey.current = newIdempotencyKey();
       setNotice(`Thank you. Issue #${created.number} was dropped in the FastQue Issue DropBox. You can follow it below.`);
       setDescription("");
       setFiles([]);
@@ -198,7 +206,10 @@ export function ReportProblem() {
           maxLength={3000}
           placeholder="For example: On the booking page, the Confirm button does nothing after I choose a time."
           value={description}
-          onChange={(e) => setDescription(e.target.value)}
+          onChange={(e) => {
+            setDescription(e.target.value);
+            draftKey.current = newIdempotencyKey();
+          }}
         />
         <div className={s.row}>
           <button type="button" className={s.btnGhost} onClick={() => fileInput.current?.click()} disabled={files.length >= PROBLEM_REPORT_MAX_IMAGES}>
