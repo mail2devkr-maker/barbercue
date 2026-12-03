@@ -61,6 +61,19 @@ describe("ReportProblem", () => {
     expect(textOf(tree.root.findByProps({ role: "status" }))).toContain("Issue #42");
   });
 
+  it("shows the full issue description, not one cut line, when an issue is opened", async () => {
+    useAuth.mockReturnValue({ status: "authenticated", user: { id: "u1" } });
+    const long = "Line one of a long issue that goes on and on.\nSecond line with more detail.";
+    apiFetch.mockResolvedValue([{ id: "r1", number: 8, status: "NEW", description: long, images: [], messages: [] }]);
+    let tree;
+    await act(async () => { tree = TestRenderer.create(<ReportProblem />); });
+    const head = () => tree.root.findAll((n) => n.type === "button" && n.props["aria-expanded"] !== undefined)[0];
+    const text = () => head().findAll((n) => n.type === "span" && n.children.includes(long))[0];
+    expect(text().props.className).toBe("itemText");
+    await act(async () => { head().props.onClick(); });
+    expect(text().props.className).toBe("itemTextOpen");
+  });
+
   it("keeps the send button disabled for a too-short description", async () => {
     useAuth.mockReturnValue({ status: "authenticated", user: { id: "u1" } });
     apiFetch.mockResolvedValue([]);
