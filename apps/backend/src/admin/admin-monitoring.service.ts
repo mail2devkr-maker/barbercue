@@ -60,7 +60,7 @@ export class AdminMonitoringService {
       recentQueue,
       premiumSubscriptions,
     ] = await Promise.all([
-      this.prisma.salon.count(),
+      this.prisma.salon.count({ where: { deletionRequestedAt: null } }),
       this.prisma.user.count({
         where: { roles: { some: { role: Role.SALON_OWNER } } },
       }),
@@ -85,6 +85,8 @@ export class AdminMonitoringService {
         _min: { firstSeenAt: true },
       }),
       this.prisma.salon.findMany({
+        // Shops with a deletion request (pending or confirmed) live in the deletion queue instead.
+        where: { deletionRequestedAt: null },
         take: MONITORING_LIMIT,
         orderBy: { createdAt: 'desc' },
         include: {

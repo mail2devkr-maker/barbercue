@@ -1237,6 +1237,16 @@ model Salon {
   email                             String?
   description                       String?
   status                            SalonStatus @default(PENDING)
+  // Shop deletion workflow (owner decision 3 Dec 2026): a co-founder/admin REQUESTS deletion (the
+  // shop leaves the admin dashboard), a platform admin CONFIRMS (fresh TOTP) or cancels. A confirmed
+  // deletion suspends the shop (hidden from customers) and stays restorable for 30 days. Nothing is
+  // physically deleted.
+  deletionRequestedAt               DateTime?
+  deletionRequestedById             String?
+  deletionReason                    String?
+  deletedAt                         DateTime?
+  deletedById                       String?
+  statusBeforeDeletion              SalonStatus?
   // Owner-controlled same-day pause. Unlike SalonStatus.SUSPENDED (platform/admin moderation),
   // this never removes an otherwise ACTIVE shop from public discovery. Customer-facing surfaces
   // keep the shop visible with an explicit "This shop is closed for today." notice, while booking
