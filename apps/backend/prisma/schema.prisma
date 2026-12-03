@@ -1433,6 +1433,7 @@ model Photo {
   sortOrder Int       @default(0)
   createdAt DateTime  @default(now())
 
+  @@index([salonId])
   @@map("photos")
 }
 
@@ -1475,6 +1476,8 @@ model SalonStaff {
   serviceUsages        ServiceUsage[]
   homeProfessional     HomeProfessional?
 
+  @@index([salonId, status])
+  @@index([userId])
   @@map("salon_staff")
 }
 
@@ -1492,6 +1495,7 @@ model Chair {
   queueEntriesAssigned QueueEntry[]           @relation("AssignedChair")
   manualOccupancies    ManualChairOccupancy[]
 
+  @@index([salonId])
   @@map("chairs")
 }
 
@@ -1757,6 +1761,7 @@ model Booking {
   @@index([customerId, slotStart])
   @@unique([salonId, id])
   connectConversation ConnectConversation?
+  @@index([serviceId])
   @@map("bookings")
 }
 
@@ -2118,6 +2123,7 @@ model QueueEntry {
 
   connectConversation ConnectConversation?
   @@index([customerId, status])
+  @@index([salonId, status])
   @@map("queue_entries")
 }
 
@@ -2157,6 +2163,7 @@ model ServiceSession {
   endedAt      DateTime?
   createdAt    DateTime             @default(now())
 
+  @@index([queueEntryId])
   @@map("service_sessions")
 }
 
@@ -2370,6 +2377,7 @@ model Notification {
   readAt    DateTime?
   deepLink  String?
 
+  @@index([userId, readAt])
   @@map("notifications")
 }
 
