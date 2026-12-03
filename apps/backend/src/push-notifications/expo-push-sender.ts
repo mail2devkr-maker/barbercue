@@ -61,6 +61,7 @@ export class ExpoPushSender {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(messages),
+      signal: AbortSignal.timeout(10_000),
     });
     if (!response.ok) {
       throw new Error(`Expo push API responded ${response.status}`);
