@@ -6,8 +6,8 @@
  * no user), so identical queries within a few seconds can share one result. Identical requests that
  * arrive while the first is still running share its promise (no thundering herd).
  *
- * TTL: SALON_SEARCH_CACHE_TTL_MS (default 20 s; 0 disables). Disabled under Jest (NODE_ENV=test) so
- * tests always see fresh data. Bounded to MAX_ENTRIES, oldest evicted first.
+ * TTL: SALON_SEARCH_CACHE_TTL_MS (default 20 s in production; 0 disables). Off outside production so
+ * tests and CI always see fresh data. Bounded to MAX_ENTRIES, oldest evicted first.
  */
 const DEFAULT_TTL_MS = 20_000;
 const MAX_ENTRIES = 500;
@@ -18,7 +18,9 @@ export function searchCacheTtlMs(env: NodeJS.ProcessEnv = process.env): number {
     const n = Number(raw);
     return Number.isFinite(n) && n >= 0 && n <= 300_000 ? n : DEFAULT_TTL_MS;
   }
-  return env.NODE_ENV === 'test' ? 0 : DEFAULT_TTL_MS;
+  // Only production caches by default; tests and local/CI runs (NODE_ENV=development) always see
+  // fresh data (a just-published shop must appear in the very next list call there).
+  return env.NODE_ENV === 'production' ? DEFAULT_TTL_MS : 0;
 }
 
 /** Stable key: same parameters in any order produce the same key. */
