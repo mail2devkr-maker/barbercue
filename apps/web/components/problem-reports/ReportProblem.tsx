@@ -244,7 +244,7 @@ export function ReportProblem() {
           <li key={r.id} className={s.card}>
             <button type="button" className={s.itemHead} onClick={() => setOpen(open === r.id ? null : r.id)} aria-expanded={open === r.id}>
               <strong>#{r.number}</strong>
-              <span className={s.itemText}>{r.description}</span>
+              <span className={open === r.id ? s.itemTextOpen : s.itemText}>{r.description}</span>
               <StatusPill status={r.status} />
             </button>
             {open === r.id && (
