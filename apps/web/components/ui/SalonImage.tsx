@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
+import { isOptimizableSalonPhoto } from "../../lib/salon-photo-hosts";
 import styles from "./salon-image.module.css";
 
 /**
@@ -22,6 +24,7 @@ export function SalonImage({
   aspectRatio = "4 / 3",
   rounded = 12,
   priority = false,
+  sizes = "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 400px",
 }: {
   url: string | null;
   alt: string;
@@ -29,6 +32,8 @@ export function SalonImage({
   rounded?: number;
   /** Set only for a hero above the fold — everything else stays lazy. */
   priority?: boolean;
+  /** Rendered width hint for the optimizer (CSS `sizes`); cards default to ~card width. */
+  sizes?: string;
 }) {
   // A URL that 404s or is hotlink-blocked must degrade to the same honest empty state rather than
   // leaving a broken-image glyph on a premium page.
@@ -43,7 +48,19 @@ export function SalonImage({
         borderRadius: rounded,
       }}
     >
-      {showImage ? (
+      {showImage && isOptimizableSalonPhoto(url) ? (
+        // FastQue-hosted photo (perf, 3 Dec 2026): resized per device and served as AVIF/WebP.
+        <Image
+          src={url}
+          alt={alt}
+          fill
+          sizes={sizes}
+          preload={priority}
+          loading={priority ? "eager" : "lazy"}
+          onError={() => setFailedUrl(url)}
+          className={styles.image}
+        />
+      ) : showImage ? (
         /* next/image would require every remote host to be pre-declared in `remotePatterns`,
            which cannot be maintained for owner-supplied URLs on arbitrary hosts. Lazy loading,
            async decoding and the reserved aspect ratio above recover what the rule protects. */

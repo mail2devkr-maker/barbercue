@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import path from "path";
+import { SALON_PHOTO_HOSTS } from "./lib/salon-photo-hosts";
 
 // The browser talks to the web service only. API requests are reverse-proxied by Next.js to the
 // backend so the httpOnly refresh cookie is first-party to the web origin and browser CORS never
@@ -62,6 +63,12 @@ const nextConfig: NextConfig = {
     // less careful than these are.
     dangerouslyAllowSVG: true,
     contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
+    // Perf (3 Dec 2026): salon photos on FastQue's own photo storage are resized per device and
+    // served as AVIF/WebP (a 20-card list was ~7.3 MB of full-size JPEGs). Photos are immutable
+    // (new upload = new file name), so optimized copies can be cached for a long time.
+    formats: ["image/avif", "image/webp"],
+    minimumCacheTTL: 2678400,
+    remotePatterns: SALON_PHOTO_HOSTS.map((hostname) => ({ protocol: "https" as const, hostname, pathname: "/**" })),
   },
   async rewrites() {
     return [
