@@ -1,3 +1,4 @@
+import { Idempotent } from '../common/decorators/idempotent.decorator';
 import {
   Body,
   Controller,
@@ -65,6 +66,7 @@ export class ProblemReportsController {
   constructor(private readonly reports: ProblemReportsService) {}
 
   @Post()
+  @Idempotent({ optional: true })
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @UseInterceptors(upload)
   create(
@@ -87,6 +89,7 @@ export class ProblemReportsController {
   }
 
   @Post(`${P.mine}/:id/${P.messages}`)
+  @Idempotent({ optional: true })
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   reply(
     @CurrentUser() u: AuthenticatedUser,
@@ -97,6 +100,7 @@ export class ProblemReportsController {
   }
 
   @Post(`${P.mine}/:id/${P.images}`)
+  @Idempotent({ optional: true })
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @UseInterceptors(uploadOne)
   addImage(
