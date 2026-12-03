@@ -13,6 +13,7 @@ import { UniqueVisitorTracker } from "../components/analytics/UniqueVisitorTrack
 import { MaintenanceOverlay } from "../components/layout/MaintenanceOverlay";
 import { Suspense } from "react";
 import { VisitorIntelTracker } from "../components/analytics/VisitorIntelTracker";
+import { WebVitalsReporter } from "../components/analytics/WebVitalsReporter";
 import { ConsentBanner } from "../components/privacy/ConsentBanner";
 import { MetaPixel } from "../components/analytics/MetaPixel";
 
@@ -80,6 +81,7 @@ export default function RootLayout({
         {/* Visitor Intelligence: consent first, then first-party, batched tracking (docs/visitor-intelligence). */}
         <Suspense fallback={null}>
           <VisitorIntelTracker />
+          <WebVitalsReporter />
           <ConsentBanner />
         </Suspense>
         <MaintenanceOverlay />

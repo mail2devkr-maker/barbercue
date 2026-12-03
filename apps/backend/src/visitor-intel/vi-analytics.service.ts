@@ -300,6 +300,44 @@ export class ViAnalyticsService {
     private readonly config: ViConfigService,
   ) {}
 
+  /**
+   * Real-user speed (Core Web Vitals) from consenting visitors, last `days` days: p75 and the
+   * good / needs-improvement / poor split per metric, the slowest pages by LCP p75, and LCP p75
+   * by network type. Values are ms (CLS x1000).
+   */
+  async webVitals(days: number) {
+    const since = new Date(Date.now() - Math.min(Math.max(days, 1), 90) * 86_400_000);
+    const metrics = await this.prisma.$queryRaw<
+      Array<{ metric: string; samples: number; p75: number | null; good: number; poor: number }>
+    >`
+      SELECT e.metadata->>'metric' AS metric, COUNT(*)::int AS samples,
+             percentile_cont(0.75) WITHIN GROUP (ORDER BY (e.metadata->>'value')::float) AS p75,
+             COUNT(*) FILTER (WHERE e.metadata->>'rating' = 'good')::int AS good,
+             COUNT(*) FILTER (WHERE e.metadata->>'rating' = 'poor')::int AS poor
+      FROM vi_events e
+      WHERE e.type = 'web_vital' AND e."occurredAt" >= ${since}
+      GROUP BY 1 ORDER BY 1`;
+    const pages = await this.prisma.$queryRaw<Array<{ path: string; samples: number; p75: number }>>`
+      SELECT e.path, COUNT(*)::int AS samples,
+             percentile_cont(0.75) WITHIN GROUP (ORDER BY (e.metadata->>'value')::float) AS p75
+      FROM vi_events e
+      WHERE e.type = 'web_vital' AND e.metadata->>'metric' = 'LCP' AND e."occurredAt" >= ${since}
+      GROUP BY 1 HAVING COUNT(*) >= 3 ORDER BY 3 DESC LIMIT 10`;
+    const networks = await this.prisma.$queryRaw<Array<{ connection: string; samples: number; p75: number }>>`
+      SELECT COALESCE(e.metadata->>'connection', 'unknown') AS connection, COUNT(*)::int AS samples,
+             percentile_cont(0.75) WITHIN GROUP (ORDER BY (e.metadata->>'value')::float) AS p75
+      FROM vi_events e
+      WHERE e.type = 'web_vital' AND e.metadata->>'metric' = 'LCP' AND e."occurredAt" >= ${since}
+      GROUP BY 1 ORDER BY 2 DESC`;
+    const round = (v: number | null) => (v === null ? null : Math.round(Number(v)));
+    return {
+      days,
+      metrics: metrics.map((m) => ({ ...m, p75: round(m.p75) })),
+      slowestPages: pages.map((p) => ({ ...p, p75: round(p.p75) })),
+      byNetwork: networks.map((n) => ({ ...n, p75: round(n.p75) })),
+    };
+  }
+
   // ---------- Overview ----------
 
   private async kpis(
