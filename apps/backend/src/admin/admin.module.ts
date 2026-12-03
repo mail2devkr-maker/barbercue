@@ -6,6 +6,7 @@ import { AdminSalonManagementService } from './admin-salon-management.service';
 import { SalonSetupModule } from '../salon-setup/salon-setup.module';
 import { AuthModule } from '../auth/auth.module';
 import { AdminEmployeeManagementService } from './admin-employee-management.service';
+import { AdminOwnerPasswordLinkService } from './admin-owner-password-link.service';
 import { AdminCrmService } from './admin-crm.service';
 import { AdminAccessManagementService } from './admin-access-management.service';
 import { AdminShopActivityService } from './admin-shop-activity.service';
@@ -37,6 +38,7 @@ import { AdminDataExportService } from './analytics/admin-data-export.service';
     AdminVerificationService,
     AdminSalonManagementService,
     AdminEmployeeManagementService,
+    AdminOwnerPasswordLinkService,
     AdminCrmService,
     AdminAccessManagementService,
     AdminShopActivityService,
