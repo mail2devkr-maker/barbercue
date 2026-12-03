@@ -1,3 +1,4 @@
+import { NotificationsService } from '../src/notifications/notifications.service';
 import { randomUUID } from 'crypto';
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -250,8 +251,17 @@ maybe('Action Assistant batch 3 (e2e, disposable local database)', () => {
   });
 
   it('notifications: each user sees and clears only their own', async () => {
-    // Earlier actions in this run (no-show, queue join) notify the owner for real, so compare with the database.
-    const unread = await prisma.notification.count({ where: { userId: ids.salonOwner, readAt: null } });
+    // Earlier actions in this run (no-show, queue join) notify the owner for real. Compare with the app's
+    // own definition of "unread" (in-app channel, still current), not a raw row count: the raw count also
+    // included non-in-app/stale rows and some arrive asynchronously, which made this flake 3 vs 4.
+    const notificationsService = app.get(NotificationsService);
+    let unread = await notificationsService.unreadCount(ids.salonOwner);
+    for (let stableFor = 0, waited = 0; stableFor < 3 && waited < 50; waited += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      const next = await notificationsService.unreadCount(ids.salonOwner);
+      stableFor = next === unread ? stableFor + 1 : 0;
+      unread = next;
+    }
     expect(unread).toBeGreaterThanOrEqual(2);
     const list = await say('salonOwner', 'notifications dikhao');
     expect(list.message).toBe(`${unread} unread notifications.`);
@@ -260,7 +270,8 @@ maybe('Action Assistant batch 3 (e2e, disposable local database)', () => {
     expect(await prisma.notification.count({ where: { userId: ids.custA, readAt: null } })).toBe(custBefore);
     expect(await prisma.notification.count({ where: { userId: ids.salonOwner, readAt: null } })).toBe(0);
     // The owner clearing theirs must not touch anyone else's (the no-show above notified the customer).
-    const custUnread = await prisma.notification.count({ where: { userId: ids.custA, readAt: null } });
+    expect(await prisma.notification.count({ where: { userId: ids.custA, readAt: null } })).toBeGreaterThanOrEqual(1);
+    const custUnread = await notificationsService.unreadCount(ids.custA);
     expect(custUnread).toBeGreaterThanOrEqual(1);
     expect((await say('custA', 'notifications dikhao', { surface: 'customer', salonId: null })).message).toBe(
       `${custUnread} unread notification${custUnread === 1 ? '' : 's'}.`,
