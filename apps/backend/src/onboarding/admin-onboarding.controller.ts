@@ -19,6 +19,7 @@ import {
   onboardingApproveSchema,
   onboardingAssignReviewerSchema,
   onboardingCorrectionSchema,
+  onboardingServiceCorrectionSchema,
   onboardingNotesSchema,
   onboardingPhotoExceptionSchema,
   onboardingRejectSchema,
@@ -28,6 +29,7 @@ import {
   type AuthenticatedUser,
   type OnboardingApproveInput,
   type OnboardingCorrectionInput,
+  type OnboardingServiceCorrectionInput,
   type OnboardingRejectInput,
   type OnboardingRequestChangesInput,
 } from '@barbercue/shared';
@@ -166,6 +168,18 @@ export class AdminOnboardingController {
     body: OnboardingCorrectionInput,
   ) {
     return this.admin.correct(user, id, body);
+  }
+
+  @Patch(':id/services/:serviceId')
+  @Roles(Role.PLATFORM_ADMIN, Role.CO_FOUNDER)
+  correctService(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('serviceId', ParseUUIDPipe) serviceId: string,
+    @Body(new ZodValidationPipe(onboardingServiceCorrectionSchema))
+    body: OnboardingServiceCorrectionInput,
+  ) {
+    return this.admin.correctService(user, id, serviceId, body);
   }
 
   @Post(':id/photo-exception')

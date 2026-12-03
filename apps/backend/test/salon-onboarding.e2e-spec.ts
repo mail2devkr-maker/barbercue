@@ -630,6 +630,33 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
       tok.admin,
     ).expect(201);
     expect(review.body.status).toBe('UNDER_REVIEW');
+
+    // Owner request (3 Dec 2026): section "Edit" saves several fields at once, and a service row
+    // can be edited during review; both land in the review trail.
+    const edited = await api('patch', `admin/onboarding-applications/${ids.main}/corrections`, tok.admin)
+      .send({ changes: { brandName: `Edited Brand ${run}`, landmark: `Edited Landmark ${run}` }, reason: 'Owner confirmed on call', applicationVersion: review.body.version })
+      .expect(200);
+    expect(edited.body).toMatchObject({ brandName: `Edited Brand ${run}`, landmark: `Edited Landmark ${run}` });
+    const svc = edited.body.services[0];
+    await api('patch', `admin/onboarding-applications/${ids.main}/services/${svc.id}`, tok.viewer)
+      .send({ changes: { basePrice: 99 }, reason: 'viewer try', applicationVersion: edited.body.version })
+      .expect(403);
+    const svcEdited = await api('patch', `admin/onboarding-applications/${ids.main}/services/${svc.id}`, tok.admin)
+      .send({ changes: { basePrice: 175, durationMinutes: 25 }, reason: 'Menu photo says 175', applicationVersion: edited.body.version })
+      .expect(200);
+    const updatedRow = svcEdited.body.services.find((x: Json) => x.id === svc.id);
+    expect(Number(updatedRow.basePrice)).toBe(175);
+    expect(updatedRow.durationMinutes).toBe(25);
+    expect(svcEdited.body.version).toBe(edited.body.version + 1);
+    expect(
+      await prisma.salonOnboardingReview.count({ where: { applicationId: ids.main, decision: 'CORRECTION' } }),
+    ).toBeGreaterThanOrEqual(2);
+    // Put the service back so the later approval/publish/analytics steps see the original menu.
+    const restored = await api('patch', `admin/onboarding-applications/${ids.main}/services/${svc.id}`, tok.admin)
+      .send({ changes: { basePrice: svc.basePrice === null ? null : Number(svc.basePrice), durationMinutes: svc.durationMinutes }, reason: 'Restore after test edit', applicationVersion: svcEdited.body.version })
+      .expect(200);
+    review.body.version = restored.body.version;
+
     await api('post', `admin/onboarding-applications/${ids.main}/request-changes`, tok.admin)
       .send({ items: [], applicationVersion: review.body.version })
       .expect(400);

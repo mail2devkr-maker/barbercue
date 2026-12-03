@@ -9,6 +9,8 @@ import {
   type AdminOnboardingListQuery,
   type AuthenticatedUser,
   type OnboardingCorrectionInput,
+  type OnboardingServiceCorrectionInput,
+  onboardingServiceKey,
   type OnboardingDuplicateDto,
   type OnboardingRejectInput,
   type OnboardingRequestChangesInput,
@@ -459,6 +461,79 @@ export class AdminOnboardingService {
           entityType: 'SalonOnboardingApplication',
           entityId: id,
           metadata: { fields: diff.map((d) => d.field), reason: input.reason },
+        },
+      });
+    });
+    return this.get(user, id);
+  }
+
+  /** Admin edit of one service row during review; recorded in the review trail like field corrections. */
+  async correctService(
+    user: AuthenticatedUser,
+    id: string,
+    serviceId: string,
+    input: OnboardingServiceCorrectionInput,
+  ): Promise<AdminOnboardingApplicationDto> {
+    await this.prisma.$transaction(async (tx) => {
+      const app = await this.lockForDecision(tx, user, id);
+      this.assertVersion(app.version, input.applicationVersion);
+      if (!ONBOARDING_REVIEWABLE.includes(app.status)) {
+        throw new AppException(
+          OnboardingErrorCode.INVALID_TRANSITION,
+          'Only applications awaiting review can be corrected.',
+          HttpStatus.CONFLICT,
+        );
+      }
+      const row = await tx.salonOnboardingService.findFirst({
+        where: { id: serviceId, applicationId: id },
+      });
+      if (!row) {
+        throw new AppException(
+          OnboardingErrorCode.NOT_FOUND,
+          'Service not found on this application.',
+          HttpStatus.NOT_FOUND,
+        );
+      }
+      const before: Record<string, unknown> = {
+        serviceName: row.serviceName,
+        basePrice: row.basePrice === null ? null : Number(row.basePrice),
+        durationMinutes: row.durationMinutes,
+        isActive: row.isActive,
+      };
+      const diff = Object.entries(input.changes)
+        .filter(([k, v]) => v !== undefined && JSON.stringify(before[k] ?? null) !== JSON.stringify(v ?? null))
+        .map(([field, to]) => ({ field: `service:${row.serviceName}:${field}`, from: before[field] ?? null, to: to ?? null }));
+      if (!diff.length) return;
+      const data: Prisma.SalonOnboardingServiceUpdateInput = {};
+      if (input.changes.serviceName !== undefined) {
+        data.serviceName = input.changes.serviceName;
+        data.normalizedKey = onboardingServiceKey(input.changes.serviceName, row.applicableGender as never);
+      }
+      if (input.changes.basePrice !== undefined) data.basePrice = input.changes.basePrice;
+      if (input.changes.durationMinutes !== undefined) data.durationMinutes = input.changes.durationMinutes;
+      if (input.changes.isActive !== undefined) data.isActive = input.changes.isActive;
+      await tx.salonOnboardingService.update({ where: { id: serviceId }, data });
+      await tx.salonOnboardingApplication.update({
+        where: { id },
+        data: { version: { increment: 1 } },
+      });
+      await tx.salonOnboardingReview.create({
+        data: {
+          applicationId: id,
+          reviewerId: user.id,
+          decision: 'CORRECTION',
+          comments: input.reason,
+          details: diff as unknown as Prisma.InputJsonValue,
+          applicationVersion: app.version + 1,
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorUserId: user.id,
+          action: 'ONBOARDING_SERVICE_CORRECTED',
+          entityType: 'SalonOnboardingApplication',
+          entityId: id,
+          metadata: { serviceId, fields: diff.map((d) => d.field), reason: input.reason },
         },
       });
     });
