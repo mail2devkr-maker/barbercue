@@ -21,9 +21,12 @@
 .thumbPlaceholder { width: 96px; height: 96px; border-radius: 10px; background: var(--bc-border); display: block; }
 .remove { position: absolute; top: -8px; right: -8px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: #b3261e; color: #fff; font-weight: 700; cursor: pointer; }
 .list { display: grid; gap: 10px; margin: 0; padding: 0; }
-.itemHead { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
-.itemText { flex: 1; min-width: 0; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
-.itemTextOpen { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.itemHead { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; width: 100%; text-align: left; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.itemHead > :last-child { margin-left: auto; }
+/* DropBox #10: the description gets its own full-width row under the number/status line,
+   so it is never squeezed into a thin single-line column on narrow screens. */
+.itemText { order: 1; flex: 1 1 100%; min-width: 0; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
+.itemTextOpen { order: 1; flex: 1 1 100%; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .pill { flex: none; padding: 3px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; background: #eef2ff; color: #4338ca; }
 .pill_FIXED { background: #e6f4ea; color: #137333; }
 .pill_NOT_VALID, .pill_CLOSED { background: #f1f1f1; color: #555; }

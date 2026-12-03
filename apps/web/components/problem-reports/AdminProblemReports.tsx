@@ -50,7 +50,6 @@ function Detail({ report, onChange }: { report: ProblemReportAdminDto; onChange:
         {report.platform && <span>{report.platform}{report.appVersion ? ` ${report.appVersion}` : ""}</span>}
         <span>{new Date(report.createdAt).toLocaleString("en-IN")}</span>
       </div>
-      <p style={{ margin: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{report.description}</p>
       {report.images.length > 0 && (
         <div className={s.thumbs}>
           {report.images.map((img, i) => (
@@ -167,7 +166,7 @@ export function AdminProblemReports() {
               <strong>#{r.number}</strong>
               {r.priority === "CO_FOUNDER" && <span className={s.priority}>Co-founder</span>}
               {r.category && <span className={s.muted}>{r.category}</span>}
-              <span className={s.itemText}>{r.description}</span>
+              <span className={open === r.id ? s.itemTextOpen : s.itemText}>{r.description}</span>
               <StatusPill status={r.status} />
             </button>
             {open === r.id && <Detail report={r} onChange={(u) => setItems((cur) => cur?.map((x) => (x.id === u.id ? u : x)) ?? null)} />}

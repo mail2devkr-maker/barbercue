@@ -74,6 +74,22 @@ describe("ReportProblem", () => {
     expect(text().props.className).toBe("itemTextOpen");
   });
 
+  it("admin inbox shows the full description once in the opened issue (DropBox #10)", async () => {
+    const { AdminProblemReports } = require("../AdminProblemReports");
+    const long = "First line of a long co-founder issue.\nSecond line that must stay readable.";
+    apiFetch.mockResolvedValue({
+      items: [{ id: "r1", number: 10, priority: "CO_FOUNDER", status: "NEW", category: null, description: long, images: [], messages: [], reporter: { label: "x", roles: [] }, createdAt: "2026-12-03T00:00:00Z" }],
+      nextCursor: null,
+    });
+    let tree;
+    await act(async () => { tree = TestRenderer.create(<AdminProblemReports />); });
+    const head = () => tree.root.findAll((n) => n.type === "button" && n.props["aria-expanded"] !== undefined)[0];
+    const copies = () => tree.root.findAll((n) => (n.type === "span" || n.type === "p") && n.children.includes(long));
+    expect(copies().map((n) => n.props.className)).toEqual(["itemText"]);
+    await act(async () => { head().props.onClick(); });
+    expect(copies().map((n) => n.props.className)).toEqual(["itemTextOpen"]);
+  });
+
   it("keeps the send button disabled for a too-short description", async () => {
     useAuth.mockReturnValue({ status: "authenticated", user: { id: "u1" } });
     apiFetch.mockResolvedValue([]);
