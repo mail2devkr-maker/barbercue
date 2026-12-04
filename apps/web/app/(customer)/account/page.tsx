@@ -21,6 +21,7 @@ import type {
   QueueEntryDetailDto,
 } from "@barbercue/shared";
 import { apiFetch } from "../../../lib/api";
+import { notificationHref } from "../../../lib/notification-links";
 import { useAssistantRefresh } from "../../../lib/assistant-events";
 import { useFavorites } from "../../../lib/favorites";
 import { giftCardsEnabled } from "../../../lib/dashboard-flags";
@@ -216,7 +217,7 @@ export default function DashboardHomePage() {
             <ul className={home.activity}>
               {activity.data.map((n) => (
                 <li key={n.id} className={n.readAt ? undefined : home.unread}>
-                  {n.deepLink ? <Link href={n.deepLink}>{TYPE_LABEL[n.type] ?? "Update"}</Link> : <span>{TYPE_LABEL[n.type] ?? "Update"}</span>}
+                  {notificationHref(n.deepLink) ? <Link href={notificationHref(n.deepLink)!}>{TYPE_LABEL[n.type] ?? "Update"}</Link> : <span>{TYPE_LABEL[n.type] ?? "Update"}</span>}
                   <small>{timeAgo(n.createdAt)}</small>
                 </li>
               ))}

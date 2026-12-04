@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { CRM_KPI_DEFINITIONS, CrmLeadSource, SUPPORT_CATEGORY_LABEL, type CrmAnalyticsDto, type CrmEmployeeRefDto, type CrmKpiKey, type CrmNotificationDto } from "@barbercue/shared";
 import { apiFetch } from "../../lib/api";
+import { notificationHref } from "../../lib/notification-links";
 import { errorText, pretty, useCrmData, when } from "../../lib/crm";
 import { useMe } from "./CrmShell";
 import { Empty, Field, Pill } from "./ui";
@@ -205,7 +206,7 @@ export function CrmNotifications() {
                 <div className={s.faint}>{when(n.createdAt)}</div>
               </span>
               <span className={s.toolbar} style={{ marginBottom: 0 }}>
-                {n.deepLink && <Link className={`${s.btn} ${s.btnSm}`} href={n.deepLink} onClick={() => !n.readAt && void read(n.id)}>Open</Link>}
+                {notificationHref(n.deepLink) && <Link className={`${s.btn} ${s.btnSm}`} href={notificationHref(n.deepLink)!} onClick={() => !n.readAt && void read(n.id)}>Open</Link>}
                 {!n.readAt && <button type="button" className={`${s.btn} ${s.btnSm}`} onClick={() => void read(n.id)}>Mark read</button>}
               </span>
             </li>
