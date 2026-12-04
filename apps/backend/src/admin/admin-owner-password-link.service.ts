@@ -114,12 +114,13 @@ export class AdminOwnerPasswordLinkService {
 
   private async assertFreshPlatformAdminTotp(adminUserId: string, totpCode: string): Promise<void> {
     const admin = await this.prisma.user.findUnique({ where: { id: adminUserId }, include: { roles: true } });
-    const isPlatformAdmin =
+    // Owner decision (4 Dec 2026): co-founders may send owner reset links too.
+    const isAllowed =
       !!admin &&
       admin.status === UserStatus.ACTIVE &&
-      admin.roles.some((r) => r.role === Role.PLATFORM_ADMIN && r.salonId === null);
-    if (!admin || !isPlatformAdmin) {
-      throw new AppException('PLATFORM_ADMIN_REQUIRED', 'A platform administrator is required.', HttpStatus.FORBIDDEN);
+      admin.roles.some((r) => (r.role === Role.PLATFORM_ADMIN || r.role === Role.CO_FOUNDER) && r.salonId === null);
+    if (!admin || !isAllowed) {
+      throw new AppException('PLATFORM_ADMIN_REQUIRED', 'A platform administrator or co-founder is required.', HttpStatus.FORBIDDEN);
     }
     if (!admin.twoFactorEnabled || !admin.totpSecret) {
       throw new AppException('TOTP_SETUP_REQUIRED', 'Set up your authenticator app first.', HttpStatus.FORBIDDEN);

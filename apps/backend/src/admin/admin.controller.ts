@@ -575,7 +575,7 @@ export class AdminController {
 
   /** Issue DropBox #7: single-use owner reset link (platform admin + fresh authenticator code). */
   @Post(`${ADMIN_PATHS.shops}/:id/owner-password-link`)
-  @Roles(Role.PLATFORM_ADMIN)
+  @Roles(Role.PLATFORM_ADMIN, Role.CO_FOUNDER)
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
   issueOwnerPasswordLink(
     @CurrentUser() user: AuthenticatedUser,
