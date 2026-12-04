@@ -64,9 +64,11 @@ describe('AdminOwnerPasswordLinkService', () => {
     expect(tx.passwordResetToken.create).not.toHaveBeenCalled();
   });
 
-  it('refuses a co-founder (not platform admin) caller', async () => {
-    const { service } = setup({ admin: { roles: [{ role: Role.CO_FOUNDER, salonId: null }] } });
-    await expect(service.issue('admin-1', 's1', '123456')).rejects.toMatchObject({ code: 'PLATFORM_ADMIN_REQUIRED' });
+  it('lets a co-founder issue a link (owner decision 4 Dec) but refuses other team roles', async () => {
+    const cofounder = setup({ admin: { roles: [{ role: Role.CO_FOUNDER, salonId: null }] } });
+    await expect(cofounder.service.issue('cf-1', 's1', '123456')).resolves.toMatchObject({ url: expect.stringContaining('/reset-password?token=') });
+    const viewer = setup({ admin: { roles: [{ role: Role.PLATFORM_VIEWER, salonId: null }] } });
+    await expect(viewer.service.issue('v-1', 's1', '123456')).rejects.toMatchObject({ code: 'PLATFORM_ADMIN_REQUIRED' });
   });
 
   it('refuses when the shop owner is also a FastQue team account', async () => {

@@ -14,14 +14,16 @@
   overflow: auto;
   padding: 20px;
   border-radius: 16px;
-  border: 1px solid var(--bc-border);
-  background: var(--tv-bg-ffffff, #fff);
-  color: var(--bc-ink, inherit);
+  /* The admin portal is a dark UI: fixed dark surface + light text (a white card with the page's
+     inherited light text made every line invisible, owner report 4 Dec). */
+  border: 1px solid #34343f;
+  background: #16161f;
+  color: #f4f1ec;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
 }
 .title { margin: 0 0 4px; font-size: 1.1rem; }
 .text { margin: 10px 0; line-height: 1.45; }
-.muted { margin: 6px 0; color: var(--bc-muted); font-size: 0.9rem; }
+.muted { margin: 6px 0; color: #b4b4c0; font-size: 0.9rem; }
 .label { display: block; margin-top: 12px; font-weight: 600; font-size: 0.9rem; }
 .input {
   width: 100%;
@@ -29,14 +31,14 @@
   min-height: 44px;
   padding: 0 12px;
   border-radius: 10px;
-  border: 1px solid var(--bc-border);
-  background: transparent;
-  color: inherit;
+  border: 1px solid #4a4a58;
+  background: #0f0f16;
+  color: #f4f1ec;
   font-size: 1.1rem;
   letter-spacing: 0.2em;
 }
-.error { color: #b3261e; font-weight: 600; }
-.ok { color: #137333; font-weight: 700; }
+.error { color: #ff8a80; font-weight: 600; }
+.ok { color: #7ee2a8; font-weight: 700; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; align-items: center; }
 .whatsapp {
   display: inline-flex;
