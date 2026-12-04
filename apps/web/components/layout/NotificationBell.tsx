@@ -5,6 +5,7 @@ import Link from "next/link";
 import { NOTIFICATION_PATHS } from "@barbercue/shared";
 import type { NotificationDto } from "@barbercue/shared";
 import { apiFetch } from "../../lib/api";
+import { notificationHref } from "../../lib/notification-links";
 import styles from "./notification-bell.module.css";
 import { setVisibleInterval } from "../../lib/visible-interval";
 
@@ -194,10 +195,11 @@ export function NotificationBell() {
                 </div>
               </div>
             );
-            return n.deepLink ? (
+            const href = notificationHref(n.deepLink);
+            return href ? (
               <Link
                 key={n.id}
-                href={`/${n.deepLink}`}
+                href={href}
                 role="menuitem"
                 onClick={() => handleItemClick(n)}
                 style={{ display: "block", padding: "10px 14px", borderBottom: "1px solid var(--bc-border)" }}
