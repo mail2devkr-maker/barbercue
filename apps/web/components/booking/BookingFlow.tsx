@@ -1,8 +1,6 @@
 "use client";
 
-import { ChatWithSalonButton } from "../connect/ChatWithSalonButton";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import {
   BOOKING_PATHS,
   CREDITS_PATHS,
@@ -50,7 +48,6 @@ import { SlotStep } from "./SlotStep";
 import { CancelBookingDialog } from "./CancelBookingDialog";
 import { RescheduleBookingDialog } from "./RescheduleBookingDialog";
 import { BookingActionsBar } from "./BookingActionsBar";
-import { CancelBookingButton } from "./CancelBookingButton";
 import { BookingUpiAction } from "./BookingUpiAction";
 import { hasCustomerBookingSession } from "./booking-session";
 import { forgetCampaign, recallCampaign, sessionTokenStore } from "../../lib/campaign-token";
@@ -554,26 +551,17 @@ export function BookingFlow({
                 : "No cancellation charge was applied."}
             </p>
           )}
-          {/* Issue DropBox #1 (owner): one ordered row — Directions first, Chat + Call together,
-              Cancel second last, Book again last. */}
           <BookingActionsBar
             booking={booking}
             onReschedule={() => setShowRescheduleDialog(true)}
-            chatSlot={!cancelled ? <ChatWithSalonButton bookingId={booking.id} /> : null}
-            cancelSlot={
-              booking.status === "CONFIRMED" || booking.status === "PENDING_PAYMENT" ? (
-                <CancelBookingButton label="Cancel this booking" onClick={() => setShowCancelDialog(true)} />
-              ) : null
-            }
+            confirmation={{
+              showChat: !cancelled,
+              onBookAnother: handleBookAnother,
+              ...((booking.status === "CONFIRMED" || booking.status === "PENDING_PAYMENT")
+                ? { onCancel: () => setShowCancelDialog(true) }
+                : {}),
+            }}
           />
-          <div className={styles.confirmedActions}>
-            <Button type="button" variant="primary" onClick={handleBookAnother}>
-              Book another service
-            </Button>
-            <Link href="/account/bookings" className={styles.textLink}>
-              View my bookings
-            </Link>
-          </div>
         </div>
         {canCheckIn(booking) && <CheckInPanel booking={booking} />}
         {showCancelDialog && (
