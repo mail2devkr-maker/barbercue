@@ -24,6 +24,7 @@ import { EmptyState, Skeleton, InlineError, NotificationBell, PremiumButton, Pre
 import { OwnerShopHero } from '../../components/owner/OwnerShopHero';
 import { showDashboardPanelLink } from '../../lib/owner-dashboard-layout';
 import { CapacitySummaryPanel } from '../../components/dashboard/CapacitySummaryPanel';
+import { OwnerLocationNudge } from '../../components/owner/OwnerLocationNudge';
 import type { OwnerTabParamList } from '../../navigation/OwnerNavigator';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
 
@@ -326,6 +327,14 @@ export default function OwnerDashboardScreen() {
             <PremiumButton title={t.openShop} onPress={() => void toggleStatus('ACTIVE')} loading={updating} style={styles.actionButton} />
           )}
         </PremiumCard>
+      )}
+
+      {selectedSalonId && (
+        <OwnerLocationNudge
+          salonId={selectedSalonId}
+          language={language}
+          onSetLocation={() => navigation.navigate('OwnerShopTab', { screen: 'OwnerShop', params: { openLocation: true } })}
+        />
       )}
 
       {selectedSalonId && <CapacitySummaryPanel salonId={selectedSalonId} />}
