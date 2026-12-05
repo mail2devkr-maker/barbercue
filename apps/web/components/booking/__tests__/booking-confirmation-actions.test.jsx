@@ -1,5 +1,5 @@
 import React from "react";
-import TestRenderer from "react-test-renderer";
+import TestRenderer, { act } from "react-test-renderer";
 import { BookingActionsBar } from "../BookingActionsBar";
 
 jest.mock("next/link", () => ({
@@ -35,13 +35,17 @@ const baseBooking = {
 };
 
 function renderActions({ booking = baseBooking, showChat = true, onCancel = jest.fn(), onReschedule = jest.fn() } = {}) {
-  return TestRenderer.create(
-    <BookingActionsBar
-      booking={booking}
-      onReschedule={onReschedule}
-      confirmation={{ showChat, onBookAnother: jest.fn(), ...(onCancel ? { onCancel } : {}) }}
-    />,
-  );
+  let tree;
+  act(() => {
+    tree = TestRenderer.create(
+      <BookingActionsBar
+        booking={booking}
+        onReschedule={onReschedule}
+        confirmation={{ showChat, onBookAnother: jest.fn(), ...(onCancel ? { onCancel } : {}) }}
+      />,
+    );
+  });
+  return tree;
 }
 
 function actionOrder(tree) {
