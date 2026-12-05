@@ -955,6 +955,15 @@ model RefreshToken {
   expiresAt  DateTime
   revokedAt  DateTime?
   createdAt  DateTime        @default(now())
+  // Refresh-token reuse detection. Every token minted by a rotation inherits its parent's family
+  // (the id of the first token issued at login), so one device's chain of tokens is one family.
+  // NULL on a login-issued token and on every row created before this column existed: such a row
+  // is its own family root, i.e. family = COALESCE(familyId, id).
+  familyId   String?
+  // Set ONLY when this token was consumed by a successful rotation (never by logout or admin
+  // revoke). Presenting a token whose rotatedAt is set, after a short grace window, means a copy
+  // of it is in someone else's hands: TokenService revokes the whole family.
+  rotatedAt  DateTime?
 
   // Every login, refresh, revoke, and session-list call looks this table up by tokenHash
   // (TokenService) — the single hottest query in the whole auth system, and until this index it
@@ -963,7 +972,23 @@ model RefreshToken {
   // DB-level uniqueness (rotateRefreshToken's atomic updateMany already guards single-use via
   // revokedAt, not via a unique constraint on this column).
   @@index([tokenHash])
+  @@index([familyId])
   @@map("refresh_tokens")
+}
+
+// Per-account password-login lockout (auth hardening). Keyed by a SHA-256 of the normalised login
+// identifier (email or employee code) — never the raw identifier, never a user id — so the table
+// works identically for identifiers that match no account (no enumeration) and stores no PII.
+// Rows are short-lived: cleared on a successful login or password reset, pruned after 24 h.
+model LoginFailure {
+  keyHash         String    @id @map("key_hash")
+  failures        Int       @default(0)
+  windowStartedAt DateTime  @default(now()) @map("window_started_at")
+  lockedUntil     DateTime? @map("locked_until")
+  updatedAt       DateTime  @default(now()) @map("updated_at")
+
+  @@index([updatedAt])
+  @@map("login_failures")
 }
 
 model OtpRequest {
