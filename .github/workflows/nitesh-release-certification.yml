@@ -9,6 +9,8 @@ on:
       - 'apps/web/**'
       - 'apps/mobile/**'
       - 'packages/shared/**'
+      # Dependency-only (lockfile) changes must run the same gate.
+      - 'package-lock.json'
       - '.github/workflows/nitesh-release-certification.yml'
   push:
     branches:
