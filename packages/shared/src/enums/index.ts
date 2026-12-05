@@ -572,6 +572,9 @@ export const AuthErrorCode = {
   TOTP_SETUP_REQUIRED: 'TOTP_SETUP_REQUIRED',
   REFRESH_TOKEN_INVALID: 'REFRESH_TOKEN_INVALID',
   REFRESH_TOKEN_EXPIRED: 'REFRESH_TOKEN_EXPIRED',
+  // Too many failed password attempts for this email / employee code in a short window. Returned
+  // for unknown identifiers too, so it never reveals whether an account exists.
+  ACCOUNT_TEMPORARILY_LOCKED: 'ACCOUNT_TEMPORARILY_LOCKED',
   RESET_TOKEN_INVALID: 'RESET_TOKEN_INVALID',
   RESET_TOKEN_EXPIRED: 'RESET_TOKEN_EXPIRED',
   PASSWORD_ALREADY_CONFIGURED: 'PASSWORD_ALREADY_CONFIGURED',
