@@ -1622,6 +1622,23 @@ export const siteVisitSchema = z.object({
 });
 export type SiteVisitInput = z.infer<typeof siteVisitSchema>;
 
+// POST site-metrics/vitals: anonymous real-user speed samples (owner request, 5 Dec 2026). No
+// visitor id, user id, IP or cookie is sent or stored, so this runs without the Visitor
+// Intelligence flag or analytics consent. Values are ms; CLS is x1000.
+export const WEB_VITAL_METRICS = ["LCP", "INP", "CLS", "FCP", "TTFB"] as const;
+export const webVitalSampleSchema = z.object({
+  metric: z.enum(WEB_VITAL_METRICS),
+  value: z.number().int().min(0).max(600_000),
+  rating: z.enum(["good", "needs-improvement", "poor"]),
+  path: z.string().min(1).max(300),
+  device: z.enum(["mobile", "tablet", "desktop"]).nullish(),
+  connection: z.string().max(12).nullish(),
+});
+export const webVitalsBatchSchema = z.object({
+  samples: z.array(webVitalSampleSchema).min(1).max(10),
+});
+export type WebVitalsBatchInput = z.infer<typeof webVitalsBatchSchema>;
+
 // POST dashboard/salons/:salonId/description/suggestions. Salon identity and catalog facts are
 // loaded by the backend after authorization; caller-supplied highlights are owner attestations.
 export const salonDescriptionSuggestionSchema = z

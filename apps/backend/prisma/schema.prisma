@@ -3267,6 +3267,22 @@ model SiteVisitor {
   @@map("site_visitors")
 }
 
+// Anonymous real-user speed samples (Core Web Vitals). Deliberately holds no visitor, user,
+// session or network identifier: path is normalised (ids replaced) before it is stored.
+model WebVitalSample {
+  id         String   @id @default(uuid()) @db.Uuid
+  metric     String   @db.VarChar(8)
+  value      Int
+  rating     String   @db.VarChar(20)
+  path       String   @db.VarChar(200)
+  device     String?  @db.VarChar(10)
+  connection String?  @db.VarChar(12)
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt, metric])
+  @@map("web_vital_samples")
+}
+
 // ---------- Owner operations: invoicing & notification delivery ----------
 //
 // Everything below is additive. Money is Decimal(12,2) like the rest of the schema; tax uses an

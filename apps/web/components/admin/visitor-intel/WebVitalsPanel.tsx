@@ -1,12 +1,14 @@
 "use client";
 
-import { useVi, viPath } from "./vi-api";
+import { SITE_METRICS_PATHS } from "@barbercue/shared";
+import { useVi } from "./vi-api";
 
 type WebVitals = {
   days: number;
   metrics: Array<{ metric: string; samples: number; p75: number | null; good: number; poor: number }>;
   slowestPages: Array<{ path: string; samples: number; p75: number }>;
   byNetwork: Array<{ connection: string; samples: number; p75: number }>;
+  byDevice?: Array<{ device: string; samples: number; p75: number }>;
 };
 
 // Google's "good" / "poor" thresholds at p75 (ms; CLS is stored x1000).
@@ -29,10 +31,11 @@ function tone(metric: string, v: number | null) {
 
 /**
  * Real-user speed (owner request, 3 Dec 2026): how fast FastQue pages really load and respond on
- * visitors' own phones and networks (consenting visitors only), at the 75th percentile.
+ * visitors' own phones and networks, at the 75th percentile. Anonymous samples (5 Dec 2026): no
+ * Visitor Intelligence flag or consent needed.
  */
 export function WebVitalsPanel() {
-  const res = useVi<WebVitals>(viPath("web-vitals?days=7"), "web-vitals-7", { pollMs: 300_000 });
+  const res = useVi<WebVitals>(`${SITE_METRICS_PATHS.siteMetrics}/${SITE_METRICS_PATHS.vitals}?days=7`, "web-vitals-7", { pollMs: 300_000 });
   const d = res.data;
   return (
     <section aria-label="Real-user speed" style={{ marginTop: 16, padding: 16, border: "1px solid var(--bc-border)", borderRadius: 16 }}>
@@ -44,7 +47,7 @@ export function WebVitalsPanel() {
       {!d ? (
         <p aria-busy="true">Loading…</p>
       ) : d.metrics.length === 0 ? (
-        <p>No speed samples yet. They arrive as consenting visitors browse the site.</p>
+        <p>No speed samples yet. They arrive as visitors browse the site.</p>
       ) : (
         <>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 10 }}>
