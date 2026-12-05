@@ -84,6 +84,7 @@ export const EMPLOYEE_STANDARD_ID_START = 101;
 export const SITE_METRICS_PATHS = {
   siteMetrics: 'site-metrics',
   visit: 'visit',
+  vitals: 'vitals',
 } as const;
 
 export const ADMIN_PATHS = {
