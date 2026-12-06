@@ -2,13 +2,15 @@ import Anthropic from '@anthropic-ai/sdk';
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { growthFlag, indiaDay, indiaDayStart } from './growth-support';
+import { LocalModelProvider, localModelEndpoint } from './local-model-provider';
 
 /**
  * Provider-independent model router for Growth AI. Code names a task tier, never a model: which
  * provider and model serve a tier, and their prices, come from configuration only.
  *
  *   GROWTH_AI_LLM_ENABLED=true            (with GROWTH_AI_ENABLED) to allow any model call
- *   GROWTH_AI_LLM_PROVIDER                none (default) | anthropic
+ *   GROWTH_AI_LLM_PROVIDER                none (default) | anthropic | local
+ *     local = a self-hosted OpenAI-compatible server (e.g. IRISH's llama.cpp); see local-model-provider.ts
  *   GROWTH_AI_<TIER>_MODEL                e.g. GROWTH_AI_FAST_MODEL, GROWTH_AI_QUALITY_MODEL
  *   GROWTH_AI_<TIER>_INPUT_USD_PER_MTOK   price per million input tokens (required: no price, no call)
  *   GROWTH_AI_<TIER>_OUTPUT_USD_PER_MTOK  price per million output tokens
@@ -133,7 +135,19 @@ export class ModelRouter {
       process.env.ANTHROPIC_API_KEY?.trim()
     )
       return new AnthropicProvider();
+    if (process.env.GROWTH_AI_LLM_PROVIDER === 'local') {
+      const endpoint = localModelEndpoint();
+      if ('error' in endpoint) return null;
+      return new LocalModelProvider(endpoint);
+    }
     return null;
+  }
+
+  /** Why the configured local model can't be used (shown in status), or null. */
+  private localConfigProblem(): string | null {
+    if (this.provider !== undefined || process.env.GROWTH_AI_LLM_PROVIDER !== 'local') return null;
+    const endpoint = localModelEndpoint();
+    return 'error' in endpoint ? endpoint.error : null;
   }
 
   status(): {
@@ -160,7 +174,7 @@ export class ModelRouter {
         configured: false,
         provider: 'none',
         models,
-        note: 'No model provider is configured. Ad copy uses templates.',
+        note: `${this.localConfigProblem() ?? 'No model provider is configured.'} Ad copy uses templates.`,
       };
     return {
       configured: !!tierConfig('FAST'),
