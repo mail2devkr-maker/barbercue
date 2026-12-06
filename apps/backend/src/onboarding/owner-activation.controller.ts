@@ -17,11 +17,16 @@ import {
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { Public } from '../auth/decorators/public.decorator';
 import { OnboardingOwnerActivationService } from './onboarding-owner-activation.service';
+import { assertOnboardingActivationEnabled } from './onboarding-activation';
 
 // Same per-route limit as the other public auth endpoints.
 const AUTH_THROTTLE = { default: { limit: 5, ttl: 60_000 } };
 
-/** Public /owner/activate endpoints: an onboarded salon owner activates with the SMS code. */
+/**
+ * Public /owner/activate endpoints: an onboarded salon owner activates with the SMS code.
+ * Both stay off (503 ONBOARDING_ACTIVATION_DISABLED) until ONBOARDING_ACTIVATION_ENABLED=true,
+ * the same switch as approval, so no SMS can be triggered while the feature is dark.
+ */
 @Controller('auth')
 export class OwnerActivationController {
   constructor(private readonly activation: OnboardingOwnerActivationService) {}
@@ -32,6 +37,7 @@ export class OwnerActivationController {
   @Post(AUTH_PATHS.ownerActivationRequest)
   @UsePipes(new ZodValidationPipe(ownerActivationRequestSchema))
   requestCode(@Body() body: OwnerActivationRequestInput) {
+    assertOnboardingActivationEnabled();
     return this.activation.requestCode(body.phone);
   }
 
@@ -41,6 +47,7 @@ export class OwnerActivationController {
   @Post(AUTH_PATHS.ownerActivationComplete)
   @UsePipes(new ZodValidationPipe(ownerActivationCompleteSchema))
   complete(@Body() body: OwnerActivationCompleteInput) {
+    assertOnboardingActivationEnabled();
     return this.activation.complete(body);
   }
 }
