@@ -5,6 +5,7 @@ import {
   ONBOARDING_APPROVED_STATUSES,
   ONBOARDING_INVITE_DEFAULT_TTL_HOURS,
   OnboardingErrorCode,
+  OtpPurpose,
   currencyForCountry,
   type AuthenticatedUser,
   type OnboardingApprovalResultDto,
@@ -22,6 +23,8 @@ import {
   buildPasswordLink,
   passwordWebBaseUrl,
 } from '../auth/services/password-link';
+import { OtpService } from '../auth/services/otp.service';
+import { isPhoneOtpConfigured } from '../auth/services/otp-config';
 import { resolveAutoTimezone } from '../common/timezone/timezone-resolution';
 import { AdminOnboardingService } from './admin-onboarding.service';
 import {
@@ -61,10 +64,10 @@ function slugify(name: string): string {
 }
 
 interface PreparedInvite {
-  invitationId: string;
-  rawToken: string;
-  /** Null when the owner has no email: the link is then shared by the admin (WhatsApp / copy). */
-  email: string | null;
+  /** The set-password link. Always created; address is null when the owner has no email, and the
+   *  admin then shares the link to the owner's mobile (WhatsApp / copy). */
+  email: { invitationId: string; rawToken: string; address: string | null };
+  sms: { invitationId: string; phone: string; ownerUserId: string } | null;
 }
 
 /** What deliver() hands back to the admin who approved / resent. */
@@ -89,6 +92,7 @@ export class OnboardingApprovalService {
     private readonly admin: AdminOnboardingService,
     private readonly notifier: OnboardingNotifierService,
     @Inject(EMAIL_SENDER) private readonly emailSender: EmailSender,
+    private readonly otp: OtpService,
   ) {}
 
   async approve(
@@ -484,7 +488,14 @@ export class OnboardingApprovalService {
         'Linked to an existing, verified owner account',
       );
     } else {
-      invite = await this.prepareInvite(tx, id, owner.id, owner.email, user.id);
+      invite = await this.prepareInvite(
+        tx,
+        id,
+        owner.id,
+        owner.email,
+        owner.phone,
+        user.id,
+      );
     }
     return {
       alreadyApproved: false as const,
@@ -501,53 +512,135 @@ export class OnboardingApprovalService {
   }
 
   /**
-   * Creates a single-use, expiring token (only its sha256 is stored, in PasswordResetToken) and
-   * an invitation row. The raw link is returned once to the approving admin so it can also be
-   * sent to the owner's mobile; with no email that is the only channel.
+   * Prepares one invitation per channel the owner can be reached on:
+   * - EMAIL: a single-use, expiring set-password link (only its sha256 is stored, in
+   *   PasswordResetToken).
+   * - SMS: an activation code sent through the existing 2Factor OTP sender after commit; the owner
+   *   enters it with a new password on /owner/activate.
+   * The link is always created: with no email the approving admin shares it to the owner's mobile
+   * (owner, 9 Dec), so there is always a way to reach the owner.
    */
   private async prepareInvite(
     tx: Prisma.TransactionClient,
     applicationId: string,
     ownerUserId: string,
     email: string | null,
+    phone: string | null,
     actorId: string,
-  ): Promise<PreparedInvite | null> {
-    // Owner (9 Dec): an owner without email still gets an invitation; the admin shares the
-    // single-use link to the owner's mobile (WhatsApp / copy) from the review screen.
-    const expiresAt = new Date(Date.now() + inviteTtlHours() * 3_600_000);
-    const rawToken = randomBytes(32).toString('hex');
-    const token = await tx.passwordResetToken.create({
-      data: { userId: ownerUserId, tokenHash: sha256(rawToken), expiresAt },
-      select: { id: true },
-    });
-    const invitation = await tx.salonOnboardingInvitation.create({
-      data: {
-        applicationId,
-        ownerUserId,
-        passwordResetTokenId: token.id,
-        status: 'PENDING',
-        createdById: actorId,
-        expiresAt,
-      },
-      select: { id: true },
-    });
-    return { invitationId: invitation.id, rawToken, email };
+  ): Promise<PreparedInvite> {
+    // One createdAt per round, so the email and SMS invitations sort together (email first).
+    const createdAt = new Date();
+    const expiresAt = new Date(
+      createdAt.getTime() + inviteTtlHours() * 3_600_000,
+    );
+    let emailInvite: PreparedInvite['email'];
+    {
+      const rawToken = randomBytes(32).toString('hex');
+      const token = await tx.passwordResetToken.create({
+        data: { userId: ownerUserId, tokenHash: sha256(rawToken), expiresAt },
+        select: { id: true },
+      });
+      const invitation = await tx.salonOnboardingInvitation.create({
+        data: {
+          applicationId,
+          ownerUserId,
+          passwordResetTokenId: token.id,
+          channel: 'EMAIL',
+          status: 'PENDING',
+          createdById: actorId,
+          expiresAt,
+          createdAt,
+        },
+        select: { id: true },
+      });
+      emailInvite = { invitationId: invitation.id, rawToken, address: email };
+    }
+    let smsInvite: PreparedInvite['sms'] = null;
+    if (phone) {
+      const invitation = await tx.salonOnboardingInvitation.create({
+        data: {
+          applicationId,
+          ownerUserId,
+          channel: 'SMS',
+          status: 'PENDING',
+          createdById: actorId,
+          expiresAt,
+          createdAt,
+        },
+        select: { id: true },
+      });
+      smsInvite = { invitationId: invitation.id, phone, ownerUserId };
+    }
+    return { email: emailInvite, sms: smsInvite };
   }
 
   /**
-   * Sends after commit and records the truthful outcome. Always returns the single-use link to
-   * the approving admin (owner, 9 Dec: the invitation must also reach the owner's mobile), plus
-   * the dev capture link outside production. An invitation shared only by the admin stays
-   * PENDING (never SENT), so accepting it does not mark the owner's email as verified.
+   * Sends after commit on every prepared channel and records each truthful outcome. The owner
+   * counts as invited when at least one channel went out, or when the link was handed to the admin
+   * to share on the owner's mobile. Always returns that single-use link to the approving admin
+   * (owner, 9 Dec), plus the dev capture link outside production.
    */
   private async deliver(
     invite: PreparedInvite,
     salonName: string,
     applicationId: string,
   ): Promise<DeliveredInvite> {
+    const email = await this.deliverEmail(
+      invite.email,
+      salonName,
+      applicationId,
+    );
+    const smsSent = invite.sms
+      ? await this.deliverSms(invite.sms, applicationId)
+      : false;
+    const sent = [
+      ...(email.sent
+        ? [email.captured ? 'email (dev capture)' : 'email']
+        : []),
+      ...(email.shared
+        ? ['a link for the admin to share on the owner mobile']
+        : []),
+      ...(smsSent ? ['SMS code'] : []),
+    ];
+    await this.prisma.$transaction((tx) =>
+      sent.length
+        ? this.moveTo(
+            tx,
+            applicationId,
+            'INVITE_SENT',
+            null,
+            `Invitation sent by ${sent.join(' and ')}`,
+          )
+        : this.moveTo(
+            tx,
+            applicationId,
+            'INVITE_FAILED',
+            null,
+            'Invitation delivery failed; admin can retry',
+          ),
+    );
+    if (!email.url) return {};
+    return {
+      inviteShareUrl: email.url,
+      ...(email.sent && process.env.NODE_ENV !== 'production'
+        ? { devInviteUrl: email.url }
+        : {}),
+    };
+  }
+
+  private async deliverEmail(
+    invite: PreparedInvite['email'],
+    salonName: string,
+    applicationId: string,
+  ): Promise<{
+    sent: boolean;
+    captured: boolean;
+    shared: boolean;
+    url: string | null;
+  }> {
     const captured = this.emailSender instanceof ConsoleEmailSender;
-    // A misconfigured web base URL must not break approval after the commit; the email path
-    // below records it as a failed delivery, exactly as before.
+    // A misconfigured web base URL must not break approval after the commit; it is recorded as a
+    // failed email delivery below.
     let url: string | null = null;
     try {
       url = buildPasswordLink(
@@ -559,24 +652,16 @@ export class OnboardingApprovalService {
     } catch {
       url = null;
     }
-    if (!invite.email && url) {
-      await this.prisma.$transaction(async (tx) => {
-        await this.moveTo(
-          tx,
-          applicationId,
-          'INVITE_SENT',
-          null,
-          'Owner has no email; invitation link handed to the admin to share on the owner mobile',
-        );
-      });
-      return { inviteShareUrl: url };
-    }
+    // No email: the admin shares the link to the owner's mobile. The invitation stays PENDING (never
+    // SENT), so accepting it does not mark an email as verified.
+    if (!invite.address && url)
+      return { sent: false, captured: false, shared: true, url };
     try {
       if (!url) throw new Error('Owner invitation link could not be built.');
-      if (!invite.email) throw new Error('Owner has no email address.');
+      if (!invite.address) throw new Error('Owner has no email address.');
       this.emailSender.assertAvailable();
       await this.emailSender.sendOwnerInvitation(
-        invite.email,
+        invite.address,
         salonName,
         url,
         inviteTtlHours(),
@@ -585,53 +670,84 @@ export class OnboardingApprovalService {
       const message =
         err instanceof Error ? err.message : 'Unknown delivery error';
       this.logger.warn(
-        `Owner invitation delivery failed for application ${applicationId}: ${message}`,
+        `Owner invitation email failed for application ${applicationId}: ${message}`,
       );
-      await this.prisma.$transaction(async (tx) => {
-        await tx.salonOnboardingInvitation.update({
-          where: { id: invite.invitationId },
-          data: {
-            status: 'FAILED',
-            attempts: { increment: 1 },
-            lastError: message.slice(0, 300),
-          },
-        });
-        await this.moveTo(
-          tx,
-          applicationId,
-          'INVITE_FAILED',
-          null,
-          'Invitation delivery failed; admin can retry',
-        );
-      });
-      return url ? { inviteShareUrl: url } : {};
-    }
-    await this.prisma.$transaction(async (tx) => {
-      await tx.salonOnboardingInvitation.update({
+      await this.prisma.salonOnboardingInvitation.update({
         where: { id: invite.invitationId },
         data: {
-          status: captured ? 'CAPTURED_DEV' : 'SENT',
+          status: 'FAILED',
           attempts: { increment: 1 },
-          sentAt: new Date(),
-          lastError: captured
-            ? 'Development capture only: no email left this machine.'
-            : null,
+          lastError: message.slice(0, 300),
         },
       });
-      await this.moveTo(
-        tx,
-        applicationId,
-        'INVITE_SENT',
-        null,
-        captured
-          ? 'Invitation captured in development (not delivered)'
-          : 'Invitation accepted by the email provider',
-      );
+      return { sent: false, captured, shared: false, url };
+    }
+    await this.prisma.salonOnboardingInvitation.update({
+      where: { id: invite.invitationId },
+      data: {
+        status: captured ? 'CAPTURED_DEV' : 'SENT',
+        attempts: { increment: 1 },
+        sentAt: new Date(),
+        lastError: captured
+          ? 'Development capture only: no email left this machine.'
+          : null,
+      },
     });
-    return {
-      inviteShareUrl: url,
-      ...(process.env.NODE_ENV === 'production' ? {} : { devInviteUrl: url }),
-    };
+    return { sent: true, captured, shared: false, url };
+  }
+
+  /**
+   * The SMS carries only the 6-digit code (the approved 2Factor OTP template cannot carry a link).
+   * It goes through OtpService, so the shared send ceilings, per-number limits and the hashed,
+   * attempt-limited challenge all apply; it stays valid as long as the invitation does.
+   */
+  private async deliverSms(
+    invite: NonNullable<PreparedInvite['sms']>,
+    applicationId: string,
+  ): Promise<boolean> {
+    if (!isPhoneOtpConfigured()) {
+      await this.prisma.salonOnboardingInvitation.update({
+        where: { id: invite.invitationId },
+        data: {
+          status: 'DELIVERY_UNAVAILABLE',
+          lastError: 'SMS (2Factor) is not configured on this server.',
+        },
+      });
+      return false;
+    }
+    try {
+      await this.otp.requestOtp(
+        invite.phone,
+        OtpPurpose.OWNER_ACTIVATION,
+        invite.ownerUserId,
+        inviteTtlHours() * 60,
+      );
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Unknown delivery error';
+      this.logger.warn(
+        `Owner activation SMS failed for application ${applicationId}: ${message}`,
+      );
+      await this.prisma.salonOnboardingInvitation.update({
+        where: { id: invite.invitationId },
+        data: {
+          status: 'FAILED',
+          attempts: { increment: 1 },
+          lastError: message.slice(0, 300),
+        },
+      });
+      return false;
+    }
+    await this.prisma.salonOnboardingInvitation.update({
+      where: { id: invite.invitationId },
+      data: {
+        status: 'SENT',
+        attempts: { increment: 1 },
+        sentAt: new Date(),
+        lastError: null,
+      },
+    });
+    return true;
   }
 
   private async moveTo(
@@ -683,7 +799,10 @@ export class OnboardingApprovalService {
       }
       const salon = await tx.salon.findUniqueOrThrow({
         where: { id: app.salonId },
-        select: { ownerUserId: true, owner: { select: { email: true } } },
+        select: {
+          ownerUserId: true,
+          owner: { select: { email: true, phone: true } },
+        },
       });
       const open = await tx.salonOnboardingInvitation.findMany({
         where: {
@@ -712,6 +831,15 @@ export class OnboardingApprovalService {
           });
         }
       }
+      // An SMS code from an earlier invitation must stop working once it is revoked.
+      await tx.otpRequest.updateMany({
+        where: {
+          purpose: OtpPurpose.OWNER_ACTIVATION,
+          subjectUserId: salon.ownerUserId,
+          verifiedAt: null,
+        },
+        data: { verifiedAt: new Date() },
+      });
       // An admin may have corrected the email on the application; attach it if the account has none.
       let email = salon.owner.email;
       if (!email && app.ownerEmail) {
@@ -726,12 +854,27 @@ export class OnboardingApprovalService {
           email = app.ownerEmail;
         }
       }
+      // Same for a corrected mobile number.
+      let phone = salon.owner.phone;
+      if (!phone && app.ownerPhone) {
+        const clash = await tx.user.findUnique({
+          where: { phone: app.ownerPhone },
+        });
+        if (!clash) {
+          await tx.user.update({
+            where: { id: salon.ownerUserId },
+            data: { phone: app.ownerPhone },
+          });
+          phone = app.ownerPhone;
+        }
+      }
       return {
         invite: await this.prepareInvite(
           tx,
           id,
           salon.ownerUserId,
           email,
+          phone,
           user.id,
         ),
         salonName: app.salonName,
