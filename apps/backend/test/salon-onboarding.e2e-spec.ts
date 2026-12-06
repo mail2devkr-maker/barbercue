@@ -123,6 +123,12 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
   const citySlug = `onbcity-${run}`;
   const cityName = `Onboarding City ${run}`;
 
+  /** OtpService allows one SMS per number every 45 s; move earlier sends out of that window. */
+  const skipSmsCooldown = () =>
+    prisma.otpRequest.updateMany({
+      where: { createdAt: { gt: new Date(Date.now() - 60_000) } },
+      data: { createdAt: new Date(Date.now() - 60_000) },
+    });
   const http = () => request(app.getHttpServer());
   const api = (
     method: 'get' | 'post' | 'patch' | 'put' | 'delete',
@@ -646,9 +652,11 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
       `admin/onboarding-applications/${ids.main}/start-review`,
       tok.viewer,
     ).expect(403);
-    const kpis = await api('get', 'admin/onboarding-applications/kpis', tok.admin).expect(
-      200,
-    );
+    const kpis = await api(
+      'get',
+      'admin/onboarding-applications/kpis',
+      tok.admin,
+    ).expect(200);
     expect(kpis.body.pendingReview).toBeGreaterThan(0);
 
     const dupe = await completeApplication('empB', {
@@ -761,10 +769,18 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
 
   // 23: employees cannot approve, and nobody approves their own application
   it('blocks employees and self-review from deciding', async () => {
-    await api('post', `admin/onboarding-applications/${ids.main}/approve`, tok.empA)
+    await api(
+      'post',
+      `admin/onboarding-applications/${ids.main}/approve`,
+      tok.empA,
+    )
       .send({ applicationVersion: 1 })
       .expect(403);
-    await api('post', `admin/onboarding-applications/${ids.main}/reject`, tok.empA)
+    await api(
+      'post',
+      `admin/onboarding-applications/${ids.main}/reject`,
+      tok.empA,
+    )
       .send({ reason: 'nope nope', applicationVersion: 1 })
       .expect(403);
     // A user who holds both roles still cannot decide their own application.
@@ -825,7 +841,11 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
       `admin/onboarding-applications/${ids.main}`,
       tok.admin,
     ).expect(200);
-    await api('post', `admin/onboarding-applications/${ids.main}/approve`, tok.admin)
+    await api(
+      'post',
+      `admin/onboarding-applications/${ids.main}/approve`,
+      tok.admin,
+    )
       .send({ applicationVersion: current.body.version - 1 })
       .expect(409);
     mailer.failNext = 1;
@@ -913,6 +933,7 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     const search = await api('get', `salons?city=${citySlug}`).expect(200);
     expect(JSON.stringify(search.body)).not.toContain(ids.salon);
 
+    await skipSmsCooldown();
     const retry = await api(
       'post',
       `admin/onboarding-applications/${ids.main}/invitation/resend`,
@@ -970,13 +991,22 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     await api('post', `employee/onboarding/${other.id}/submit`, tok.empA)
       .send({})
       .expect(201);
-    const v = (await api('get', `admin/onboarding-applications/${other.id}`, tok.admin)).body
-      .version;
+    const v = (
+      await api('get', `admin/onboarding-applications/${other.id}`, tok.admin)
+    ).body.version;
     const results = await Promise.all([
-      api('post', `admin/onboarding-applications/${other.id}/approve`, tok.admin).send({
+      api(
+        'post',
+        `admin/onboarding-applications/${other.id}/approve`,
+        tok.admin,
+      ).send({
         applicationVersion: v,
       }),
-      api('post', `admin/onboarding-applications/${other.id}/approve`, tok.cofounder).send({
+      api(
+        'post',
+        `admin/onboarding-applications/${other.id}/approve`,
+        tok.cofounder,
+      ).send({
         applicationVersion: v,
       }),
     ]);
@@ -1006,6 +1036,7 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     expect(expired.status).toBe(400);
     expect(expired.body.error.code).toBe('RESET_TOKEN_EXPIRED');
 
+    await skipSmsCooldown();
     await api(
       'post',
       `admin/onboarding-applications/${ids.main}/invitation/resend`,
@@ -1083,11 +1114,12 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     await api('post', `employee/onboarding/${smsApp.id}/submit`, tok.empA)
       .send({})
       .expect(201);
-    const v = (await api('get', `admin/onboarding/${smsApp.id}`, tok.admin))
-      .body.version;
+    const v = (
+      await api('get', `admin/onboarding-applications/${smsApp.id}`, tok.admin)
+    ).body.version;
     const approved = await api(
       'post',
-      `admin/onboarding/${smsApp.id}/approve`,
+      `admin/onboarding-applications/${smsApp.id}/approve`,
       tok.admin,
     )
       .send({ applicationVersion: v })
@@ -1146,7 +1178,7 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     expect(owner.emailVerifiedAt).toBeNull();
     const detail = await api(
       'get',
-      `admin/onboarding/${smsApp.id}`,
+      `admin/onboarding-applications/${smsApp.id}`,
       tok.admin,
     ).expect(200);
     expect(detail.body.status).toBe('READY_TO_PUBLISH');
@@ -1174,6 +1206,7 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     expect(sms.sent.length).toBe(afterCount);
 
     // The verified number now signs in through the existing owner SMS login.
+    await skipSmsCooldown();
     await api('post', 'auth/owner/otp/request')
       .send({ phone: e164 })
       .expect(201);
@@ -1202,8 +1235,9 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     await api('post', `employee/onboarding/${branch.id}/submit`, tok.empA)
       .send({})
       .expect(201);
-    const v = (await api('get', `admin/onboarding-applications/${branch.id}`, tok.admin))
-      .body.version;
+    const v = (
+      await api('get', `admin/onboarding-applications/${branch.id}`, tok.admin)
+    ).body.version;
     const before = mailer.invites.length;
     const res = await api(
       'post',
@@ -1225,15 +1259,21 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
 
   // 14: rejection
   it('rejects with a recorded reason and tells the employee', async () => {
-    const v = (await api('get', `admin/onboarding-applications/${ids.dupe}`, tok.admin)).body
-      .version;
+    const v = (
+      await api('get', `admin/onboarding-applications/${ids.dupe}`, tok.admin)
+    ).body.version;
     await api('post', `employee/onboarding/${ids.dupe}/submit`, tok.empB)
       .send({})
       .expect(201);
-    const fresh = (await api('get', `admin/onboarding-applications/${ids.dupe}`, tok.admin))
-      .body.version;
+    const fresh = (
+      await api('get', `admin/onboarding-applications/${ids.dupe}`, tok.admin)
+    ).body.version;
     expect(fresh).toBe(v);
-    await api('post', `admin/onboarding-applications/${ids.dupe}/reject`, tok.admin)
+    await api(
+      'post',
+      `admin/onboarding-applications/${ids.dupe}/reject`,
+      tok.admin,
+    )
       .send({ reason: 'x', applicationVersion: fresh })
       .expect(400);
     const rej = await api(
@@ -1264,7 +1304,11 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
         where: { userId: ids.empB, type: 'onboarding.rejected' },
       }),
     ).toBe(1);
-    await api('post', `admin/onboarding-applications/${ids.dupe}/approve`, tok.admin)
+    await api(
+      'post',
+      `admin/onboarding-applications/${ids.dupe}/approve`,
+      tok.admin,
+    )
       .send({ applicationVersion: fresh })
       .expect(409);
   });
@@ -1419,6 +1463,10 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     ).expect(200);
     expect(counts.body.activated).toBe(1);
     expect(counts.body.drafts).toBe(2);
-    await api('get', 'admin/onboarding-applications/analytics', tok.empA).expect(403);
+    await api(
+      'get',
+      'admin/onboarding-applications/analytics',
+      tok.empA,
+    ).expect(403);
   });
 });
