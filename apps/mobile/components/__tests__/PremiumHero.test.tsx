@@ -39,6 +39,9 @@ describe('splitGreeting', () => {
   });
 });
 
+// The banner media is hidden from screen readers (decorative), so queries must include hidden nodes.
+const HIDDEN = { includeHiddenElements: true };
+
 describe('PremiumHero', () => {
   afterEach(() => jest.restoreAllMocks());
 
@@ -47,7 +50,7 @@ describe('PremiumHero', () => {
     await render(<PremiumHero eyebrow="DASHBOARD" greeting="Good evening" subtitle="Ready for your next great look?" />);
     expect(screen.getByText('Good')).toBeTruthy();
     expect(screen.getByText('evening!')).toBeTruthy();
-    await waitFor(() => expect(screen.getByTestId('hero-motion-video')).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('hero-motion-video', HIDDEN)).toBeTruthy());
     expect(__player).toMatchObject({ loop: true, muted: true });
     expect(__player.play).toHaveBeenCalled();
   });
@@ -57,14 +60,14 @@ describe('PremiumHero', () => {
     await render(<PremiumHero eyebrow="DASHBOARD" greeting="Welcome" subtitle="x" />);
     expect(screen.getByText('Welcome!')).toBeTruthy();
     await act(async () => {});
-    expect(screen.queryByTestId('hero-motion-video')).toBeNull();
+    expect(screen.queryByTestId('hero-motion-video', HIDDEN)).toBeNull();
   });
 
   it('drops the video and keeps the still image when playback fails', async () => {
     jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockResolvedValue(false);
     await render(<PremiumHero eyebrow="DASHBOARD" greeting="Good morning" subtitle="x" />);
-    await waitFor(() => expect(screen.getByTestId('hero-motion-video')).toBeTruthy());
+    await waitFor(() => expect(screen.getByTestId('hero-motion-video', HIDDEN)).toBeTruthy());
     await act(async () => { __emit('statusChange', { status: 'error' }); });
-    expect(screen.queryByTestId('hero-motion-video')).toBeNull();
+    expect(screen.queryByTestId('hero-motion-video', HIDDEN)).toBeNull();
   });
 });

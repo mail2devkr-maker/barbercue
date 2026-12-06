@@ -21,13 +21,13 @@ describe("shouldPlayHeroVideo", () => {
 });
 
 describe("HeroMotion", () => {
-  const original = window.matchMedia;
+  // Web tests run in the node environment: give the effect a minimal window.
   afterEach(() => {
-    window.matchMedia = original;
+    delete global.window;
   });
 
   function render(reduced) {
-    window.matchMedia = () => ({ matches: reduced, addEventListener() {}, removeEventListener() {} });
+    global.window = { matchMedia: () => ({ matches: reduced, addEventListener() {}, removeEventListener() {} }) };
     let tree;
     act(() => {
       tree = TestRenderer.create(<HeroMotion />);
