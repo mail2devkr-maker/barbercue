@@ -1,6 +1,5 @@
 import {
   MAX_WAIT_OPTIONS,
-  MIN_RATING_OPTIONS,
   SALON_SEARCH_MAX_IDS,
   SALON_SORT_OPTIONS,
   SERVICE_PRICE_SORTS,
@@ -77,7 +76,11 @@ export function readDiscoveryState(params: URLSearchParams): DiscoveryState {
     priceMax: num("priceMax"),
     sort: (SALON_SORT_OPTIONS as readonly string[]).includes(sort ?? "") ? (sort as SalonSearchSortOption) : nearMe ? "distance" : "relevance",
     nearMe,
-    minRating: (MIN_RATING_OPTIONS as readonly number[]).includes(num("minRating") ?? NaN) ? num("minRating") : null,
+    // Any rating the API accepts (1-5): the rating line and its custom box allow values like 4.2.
+    minRating: (() => {
+      const r = num("minRating");
+      return r !== null && r >= 1 && r <= 5 ? r : null;
+    })(),
     openNow: params.get("openNow") === "true",
     offersOnly: params.get("offersOnly") === "true",
     maxWait: (MAX_WAIT_OPTIONS as readonly number[]).includes(num("maxWaitMinutes") ?? NaN) ? num("maxWaitMinutes") : null,

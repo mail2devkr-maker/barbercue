@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -51,7 +51,8 @@ export default function SalonProfileScreen({ route, navigation }: Props) {
   const { color } = useThemeTokens();
   const styles = useThemedStyles(makeStyles);
   const { t } = useLanguage();
-  const { countryCode, citySlug, salonSlug, selectedStyleName, offerId, offerTitle } = route.params;
+  const { countryCode, citySlug, salonSlug, selectedStyleName, offerId, offerTitle, intent } = route.params;
+  const joinIntentHandled = useRef(false);
   const [salon, setSalon] = useState<SalonProfileDto | null>(null);
   const [publicStatus, setPublicStatus] = useState<PublicSalonStatusDto | null>(null);
   const [loading, setLoading] = useState(true);
@@ -97,6 +98,14 @@ export default function SalonProfileScreen({ route, navigation }: Props) {
       void load(false);
     }, [load]),
   );
+  // Live Queue page "Join Queue": once the shop is loaded and taking walk-ins, go straight to the
+  // join screen (once). Closed-for-today shops simply stay on the profile, which explains why.
+  useEffect(() => {
+    if (intent !== 'join' || joinIntentHandled.current || !salon || salon.isClosedForToday) return;
+    joinIntentHandled.current = true;
+    navigation.navigate('WalkInJoin', { salonId: salon.id, salonName: salon.name, services: salon.services });
+  }, [intent, salon, navigation]);
+
   // Signed-in customers: remember this salon under Recently viewed (website parity).
   useRecordSalonView(salon?.id);
 

@@ -10,6 +10,7 @@ import { dateLocaleFor } from '../lib/date-locale';
 import { useRebook } from '../lib/use-rebook';
 import { useLanguage } from '../lib/language-context';
 import { color, font, fontSize, lineHeightFor, radius, space } from '../lib/theme';
+import { Icon3D, ICON_ART } from '../components/dashboard/Icon3D';
 import { Screen, SectionHeader, Skeleton, EmptyState, InlineError, Button, ActionPill } from '../components/ui';
 import type { UiStrings } from '@barbercue/shared';
 import type { BookingsStackParamList } from '../navigation/types';
@@ -230,7 +231,12 @@ export default function MyBookingsScreen({ navigation }: Props) {
 
   return (
     <Screen scroll={false} contentStyle={styles.screenContent}>
-      <SectionHeader eyebrow={t.tabBookings} title={t.myBookingsTitle} />
+      <View style={styles.headerRow}>
+        <View style={styles.headerText}>
+          <SectionHeader eyebrow={t.tabBookings} title={t.myBookingsTitle} />
+        </View>
+        <Icon3D art={ICON_ART.calendar} tone="pink" size={56} />
+      </View>
       <View style={styles.segment} accessibilityRole="tablist">
         {(['bookings', 'queue'] as const).map((option) => (
           <Pressable
@@ -241,6 +247,11 @@ export default function MyBookingsScreen({ navigation }: Props) {
             style={[styles.segmentItem, view === option && styles.segmentItemActive]}
             testID={`history-tab-${option}`}
           >
+            {option === 'bookings' ? (
+              <Icon3D glyph="📅" tone="pink" size={26} />
+            ) : (
+              <Icon3D glyph="⏱️" tone="purple" size={26} />
+            )}
             <Text style={[styles.segmentText, view === option && styles.segmentTextActive]}>
               {option === 'bookings' ? (hi ? 'बुकिंग' : 'Bookings') : 'Live Queue'}
             </Text>
@@ -346,8 +357,13 @@ const makeStyles = ({ color, surface }: ThemeTokens) => StyleSheet.create({
   chevron: { fontFamily: font.bodyBold, fontSize: fontSize.base, color: color.accent, marginLeft: 4 },
   loadMore: { marginTop: space[2] },
   segment: { flexDirection: 'row', gap: space[2], marginBottom: space[3] },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  headerText: { flex: 1 },
   segmentItem: {
     flex: 1,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: space[2],
     alignItems: 'center',
     paddingVertical: space[2],
     borderRadius: radius.pill,

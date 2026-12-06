@@ -21,6 +21,7 @@ import {
   type PaginatedResult,
   type QueueEntryDetailDto,
   type RecentSalonDto,
+  isCustomerActivityType,
 } from '@barbercue/shared';
 import { apiFetch } from '../lib/api';
 import { directionsUrl } from '../lib/booking-actions';
@@ -76,7 +77,7 @@ export default function CustomerDashboardScreen() {
       .then((items) => setReviews({ state: 'ready', data: items.slice(0, 2) }))
       .catch(() => setReviews({ state: 'error' }));
     apiFetch<{ items: NotificationDto[] }>(`${NOTIFICATION_PATHS.notifications}/${NOTIFICATION_PATHS.mine}`)
-      .then((r) => setActivity({ state: 'ready', data: r.items.slice(0, 5) }))
+      .then((r) => setActivity({ state: 'ready', data: r.items.filter((n) => isCustomerActivityType(n.type)).slice(0, 5) }))
       .catch(() => setActivity({ state: 'error' }))
       .finally(() => setRefreshing(false));
   }, [creditsOn]);
@@ -136,7 +137,7 @@ export default function CustomerDashboardScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={q.title}
               >
-                <FloatingArt source={q.art} size={wide ? 74 : 88} delay={i * 350} style={wide ? premium.artWide : premium.art} />
+                <FloatingArt source={q.art} size={wide ? 56 : 64} delay={i * 350} style={wide ? premium.artWide : premium.art} />
                 <View style={wide ? premium.wideText : undefined}>
                   <Text style={premium.quickTitle}>{q.title}</Text>
                   <Text style={premium.quickHint}>{q.hint}</Text>
@@ -312,7 +313,7 @@ const premium = StyleSheet.create({
   quickCard: {
     flexBasis: '47%',
     flexGrow: 1,
-    minHeight: 178,
+    minHeight: 150,
     justifyContent: 'flex-end',
     padding: 14,
     paddingRight: 48,

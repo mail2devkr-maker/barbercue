@@ -31,6 +31,8 @@ export type SearchStackParamList = {
     /** Public promotion selected from Offers; the server remains authoritative at booking. */
     offerId?: string;
     offerTitle?: string;
+    /** From the Live Queue page: 'join' opens the walk-in join screen as soon as the shop loads. */
+    intent?: 'join' | 'book';
   };
   StaffSelect: {
     salonId: string;
