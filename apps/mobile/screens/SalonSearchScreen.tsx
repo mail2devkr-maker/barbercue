@@ -5,20 +5,14 @@ import {
   DISCOVERY_PATHS,
   FAVORITES_PATHS,
   Language,
-  MIN_RATING_OPTIONS,
   POPULAR_SERVICES,
-  PRICE_FILTER_PRESETS,
   Role,
   SHOP_CLOSED_TODAY_MESSAGE,
   SALON_DISCOVERY_CATEGORIES,
   formatDistance,
   formatMoney,
-  validatePriceRange,
-  type PriceRangeValidationError,
-  type PricePreset,
   type SalonSortOption,
   type SalonTypeFilter,
-  type UiStrings,
 } from '@barbercue/shared';
 import type { PaginatedResult, SalonListItemDto, ServiceSuggestionDto } from '@barbercue/shared';
 import { withViewerDistance } from '@barbercue/shared';
@@ -34,7 +28,6 @@ import {
   PremiumSectionHeader,
   PremiumTextField,
   FilterDropdown,
-  FilterSheet,
   type FilterDropdownOption,
 } from '../components/ui';
 import { useLanguage } from '../lib/language-context';
@@ -43,6 +36,7 @@ import { DEFAULT_DISCOVERY_FILTERS, buildDiscoveryQuery, type DiscoveryFilters }
 import { cityQueryParams, getLocationChoice, locationChoiceLabel, setLocationChoice, useLocationChoice, type LocationChoice } from '../lib/location-choice';
 import { LocationPickerModal } from '../components/location/LocationPickerModal';
 import { TwoPaneFilters, FilterOption } from '../components/search/TwoPaneFilters';
+import { DistanceScale, PriceScale, RatingScale } from '../components/search/ScaleFilters';
 import { EDITORIAL_ASSET_URL } from '../lib/editorial';
 import { findCityForDeviceLocation, buildCityFallbackQuery, appendCityMatchesToNearby, getSearchGpsCoordinates, getViewerCoordinatesIfAllowed } from '../lib/nearby-city-fallback';
 import type { SearchStackParamList } from '../navigation/types';
@@ -50,43 +44,6 @@ import { useThemedStyles, useThemeTokens, type ThemeTokens } from '../lib/theme-
 import { Icon3D } from '../components/dashboard/Icon3D';
 
 type Props = NativeStackScreenProps<SearchStackParamList, 'SalonSearch'>;
-
-// Part 8/9 — distance options. Only meaningful alongside "Near Me" coordinates (radiusKm is
-// ignored server-side without a query point — see salonSearchQuerySchema's own doc comment), so
-// picking a real radius itself requests location (see selectRadius below). `null` = "Any distance"
-// (clears the filter, never a fabricated cap). The canonical value sent as radiusKm is always
-// exactly this number, in km (never rounded — 0.1 stays 0.1); these labels are metric-only.
-const DISTANCE_OPTIONS: {
-  value: number | null;
-  labelKey:
-    | 'distanceFilterAny'
-    | 'distanceFilter100m'
-    | 'distanceFilter200m'
-    | 'distanceFilter500m'
-    | 'distanceFilter1km'
-    | 'distanceFilter2km'
-    | 'distanceFilter3km'
-    | 'distanceFilter5km';
-}[] = [
-  { value: null, labelKey: 'distanceFilterAny' },
-  { value: 0.1, labelKey: 'distanceFilter100m' },
-  { value: 0.2, labelKey: 'distanceFilter200m' },
-  { value: 0.5, labelKey: 'distanceFilter500m' },
-  { value: 1, labelKey: 'distanceFilter1km' },
-  { value: 2, labelKey: 'distanceFilter2km' },
-  { value: 3, labelKey: 'distanceFilter3km' },
-  { value: 5, labelKey: 'distanceFilter5km' },
-];
-
-const DISTANCE_ANY_ID = 'any';
-
-function distanceIdFor(value: number | null): string {
-  return value === null ? DISTANCE_ANY_ID : String(value);
-}
-
-function distanceValueFor(id: string): number | null {
-  return id === DISTANCE_ANY_ID ? null : Number(id);
-}
 
 // Owner requirement: canonical discovery categories, shared with apps/web's search page so the
 // two clients can never drift onto two different service-filter lists (see that module's own doc
@@ -145,154 +102,6 @@ const SEARCH_POPULAR_SERVICES = [
   { key: 'categorySpa', value: 'Spa', imageUrl: EDITORIAL_ASSET_URL.categorySpa },
 ] as const;
 
-function pricePresetLabel(preset: PricePreset, t: UiStrings): string {
-  if (preset.id === 'any') return t.priceFilterAny;
-  if (preset.id === 'over-1000') return t.priceFilterOver1000;
-  return `${t.priceFilterUpToPrefix}${preset.max}${t.priceFilterUpToSuffix}`;
-}
-
-/** Formats the active min/max for the trigger label even when it doesn't match a preset exactly
- * (a value the customer typed into the Custom form). */
-function priceRangeLabel(min: number | null, max: number | null, t: UiStrings): string {
-  if (min === null && max === null) return t.priceFilterAny;
-  if (min === 1000 && max === null) return t.priceFilterOver1000;
-  if (min === null && max !== null) return `${t.priceFilterUpToPrefix}${max}${t.priceFilterUpToSuffix}`;
-  if (min !== null && max === null) return `${t.priceFilterFromPrefix}${min}${t.priceFilterFromSuffix}`;
-  return `₹${min} – ₹${max}`;
-}
-
-/** Price is its own dropdown (not a generic FilterDropdown) because it has two views inside the
- * same sheet: the scrollable ₹20-step preset list, and — once "Custom…" is picked — a min/max
- * form, matching apps/web's PriceFilterDropdown. */
-function PriceFilterDropdown({
-  activeMin,
-  activeMax,
-  onApply,
-}: {
-  activeMin: number | null;
-  activeMax: number | null;
-  onApply: (min: number | null, max: number | null) => void;
-}) {
-  const { fastQue } = useThemeTokens();
-  const styles = useThemedStyles(makeStyles);
-  const dropdownStyles = useThemedStyles(makeDropdownStyles);
-  const { t } = useLanguage();
-  const [open, setOpen] = useState(false);
-  const [customOpen, setCustomOpen] = useState(false);
-  const [minInput, setMinInput] = useState('');
-  const [maxInput, setMaxInput] = useState('');
-  const [customError, setCustomError] = useState<PriceRangeValidationError | null>(null);
-
-  const activePreset = PRICE_FILTER_PRESETS.find((preset) => preset.min === activeMin && preset.max === activeMax);
-  const triggerLabel = activePreset ? pricePresetLabel(activePreset, t) : priceRangeLabel(activeMin, activeMax, t);
-
-  function close() {
-    setOpen(false);
-    setCustomOpen(false);
-    setCustomError(null);
-  }
-
-  function openCustomForm() {
-    setMinInput(activeMin === null ? '' : String(activeMin));
-    setMaxInput(activeMax === null ? '' : String(activeMax));
-    setCustomError(null);
-    setCustomOpen(true);
-  }
-
-  function applyCustom() {
-    const min = minInput.trim() === '' ? null : Number(minInput);
-    const max = maxInput.trim() === '' ? null : Number(maxInput);
-    const error = validatePriceRange(min, max);
-    if (error) {
-      setCustomError(error);
-      return;
-    }
-    onApply(min, max);
-    close();
-  }
-
-  function clearCustom() {
-    onApply(null, null);
-    close();
-  }
-
-  return (
-    <View style={dropdownStyles.root}>
-      <Text style={dropdownStyles.label}>{t.priceFilterLabel}</Text>
-      <Pressable
-        style={dropdownStyles.trigger}
-        onPress={() => setOpen(true)}
-        accessibilityRole="button"
-        accessibilityLabel={`${t.priceFilterLabel}: ${triggerLabel}`}
-      >
-        <Text style={dropdownStyles.triggerValue} numberOfLines={1}>{triggerLabel}</Text>
-        <Text style={dropdownStyles.chevron} accessibilityElementsHidden importantForAccessibility="no">⌄</Text>
-      </Pressable>
-      <FilterSheet visible={open} title={t.priceFilterLabel} onClose={close} closeLabel={t.closeFilterMenu}>
-        {!customOpen ? (
-          <ScrollView contentContainerStyle={dropdownStyles.optionList} keyboardShouldPersistTaps="handled">
-            {PRICE_FILTER_PRESETS.map((preset) => {
-              const selected = activeMin === preset.min && activeMax === preset.max;
-              return (
-                <Pressable
-                  key={preset.id}
-                  style={dropdownStyles.option}
-                  onPress={() => {
-                    onApply(preset.min, preset.max);
-                    close();
-                  }}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                >
-                  <Text style={[dropdownStyles.optionText, selected && dropdownStyles.optionTextSelected]}>
-                    {pricePresetLabel(preset, t)}
-                  </Text>
-                  {selected && <Text style={dropdownStyles.optionCheck}>✓</Text>}
-                </Pressable>
-              );
-            })}
-            <Pressable style={dropdownStyles.option} onPress={openCustomForm} accessibilityRole="button">
-              <Text style={dropdownStyles.optionText}>{t.priceFilterCustomLabel}</Text>
-            </Pressable>
-          </ScrollView>
-        ) : (
-          <View style={styles.customForm}>
-            <Pressable onPress={() => setCustomOpen(false)} accessibilityRole="button" style={styles.customBack} hitSlop={8}>
-              <Text style={styles.customBackText}>{`‹ ${t.priceFilterLabel}`}</Text>
-            </Pressable>
-            <Text style={styles.customFieldLabel}>{t.priceFilterMinLabel}</Text>
-            <TextInput
-              style={styles.customInput}
-              keyboardType="numeric"
-              value={minInput}
-              onChangeText={setMinInput}
-              placeholder="₹"
-              placeholderTextColor={fastQue.textMuted}
-            />
-            <Text style={styles.customFieldLabel}>{t.priceFilterMaxLabel}</Text>
-            <TextInput
-              style={styles.customInput}
-              keyboardType="numeric"
-              value={maxInput}
-              onChangeText={setMaxInput}
-              placeholder="₹"
-              placeholderTextColor={fastQue.textMuted}
-            />
-            {customError && (
-              <Text style={styles.customError}>
-                {customError === 'min-exceeds-max' ? t.priceFilterErrorMinExceedsMax : t.priceFilterErrorNegative}
-              </Text>
-            )}
-            <View style={styles.customActions}>
-              <PremiumButton title={t.priceFilterClearAction} variant="secondary" onPress={clearCustom} style={styles.customActionButton} />
-              <PremiumButton title={t.priceFilterApplyAction} onPress={applyCustom} style={styles.customActionButton} />
-            </View>
-          </View>
-        )}
-      </FilterSheet>
-    </View>
-  );
-}
 
 // Public discovery endpoint — no auth required, mirrors apps/web's search page.
 export default function SalonSearchScreen({ navigation, route }: Props) {
@@ -655,10 +464,6 @@ export default function SalonSearchScreen({ navigation, route }: Props) {
     void runSearch(false, null, cleared, '');
   }
 
-  const distanceOptions: FilterDropdownOption[] = DISTANCE_OPTIONS.map((option) => ({
-    id: distanceIdFor(option.value),
-    label: t[option.labelKey],
-  }));
 
   const serviceOptions: FilterDropdownOption[] = [
     { id: SERVICE_ALL_ID, label: t.serviceFilterAll },
@@ -681,14 +486,8 @@ export default function SalonSearchScreen({ navigation, route }: Props) {
     .filter((option) => option !== 'distance' || nearMe)
     .filter((option) => option !== 'price' || comparedService || service)
     .map((option) => ({ id: option, label: t[SORT_LABEL_KEYS[option]] }));
-  const ratingOptions: FilterDropdownOption[] = [
-    { id: ANY_ID, label: t.ratingFilterAny },
-    ...MIN_RATING_OPTIONS.map((value) => ({ id: String(value), label: `${value}★+` })),
-  ];
   const activeSort = discovery.sort === 'distance' && !nearMe ? 'relevance' : discovery.sort;
   const activeServiceCategory = SALON_DISCOVERY_CATEGORIES.find((category) => category.query === service);
-  const activeDistanceOption = DISTANCE_OPTIONS.find((option) => option.value === radiusKm);
-  const distanceValueLabel = activeDistanceOption ? t[activeDistanceOption.labelKey] : t.distanceFilterAny;
   const serviceValueLabel = activeServiceCategory
     ? t[SERVICE_CATEGORY_LABEL_KEYS[activeServiceCategory.id]] ?? activeServiceCategory.label
     : t.serviceFilterAll;
@@ -976,15 +775,8 @@ export default function SalonSearchScreen({ navigation, route }: Props) {
               active: radiusKm !== null,
               content: (
                 <>
-                  {distanceOptions.map((option) => (
-                    <FilterOption
-                      key={option.id}
-                      label={option.label}
-                      selected={option.id === distanceIdFor(radiusKm)}
-                      disabled={locating}
-                      onPress={() => void selectRadius(distanceValueFor(option.id))}
-                    />
-                  ))}
+                  {/* Owner (6 Dec): a draggable line plus a custom value beyond the scale. */}
+                  <DistanceScale radiusKm={radiusKm} disabled={locating} hi={hi} onSelect={(km) => void selectRadius(km)} />
                   {!nearMe ? <Text style={styles.filterHint}>{t.distanceFilterLocationHint}</Text> : null}
                 </>
               ),
@@ -995,15 +787,7 @@ export default function SalonSearchScreen({ navigation, route }: Props) {
               active: priceMin !== null || priceMax !== null,
               content: (
                 <>
-                  {PRICE_FILTER_PRESETS.map((preset) => (
-                    <FilterOption
-                      key={preset.id}
-                      label={pricePresetLabel(preset, t)}
-                      selected={preset.min === priceMin && preset.max === priceMax}
-                      onPress={() => selectPrice(preset.min, preset.max)}
-                    />
-                  ))}
-                  <PriceFilterDropdown activeMin={priceMin} activeMax={priceMax} onApply={selectPrice} />
+                  <PriceScale priceMin={priceMin} priceMax={priceMax} hi={hi} onSelect={selectPrice} />
                 </>
               ),
             },
@@ -1011,14 +795,9 @@ export default function SalonSearchScreen({ navigation, route }: Props) {
               id: 'rating',
               label: t.ratingFilterLabel,
               active: discovery.minRating !== null,
-              content: ratingOptions.map((option) => (
-                <FilterOption
-                  key={option.id}
-                  label={option.label}
-                  selected={option.id === (discovery.minRating === null ? ANY_ID : String(discovery.minRating))}
-                  onPress={() => selectDiscovery({ minRating: option.id === ANY_ID ? null : Number(option.id) })}
-                />
-              )),
+              content: (
+                <RatingScale minRating={discovery.minRating} hi={hi} onSelect={(rating) => selectDiscovery({ minRating: rating })} />
+              ),
             },
             {
               id: 'type',
@@ -1181,43 +960,6 @@ export default function SalonSearchScreen({ navigation, route }: Props) {
   );
 }
 
-const makeDropdownStyles = ({ fastQue }: ThemeTokens) => StyleSheet.create({
-  root: { flexBasis: '31%', flexGrow: 1, minWidth: 96 },
-  label: {
-    fontFamily: font.bodyBold,
-    fontSize: 10,
-    letterSpacing: 0.6,
-    textTransform: 'uppercase',
-    color: fastQue.textMuted,
-    marginBottom: space[1],
-  },
-  trigger: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: space[1],
-    paddingHorizontal: space[3],
-    borderWidth: 1,
-    borderColor: fastQue.border,
-    borderRadius: radius.sm,
-    backgroundColor: fastQue.card,
-  },
-  triggerValue: { flexShrink: 1, minWidth: 0, fontFamily: font.bodySemiBold, fontSize: fontSize.xs, color: fastQue.text },
-  chevron: { flexShrink: 0, color: fastQue.pink, fontSize: 16, fontFamily: font.bodyBold },
-  optionList: { paddingHorizontal: space[3], paddingTop: space[2] },
-  option: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: space[3],
-    borderRadius: radius.sm,
-  },
-  optionText: { fontFamily: font.bodyMedium, fontSize: fontSize.base, color: fastQue.textSecondary },
-  optionTextSelected: { color: fastQue.pink, fontFamily: font.bodyBold },
-  optionCheck: { color: fastQue.pink, fontFamily: font.bodyBold, fontSize: fontSize.base },
-});
 
 const makeStyles = ({ color, fastQue }: ThemeTokens) => StyleSheet.create({
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[2], marginTop: space[2], marginBottom: space[4] },
