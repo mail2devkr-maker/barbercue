@@ -122,6 +122,10 @@ export default function ProfilePage() {
   return (
     <div className={styles.page}>
       <header className={styles.hero}>
+        {/* Owner (6 Dec): Log out lives top-right, as on the app's Account page. */}
+        <button type="button" className={styles.logoutTop} onClick={() => void logout()} data-testid="account-logout">
+          Log out <span aria-hidden="true">⎋</span>
+        </button>
         <p className={styles.eyebrow}>PROFILE & SECURITY</p>
         <h1 className={styles.pageTitle}>Your account, kept simple.</h1>
         <p className={styles.pageSubtitle}>
@@ -209,26 +213,25 @@ export default function ProfilePage() {
         </Card>
       </section>
 
-      <section className={styles.section}>
-        <div className={styles.sectionHeader}>
-          <h2 className={styles.sectionTitle}>Sign out</h2>
-          <p>Log out here, or sign out every other place this account is still signed in.</p>
-        </div>
-        {/* Owner request (6 Dec): no device list. The two actions below remain. */}
-        <Card className={styles.securityCard}>
-          {error && <p className={styles.errorText} role="alert">{error}</p>}
-          <div className={styles.actions}>
-            {otherSessionCount > 0 && (
-              <Button variant="outline" onClick={() => void revokeOtherSessions()} disabled={revokingOthers}>
-                {revokingOthers ? "Signing out…" : `Sign out of ${otherSessionCount} other session${otherSessionCount === 1 ? "" : "s"}`}
-              </Button>
-            )}
-            <Button variant="secondary" onClick={() => void logout()}>
-              Log out of this device
-            </Button>
+      {/* Shown only when this account is signed in somewhere else (or that sign-out failed). */}
+      {(otherSessionCount > 0 || error) && (
+        <section className={styles.section}>
+          <div className={styles.sectionHeader}>
+            <h2 className={styles.sectionTitle}>Other sessions</h2>
+            <p>This account is also signed in somewhere else. Sign those out if you don’t recognise them.</p>
           </div>
-        </Card>
-      </section>
+          <Card className={styles.securityCard}>
+            {error && <p className={styles.errorText} role="alert">{error}</p>}
+            {otherSessionCount > 0 && (
+              <div className={styles.actions}>
+                <Button variant="outline" onClick={() => void revokeOtherSessions()} disabled={revokingOthers}>
+                  {revokingOthers ? "Signing out…" : `Sign out of ${otherSessionCount} other session${otherSessionCount === 1 ? "" : "s"}`}
+                </Button>
+              </div>
+            )}
+          </Card>
+        </section>
+      )}
 
       <section className={styles.section}>
         <div className={styles.sectionHeader}>

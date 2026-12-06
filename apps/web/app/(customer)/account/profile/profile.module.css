@@ -4,6 +4,7 @@
 }
 
 .hero {
+  position: relative;
   margin-bottom: 46px;
   padding: clamp(28px, 5vw, 44px);
   border: 1px solid var(--bc-border);
@@ -246,3 +247,21 @@
     animation: none;
   }
 }
+
+/* Log out, top-right of the page header (owner request, 6 Dec). */
+.logoutTop {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid #c0392b;
+  border-radius: 999px;
+  background: transparent;
+  color: #c0392b;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.logoutTop:hover { background: rgba(192, 57, 43, 0.08); }
+.logoutTop:focus-visible { outline: 2px solid #c0392b; outline-offset: 2px; }
