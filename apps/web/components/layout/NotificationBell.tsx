@@ -60,20 +60,43 @@ export function timeAgo(iso: string): string {
  * links each notification carries differ, and those come from the backend already resolved.
  * Polls unread-count on an interval rather than a dedicated realtime channel — acceptable latency
  * for a notification-center badge, and avoids adding a new socket event just for this.
+ *
+ * `onlyTypes` (customer dashboard): show and count only notifications of those types, so an account
+ * that is also an owner/admin does not see shop or admin events (e.g. onboarding.submitted) there.
+ * In that mode the badge is counted from the list itself and "Mark all read" marks only the visible
+ * items, leaving the other notifications unread for the owner/admin dashboards.
  */
-export function NotificationBell() {
+export function NotificationBell({ onlyTypes }: { onlyTypes?: (type: string) => boolean } = {}) {
   const [open, setOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [items, setItems] = useState<NotificationDto[] | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
+  const loadItems = useCallback(
+    () =>
+      apiFetch<{ items: NotificationDto[] }>(`${NOTIFICATION_PATHS.notifications}/${NOTIFICATION_PATHS.mine}`).then((r) => {
+        const shown = onlyTypes ? r.items.filter((n) => onlyTypes(n.type)) : r.items;
+        setItems(shown);
+        return shown;
+      }),
+    [onlyTypes],
+  );
+
   const refreshCount = useCallback(() => {
+    if (onlyTypes) {
+      loadItems()
+        .then((shown) => setUnreadCount(shown.filter((n) => !n.readAt).length))
+        .catch(() => {
+          /* non-critical widget */
+        });
+      return;
+    }
     apiFetch<{ count: number }>(`${NOTIFICATION_PATHS.notifications}/${NOTIFICATION_PATHS.mine}/${NOTIFICATION_PATHS.unreadCount}`)
       .then((r) => setUnreadCount(r.count))
       .catch(() => {
         /* non-critical widget */
       });
-  }, []);
+  }, [onlyTypes, loadItems]);
 
   useEffect(() => {
     refreshCount();
@@ -91,11 +114,7 @@ export function NotificationBell() {
   function toggleOpen() {
     const next = !open;
     setOpen(next);
-    if (next && items === null) {
-      apiFetch<{ items: NotificationDto[] }>(`${NOTIFICATION_PATHS.notifications}/${NOTIFICATION_PATHS.mine}`)
-        .then((r) => setItems(r.items))
-        .catch(() => setItems([]));
-    }
+    if (next && items === null) loadItems().catch(() => setItems([]));
   }
 
   function handleItemClick(n: NotificationDto) {
@@ -108,6 +127,13 @@ export function NotificationBell() {
   }
 
   function markAllRead() {
+    if (onlyTypes) {
+      const unread = (items ?? []).filter((n) => !n.readAt);
+      unread.forEach((n) => apiFetch(`${NOTIFICATION_PATHS.notifications}/${n.id}/${NOTIFICATION_PATHS.read}`, { method: "POST" }).catch(() => {}));
+      setUnreadCount(0);
+      setItems((prev) => (prev ?? []).map((it) => ({ ...it, readAt: it.readAt ?? new Date().toISOString() })));
+      return;
+    }
     apiFetch(`${NOTIFICATION_PATHS.notifications}/${NOTIFICATION_PATHS.mine}/${NOTIFICATION_PATHS.readAll}`, { method: "POST" })
       .then(() => {
         setUnreadCount(0);
