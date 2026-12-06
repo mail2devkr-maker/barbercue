@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { FlatList, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
   DISCOVERY_PATHS,
@@ -17,6 +17,7 @@ import {
 import type { PaginatedResult, SalonListItemDto, ServiceSuggestionDto } from '@barbercue/shared';
 import { withViewerDistance } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../lib/api';
+import { directionsUrl } from '../lib/booking-actions';
 import { color, fastQue, font, fontSize, premiumShadow, radius, space } from '../lib/theme';
 import {
   EmptyState,
@@ -919,10 +920,11 @@ export default function SalonSearchScreen({ navigation, route }: Props) {
                 {item.name}
                 {item.verified && <Text style={styles.verifiedMark}> ✓</Text>}
               </Text>
-              <Text style={styles.cardSubtitle}>{item.addressLine}</Text>
-              <Text style={styles.cardType}>
-                {item.salonType && item.salonTypeConfirmed ? t[SALON_TYPE_LABEL_KEYS[item.salonType]] : t.salonTypeNotSet}
-              </Text>
+              {/* Owner video (3 Dec): no address on the card (distance + Directions instead), and no
+                  "Type not set" placeholder — the type shows only when the owner confirmed it. */}
+              {item.salonType && item.salonTypeConfirmed ? (
+                <Text style={styles.cardType}>{t[SALON_TYPE_LABEL_KEYS[item.salonType]]}</Text>
+              ) : null}
               {item.ratingCount > 0 && (
                 <Text style={styles.cardMeta}>
                   ★ {item.ratingAverage?.toFixed(1)} ({item.ratingCount})
@@ -952,6 +954,36 @@ export default function SalonSearchScreen({ navigation, route }: Props) {
                   {language === Language.HI ? 'दूरी उपलब्ध नहीं (मैप पिन बाकी)' : 'Distance unavailable (shop pin missing)'}
                 </Text>
               )}
+              {/* Owner video (3 Dec): act straight from the list — Book opens the booking page,
+                  Join Queue opens the live-queue join, Directions opens Maps. */}
+              <View style={styles.cardActions}>
+                <Pressable
+                  style={({ pressed }) => [styles.cardAction, styles.cardActionPrimary, pressed && styles.cardActionPressed]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${language === Language.HI ? 'बुक करें' : 'Book'}: ${item.name}`}
+                  onPress={() => navigation.navigate('SalonProfile', { countryCode: item.countryCode, citySlug: item.citySlug, salonSlug: item.slug, selectedStyleName, intent: 'book' })}
+                >
+                  <Text style={styles.cardActionPrimaryText}>{language === Language.HI ? 'बुक' : 'Book'}</Text>
+                </Pressable>
+                {!item.isClosedForToday && (
+                  <Pressable
+                    style={({ pressed }) => [styles.cardAction, pressed && styles.cardActionPressed]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${language === Language.HI ? 'क्यू में जुड़ें' : 'Join Queue'}: ${item.name}`}
+                    onPress={() => navigation.navigate('SalonProfile', { countryCode: item.countryCode, citySlug: item.citySlug, salonSlug: item.slug, selectedStyleName, intent: 'join' })}
+                  >
+                    <Text style={styles.cardActionText}>{language === Language.HI ? 'क्यू' : 'Join Queue'}</Text>
+                  </Pressable>
+                )}
+                <Pressable
+                  style={({ pressed }) => [styles.cardAction, pressed && styles.cardActionPressed]}
+                  accessibilityRole="link"
+                  accessibilityLabel={`${language === Language.HI ? 'रास्ता' : 'Directions'}: ${item.name}`}
+                  onPress={() => void Linking.openURL(directionsUrl({ salonLat: item.lat ?? null, salonLng: item.lng ?? null, salonAddress: item.addressLine, salonName: item.name }))}
+                >
+                  <Text style={styles.cardActionText}>{language === Language.HI ? 'रास्ता' : 'Directions'}</Text>
+                </Pressable>
+              </View>
             </View>
           </Pressable>
         )}
@@ -1140,8 +1172,8 @@ const makeStyles = ({ color, fastQue }: ThemeTokens) => StyleSheet.create({
     ...premiumShadow,
   },
   cardImageBase: {
-    // flex-start: the frame hugs the photo; stretched to the card height it showed as a purple block.
-    alignSelf: 'flex-start',
+    // Owner video (3 Dec): the photo fills the card's height (no purple block under a small photo).
+    alignSelf: 'stretch',
     marginRight: space[3],
     borderRadius: radius.md + 2,
     paddingBottom: 4,
@@ -1153,7 +1185,7 @@ const makeStyles = ({ color, fastQue }: ThemeTokens) => StyleSheet.create({
     elevation: 7,
     transform: [{ perspective: 600 }, { rotateY: '-7deg' }],
   },
-  cardImage: { width: 84, height: 84, borderRadius: radius.md, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.35)' },
+  cardImage: { width: 96, height: '100%', minHeight: 96, borderRadius: radius.md, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.35)' },
   // paddingRight keeps the name clear of the heart button (absolute, top-right).
   cardBody: { flex: 1, justifyContent: 'center', paddingRight: space[6] },
   cardTitle: { fontFamily: font.displaySemiBold, fontSize: fontSize.base, color: fastQue.text },
@@ -1164,6 +1196,12 @@ const makeStyles = ({ color, fastQue }: ThemeTokens) => StyleSheet.create({
   cardPrice: { fontFamily: font.bodySemiBold, fontSize: fontSize.sm, color: fastQue.text, marginTop: space[1] },
   cardStatus: { fontFamily: font.bodySemiBold, fontSize: fontSize.xs, color: fastQue.textSecondary, marginTop: space[1] },
   cardStatusOpen: { color: fastQue.success },
+  cardActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2], marginTop: space[2] },
+  cardAction: { minHeight: 32, paddingHorizontal: space[3], borderRadius: 16, borderWidth: 1, borderColor: fastQue.border, backgroundColor: fastQue.input, alignItems: 'center', justifyContent: 'center' },
+  cardActionPrimary: { borderColor: color.accent, backgroundColor: color.accent },
+  cardActionPressed: { opacity: 0.8 },
+  cardActionText: { fontFamily: font.bodySemiBold, fontSize: fontSize.xs, color: fastQue.text },
+  cardActionPrimaryText: { fontFamily: font.bodyBold, fontSize: fontSize.xs, color: '#ffffff' },
   closedToday: {
     alignSelf: 'flex-start',
     fontFamily: font.bodyBold,

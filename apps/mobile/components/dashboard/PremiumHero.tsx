@@ -66,7 +66,7 @@ export function PremiumHero({ eyebrow, greeting, subtitle }: { eyebrow: string; 
         {rest ? <Text style={styles.greetRest}>{`${rest}!`}</Text> : null}
         <Text style={styles.subtitle}>{subtitle}</Text>
       </View>
-      <View style={styles.streak} />
+      {/* Owner video (3 Dec): the thin gold diagonal line across the bottom was removed. */}
     </View>
   );
 }
@@ -94,5 +94,4 @@ const styles = StyleSheet.create({
   greetFirst: { fontFamily: font.displaySemiBold, fontSize: 36, lineHeight: 40, color: '#ffffff' },
   greetRest: { fontFamily: font.displaySemiBold, fontSize: 34, lineHeight: 40, color: '#f6c453', fontStyle: 'italic', textShadowColor: 'rgba(246,196,83,0.45)', textShadowRadius: 10 },
   subtitle: { fontFamily: font.bodyRegular, fontSize: 15, color: 'rgba(255,255,255,0.92)', marginTop: 10, fontStyle: 'italic' },
-  streak: { position: 'absolute', left: -20, right: -20, bottom: 14, height: 2, backgroundColor: '#f6c453', opacity: 0.7, transform: [{ rotate: '-4deg' }] },
 });
