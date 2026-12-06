@@ -13,6 +13,13 @@ jest.mock('../../lib/feature-flags', () => ({ isCreditsEnabled: () => false }));
 jest.mock('../../components/QueueStatusPanel', () => ({
   QueueStatusPanel: () => require('react').createElement(require('react-native').Text, null, 'QUEUE-PANEL'),
 }));
+jest.mock('../../components/dashboard/PremiumHero', () => ({
+  PremiumHero: ({ greeting }: { greeting: string }) => require('react').createElement(require('react-native').Text, null, `${greeting}!`),
+}));
+jest.mock('../../components/dashboard/FloatingArt', () => ({
+  DASHBOARD_ART: { calendar: 1, live: 2, gift: 3, robot: 4 },
+  FloatingArt: () => null,
+}));
 jest.mock('../../components/ui', () => {
   const { View, Text, Pressable } = require('react-native');
   const { createElement: h } = require('react');
