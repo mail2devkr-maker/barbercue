@@ -141,7 +141,20 @@ export default function AccountScreen() {
 
   return (
     <Screen refreshing={refreshing} onRefresh={() => void handleRefresh()}>
-      <TabBackButton />
+      {/* Owner (6 Dec): Log out sits top-right, opposite the Back button, instead of at the very bottom. */}
+      <View style={styles.topBar}>
+        <TabBackButton style={styles.topBarBack} />
+        <Pressable
+          onPress={() => void logout()}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel={t.signOutThisDevice}
+          style={({ pressed }) => [styles.logoutTop, pressed && styles.logoutTopPressed]}
+          testID="account-logout"
+        >
+          <Text style={styles.logoutTopText}>{language === 'HI' ? 'लॉग आउट ⎋' : 'Log out ⎋'}</Text>
+        </Pressable>
+      </View>
       <SectionHeader eyebrow={t.tabAccount} title={t.yourAccount} subtitle={t.contactDetailsSubtitle} />
 
       <AssistantEntry onPress={() => navigation.navigate('Assistant')} />
@@ -314,13 +327,11 @@ export default function AccountScreen() {
       {needsRoleAwareDeletionRequest && (
         <AccountDeletionRequestCard />
       )}
-
-      <Button title={t.signOutThisDevice} variant="secondary" onPress={() => void logout()} style={styles.logoutButton} />
     </Screen>
   );
 }
 
-const makeStyles = ({ color, surface }: ThemeTokens) => StyleSheet.create({
+const makeStyles = ({ color, surface, fastQue }: ThemeTokens) => StyleSheet.create({
   card: { marginBottom: space[4] },
   cardTitle: { fontFamily: font.displaySemiBold, fontSize: fontSize.lg, color: color.ink, marginBottom: space[3] },
   privacyLink: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', marginTop: space[2] },
@@ -410,5 +421,16 @@ const makeStyles = ({ color, surface }: ThemeTokens) => StyleSheet.create({
   deleteWarning: { fontFamily: font.bodyMedium, fontSize: fontSize.sm, color: color.accent, lineHeight: lineHeightFor(fontSize.sm) },
   cancelDeletion: { marginTop: space[3], textAlign: 'center', fontFamily: font.bodySemiBold, fontSize: fontSize.sm, color: color.ink },
 
-  logoutButton: { marginTop: space[2] },
+  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
+  topBarBack: { marginBottom: 0 },
+  logoutTop: {
+    minHeight: 36,
+    paddingHorizontal: space[3],
+    justifyContent: 'center',
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: fastQue.error,
+  },
+  logoutTopPressed: { opacity: 0.7 },
+  logoutTopText: { fontFamily: font.bodySemiBold, fontSize: fontSize.sm, color: fastQue.error },
 });
