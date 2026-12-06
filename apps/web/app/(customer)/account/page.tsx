@@ -45,13 +45,16 @@ const ART = {
   live: "/dashboard/live_board.webp",
   gift: "/dashboard/gift_box.webp",
   robot: "/dashboard/assistant_robot.webp",
+  coins: "/dashboard/rewards_coins.svg",
+  giftCard: "/dashboard/gift_card.svg",
 } as const;
 
-const QUICK_ACTIONS: Array<{ href: string; label: string; art: string; hint: string }> = [
-  { href: "/account/discover", label: "Book an Appointment", art: ART.calendar, hint: "Pick a salon and a time" },
-  { href: "/account/live-queue", label: "Join Live Queue", art: ART.live, hint: "Salons open right now" },
-  { href: "/account/bookings", label: "View Appointments", art: ART.calendar, hint: "Upcoming and past visits" },
-  { href: "/account/rewards", label: "My Rewards", art: ART.gift, hint: "FastQue Credits" },
+// Owner (6 Dec): title beside the icon, no second line of hint text.
+const QUICK_ACTIONS: Array<{ href: string; label: string; art: string }> = [
+  { href: "/account/discover", label: "Book an Appointment", art: ART.calendar },
+  { href: "/account/live-queue", label: "Join Live Queue", art: ART.live },
+  { href: "/account/bookings", label: "View Appointments", art: ART.calendar },
+  { href: "/account/rewards", label: "My Rewards", art: ART.gift },
 ];
 
 function whenLabel(booking: BookingDetailDto): string {
@@ -119,7 +122,6 @@ export default function DashboardHomePage() {
             {/* eslint-disable-next-line @next/next/no-img-element -- small pre-optimised WebP art */}
             <img className={premium.quickArt} src={action.art} alt="" width={160} height={160} loading="lazy" decoding="async" />
             <strong className={premium.quickTitle}>{action.label}</strong>
-            <span className={premium.quickHint}>{action.hint}</span>
             <span className={premium.quickGo} aria-hidden="true">›</span>
           </Link>
         ))}
@@ -172,7 +174,7 @@ export default function DashboardHomePage() {
           )}
         </section>
 
-        <section className={styles.card} aria-labelledby="rewards-title">
+        <section className={`${styles.card} ${premium.artCard}`} aria-labelledby="rewards-title">
           <div className={styles.cardHead}>
             <h2 id="rewards-title" className={styles.sectionTitle}>
               <span className={styles.cardIcon}><DashIcon name="trophy" /></span>Your Rewards
@@ -187,9 +189,11 @@ export default function DashboardHomePage() {
             </>
           )}
           <Link href="/account/rewards" className={styles.btnGhost} style={{ marginTop: 10 }}>View Rewards →</Link>
+          {/* eslint-disable-next-line @next/next/no-img-element -- small static SVG art */}
+          <img className={premium.blockArt} src={ART.coins} alt="" width={240} height={200} loading="lazy" decoding="async" />
         </section>
 
-        <section className={styles.card} aria-labelledby="gift-title">
+        <section className={`${styles.card} ${premium.artCard}`} aria-labelledby="gift-title">
           <div className={styles.cardHead}>
             <h2 id="gift-title" className={styles.sectionTitle}>
               {/* eslint-disable-next-line @next/next/no-img-element -- small pre-optimised WebP art */}
@@ -202,6 +206,8 @@ export default function DashboardHomePage() {
             <p className={styles.meta}>Salon gift cards are coming soon. You don’t have any gift cards.</p>
           )}
           <Link href="/account/rewards?tab=gifts" className={styles.btnGhost} style={{ marginTop: 10 }}>Learn more →</Link>
+          {/* eslint-disable-next-line @next/next/no-img-element -- small static SVG art */}
+          <img className={premium.blockArt} src={ART.giftCard} alt="" width={240} height={200} loading="lazy" decoding="async" />
         </section>
       </div>
 

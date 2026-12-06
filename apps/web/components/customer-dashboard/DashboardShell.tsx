@@ -135,7 +135,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
       <div className={styles.main}>
         <div className={styles.topbar}>
           <Link href="/" className={styles.brand} aria-label="FastQue home">
-            <BrandLockup compact canonicalArtwork />
+            <BrandLockup compact canonicalArtwork className={styles.brandLogo} />
           </Link>
           <form className={styles.search} role="search" onSubmit={submit}>
             <DashIcon name="search" size={18} />

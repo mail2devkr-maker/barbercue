@@ -14,12 +14,17 @@ export function splitGreeting(greeting: string): [string, string] {
 
 type NetworkInfo = { saveData?: boolean; effectiveType?: string };
 
-/** Video only when the viewer can afford it: no reduced-motion preference, no data saver, no 2G. */
+/**
+ * Video only when the connection can afford it: no data saver, no 2G.
+ * Owner (6 Dec): "video is not working on web" — Windows with "Animation effects" off (a common
+ * default) makes every browser report reduced motion, which hid the video for those viewers. The
+ * hero clip is a short, slow, muted ambient loop, so it now plays there too; reducedMotion is kept
+ * in the signature for callers but no longer blocks it.
+ */
 export function shouldPlayHeroVideo(
-  reducedMotion: boolean,
+  _reducedMotion: boolean,
   connection: NetworkInfo | undefined,
 ): boolean {
-  if (reducedMotion) return false;
   if (connection?.saveData) return false;
   if (connection?.effectiveType && /(^|-)2g$/.test(connection.effectiveType)) return false;
   return true;

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 200" role="img" aria-label="Gift card">
+  <defs>
+    <linearGradient id="card" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff2e93"/><stop offset=".55" stop-color="#8b3dff"/><stop offset="1" stop-color="#3a1675"/>
+    </linearGradient>
+    <linearGradient id="card2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffb36b"/><stop offset="1" stop-color="#ff3e57"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff0a8"/><stop offset=".5" stop-color="#f6c453"/><stop offset="1" stop-color="#b8770c"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#8b3dff" stop-opacity=".45"/><stop offset="1" stop-color="#8b3dff" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="120" cy="105" rx="118" ry="90" fill="url(#glow)"/>
+  <ellipse cx="120" cy="186" rx="88" ry="9" fill="#000" opacity=".35"/>
+  <g transform="translate(132 98) rotate(12)">
+    <rect x="-82" y="-50" width="164" height="100" rx="14" fill="url(#card2)"/>
+  </g>
+  <g transform="translate(110 104) rotate(-8)">
+    <rect x="-86" y="-54" width="172" height="108" rx="15" fill="url(#card)" stroke="rgba(255,255,255,.35)" stroke-width="1.5"/>
+    <rect x="-86" y="-54" width="172" height="40" rx="15" fill="#fff" opacity=".10"/>
+    <rect x="-86" y="-2" width="172" height="14" fill="url(#gold)"/>
+    <g transform="translate(30 0)">
+    <rect x="18" y="-54" width="16" height="108" fill="url(#gold)"/>
+    <path d="M26 4 C 4 -30, -26 -18, -10 -2 Z" fill="url(#gold)" stroke="#a8650a" stroke-width="1.5"/>
+    <path d="M26 4 C 48 -30, 78 -18, 62 -2 Z" fill="url(#gold)" stroke="#a8650a" stroke-width="1.5"/>
+    <circle cx="26" cy="3" r="8" fill="#f6c453" stroke="#a8650a" stroke-width="1.5"/>
+    </g>
+    <text x="-72" y="40" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="800" fill="#fff">GIFT CARD</text>
+    <text x="-72" y="-24" font-family="Arial, Helvetica, sans-serif" font-size="20" font-weight="900" fill="#fff">₹</text>
+  </g>
+  <path d="M212 36 l4 10 10 4 -10 4 -4 10 -4 -10 -10 -4 10 -4z" fill="#fff6d1"/>
+  <path d="M28 150 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3z" fill="#ffd0e6"/>
+</svg>
