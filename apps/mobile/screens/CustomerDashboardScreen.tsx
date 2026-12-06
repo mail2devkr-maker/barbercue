@@ -27,7 +27,7 @@ import { apiFetch } from '../lib/api';
 import { directionsUrl } from '../lib/booking-actions';
 import { isCreditsEnabled } from '../lib/feature-flags';
 import { useLanguage } from '../lib/language-context';
-import { greetingText, lastViewedLabel, nextBookingPath, pickNextBooking, salonProfileParams, starsText } from '../lib/customer-dashboard';
+import { greetingText, lastViewedLabel, nextBookingPath, pickNextBooking, reviewItems, salonProfileParams, starsText } from '../lib/customer-dashboard';
 import { color, font, fontSize, radius, space } from '../lib/theme';
 import { Button, Card, SafeImage, Screen, Skeleton } from '../components/ui';
 import { PremiumHero } from '../components/dashboard/PremiumHero';
@@ -73,8 +73,8 @@ export default function CustomerDashboardScreen() {
     apiFetch<RecentSalonDto[]>(RECENTLY_VIEWED_PATHS.recentlyViewed)
       .then((items) => setRecent({ state: 'ready', data: items.slice(0, 3) }))
       .catch(() => setRecent({ state: 'error' }));
-    apiFetch<CustomerReviewDto[]>(`${REVIEW_PATHS.reviews}/${REVIEW_PATHS.mine}`)
-      .then((items) => setReviews({ state: 'ready', data: items.slice(0, 2) }))
+    apiFetch<CustomerReviewDto[] | PaginatedResult<CustomerReviewDto>>(`${REVIEW_PATHS.reviews}/${REVIEW_PATHS.mine}`)
+      .then((body) => setReviews({ state: 'ready', data: reviewItems(body).slice(0, 2) }))
       .catch(() => setReviews({ state: 'error' }));
     apiFetch<{ items: NotificationDto[] }>(`${NOTIFICATION_PATHS.notifications}/${NOTIFICATION_PATHS.mine}`)
       .then((r) => setActivity({ state: 'ready', data: r.items.filter((n) => isCustomerActivityType(n.type)).slice(0, 5) }))

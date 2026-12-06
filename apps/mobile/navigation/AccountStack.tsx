@@ -9,6 +9,7 @@ import CreditsHistoryScreen from '../screens/CreditsHistoryScreen';
 import RegisterShopScreen from '../screens/RegisterShopScreen';
 import AssistantScreen from '../screens/AssistantScreen';
 import IssueDropBoxScreen from '../screens/IssueDropBoxScreen';
+import { isCustomerActivityType } from '@barbercue/shared';
 import { useStackOptions } from './screenOptions';
 import { HomeHeaderButton } from './HomeHeaderButton';
 import { useLanguage } from '../lib/language-context';
@@ -17,11 +18,17 @@ import type { AccountStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<AccountStackParamList>();
 
+// Customer Account tab: customer notifications only (bookings, queue, credits, reviews).
+function CustomerNotificationsScreen() {
+  return <NotificationsScreen onlyTypes={isCustomerActivityType} />;
+}
+
 export default function AccountStack() {
   const stackOptions = useStackOptions();
   const { t } = useLanguage();
   return (
-    <Stack.Navigator>
+    // Every header follows the theme (no light native default above a dark screen — owner video, 3 Dec).
+    <Stack.Navigator screenOptions={stackOptions}>
       <Stack.Screen name="Account" component={AccountScreen} options={{ headerShown: false }} />
       <Stack.Screen name="Assistant" component={AssistantScreen} options={{ title: 'FastQue Assistant' }} />
       <Stack.Screen
@@ -29,7 +36,7 @@ export default function AccountStack() {
         component={StyleAdvisorScreen}
         options={{ ...stackOptions, title: t.aiStyleAdvisor, headerRight: () => <HomeHeaderButton /> }}
       />
-      <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ title: t.notifications }} />
+      <Stack.Screen name="Notifications" component={CustomerNotificationsScreen} options={{ title: t.notifications }} />
       <Stack.Screen name="CustomerDashboard" component={CustomerDashboardScreen} options={{ title: t.tabAccount === 'Account' ? 'Dashboard' : t.tabAccount }} />
       <Stack.Screen name="RecentlyViewed" component={RecentlyViewedScreen} options={{ title: 'Recently viewed' }} />
       <Stack.Screen name="MyReviews" component={MyReviewsScreen} options={{ title: 'My reviews' }} />

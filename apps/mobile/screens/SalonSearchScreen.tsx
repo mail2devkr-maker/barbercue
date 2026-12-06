@@ -929,11 +929,11 @@ export default function SalonSearchScreen({ navigation, route }: Props) {
                 </Text>
               )}
               {item.selectedService ? (
-                <Text style={styles.cardMeta}>
+                <Text style={styles.cardPrice}>
                   {item.selectedService.name} · {formatMoney(item.selectedService.price, item.currency, item.countryCode)}
                 </Text>
               ) : item.priceMin !== null && (
-                <Text style={styles.cardMeta}>
+                <Text style={styles.cardPrice}>
                   {t.startingPricePrefix}{formatMoney(item.priceMin, item.currency, item.countryCode)}
                 </Text>
               )}
@@ -941,7 +941,7 @@ export default function SalonSearchScreen({ navigation, route }: Props) {
                 <Text style={styles.closedToday}>{SHOP_CLOSED_TODAY_MESSAGE}</Text>
               )}
               {(item.isOpenNow !== null || item.distanceKm !== null) && (
-                <Text style={styles.cardMeta}>
+                <Text style={[styles.cardStatus, item.isOpenNow === true && styles.cardStatusOpen]}>
                   {item.isOpenNow !== null ? (item.isOpenNow ? t.openNowLabel : t.closedNowLabel) : ''}
                   {item.isOpenNow !== null && item.distanceKm !== null ? ' · ' : ''}
                   {item.distanceKm !== null ? `${formatDistance(item.distanceKm, item.countryCode)}${t.awaySuffix}` : ''}
@@ -1140,6 +1140,8 @@ const makeStyles = ({ color, fastQue }: ThemeTokens) => StyleSheet.create({
     ...premiumShadow,
   },
   cardImageBase: {
+    // flex-start: the frame hugs the photo; stretched to the card height it showed as a purple block.
+    alignSelf: 'flex-start',
     marginRight: space[3],
     borderRadius: radius.md + 2,
     paddingBottom: 4,
@@ -1152,16 +1154,24 @@ const makeStyles = ({ color, fastQue }: ThemeTokens) => StyleSheet.create({
     transform: [{ perspective: 600 }, { rotateY: '-7deg' }],
   },
   cardImage: { width: 84, height: 84, borderRadius: radius.md, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.35)' },
-  cardBody: { flex: 1, justifyContent: 'center' },
+  // paddingRight keeps the name clear of the heart button (absolute, top-right).
+  cardBody: { flex: 1, justifyContent: 'center', paddingRight: space[6] },
   cardTitle: { fontFamily: font.displaySemiBold, fontSize: fontSize.base, color: fastQue.text },
   verifiedMark: { color: color.success, fontFamily: font.bodyBold },
   cardSubtitle: { fontFamily: font.bodyRegular, fontSize: fontSize.xs, color: fastQue.textMuted, marginTop: space[1] },
-  cardMeta: { fontFamily: font.bodyMedium, fontSize: fontSize.xs, color: fastQue.orange, marginTop: space[1] },
+  cardMeta: { fontFamily: font.bodyMedium, fontSize: fontSize.xs, color: fastQue.textSecondary, marginTop: space[1] },
+  // Owner video (3 Dec): thin orange price/status text was unreadable on the phone — solid, theme-aware colours.
+  cardPrice: { fontFamily: font.bodySemiBold, fontSize: fontSize.sm, color: fastQue.text, marginTop: space[1] },
+  cardStatus: { fontFamily: font.bodySemiBold, fontSize: fontSize.xs, color: fastQue.textSecondary, marginTop: space[1] },
+  cardStatusOpen: { color: fastQue.success },
   closedToday: {
+    alignSelf: 'flex-start',
     fontFamily: font.bodyBold,
     fontSize: fontSize.xs,
-    color: '#7a2f12',
-    backgroundColor: '#fff0e7',
+    color: fastQue.warning,
+    backgroundColor: fastQue.input,
+    borderWidth: 1,
+    borderColor: fastQue.warning,
     borderRadius: radius.sm,
     paddingHorizontal: space[2],
     paddingVertical: space[1],
