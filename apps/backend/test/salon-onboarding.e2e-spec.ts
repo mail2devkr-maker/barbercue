@@ -824,6 +824,11 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
         expect(res.body.error.code).toBe('ONBOARDING_ACTIVATION_DISABLED');
       }
       expect(await prisma.salon.count()).toBe(before);
+      // The public SMS activation endpoints share the same switch, so no SMS can go out while it is off.
+      const off = await api('post', 'auth/owner/activation/request')
+        .send({ phone: '9000000001' })
+        .expect(503);
+      expect(off.body.error.code).toBe('ONBOARDING_ACTIVATION_DISABLED');
       const after = await api(
         'get',
         `admin/onboarding-applications/${ids.main}`,

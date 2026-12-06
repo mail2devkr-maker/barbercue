@@ -10,13 +10,26 @@ import {
 import { ApiError, apiFetch } from "../../../../lib/api";
 import { AuthCard } from "../../../../components/auth/AuthCard";
 import authStyles from "../../../../components/auth/customer-auth.module.css";
+import { ownerActivationEnabled } from "../../../../lib/dashboard-flags";
 
 /**
  * An owner whose salon was onboarded by a FastQue employee activates here with the 6-digit code
  * sent by SMS when the salon was approved (or a fresh one requested below) and their own password.
  * The emailed set-up link (/reset-password?intent=invite) keeps working as the other way in.
  */
+/** Dark until NEXT_PUBLIC_ONBOARDING_ACTIVATION_ENABLED=true (the backend endpoints have their own switch). */
 export default function OwnerActivatePage() {
+  if (!ownerActivationEnabled()) {
+    return (
+      <AuthCard audience="owner" title="Shop account activation" showAudienceLinks={false}>
+        <p>Activation by SMS code is not available yet. Use the set-up link we emailed you, or <Link href="/owner/login">sign in</Link>.</p>
+      </AuthCard>
+    );
+  }
+  return <OwnerActivateForm />;
+}
+
+function OwnerActivateForm() {
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
