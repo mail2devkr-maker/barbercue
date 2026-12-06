@@ -66,7 +66,7 @@ test('owner/admin bell is unchanged: server unread count and every notification'
 test('customer dashboard layout fixes stay in place', () => {
   const read = (p) => fs.readFileSync(path.join(__dirname, '..', '..', '..', p), 'utf8');
   const shell = read('components/customer-dashboard/DashboardShell.tsx');
-  expect(shell).toMatch(/<BrandLockup compact canonicalArtwork \/>/);
+  expect(shell).toMatch(/<BrandLockup compact canonicalArtwork className=\{styles\.brandLogo\} \/>/);
   expect(shell).toMatch(/<NotificationBell onlyTypes=\{isCustomerActivityType\} \/>/);
   expect(read('components/customer-dashboard/dashboard-shell.module.css')).toMatch(/--dash-header-offset: 20px;/);
   const search = read('app/(public)/search/search.module.css');

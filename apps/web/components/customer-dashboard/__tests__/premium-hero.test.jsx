@@ -10,10 +10,10 @@ describe("splitGreeting", () => {
 });
 
 describe("shouldPlayHeroVideo", () => {
-  it("plays only without reduced motion, data saver or 2G", () => {
+  it("plays unless data saver or 2G (reduced motion no longer hides it, owner 6 Dec)", () => {
     expect(shouldPlayHeroVideo(false, undefined)).toBe(true);
     expect(shouldPlayHeroVideo(false, { effectiveType: "4g" })).toBe(true);
-    expect(shouldPlayHeroVideo(true, undefined)).toBe(false);
+    expect(shouldPlayHeroVideo(true, undefined)).toBe(true);
     expect(shouldPlayHeroVideo(false, { saveData: true })).toBe(false);
     expect(shouldPlayHeroVideo(false, { effectiveType: "2g" })).toBe(false);
     expect(shouldPlayHeroVideo(false, { effectiveType: "slow-2g" })).toBe(false);
@@ -43,9 +43,9 @@ describe("HeroMotion", () => {
     expect(video.props.poster).toBe("/dashboard/hero_poster.jpg");
   });
 
-  it("keeps only the static poster for reduced motion", () => {
+  it("still plays with reduced motion on (Windows animation effects off)", () => {
     const tree = render(true);
-    expect(tree.root.findAllByType("video")).toHaveLength(0);
+    expect(tree.root.findAllByType("video")).toHaveLength(1);
     expect(tree.root.findByType("img")).toBeTruthy();
   });
 

@@ -114,11 +114,13 @@
   --edge: rgba(139, 61, 255, 0.8);
   position: relative;
   overflow: hidden;
-  min-height: 210px;
-  display: grid;
-  align-content: end;
-  gap: 4px;
-  padding: 16px 16px 18px;
+  min-height: 132px;
+  /* Owner (6 Dec): the title sits to the right of the icon. */
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 48px 14px 10px;
+  container-type: inline-size;
   border-radius: 22px;
   border: 1px solid transparent;
   background:
@@ -152,11 +154,10 @@
 .quickCard:focus-visible { outline: 3px solid var(--fq-gold, #f6c453); outline-offset: 3px; }
 
 .quickArt {
-  position: absolute;
-  top: 8px;
-  left: 10px;
-  width: 112px;
-  height: 112px;
+  position: relative;
+  flex: 0 0 auto;
+  width: 96px;
+  height: 96px;
   object-fit: contain;
   filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.5)) drop-shadow(0 0 18px rgba(255, 46, 147, 0.25));
   animation: fqFloat 4.5s ease-in-out infinite;
@@ -166,12 +167,26 @@
 .quickCard:nth-child(3) .quickArt { animation-delay: -3s; }
 .quickCard:nth-child(4) .quickArt { animation-delay: -0.8s; }
 
-.quickTitle { position: relative; font-size: 1.12rem; font-weight: 800; line-height: 1.15; padding-right: 44px; }
-.quickHint { position: relative; font-size: 0.86rem; color: rgba(236, 225, 255, 0.78); padding-right: 44px; }
+.quickTitle { position: relative; min-width: 0; font-size: 1.1rem; font-weight: 800; line-height: 1.2; }
+/* The card is its own container: icon and title shrink with the card, so a long word like
+   "Appointments" never runs under the arrow button. (Sizes are the card's content width.) */
+@container (max-width: 239px) {
+  .quickArt { width: 72px; height: 72px; }
+  .quickTitle { font-size: 1rem; }
+}
+@container (max-width: 199px) {
+  .quickArt { width: 56px; height: 56px; }
+  .quickTitle { font-size: 0.9rem; }
+}
+@container (max-width: 169px) {
+  .quickArt { width: 48px; height: 48px; }
+  .quickTitle { font-size: 0.84rem; }
+}
 .quickGo {
   position: absolute;
   right: 14px;
-  bottom: 16px;
+  top: 50%;
+  margin-top: -18px;
   width: 36px;
   height: 36px;
   display: grid;
@@ -259,6 +274,19 @@
 .nextEmpty { padding: 16px 18px 18px; display: grid; gap: 10px; justify-items: start; }
 .nextEmpty p { margin: 0; color: rgba(255, 244, 222, 0.85); }
 
+/* Owner (6 Dec): Your Rewards / Gift Cards had a lot of empty space — a coins / gift card picture fills it. */
+.artCard.artCard { position: relative; overflow: hidden; min-height: 230px; container-type: inline-size; }
+.artCard > :not(.blockArt) { position: relative; z-index: 1; }
+.blockArt {
+  position: absolute;
+  right: -6px;
+  bottom: -4px;
+  width: min(190px, 48%);
+  height: auto;
+  pointer-events: none;
+  animation: fqFloat 5s ease-in-out infinite;
+}
+
 /* Small 3D art beside section titles, and the assistant robot. */
 .titleArt {
   width: 40px;
@@ -287,34 +315,21 @@
 
 @media (max-width: 900px) {
   .quick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .quickCard:nth-child(n + 3) {
-    grid-column: span 2;
-    min-height: 100px;
-    padding-top: 10px;
-    padding-bottom: 10px;
-    align-content: center;
-    padding-left: 128px;
-  }
-  .quickCard:nth-child(n + 3) .quickArt { top: 50%; left: 14px; width: 96px; height: 96px; margin-top: -48px; }
-  .quickCard:nth-child(n + 3) .quickGo { top: 50%; bottom: auto; margin-top: -18px; }
+  .quickCard { min-height: 120px; }
 }
 @media (max-width: 520px) {
   .hero { min-height: 220px; border-radius: 22px; }
   .heroMedia { width: 62%; }
   .heroText { max-width: 66%; padding: 20px 16px 28px; }
   .quick { gap: 12px; }
-  .quickCard { min-height: 196px; padding: 14px 12px 16px; border-radius: 20px; }
-  .quickArt { width: 108px; height: 108px; top: 4px; left: 6px; }
-  .quickTitle { font-size: 1rem; padding-right: 40px; }
-  .quickHint { font-size: 0.8rem; padding-right: 40px; }
-  .quickGo { width: 32px; height: 32px; right: 10px; bottom: 14px; }
-  .quickCard:nth-child(n + 3) { padding-left: 112px; }
-  .quickCard:nth-child(n + 3) .quickArt { width: 84px; height: 84px; top: 50%; left: 14px; margin-top: -42px; }
+  .quickCard { min-height: 100px; gap: 8px; padding: 10px 42px 10px 8px; border-radius: 20px; }
+  .quickGo { width: 32px; height: 32px; right: 8px; margin-top: -16px; }
   .nextInner .nextSalon { font-size: 1.2rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .hero::after,
   .quickArt,
+  .blockArt,
   .robot { animation: none; }
   .quickCard,
   .quickCard::before,

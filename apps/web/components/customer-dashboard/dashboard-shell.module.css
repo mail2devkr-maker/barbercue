@@ -82,6 +82,14 @@
 
 .topbar { display: flex; gap: 12px; align-items: center; }
 .brand { display: inline-flex; align-items: center; flex: 0 0 auto; text-decoration: none; }
+/* Owner (6 Dec): a bigger logo on the customer dashboard. Repeated class beats BrandLockup's own
+   .compact.canonicalArtwork sizing without touching the logo anywhere else. */
+.brandLogo.brandLogo.brandLogo { width: clamp(180px, 17vw, 240px); }
+.brandLogo.brandLogo.brandLogo img { width: clamp(165px, 16vw, 215px); max-width: 215px; }
+@media (max-width: 640px) {
+  .brandLogo.brandLogo.brandLogo { width: 170px; }
+  .brandLogo.brandLogo.brandLogo img { width: 155px; max-width: 46vw; }
+}
 .topActions { display: flex; gap: 8px; align-items: center; flex: 0 0 auto; }
 @media (max-width: 640px) {
   .topbar { flex-wrap: wrap; }
