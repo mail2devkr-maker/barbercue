@@ -3,7 +3,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { CompositeNavigationProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
-import { ActivityIndicator, Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   AUTH_PATHS,
   LANGUAGE_LABELS,
@@ -15,7 +15,6 @@ import {
 } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../lib/api';
 import { CustomerInvoicesCard, NotificationPreferencesCard, PhoneLinkCard, PremiumPlansCard } from '../components/account/CustomerAccountExtras';
-import { dateLocaleFor } from '../lib/date-locale';
 import { useAuth } from '../lib/auth-context';
 import { useLanguage } from '../lib/language-context';
 import { color, font, fontSize, lineHeightFor, radius, space } from '../lib/theme';
@@ -28,7 +27,8 @@ import { AssistantEntry } from '../components/assistant/AssistantEntry';
 import { isCreditsEnabled } from '../lib/feature-flags';
 import type { AccountStackParamList, TabParamList } from '../navigation/types';
 import { TabBackButton } from '../components/TabBackButton';
-import { useThemedStyles, useThemeTokens, type ThemeTokens } from '../lib/theme-mode';
+import { useThemedStyles, type ThemeTokens } from '../lib/theme-mode';
+import { Icon3D, ICON_ART } from '../components/dashboard/Icon3D';
 
 type Nav = CompositeNavigationProp<
   NativeStackNavigationProp<AccountStackParamList, 'Account'>,
@@ -40,7 +40,6 @@ type Nav = CompositeNavigationProp<
 // page is read-only too); the one exception is preferredLanguage (Phase 14), which has its own
 // dedicated PATCH auth/language endpoint and switcher below, mirroring web's profile page.
 export default function AccountScreen() {
-  const { color } = useThemeTokens();
   const styles = useThemedStyles(makeStyles);
   const navigation = useNavigation<Nav>();
   const { user, logout, refreshMe } = useAuth();
@@ -57,9 +56,7 @@ export default function AccountScreen() {
   };
 
   const [sessions, setSessions] = useState<AuthSession[]>([]);
-  const [sessionsLoading, setSessionsLoading] = useState(true);
   const [sessionsError, setSessionsError] = useState<string | null>(null);
-  const [revokingId, setRevokingId] = useState<string | null>(null);
   const [revokingOthers, setRevokingOthers] = useState(false);
 
   const [premium, setPremium] = useState<PremiumEntitlementDto | null>(null);
@@ -73,10 +70,9 @@ export default function AccountScreen() {
     try {
       const result = await apiFetch<AuthSession[]>(`auth/${AUTH_PATHS.sessions}`);
       setSessions(result);
-    } catch (err) {
-      setSessionsError(err instanceof ApiError ? err.message : t.couldNotLoadSessions);
-    } finally {
-      setSessionsLoading(false);
+    } catch {
+      // Only used to decide whether to offer "sign out other sessions"; nothing to show on failure.
+      setSessions([]);
     }
   }, []);
 
@@ -97,19 +93,6 @@ export default function AccountScreen() {
     setRefreshing(true);
     await Promise.all([loadSessions(), loadPremium(), refreshMe().catch(() => undefined)]);
     setRefreshing(false);
-  }
-
-  async function revokeSession(id: string) {
-    setRevokingId(id);
-    setSessionsError(null);
-    try {
-      await apiFetch(`auth/${AUTH_PATHS.sessions}/${id}`, { method: 'DELETE' });
-      setSessions((prev) => prev.filter((s) => s.id !== id));
-    } catch (err) {
-      setSessionsError(err instanceof ApiError ? err.message : t.couldNotSignOutSession);
-    } finally {
-      setRevokingId(null);
-    }
   }
 
   async function revokeOtherSessions() {
@@ -214,39 +197,50 @@ export default function AccountScreen() {
 
       <View style={styles.shortcutGrid}>
         <Pressable style={styles.shortcutCard} onPress={() => navigation.navigate('CustomerDashboard')} accessibilityRole="button">
+          <Icon3D art={ICON_ART.live} tone="purple" size={38} style={styles.shortcutIcon} />
           <Text style={styles.shortcutTitle}>{language === 'HI' ? 'मेरा डैशबोर्ड' : 'My dashboard'}</Text>
         </Pressable>
         <Pressable style={styles.shortcutCard} onPress={() => navigation.navigate('BookingsTab', { screen: 'MyBookings' })}>
+          <Icon3D art={ICON_ART.calendar} tone="pink" size={38} style={styles.shortcutIcon} />
           <Text style={styles.shortcutTitle}>{t.myBookings}</Text>
         </Pressable>
         <Pressable style={styles.shortcutCard} onPress={() => navigation.navigate('RecentlyViewed')} accessibilityRole="button">
+          <Icon3D glyph="👀" tone="blue" size={38} style={styles.shortcutIcon} />
           <Text style={styles.shortcutTitle}>{language === 'HI' ? 'हाल में देखे गए' : 'Recently viewed'}</Text>
         </Pressable>
         <Pressable style={styles.shortcutCard} onPress={() => navigation.navigate('IssueDropBox')} accessibilityRole="button">
+          <Icon3D glyph="📮" tone="gold" size={38} style={styles.shortcutIcon} />
           <Text style={styles.shortcutTitle}>Issue DropBox</Text>
         </Pressable>
         <Pressable style={styles.shortcutCard} onPress={() => navigation.navigate('MyReviews')} accessibilityRole="button">
+          <Icon3D glyph="⭐" tone="gold" size={38} style={styles.shortcutIcon} />
           <Text style={styles.shortcutTitle}>{language === 'HI' ? 'मेरी समीक्षाएँ' : 'My reviews'}</Text>
         </Pressable>
         <Pressable style={styles.shortcutCard} onPress={() => navigation.navigate('BookingsTab', { screen: 'MyInvoices' })} accessibilityRole="button">
+          <Icon3D glyph="🧾" tone="green" size={38} style={styles.shortcutIcon} />
           <Text style={styles.shortcutTitle}>My invoices</Text>
         </Pressable>
         <Pressable style={styles.shortcutCard} onPress={() => navigation.navigate('QueueTab', { screen: 'QueueHome' })}>
+          <Icon3D glyph="⏱️" tone="pink" size={38} style={styles.shortcutIcon} />
           <Text style={styles.shortcutTitle}>{t.liveQueue}</Text>
         </Pressable>
         <Pressable style={styles.shortcutCard} onPress={() => navigation.navigate('StyleAdvisor')}>
+          <Icon3D art={ICON_ART.robot} tone="purple" size={38} style={styles.shortcutIcon} />
           <Text style={styles.shortcutTitle}>{t.aiStyleAdvisor}</Text>
         </Pressable>
         <Pressable style={styles.shortcutCard} onPress={() => navigation.navigate('Notifications')}>
+          <Icon3D glyph="🔔" tone="blue" size={38} style={styles.shortcutIcon} />
           <Text style={styles.shortcutTitle}>{t.notifications}</Text>
         </Pressable>
         {/* Google Play release gate (see lib/feature-flags.ts) */}
         {isCreditsEnabled() && (
           <Pressable style={styles.shortcutCard} onPress={() => navigation.navigate('CreditsHistory')}>
+            <Icon3D art={ICON_ART.gift} tone="gold" size={38} style={styles.shortcutIcon} />
             <Text style={styles.shortcutTitle}>{t.fastQueCreditsLabel}</Text>
           </Pressable>
         )}
         <View style={styles.shortcutCard}>
+          <Icon3D glyph="👑" tone="gold" size={38} style={styles.shortcutIcon} />
           <Text style={styles.shortcutTitle}>{t.premiumLabel}</Text>
           <Text style={styles.shortcutMeta}>
             {premium === null ? '—' : premium.isPremium ? t.premiumActive : t.premiumInactive}
@@ -254,44 +248,18 @@ export default function AccountScreen() {
         </View>
       </View>
 
-      <Card style={styles.card}>
-        <Text style={styles.cardTitle}>{t.signedInDevices}</Text>
-        {sessionsLoading && <ActivityIndicator color={color.muted} style={styles.sessionsLoading} />}
-        {!sessionsLoading &&
-          sessions.map((session, index) => (
-            <View key={session.id} style={[styles.sessionRow, index === sessions.length - 1 && styles.fieldRowLast]}>
-              <View style={styles.sessionInfo}>
-                <View style={styles.sessionDeviceRow}>
-                  <Text style={styles.sessionDevice}>{session.deviceInfo ?? t.unknownDevice}</Text>
-                  {session.current && (
-                    <View style={styles.currentBadge}>
-                      <Text style={styles.currentBadgeText}>{t.thisDevice}</Text>
-                    </View>
-                  )}
-                </View>
-                <Text style={styles.sessionMeta}>{t.signedInOnPrefix}{new Date(session.createdAt).toLocaleDateString(dateLocaleFor(language))}</Text>
-              </View>
-              {!session.current && (
-                <Pressable onPress={() => void revokeSession(session.id)} disabled={revokingId === session.id || revokingOthers}>
-                  <Text style={styles.revokeText}>{revokingId === session.id ? t.signingOut : t.signOut}</Text>
-                </Pressable>
-              )}
-            </View>
-          ))}
-        {!sessionsLoading && sessions.length === 0 && !sessionsError && (
-          <Text style={styles.noteText}>{t.noActiveSessions}</Text>
-        )}
-        {sessionsError && <InlineError message={sessionsError} />}
-        {otherSessionCount > 0 && (
-          <Button
-            title={revokingOthers ? t.signingOut : `${t.signOutOtherSessions} (${otherSessionCount})`}
-            variant="outline"
-            onPress={() => void revokeOtherSessions()}
-            disabled={revokingOthers}
-            style={styles.revokeAllButton}
-          />
-        )}
-      </Card>
+      {/* Owner request (6 Dec): no device list here. One compact action remains, and only when this
+          account is signed in somewhere else, so a customer can still close a lost phone's session. */}
+      {otherSessionCount > 0 && (
+        <Button
+          title={revokingOthers ? t.signingOut : `${t.signOutOtherSessions} (${otherSessionCount})`}
+          variant="outline"
+          onPress={() => void revokeOtherSessions()}
+          disabled={revokingOthers}
+          style={styles.revokeAllButton}
+        />
+      )}
+      {sessionsError && <InlineError message={sessionsError} />}
 
       <Card style={styles.card}>
         <Text style={styles.cardTitle}>Privacy</Text>
@@ -394,6 +362,7 @@ const makeStyles = ({ color, surface }: ThemeTokens) => StyleSheet.create({
     minHeight: 64,
     justifyContent: 'center',
   },
+  shortcutIcon: { marginBottom: space[2] },
   shortcutTitle: { fontFamily: font.bodySemiBold, fontSize: fontSize.sm, lineHeight: lineHeightFor(fontSize.sm), color: color.ink },
   shortcutMeta: {
     fontFamily: font.bodyRegular,

@@ -51,3 +51,4 @@ export * from './connect-recruitment';
 export * from './pay';
 export * from './company-documents';
 export * from './problem-reports';
+export * from './recommended-shops';

@@ -12,6 +12,7 @@ import {
   greetingForHour,
   isCustomerBookingUpcoming,
   presetRange,
+  isCustomerActivityType,
 } from "@barbercue/shared";
 import type {
   BookingDetailDto,
@@ -48,7 +49,7 @@ const ART = {
 
 const QUICK_ACTIONS: Array<{ href: string; label: string; art: string; hint: string }> = [
   { href: "/account/discover", label: "Book an Appointment", art: ART.calendar, hint: "Pick a salon and a time" },
-  { href: "/account/discover?openNow=true", label: "Join Live Queue", art: ART.live, hint: "Salons open right now" },
+  { href: "/account/live-queue", label: "Join Live Queue", art: ART.live, hint: "Salons open right now" },
   { href: "/account/bookings", label: "View Appointments", art: ART.calendar, hint: "Upcoming and past visits" },
   { href: "/account/rewards", label: "My Rewards", art: ART.gift, hint: "FastQue Credits" },
 ];
@@ -92,7 +93,7 @@ export default function DashboardHomePage() {
       .then((r) => setCredits({ state: "ready", data: r.balance }))
       .catch(() => setCredits({ state: "error" }));
     apiFetch<{ items: NotificationDto[] }>(`${NOTIFICATION_PATHS.notifications}/${NOTIFICATION_PATHS.mine}`)
-      .then((r) => setActivity({ state: "ready", data: r.items.slice(0, 5) }))
+      .then((r) => setActivity({ state: "ready", data: r.items.filter((n) => isCustomerActivityType(n.type)).slice(0, 5) }))
       .catch(() => setActivity({ state: "error" }));
   }, []);
   useAssistantRefresh("myQueue", loadQueue);

@@ -35,9 +35,8 @@ const CATEGORY_LABEL: Record<string, { title: string; description: string }> = {
 export default function ProfilePage() {
   const { user, logout, refreshMe } = useAuth();
   const [sessions, setSessions] = useState<AuthSession[]>([]);
-  const [sessionsLoading, setSessionsLoading] = useState(true);
+  const [, setSessionsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [revokingId, setRevokingId] = useState<string | null>(null);
   const [revokingOthers, setRevokingOthers] = useState(false);
   const [preferences, setPreferences] = useState<NotificationPreferencesDto | null>(null);
   const [savingKey, setSavingKey] = useState<string | null>(null);
@@ -92,8 +91,8 @@ export default function ProfilePage() {
       .then((result) => {
         if (!cancelled) setSessions(result);
       })
-      .catch((err) => {
-        if (!cancelled) setError(err instanceof ApiError ? err.message : "Could not load your sessions.");
+      .catch(() => {
+        // Only decides whether "sign out other sessions" is offered; nothing to show on failure.
       })
       .finally(() => {
         if (!cancelled) setSessionsLoading(false);
@@ -102,19 +101,6 @@ export default function ProfilePage() {
       cancelled = true;
     };
   }, []);
-
-  async function revokeSession(id: string) {
-    setRevokingId(id);
-    setError(null);
-    try {
-      await apiFetch(`auth/${AUTH_PATHS.sessions}/${id}`, { method: "DELETE" });
-      setSessions((prev) => prev.filter((s) => s.id !== id));
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not sign out that session.");
-    } finally {
-      setRevokingId(null);
-    }
-  }
 
   async function revokeOtherSessions() {
     const others = sessions.filter((s) => !s.current);
@@ -225,43 +211,11 @@ export default function ProfilePage() {
 
       <section className={styles.section}>
         <div className={styles.sectionHeader}>
-          <h2 className={styles.sectionTitle}>Signed-in devices</h2>
-          <p>Review active sessions and sign out devices you no longer recognise or use.</p>
+          <h2 className={styles.sectionTitle}>Sign out</h2>
+          <p>Log out here, or sign out every other place this account is still signed in.</p>
         </div>
+        {/* Owner request (6 Dec): no device list. The two actions below remain. */}
         <Card className={styles.securityCard}>
-          {sessionsLoading && (
-            <div className={styles.sessionLoading} role="status">
-              <span aria-hidden="true" />
-              <p>Loading your signed-in devices…</p>
-            </div>
-          )}
-          {!sessionsLoading &&
-            sessions.map((session) => (
-              <div key={session.id} className={styles.sessionRow}>
-                <div>
-                  <div className={styles.sessionDevice}>
-                    {session.deviceInfo ?? "Unknown device"}
-                    {session.current && <span className={styles.currentBadge}>This device</span>}
-                  </div>
-                  <div className={styles.sessionMeta}>
-                    Signed in {new Date(session.createdAt).toLocaleString()}
-                  </div>
-                </div>
-                {!session.current && (
-                  <button
-                    type="button"
-                    className={styles.revokeButton}
-                    onClick={() => void revokeSession(session.id)}
-                    disabled={revokingId === session.id || revokingOthers}
-                  >
-                    {revokingId === session.id ? "Signing out…" : "Sign out"}
-                  </button>
-                )}
-              </div>
-            ))}
-          {!sessionsLoading && sessions.length === 0 && !error && (
-            <p className={styles.noteText}>No active sessions were returned for this account.</p>
-          )}
           {error && <p className={styles.errorText} role="alert">{error}</p>}
           <div className={styles.actions}>
             {otherSessionCount > 0 && (

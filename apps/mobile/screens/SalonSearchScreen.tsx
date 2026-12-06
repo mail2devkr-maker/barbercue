@@ -47,6 +47,7 @@ import { EDITORIAL_ASSET_URL } from '../lib/editorial';
 import { findCityForDeviceLocation, buildCityFallbackQuery, appendCityMatchesToNearby, getSearchGpsCoordinates, getViewerCoordinatesIfAllowed } from '../lib/nearby-city-fallback';
 import type { SearchStackParamList } from '../navigation/types';
 import { useThemedStyles, useThemeTokens, type ThemeTokens } from '../lib/theme-mode';
+import { Icon3D } from '../components/dashboard/Icon3D';
 
 type Props = NativeStackScreenProps<SearchStackParamList, 'SalonSearch'>;
 
@@ -730,7 +731,10 @@ export default function SalonSearchScreen({ navigation, route }: Props) {
             "Search salons" button, Near me / Open now / Filters chips, popular services and the
             salons list (loaded straight away). Filters opens the two-pane screen below. */}
         <View style={styles.topRow}>
-          <Text style={styles.pageTitle} accessibilityRole="header">{hi ? 'सैलून खोजें' : 'Find a salon'}</Text>
+          <View style={styles.titleWrap}>
+            <Icon3D glyph="🔍" tone="blue" size={40} />
+            <Text style={styles.pageTitle} accessibilityRole="header">{hi ? 'सैलून खोजें' : 'Find a salon'}</Text>
+          </View>
           <Pressable
             style={styles.cityChip}
             onPress={() => setLocationPickerOpen(true)}
@@ -826,7 +830,7 @@ export default function SalonSearchScreen({ navigation, route }: Props) {
             accessibilityState={{ selected: !!nearMe, busy: locating }}
             testID="chip-near-me"
           >
-            <Text style={[styles.quickChipIcon, nearMe && styles.quickChipTextOn]}>➤</Text>
+            <Icon3D glyph="📍" tone="pink" size={24} />
             <Text style={[styles.quickChipText, nearMe && styles.quickChipTextOn]} numberOfLines={1}>
               {locating ? t.locatingAction : t.nearMe}
             </Text>
@@ -838,7 +842,7 @@ export default function SalonSearchScreen({ navigation, route }: Props) {
             accessibilityState={{ checked: discovery.openNow }}
             testID="chip-open-now"
           >
-            <Text style={[styles.quickChipIcon, discovery.openNow && styles.quickChipTextOn]}>◷</Text>
+            <Icon3D glyph="🕒" tone="green" size={24} />
             <Text style={[styles.quickChipText, discovery.openNow && styles.quickChipTextOn]} numberOfLines={1}>
               {t.openNowLabel}
             </Text>
@@ -850,11 +854,7 @@ export default function SalonSearchScreen({ navigation, route }: Props) {
             accessibilityLabel={`${hi ? 'फ़िल्टर' : 'Filters'}${activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}`}
             testID="chip-filters"
           >
-            <View style={styles.filtersIcon} accessible={false}>
-              <View style={[styles.filtersIconLine, { width: 14 }]} />
-              <View style={[styles.filtersIconLine, { width: 10 }]} />
-              <View style={[styles.filtersIconLine, { width: 5 }]} />
-            </View>
+            <Icon3D glyph="🎚️" tone="purple" size={24} />
             <Text style={[styles.quickChipText, activeFilterCount > 0 && styles.quickChipTextOn]} numberOfLines={1}>
               {hi ? 'फ़िल्टर' : 'Filters'}
             </Text>
@@ -1119,7 +1119,10 @@ export default function SalonSearchScreen({ navigation, route }: Props) {
               })
             }
           >
-            <SafeImage url={item.coverPhotoUrl} alt={item.name} style={styles.cardImage} />
+            {/* Owner (6 Dec): the shop's own photo, with a 3D frame (base edge, rim, glow, slight tilt). */}
+            <View style={styles.cardImageBase}>
+              <SafeImage url={item.coverPhotoUrl} alt={item.name} style={styles.cardImage} />
+            </View>
             <Pressable
               style={styles.heart}
               onPress={() => void toggleFavorite(item.id)}
@@ -1218,6 +1221,7 @@ const makeDropdownStyles = ({ fastQue }: ThemeTokens) => StyleSheet.create({
 
 const makeStyles = ({ color, fastQue }: ThemeTokens) => StyleSheet.create({
   topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[2], marginTop: space[2], marginBottom: space[4] },
+  titleWrap: { flexDirection: 'row', alignItems: 'center', gap: space[2], flexShrink: 1 },
   pageTitle: { flexShrink: 1, fontFamily: font.displaySemiBold, fontSize: 30, color: fastQue.text },
   cityChip: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '52%', minHeight: 40, paddingHorizontal: space[3], borderRadius: 20, borderWidth: 1, borderColor: fastQue.border, backgroundColor: fastQue.card },
   cityChipPin: { fontSize: 13 },
@@ -1393,7 +1397,19 @@ const makeStyles = ({ color, fastQue }: ThemeTokens) => StyleSheet.create({
     marginBottom: space[3],
     ...premiumShadow,
   },
-  cardImage: { width: 84, height: 84, borderRadius: radius.md, marginRight: space[3] },
+  cardImageBase: {
+    marginRight: space[3],
+    borderRadius: radius.md + 2,
+    paddingBottom: 4,
+    backgroundColor: '#3a1675',
+    shadowColor: '#ff2e93',
+    shadowOpacity: 0.4,
+    shadowRadius: 9,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 7,
+    transform: [{ perspective: 600 }, { rotateY: '-7deg' }],
+  },
+  cardImage: { width: 84, height: 84, borderRadius: radius.md, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.35)' },
   cardBody: { flex: 1, justifyContent: 'center' },
   cardTitle: { fontFamily: font.displaySemiBold, fontSize: fontSize.base, color: fastQue.text },
   verifiedMark: { color: color.success, fontFamily: font.bodyBold },
