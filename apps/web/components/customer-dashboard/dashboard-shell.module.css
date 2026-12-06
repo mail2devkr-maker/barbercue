@@ -2,7 +2,9 @@
    pink→coral→orange gradient for the active item and CTAs, cream canvas. */
 
 .frame {
-  --dash-header-offset: 168px;
+  /* The marketing header no longer shows inside /account (#519), so the sticky sidebar starts at the
+     top instead of leaving an empty band where that header used to be. */
+  --dash-header-offset: 20px;
   width: min(1480px, 100%);
   margin: 0 auto;
   padding: 20px 20px 64px;

@@ -8,6 +8,7 @@ import { connectLinksEnabledFlag, giftCardsEnabled, homeServicesLinksEnabled, ma
 import { DashIcon, type IconName } from "./icons";
 import { payLinksEnabled } from "../../lib/pay";
 import { BrandLockup } from "../ui/BrandLockup";
+import { isCustomerActivityType } from "@barbercue/shared";
 import { NotificationBell } from "../layout/NotificationBell";
 import { ThemeSwitcher } from "../theme/ThemeSwitcher";
 import styles from "./dashboard-shell.module.css";
@@ -134,7 +135,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
       <div className={styles.main}>
         <div className={styles.topbar}>
           <Link href="/" className={styles.brand} aria-label="FastQue home">
-            <BrandLockup compact />
+            <BrandLockup compact canonicalArtwork />
           </Link>
           <form className={styles.search} role="search" onSubmit={submit}>
             <DashIcon name="search" size={18} />
@@ -152,7 +153,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             <span>{prefs.preferredCity ? prefs.preferredCity.name : "Set your city"}</span>
           </Link>
           <div className={styles.topActions}>
-            <NotificationBell />
+            <NotificationBell onlyTypes={isCustomerActivityType} />
             <ThemeSwitcher />
           </div>
         </div>
