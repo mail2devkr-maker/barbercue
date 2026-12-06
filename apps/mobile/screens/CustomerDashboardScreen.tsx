@@ -27,12 +27,13 @@ import { apiFetch } from '../lib/api';
 import { directionsUrl } from '../lib/booking-actions';
 import { isCreditsEnabled } from '../lib/feature-flags';
 import { useLanguage } from '../lib/language-context';
-import { greetingText, lastViewedLabel, nextBookingPath, pickNextBooking, salonProfileParams, starsText } from '../lib/customer-dashboard';
+import { greetingText, lastViewedLabel, nextBookingPath, pickNextBooking, reviewItems, salonProfileParams, starsText } from '../lib/customer-dashboard';
 import { color, font, fontSize, radius, space } from '../lib/theme';
 import { Button, Card, SafeImage, Screen, Skeleton } from '../components/ui';
 import { PremiumHero } from '../components/dashboard/PremiumHero';
 import { DASHBOARD_ART, FloatingArt } from '../components/dashboard/FloatingArt';
 import { QueueStatusPanel } from '../components/QueueStatusPanel';
+import { GradientView } from '../components/ui/GradientView';
 import type { AccountStackParamList, TabParamList } from '../navigation/types';
 import { useThemedStyles, useThemeTokens, type ThemeTokens } from '../lib/theme-mode';
 
@@ -73,8 +74,8 @@ export default function CustomerDashboardScreen() {
     apiFetch<RecentSalonDto[]>(RECENTLY_VIEWED_PATHS.recentlyViewed)
       .then((items) => setRecent({ state: 'ready', data: items.slice(0, 3) }))
       .catch(() => setRecent({ state: 'error' }));
-    apiFetch<CustomerReviewDto[]>(`${REVIEW_PATHS.reviews}/${REVIEW_PATHS.mine}`)
-      .then((items) => setReviews({ state: 'ready', data: items.slice(0, 2) }))
+    apiFetch<CustomerReviewDto[] | PaginatedResult<CustomerReviewDto>>(`${REVIEW_PATHS.reviews}/${REVIEW_PATHS.mine}`)
+      .then((body) => setReviews({ state: 'ready', data: reviewItems(body).slice(0, 2) }))
       .catch(() => setReviews({ state: 'error' }));
     apiFetch<{ items: NotificationDto[] }>(`${NOTIFICATION_PATHS.notifications}/${NOTIFICATION_PATHS.mine}`)
       .then((r) => setActivity({ state: 'ready', data: r.items.filter((n) => isCustomerActivityType(n.type)).slice(0, 5) }))
@@ -84,30 +85,28 @@ export default function CustomerDashboardScreen() {
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  const quick: Array<{ key: string; title: string; hint: string; art: ImageSourcePropType; onPress: () => void }> = [
+  // Owner video (3 Dec): no hint line under the titles.
+  const quick: Array<{ key: string; title: string; art: ImageSourcePropType; onPress: () => void }> = [
     {
       key: 'book',
       title: hi ? 'अपॉइंटमेंट बुक करें' : 'Book an Appointment',
-      hint: hi ? 'सैलून और समय चुनें' : 'Pick a salon and a time',
       art: DASHBOARD_ART.calendar,
       onPress: () => navigation.navigate('SearchTab', { screen: 'SalonSearch', initial: false }),
     },
     {
       key: 'queue',
       title: hi ? 'लाइव क्यू जॉइन करें' : 'Join Live Queue',
-      hint: hi ? 'अभी खुले सैलून' : 'Salons open right now',
       art: DASHBOARD_ART.live,
       onPress: () => navigation.navigate('QueueTab', { screen: 'QueueHome', initial: false }),
     },
     {
       key: 'appts',
       title: hi ? 'मेरे अपॉइंटमेंट' : 'View Appointments',
-      hint: hi ? 'आने वाली और पुरानी विज़िट' : 'Upcoming and past visits',
       art: DASHBOARD_ART.calendar,
       onPress: () => navigation.navigate('BookingsTab', { screen: 'MyBookings', initial: false }),
     },
     ...(creditsOn
-      ? [{ key: 'rewards', title: hi ? 'मेरे रिवॉर्ड' : 'My Rewards', hint: 'FastQue Credits', art: DASHBOARD_ART.gift, onPress: () => navigation.navigate('AccountTab', { screen: 'CreditsHistory', initial: false }) }]
+      ? [{ key: 'rewards', title: hi ? 'मेरे रिवॉर्ड' : 'My Rewards', art: DASHBOARD_ART.gift, onPress: () => navigation.navigate('AccountTab', { screen: 'CreditsHistory', initial: false }) }]
       : []),
   ];
 
@@ -137,10 +136,10 @@ export default function CustomerDashboardScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={q.title}
               >
-                <FloatingArt source={q.art} size={wide ? 56 : 64} delay={i * 350} style={wide ? premium.artWide : premium.art} />
+                {/* Owner video (3 Dec): the title sits BELOW the icon (it was drawn over it), smaller icon. */}
+                <FloatingArt source={q.art} size={wide ? 44 : 48} delay={i * 350} style={wide ? premium.artWide : premium.art} />
                 <View style={wide ? premium.wideText : undefined}>
                   <Text style={premium.quickTitle}>{q.title}</Text>
-                  <Text style={premium.quickHint}>{q.hint}</Text>
                 </View>
                 <View style={premium.go}><Text style={premium.goText}>›</Text></View>
               </Pressable>
@@ -157,17 +156,20 @@ export default function CustomerDashboardScreen() {
         )}
 
         <View style={premium.nextCard}>
+          {/* Owner reference: title left, date/time pill right, in one slim ribbon. */}
           <View style={premium.ribbon}>
-            <Text style={premium.ribbonText}>{hi ? 'आपका अगला अपॉइंटमेंट' : 'Your Next Appointment'}</Text>
+            <Text style={premium.ribbonText} numberOfLines={1}>{hi ? 'आपका अगला अपॉइंटमेंट' : 'Your Next Appointment'}</Text>
+            {nextBooking && arrival ? (
+              <View style={premium.whenPill}>
+                <Text style={premium.whenText} numberOfLines={1}>{`${arrival.date} · ${arrival.time}${arrival.isDeviceLocalTimezone ? '' : hi ? ' (दुकान का समय)' : ' (shop time)'}`}</Text>
+              </View>
+            ) : null}
           </View>
           <View style={premium.nextBody}>
             {next.state === 'loading' && <Skeleton style={styles.skeleton} />}
             {next.state === 'error' && <Text style={premium.nextMeta}>{hi ? 'अपॉइंटमेंट अभी लोड नहीं हो सके।' : "Couldn't load your appointments."}</Text>}
             {nextBooking && arrival && (
               <>
-                <View style={premium.whenPill}>
-                  <Text style={premium.whenText}>{`${arrival.date} · ${arrival.time}${arrival.isDeviceLocalTimezone ? '' : hi ? ' (दुकान का समय)' : ' (shop time)'}`}</Text>
-                </View>
                 <Text style={premium.salon}>{nextBooking.salonName}</Text>
                 <Text style={premium.nextMeta}>{nextBooking.services.map((s) => s.name).join(' + ') || nextBooking.serviceName}</Text>
                 {nextBooking.preferredStaffName ? <Text style={premium.nextMeta}>{`${hi ? 'साथ में' : 'With'} ${nextBooking.preferredStaffName}`}</Text> : null}
@@ -226,10 +228,22 @@ export default function CustomerDashboardScreen() {
         )}
 
         <Card style={styles.card}>
-          <View style={premium.titleRow}>
-            <FloatingArt source={DASHBOARD_ART.robot} size={44} />
-            <Text style={[styles.cardTitle, premium.titleFlex]}>{hi ? 'जहाँ छोड़ा था वहीं से' : 'Pick up where you left off'}</Text>
-          </View>
+          {/* Owner reference image: purple/pink banner — gift, "Let's get you back!", robot. */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={hi ? 'जहाँ छोड़ा था वहीं से' : 'Pick up where you left off'}
+            onPress={() => navigation.navigate('AccountTab', { screen: 'RecentlyViewed', initial: false })}
+            style={({ pressed }) => [premium.backBanner, pressed && premium.pressed]}
+          >
+            <GradientView colors={['#3a0f6e', '#7a1fa8', '#d1086f']} stops={[0, 0.55, 1]} style={premium.backBannerFill}>
+              <FloatingArt source={DASHBOARD_ART.gift} size={52} delay={300} />
+              <View style={premium.backBannerText}>
+                <Text style={premium.backBannerKicker}>{hi ? 'जहाँ छोड़ा था वहीं से…' : 'Pick up where you left off…'}</Text>
+                <Text style={premium.backBannerTitle}>{hi ? 'चलिए वापस चलें!' : 'Let’s get you back!'}</Text>
+              </View>
+              <FloatingArt source={DASHBOARD_ART.robot} size={56} delay={900} />
+            </GradientView>
+          </Pressable>
           {recent.state === 'loading' && <Skeleton style={styles.skeleton} />}
           {recent.state === 'error' && <Text style={styles.meta}>{hi ? 'हाल में देखे सैलून लोड नहीं हो सके।' : "Couldn't load your recently viewed salons."}</Text>}
           {recent.state === 'ready' && recent.data.length === 0 && (
@@ -313,8 +327,8 @@ const premium = StyleSheet.create({
   quickCard: {
     flexBasis: '47%',
     flexGrow: 1,
-    minHeight: 150,
-    justifyContent: 'flex-end',
+    minHeight: 118,
+    justifyContent: 'space-between',
     padding: 14,
     paddingRight: 48,
     borderRadius: 20,
@@ -329,13 +343,12 @@ const premium = StyleSheet.create({
     overflow: 'hidden',
   },
   quickPink: { borderColor: 'rgba(255,46,147,0.8)', backgroundColor: '#330a26', shadowColor: '#ff2e93' },
-  quickWide: { flexBasis: '100%', minHeight: 96, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start' },
+  quickWide: { flexBasis: '100%', minHeight: 72, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start' },
   pressed: { transform: [{ scale: 0.97 }], opacity: 0.92 },
-  art: { position: 'absolute', top: 8, left: 8 },
+  art: { marginBottom: 10 },
   artWide: { marginRight: 12 },
   wideText: { flex: 1 },
   quickTitle: { fontFamily: font.bodySemiBold, fontSize: 16, lineHeight: 20, color: '#ffffff' },
-  quickHint: { fontFamily: font.bodyRegular, fontSize: 13, color: 'rgba(236,225,255,0.78)', marginTop: 3 },
   go: {
     position: 'absolute',
     right: 10,
@@ -365,20 +378,26 @@ const premium = StyleSheet.create({
     shadowOffset: { width: 0, height: 8 },
     elevation: 6,
   },
-  ribbon: { backgroundColor: '#f0b840', paddingVertical: 10, paddingHorizontal: 16 },
-  ribbonText: { fontFamily: font.bodySemiBold, fontSize: 16, color: '#1b0f00' },
-  nextBody: { padding: 16 },
-  whenPill: { alignSelf: 'flex-start', borderWidth: 1, borderColor: 'rgba(255,255,255,0.25)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4, backgroundColor: 'rgba(0,0,0,0.35)' },
-  whenText: { fontFamily: font.bodySemiBold, fontSize: 13, color: '#ffffff' },
-  salon: { fontFamily: font.displaySemiBold, fontSize: 22, color: '#ffffff', marginTop: 8 },
-  nextMeta: { fontFamily: font.bodyRegular, fontSize: 14, color: 'rgba(255,244,222,0.85)', marginTop: 3 },
-  pricePill: { alignSelf: 'flex-start', marginTop: 8, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 3, backgroundColor: '#f6c453' },
-  priceText: { fontFamily: font.bodySemiBold, fontSize: 18, color: '#1b0f00' },
-  btnDark: { flex: 1, minHeight: 46, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(246,196,83,0.6)', backgroundColor: 'rgba(0,0,0,0.4)', alignItems: 'center', justifyContent: 'center' },
+  // Owner video (3 Dec): the block was too tall — tighter ribbon, padding, type and buttons.
+  ribbon: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, backgroundColor: '#f0b840', paddingVertical: 6, paddingHorizontal: 12 },
+  ribbonText: { flexShrink: 1, fontFamily: font.bodySemiBold, fontSize: 14, color: '#1b0f00' },
+  nextBody: { paddingHorizontal: 14, paddingVertical: 10 },
+  whenPill: { flexShrink: 0, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, backgroundColor: 'rgba(27,15,0,0.85)' },
+  whenText: { fontFamily: font.bodySemiBold, fontSize: 12, color: '#ffffff' },
+  salon: { fontFamily: font.displaySemiBold, fontSize: 18, color: '#ffffff' },
+  nextMeta: { fontFamily: font.bodyRegular, fontSize: 13, color: 'rgba(255,244,222,0.85)', marginTop: 2 },
+  pricePill: { alignSelf: 'flex-start', marginTop: 6, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 2, backgroundColor: '#f6c453' },
+  priceText: { fontFamily: font.bodySemiBold, fontSize: 15, color: '#1b0f00' },
+  btnDark: { flex: 1, minHeight: 40, borderRadius: 14, borderWidth: 1, borderColor: 'rgba(246,196,83,0.6)', backgroundColor: 'rgba(0,0,0,0.4)', alignItems: 'center', justifyContent: 'center' },
   btnDarkText: { fontFamily: font.bodySemiBold, fontSize: 15, color: '#ffffff' },
-  btnGold: { flex: 1, minHeight: 46, borderRadius: 14, backgroundColor: '#f6c453', alignItems: 'center', justifyContent: 'center', shadowColor: '#f6c453', shadowOpacity: 0.45, shadowRadius: 10, elevation: 4 },
+  btnGold: { flex: 1, minHeight: 40, borderRadius: 14, backgroundColor: '#f6c453', alignItems: 'center', justifyContent: 'center', shadowColor: '#f6c453', shadowOpacity: 0.45, shadowRadius: 10, elevation: 4 },
   btnGoldText: { fontFamily: font.bodySemiBold, fontSize: 15, color: '#1b0f00' },
   btnSolo: { flex: 0, alignSelf: 'flex-start', paddingHorizontal: 22, marginTop: space[3] },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: space[2], marginBottom: space[2] },
+  backBanner: { borderRadius: 18, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,46,147,0.6)', marginBottom: space[2] },
+  backBannerFill: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12 },
+  backBannerText: { flex: 1 },
+  backBannerKicker: { fontFamily: font.bodyRegular, fontSize: 13, color: 'rgba(255,255,255,0.9)' },
+  backBannerTitle: { fontFamily: font.bodyBold, fontSize: 18, color: '#f6c453', marginTop: 2 },
   titleFlex: { flex: 1, marginBottom: 0 },
 });

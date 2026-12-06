@@ -49,7 +49,7 @@ function routes(overrides: Record<string, () => unknown> = {}) {
     if (path.includes('queue-entries/mine/active')) return Promise.resolve(null);
     if (path.includes('bookings/mine')) return Promise.resolve({ items: [booking], nextCursor: null });
     if (path.includes('recently-viewed')) return Promise.resolve(recent);
-    if (path.includes('reviews/mine')) return Promise.resolve(review);
+    if (path.includes('reviews/mine')) return Promise.resolve({ items: review, nextCursor: null }); // real server shape (one page)
     if (path.includes('notifications')) return Promise.resolve(notes);
     return Promise.reject(new Error('unexpected ' + path));
   });
@@ -88,7 +88,7 @@ describe('CustomerDashboardScreen (mobile parity with the website dashboard)', (
     routes({
       'bookings/mine': () => ({ items: [], nextCursor: null }),
       'recently-viewed': () => [],
-      'reviews/mine': () => [],
+      'reviews/mine': () => ({ items: [], nextCursor: null }),
       notifications: () => ({ items: [] }),
     });
     await render(<CustomerDashboardScreen />);
