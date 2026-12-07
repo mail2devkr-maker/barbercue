@@ -14,30 +14,11 @@
   align-items: center;
   border-radius: 26px;
   border: 1px solid rgba(168, 85, 247, 0.35);
-  background:
-    radial-gradient(120% 90% at 0% 0%, rgba(139, 61, 255, 0.45), transparent 60%),
-    radial-gradient(80% 80% at 100% 100%, rgba(255, 46, 147, 0.25), transparent 60%),
-    #0b0613;
-  box-shadow: 0 18px 50px rgba(76, 29, 149, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  /* Same pink-coral-orange gradient as the Assistant button. */
+  background: var(--bc-brand-gradient, linear-gradient(105deg, #ff2e93 0%, #ff5a5f 54%, #ff8a3d 100%));
+  box-shadow: 0 18px 50px rgba(255, 46, 147, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.12);
   color: #fff;
 }
-/* Gold light streak sweeping across the bottom of the banner. */
-.hero::after {
-  content: "";
-  position: absolute;
-  left: -10%;
-  right: -10%;
-  bottom: 18px;
-  height: 2px;
-  z-index: 2;
-  background: linear-gradient(90deg, transparent, var(--fq-gold) 45%, #fff6d8 50%, var(--fq-gold) 55%, transparent);
-  filter: drop-shadow(0 0 6px rgba(246, 196, 83, 0.9));
-  opacity: 0.85;
-  transform: rotate(-4deg);
-  animation: fqStreak 6s ease-in-out infinite;
-  pointer-events: none;
-}
-
 .heroMedia {
   position: absolute;
   inset: 0 0 0 auto;
@@ -90,11 +71,13 @@
 .greeting em {
   display: block;
   font-style: italic;
-  background: linear-gradient(180deg, #fff1b8 0%, var(--fq-gold) 45%, var(--fq-gold-deep) 100%);
+  background: linear-gradient(180deg, #fffbea 0%, #ffe9a3 50%, var(--fq-gold) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 3px 10px rgba(246, 196, 83, 0.35));
+  /* The inherited dark text-shadow shows through transparent text and muddies the gold. */
+  text-shadow: none;
+  filter: drop-shadow(0 2px 6px rgba(90, 0, 35, 0.45));
 }
 .lead {
   margin: 14px 0 0;
@@ -308,10 +291,6 @@
   0%, 100% { transform: translateY(0) rotate(0deg); }
   50% { transform: translateY(-7px) rotate(-2deg); }
 }
-@keyframes fqStreak {
-  0%, 100% { opacity: 0.35; transform: rotate(-4deg) translateX(-6%); }
-  50% { opacity: 0.95; transform: rotate(-4deg) translateX(6%); }
-}
 
 @media (max-width: 900px) {
   .quick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -327,7 +306,6 @@
   .nextInner .nextSalon { font-size: 1.2rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hero::after,
   .quickArt,
   .blockArt,
   .robot { animation: none; }
