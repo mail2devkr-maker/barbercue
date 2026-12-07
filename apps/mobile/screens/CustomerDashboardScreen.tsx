@@ -7,27 +7,21 @@ import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View,
 import {
   CREDITS_PATHS,
   Language,
-  NOTIFICATION_PATHS,
   QUEUE_ENTRIES_PATH,
   RECENTLY_VIEWED_PATHS,
-  REVIEW_PATHS,
   formatBookingArrivalTime,
   formatMoney,
-  notificationTypeLabel,
   type BookingDetailDto,
   type CustomerCreditBalanceDto,
-  type CustomerReviewDto,
-  type NotificationDto,
   type PaginatedResult,
   type QueueEntryDetailDto,
   type RecentSalonDto,
-  isCustomerActivityType,
 } from '@barbercue/shared';
 import { apiFetch } from '../lib/api';
 import { directionsUrl } from '../lib/booking-actions';
 import { isCreditsEnabled } from '../lib/feature-flags';
 import { useLanguage } from '../lib/language-context';
-import { greetingText, lastViewedLabel, nextBookingPath, pickNextBooking, reviewItems, salonProfileParams, starsText } from '../lib/customer-dashboard';
+import { greetingText, lastViewedLabel, nextBookingPath, pickNextBooking, salonProfileParams } from '../lib/customer-dashboard';
 import { color, font, fontSize, radius, space } from '../lib/theme';
 import { Button, Card, SafeImage, Screen, Skeleton } from '../components/ui';
 import { PremiumHero } from '../components/dashboard/PremiumHero';
@@ -56,8 +50,6 @@ export default function CustomerDashboardScreen() {
   const [next, setNext] = useState<Load<BookingDetailDto | null>>({ state: 'loading' });
   const [credits, setCredits] = useState<Load<number>>({ state: 'loading' });
   const [recent, setRecent] = useState<Load<RecentSalonDto[]>>({ state: 'loading' });
-  const [reviews, setReviews] = useState<Load<CustomerReviewDto[]>>({ state: 'loading' });
-  const [activity, setActivity] = useState<Load<NotificationDto[]>>({ state: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
   const creditsOn = isCreditsEnabled();
 
@@ -73,13 +65,7 @@ export default function CustomerDashboardScreen() {
     }
     apiFetch<RecentSalonDto[]>(RECENTLY_VIEWED_PATHS.recentlyViewed)
       .then((items) => setRecent({ state: 'ready', data: items.slice(0, 3) }))
-      .catch(() => setRecent({ state: 'error' }));
-    apiFetch<CustomerReviewDto[] | PaginatedResult<CustomerReviewDto>>(`${REVIEW_PATHS.reviews}/${REVIEW_PATHS.mine}`)
-      .then((body) => setReviews({ state: 'ready', data: reviewItems(body).slice(0, 2) }))
-      .catch(() => setReviews({ state: 'error' }));
-    apiFetch<{ items: NotificationDto[] }>(`${NOTIFICATION_PATHS.notifications}/${NOTIFICATION_PATHS.mine}`)
-      .then((r) => setActivity({ state: 'ready', data: r.items.filter((n) => isCustomerActivityType(n.type)).slice(0, 5) }))
-      .catch(() => setActivity({ state: 'error' }))
+      .catch(() => setRecent({ state: 'error' }))
       .finally(() => setRefreshing(false));
   }, [creditsOn]);
 
@@ -262,38 +248,7 @@ export default function CustomerDashboardScreen() {
           <Button title={hi ? 'सारे हाल में देखे गए' : 'All recently viewed'} variant="outline" onPress={() => navigation.navigate('AccountTab', { screen: 'RecentlyViewed', initial: false })} style={styles.action} />
         </Card>
 
-        <Card style={styles.card}>
-          <Text style={styles.cardTitle}>{hi ? 'मेरी समीक्षाएँ' : 'My Reviews'}</Text>
-          {reviews.state === 'loading' && <Skeleton style={styles.skeleton} />}
-          {reviews.state === 'error' && <Text style={styles.meta}>{hi ? 'समीक्षाएँ लोड नहीं हो सकीं।' : "Couldn't load your reviews."}</Text>}
-          {reviews.state === 'ready' && reviews.data.length === 0 && (
-            <Text style={styles.meta}>{hi ? 'विज़िट पूरी होने के बाद आप सैलून की समीक्षा लिख सकते हैं।' : 'After a visit is completed you can review the salon.'}</Text>
-          )}
-          {reviews.state === 'ready' && reviews.data.map((r) => (
-            <View key={r.id} style={styles.reviewRow}>
-              <Text style={styles.recentName}>{r.salonName}</Text>
-              <Text style={styles.stars}>{starsText(r.rating)}</Text>
-              {r.comment ? <Text style={styles.meta} numberOfLines={2}>{r.comment}</Text> : null}
-            </View>
-          ))}
-          <Button title={hi ? 'सारी समीक्षाएँ' : 'All reviews'} variant="outline" onPress={() => navigation.navigate('AccountTab', { screen: 'MyReviews', initial: false })} style={styles.action} />
-        </Card>
-
-        <Card style={styles.card}>
-          <Text style={styles.cardTitle}>{hi ? 'हाल की गतिविधि' : 'Recent Activity'}</Text>
-          {activity.state === 'loading' && <Skeleton style={styles.skeleton} />}
-          {activity.state === 'error' && <Text style={styles.meta}>{hi ? 'गतिविधि लोड नहीं हो सकी।' : "Couldn't load recent activity."}</Text>}
-          {activity.state === 'ready' && activity.data.length === 0 && (
-            <Text style={styles.meta}>{hi ? 'बुकिंग अपडेट, क्यू अलर्ट और क्रेडिट यहाँ दिखेंगे।' : 'Booking updates, queue alerts and credits will show up here.'}</Text>
-          )}
-          {activity.state === 'ready' && activity.data.map((n) => (
-            <View key={n.id} style={styles.activityRow}>
-              <Text style={[styles.activityText, !n.readAt && styles.activityUnread]} numberOfLines={1}>{notificationTypeLabel(language, n.type)}</Text>
-              <Text style={styles.meta}>{lastViewedLabel(n.createdAt, language)}</Text>
-            </View>
-          ))}
-          <Button title={hi ? 'सारी सूचनाएँ' : 'All notifications'} variant="outline" onPress={() => navigation.navigate('AccountTab', { screen: 'Notifications', initial: false })} style={styles.action} />
-        </Card>
+        {/* Owner (7 Dec): My Reviews and Recent Activity removed from the dashboard (still under Account). */}
         <View style={styles.bottom} />
       </ScrollView>
     </Screen>
@@ -314,11 +269,6 @@ const makeStyles = ({ color }: ThemeTokens) => StyleSheet.create({
   thumb: { width: 48, height: 48, borderRadius: radius.sm },
   recentBody: { flex: 1 },
   recentName: { fontFamily: font.bodySemiBold, fontSize: fontSize.sm, color: color.ink },
-  reviewRow: { paddingVertical: space[2], borderTopWidth: 1, borderTopColor: color.border },
-  stars: { fontSize: fontSize.sm, color: color.accent },
-  activityRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: space[2], borderTopWidth: 1, borderTopColor: color.border, gap: space[2] },
-  activityText: { flex: 1, fontFamily: font.bodyRegular, fontSize: fontSize.sm, color: color.ink },
-  activityUnread: { fontFamily: font.bodySemiBold },
   bottom: { height: space[6] },
 });
 

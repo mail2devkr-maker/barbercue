@@ -58,14 +58,14 @@ function routes(overrides: Record<string, () => unknown> = {}) {
 describe('CustomerDashboardScreen (mobile parity with the website dashboard)', () => {
   beforeEach(() => { jest.clearAllMocks(); });
 
-  it('shows next appointment, recently viewed, my reviews and recent activity', async () => {
+  it('shows next appointment and recently viewed, without My Reviews / Recent Activity (owner 7 Dec)', async () => {
     routes();
     await render(<CustomerDashboardScreen />);
     await waitFor(() => expect(screen.getByText('Handsome Center')).toBeTruthy());
     expect(screen.getByText('Haircut')).toBeTruthy();
     expect(screen.getByText('Kreative Unisex Salon')).toBeTruthy();
-    expect(screen.getByText('Sakhi Beauty')).toBeTruthy();
-    expect(screen.getByText('★★★★☆')).toBeTruthy();
+    expect(screen.queryByText('My Reviews')).toBeNull();
+    expect(screen.queryByText('Recent Activity')).toBeNull();
     expect(screen.getByText('Book an Appointment')).toBeTruthy();
     expect(screen.queryByText('My Rewards')).toBeNull(); // credits are release-gated off
   });
@@ -75,7 +75,6 @@ describe('CustomerDashboardScreen (mobile parity with the website dashboard)', (
     await render(<CustomerDashboardScreen />);
     await waitFor(() => expect(screen.getByText("Couldn't load your appointments.")).toBeTruthy());
     expect(screen.getByText('Kreative Unisex Salon')).toBeTruthy();
-    expect(screen.getByText('Sakhi Beauty')).toBeTruthy();
   });
 
   it('shows the live queue panel only when the customer is in a queue', async () => {
@@ -94,8 +93,6 @@ describe('CustomerDashboardScreen (mobile parity with the website dashboard)', (
     await render(<CustomerDashboardScreen />);
     await waitFor(() => expect(screen.getByText('Your next great look is waiting.')).toBeTruthy());
     expect(screen.getByText('Salons you look at will show up here.')).toBeTruthy();
-    expect(screen.getByText('After a visit is completed you can review the salon.')).toBeTruthy();
-    expect(screen.getByText('Booking updates, queue alerts and credits will show up here.')).toBeTruthy();
   });
 
   it('opens the right screens from the cards', async () => {
@@ -105,9 +102,6 @@ describe('CustomerDashboardScreen (mobile parity with the website dashboard)', (
     await fireEvent.press(screen.getByLabelText('All recently viewed'));
     // The dashboard is now also the customer's first tab, so links go through the Account tab.
     expect(mockNavigate).toHaveBeenCalledWith('AccountTab', { screen: 'RecentlyViewed', initial: false });
-    await fireEvent.press(screen.getByLabelText('All reviews'));
-    // The dashboard is now also the customer's first tab, so links go through the Account tab.
-    expect(mockNavigate).toHaveBeenCalledWith('AccountTab', { screen: 'MyReviews', initial: false });
     await fireEvent.press(screen.getByLabelText('Kreative Unisex Salon'));
     expect(mockNavigate).toHaveBeenCalledWith('SearchTab', { screen: 'SalonProfile', params: { countryCode: 'IN', citySlug: 'noida', salonSlug: 'kreative' }, initial: false });
     await fireEvent.press(screen.getByLabelText('Book an Appointment'));
