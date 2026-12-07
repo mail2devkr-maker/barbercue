@@ -50,7 +50,7 @@ import {
   type KeywordIdeaResult,
   type KeywordProvider,
 } from './keyword-providers';
-import { ModelRouter, ModelUnavailableError } from './model-router';
+import { ModelRouter, ModelUnavailableError, usageNote } from './model-router';
 
 const notFound = (what: string) =>
   fail('GROWTH_AI_NOT_FOUND', `${what} was not found.`, HttpStatus.NOT_FOUND);
@@ -624,7 +624,7 @@ export class GrowthService {
           descriptions: keepValidAdLines('description', raw.descriptions),
         };
         // Owner (7 Dec): users see "IRISH AI", whatever model runs underneath (the ledger keeps the real id).
-        const usage = `IRISH AI (${out.inputTokens}+${out.outputTokens} tokens, US$${(out.costMicroUsd / 1e6).toFixed(6)})`;
+        const usage = usageNote(out.inputTokens, out.outputTokens, out.costMicroUsd);
         const enoughHeadlines = candidate.headlines.length >= AD_LIMITS.minHeadlines;
         const enoughDescriptions = candidate.descriptions.length >= AD_LIMITS.minDescriptions;
         if (validateAdCopy(candidate).ok) {
