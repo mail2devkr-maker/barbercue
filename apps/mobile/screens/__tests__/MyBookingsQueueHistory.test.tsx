@@ -86,7 +86,7 @@ describe('MyBookingsScreen booking card (owner design, 6 Dec)', () => {
     const navigate = jest.fn();
     await render(<MyBookingsScreen navigation={{ navigate } as never} route={{} as never} />);
     await waitFor(() => expect(screen.getByText('Beard + Haircut')).toBeTruthy());
-    expect(screen.UNSAFE_root.findAll((n) => n.props?.source?.uri === 'https://cdn.example/cover.jpg').length).toBeGreaterThan(0);
+    expect(screen.getByTestId('booking-cover-photo').props.source).toEqual({ uri: 'https://cdn.example/cover.jpg' });
     for (const label of ['getDirections', 'Call Shop', 'New Booking', 'Cancel Booking', 'rescheduleAction']) {
       expect(screen.getByLabelText(label)).toBeTruthy();
     }

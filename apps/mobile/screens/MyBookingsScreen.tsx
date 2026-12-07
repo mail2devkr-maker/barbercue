@@ -120,7 +120,8 @@ function CardButton({
       </Text>
     </>
   );
-  const gradient = variant === 'pink' ? ['#ff2e93', '#d1086f'] : variant === 'sunset' ? ['#ff2e93', '#ff7a45'] : variant === 'purple' ? ['#5b2bd6', '#8b3dff'] : null;
+  const gradient: readonly [string, string] | null =
+    variant === 'pink' ? ['#ff2e93', '#d1086f'] : variant === 'sunset' ? ['#ff2e93', '#ff7a45'] : variant === 'purple' ? ['#5b2bd6', '#8b3dff'] : null;
   return (
     <Pressable
       onPress={onPress}
@@ -168,7 +169,7 @@ function BookingCard({
         {/* Owner (6 Dec): the shop's own cover photo; the salon illustration only when it has none. */}
         <View style={cardStyles.thumb}>
           {booking.salonCoverPhotoUrl ? (
-            <Image source={{ uri: booking.salonCoverPhotoUrl }} style={cardStyles.thumbPhoto} resizeMode="cover" accessibilityIgnoresInvertColors />
+            <Image source={{ uri: booking.salonCoverPhotoUrl }} style={cardStyles.thumbPhoto} resizeMode="cover" accessibilityIgnoresInvertColors testID="booking-cover-photo" />
           ) : (
             <Image source={DASHBOARD_ART.salon} style={cardStyles.thumbArt} resizeMode="contain" />
           )}

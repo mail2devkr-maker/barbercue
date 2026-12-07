@@ -1601,7 +1601,7 @@ export class BookingsService {
       // Salon-scoped: a booking's amounts are denominated in its salon's currency.
       currency: booking.salon.currency,
       salonName: booking.salon.name,
-      salonCoverPhotoUrl: booking.salon.photos[0]?.url ?? null,
+      salonCoverPhotoUrl: booking.salon.photos?.[0]?.url ?? null,
       shopPhone:
         booking.salon.showPhoneToCustomers === false
           ? null
