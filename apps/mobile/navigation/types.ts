@@ -97,7 +97,8 @@ export type HomeStackParamList = {
 
 export type BookingsStackParamList = {
   MyBookings: undefined;
-  BookingDetail: { bookingId: string };
+  /** action: from the My bookings card — open straight into Cancel or Reschedule. */
+  BookingDetail: { bookingId: string; action?: 'cancel' | 'reschedule' };
   MyInvoices: undefined;
   InvoiceDetail: { invoiceId: string };
 };

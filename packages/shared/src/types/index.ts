@@ -873,6 +873,9 @@ export interface BookingDetailDto extends BookingDto {
   // ISO-4217 of the salon this booking belongs to; null when unknown.
   currency: string | null;
   salonName: string;
+  // Owner (6 Dec): the shop's cover photo (else its first photo) for the My bookings card; null
+  // when the shop has no photos. Optional so older servers/clients stay compatible.
+  salonCoverPhotoUrl?: string | null;
   // Owner-operations mission — the shop's public phone, present ONLY when the owner has chosen to
   // publish it (Salon.showPhoneToCustomers). Drives the "Call shop" action for rescheduling,
   // cancellation questions and penalty disputes. Optional so older clients keep working.

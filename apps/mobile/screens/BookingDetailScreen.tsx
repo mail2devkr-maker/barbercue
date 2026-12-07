@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
@@ -57,7 +57,7 @@ function statusColor(color: LightTokens, status: string): string {
 export default function BookingDetailScreen({ route }: Props) {
   const { color } = useThemeTokens();
   const styles = useThemedStyles(makeStyles);
-  const { bookingId } = route.params;
+  const { bookingId, action } = route.params;
   const { t, language } = useLanguage();
   const { rebook, rebookingId, rebookError } = useRebook();
   const [booking, setBooking] = useState<BookingDetailDto | null>(null);
@@ -108,6 +108,18 @@ export default function BookingDetailScreen({ route }: Props) {
     return loadBooking();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bookingId]);
+
+  // Opened from a My bookings card's Cancel / Reschedule button: start that flow once, as soon as
+  // the booking has loaded (the same confirmation steps as tapping it here — nothing is skipped).
+  const actionHandled = useRef(false);
+  useEffect(() => {
+    if (!action || actionHandled.current || !booking) return;
+    actionHandled.current = true;
+    if (!CANCELLABLE_STATUSES.has(booking.status) || !isCustomerBookingActionable(booking)) return;
+    if (action === 'reschedule') setRescheduling(true);
+    else void startCancelFlow();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [action, booking]);
 
   // Issue 4 (mobile stabilization mission) — a silent refetch (no full-screen skeleton) for pull-
   // to-refresh, reusing the same GET as loadBooking() rather than a second fetch implementation.
