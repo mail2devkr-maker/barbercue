@@ -32,6 +32,8 @@ import g from "./admin-growth.module.css";
 // shows where it came from; MOCK and AI-written values are labelled as such.
 
 const API = "admin/growth";
+/** Owner (7 Dec): the AI is always shown as IRISH AI, whichever model runs underneath. */
+const AI_DISPLAY_NAME = "IRISH AI";
 const errText = (e: unknown) => (e instanceof ApiError ? e.message : "Something went wrong. Try again.");
 const rupees = (paise: number | null | undefined) =>
   paise == null ? "—" : `${paise < 0 ? "−" : ""}₹${new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(Math.abs(paise) / 100)}`;
@@ -172,7 +174,8 @@ function Overview({ me }: { me: GrowthMeDto }) {
           <dt>Keyword data</dt>
           <dd>{me.keywordProvider.note}</dd>
           <dt>AI model</dt>
-          <dd>{me.llm.note}{me.llm.models.length ? ` (${me.llm.models.join(", ")})` : ""}</dd>
+          {/* Owner (7 Dec): whatever model runs underneath, the portal calls it IRISH AI. */}
+          <dd>{me.llm.note}{me.llm.models.length ? ` (${AI_DISPLAY_NAME})` : ""}</dd>
           <dt>Your role</dt>
           <dd>{me.role ? GROWTH_ROLE_LABEL[me.role] : "—"}</dd>
         </dl>
@@ -691,7 +694,7 @@ function Settings({ me, can, onChange }: { me: GrowthMeDto; can: (p: GrowthPermi
         <Table
           head={["When", "Feature", "Model", "Tokens in/out", "Cost (US$)", "Result"]}
           empty="No model calls yet."
-          rows={(usage.data?.rows ?? []).map((r) => [when(r.createdAt), r.feature, r.model, `${r.inputTokens}/${r.outputTokens}`, (r.costMicroUsd / 1e6).toFixed(6), r.ok ? "OK" : r.error ?? "Failed"])}
+          rows={(usage.data?.rows ?? []).map((r) => [when(r.createdAt), r.feature, AI_DISPLAY_NAME, `${r.inputTokens}/${r.outputTokens}`, (r.costMicroUsd / 1e6).toFixed(6), r.ok ? "OK" : r.error ?? "Failed"])}
         />
       </Card>
     </>

@@ -631,7 +631,8 @@ export class GrowthService {
           headlines: keep(raw.headlines, 'headline').slice(0, 15),
           descriptions: keep(raw.descriptions, 'description').slice(0, 4),
         };
-        const usage = `${out.model} (${out.inputTokens}+${out.outputTokens} tokens, US$${(out.costMicroUsd / 1e6).toFixed(6)})`;
+        // Owner (7 Dec): users see "IRISH AI", whatever model runs underneath (the ledger keeps the real id).
+        const usage = `IRISH AI (${out.inputTokens}+${out.outputTokens} tokens, US$${(out.costMicroUsd / 1e6).toFixed(6)})`;
         const enoughHeadlines = candidate.headlines.length >= AD_LIMITS.minHeadlines;
         const enoughDescriptions = candidate.descriptions.length >= AD_LIMITS.minDescriptions;
         if (validateAdCopy(candidate).ok) {
