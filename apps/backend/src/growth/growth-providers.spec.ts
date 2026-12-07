@@ -99,7 +99,7 @@ describe('keyword providers', () => {
 describe('usage note (saved cost)', () => {
   it('shows what a free local call would cost on the reference cloud model, marked saved', () => {
     expect(usageNote(240, 116, 0)).toBe(
-      'IRISH AI: 240+116 tokens used. On a paid cloud AI (Claude Haiku 5.5) this would cost US$0.000082 (saved by IRISH AI)',
+      'IRISH AI: 240+116 tokens used. On a paid cloud AI (Claude Opus 5.5) this would cost US$0.003280 (saved by IRISH AI)',
     );
   });
   it('uses configured reference prices and shows the real cost for a paid call', () => {

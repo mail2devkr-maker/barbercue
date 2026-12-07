@@ -116,7 +116,7 @@ export const costMicroUsd = (inTok: number, outTok: number, c: TierConfig) =>
 
 /**
  * Reference cloud price used to show what a free local-model call saved. Defaults are the
- * Claude Haiku 5.5 list price (US$0.10 / US$0.50 per million input / output tokens,
+ * Claude Opus 5.5 list price (US$4 / US$20 per million input / output tokens,
  * Anthropic pricing table cached 2026-11-03); override with
  * GROWTH_AI_SAVED_REF_INPUT_USD_PER_MTOK / GROWTH_AI_SAVED_REF_OUTPUT_USD_PER_MTOK /
  * GROWTH_AI_SAVED_REF_NAME.
@@ -124,10 +124,10 @@ export const costMicroUsd = (inTok: number, outTok: number, c: TierConfig) =>
 export function savedReference() {
   const name = process.env.GROWTH_AI_SAVED_REF_NAME?.trim();
   return {
-    name: name && /^[\w .\-]{2,40}$/.test(name) ? name : 'Claude Haiku 5.5',
+    name: name && /^[\w .\-]{2,40}$/.test(name) ? name : 'Claude Opus 5.5',
     model: 'saved-reference',
-    inputUsdPerMTok: price(process.env.GROWTH_AI_SAVED_REF_INPUT_USD_PER_MTOK) ?? 0.1,
-    outputUsdPerMTok: price(process.env.GROWTH_AI_SAVED_REF_OUTPUT_USD_PER_MTOK) ?? 0.5,
+    inputUsdPerMTok: price(process.env.GROWTH_AI_SAVED_REF_INPUT_USD_PER_MTOK) ?? 4,
+    outputUsdPerMTok: price(process.env.GROWTH_AI_SAVED_REF_OUTPUT_USD_PER_MTOK) ?? 20,
   };
 }
 
