@@ -630,14 +630,8 @@ export class GrowthService {
         if (validateAdCopy(candidate).ok) {
           copy = candidate;
           source = 'AI_GENERATED';
-          // Owner (7 Dec): mention removed lines only when some were actually removed.
-          const sent = (xs: unknown) => (Array.isArray(xs) ? xs.filter((x) => typeof x === 'string').length : 0);
-          const removed =
-            sent(raw.headlines) + sent(raw.descriptions) - candidate.headlines.length - candidate.descriptions.length;
-          note =
-            removed > 0
-              ? `AI draft by ${usage}. ${removed} AI line${removed === 1 ? ' was' : 's were'} removed (too long, repeated or not allowed).`
-              : `AI draft by ${usage}.`;
+          // Owner (7 Dec): keep the note short.
+          note = `AI draft by ${usage}.`;
         } else if (enoughHeadlines || enoughDescriptions) {
           // Keep the half the model got right; fill only the other half from the template.
           const fixed = enoughHeadlines ? 'descriptions' : 'headlines';
