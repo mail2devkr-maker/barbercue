@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AccessibilityInfo, Image, StyleSheet, Text, View } from 'react-native';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { font } from '../../lib/theme';
+import { fastQue, font } from '../../lib/theme';
+import { GradientView } from '../ui/GradientView';
 
 const HERO_VIDEO = require('../../assets/dashboard/hero_motion.mp4');
 const HERO_POSTER = require('../../assets/dashboard/hero_poster.jpg');
@@ -29,7 +30,7 @@ function HeroVideo({ onError }: { onError: () => void }) {
 }
 
 /**
- * Dashboard banner: black/purple panel, the salon motion clip on the right, the greeting on the
+ * Dashboard banner: Assistant-button pink->coral->orange panel, the salon motion clip on the right, the greeting on the
  * left. The poster image is always painted underneath, so the banner is never empty while the
  * video loads, under reduce-motion, or if the video can't play.
  */
@@ -47,12 +48,16 @@ export function PremiumHero({ eyebrow, greeting, subtitle }: { eyebrow: string; 
 
   return (
     <View style={styles.hero}>
-      <View style={styles.glowPurple} />
-      <View style={styles.glowPink} />
+      {/* Owner (7 Dec): same brand gradient as the Assistant button. */}
+      <GradientView
+        colors={[fastQue.gradientStart, fastQue.gradientMid, fastQue.gradientEnd]}
+        stops={[0, 0.55, 1]}
+        style={StyleSheet.absoluteFill}
+      />
       <View style={styles.media} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Image source={HERO_POSTER} style={StyleSheet.absoluteFill} resizeMode="cover" />
         {video && <HeroVideo onError={dropVideo} />}
-        {/* Stepped dark fade so the text side blends into the panel (no gradient native module). */}
+        {/* Stepped fade so the photo's left edge blends into the gradient (no gradient native module). */}
         {FADE_STEPS.map((opacity, i) => (
           <View key={i} style={[styles.fadeStep, { left: `${i * 8}%`, opacity }]} />
         ))}
@@ -78,20 +83,18 @@ const styles = StyleSheet.create({
     minHeight: 210,
     borderRadius: 24,
     overflow: 'hidden',
-    backgroundColor: '#0b0613',
+    backgroundColor: fastQue.gradientMid,
     borderWidth: 1,
-    borderColor: 'rgba(168,85,247,0.45)',
+    borderColor: 'rgba(255,255,255,0.25)',
     marginBottom: 16,
     justifyContent: 'center',
   },
-  glowPurple: { position: 'absolute', top: -80, left: -60, width: 240, height: 240, borderRadius: 120, backgroundColor: 'rgba(139,61,255,0.35)' },
-  glowPink: { position: 'absolute', bottom: -90, right: -40, width: 200, height: 200, borderRadius: 100, backgroundColor: 'rgba(255,46,147,0.18)' },
   media: { position: 'absolute', top: 0, bottom: 0, right: 0, width: '60%', overflow: 'hidden' },
-  fadeStep: { position: 'absolute', top: 0, bottom: 0, width: '9%', backgroundColor: '#0b0613' },
+  fadeStep: { position: 'absolute', top: 0, bottom: 0, width: '9%', backgroundColor: fastQue.gradientMid },
   text: { width: '62%', paddingHorizontal: 18, paddingTop: 18, paddingBottom: 26 },
   eyebrow: { fontFamily: font.bodySemiBold, fontSize: 12, letterSpacing: 3.5, color: '#ffffff' },
   eyebrowLine: { width: 70, height: 3, borderRadius: 2, backgroundColor: '#f6c453', marginTop: 6, marginBottom: 10 },
   greetFirst: { fontFamily: font.displaySemiBold, fontSize: 36, lineHeight: 40, color: '#ffffff' },
-  greetRest: { fontFamily: font.displaySemiBold, fontSize: 34, lineHeight: 40, color: '#f6c453', fontStyle: 'italic', textShadowColor: 'rgba(246,196,83,0.45)', textShadowRadius: 10 },
+  greetRest: { fontFamily: font.displaySemiBold, fontSize: 34, lineHeight: 40, color: '#ffe9a3', fontStyle: 'italic', textShadowColor: 'rgba(90,0,35,0.45)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 6 },
   subtitle: { fontFamily: font.bodyRegular, fontSize: 15, color: 'rgba(255,255,255,0.92)', marginTop: 10, fontStyle: 'italic' },
 });
