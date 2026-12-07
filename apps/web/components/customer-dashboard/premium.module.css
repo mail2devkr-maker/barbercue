@@ -14,37 +14,19 @@
   align-items: center;
   border-radius: 26px;
   border: 1px solid rgba(168, 85, 247, 0.35);
-  background:
-    radial-gradient(120% 90% at 0% 0%, rgba(139, 61, 255, 0.45), transparent 60%),
-    radial-gradient(80% 80% at 100% 100%, rgba(255, 46, 147, 0.25), transparent 60%),
-    #0b0613;
-  box-shadow: 0 18px 50px rgba(76, 29, 149, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  /* Same pink-coral-orange gradient as the Assistant button. */
+  background: var(--bc-brand-gradient, linear-gradient(105deg, #ff2e93 0%, #ff5a5f 54%, #ff8a3d 100%));
+  box-shadow: 0 18px 50px rgba(255, 46, 147, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.12);
   color: #fff;
 }
-/* Gold light streak sweeping across the bottom of the banner. */
-.hero::after {
-  content: "";
-  position: absolute;
-  left: -10%;
-  right: -10%;
-  bottom: 18px;
-  height: 2px;
-  z-index: 2;
-  background: linear-gradient(90deg, transparent, var(--fq-gold) 45%, #fff6d8 50%, var(--fq-gold) 55%, transparent);
-  filter: drop-shadow(0 0 6px rgba(246, 196, 83, 0.9));
-  opacity: 0.85;
-  transform: rotate(-4deg);
-  animation: fqStreak 6s ease-in-out infinite;
-  pointer-events: none;
-}
-
 .heroMedia {
   position: absolute;
   inset: 0 0 0 auto;
-  width: 58%;
+  /* Owner (7 Dec): solid gradient up to ~32% of the banner, then the photo fades in. */
+  width: 68%;
   z-index: 0;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 38%);
-  mask-image: linear-gradient(90deg, transparent 0%, #000 38%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.55) 22%, #000 42%);
+  mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.55) 22%, #000 42%);
 }
 .heroPoster,
 .heroVideo {
@@ -90,11 +72,13 @@
 .greeting em {
   display: block;
   font-style: italic;
-  background: linear-gradient(180deg, #fff1b8 0%, var(--fq-gold) 45%, var(--fq-gold-deep) 100%);
+  background: linear-gradient(180deg, #fffbea 0%, #ffe9a3 50%, var(--fq-gold) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 3px 10px rgba(246, 196, 83, 0.35));
+  /* The inherited dark text-shadow shows through transparent text and muddies the gold. */
+  text-shadow: none;
+  filter: drop-shadow(0 2px 6px rgba(90, 0, 35, 0.45));
 }
 .lead {
   margin: 14px 0 0;
@@ -114,11 +98,13 @@
   --edge: rgba(139, 61, 255, 0.8);
   position: relative;
   overflow: hidden;
-  min-height: 210px;
-  display: grid;
-  align-content: end;
-  gap: 4px;
-  padding: 16px 16px 18px;
+  min-height: 132px;
+  /* Owner (6 Dec): the title sits to the right of the icon. */
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 48px 14px 10px;
+  container-type: inline-size;
   border-radius: 22px;
   border: 1px solid transparent;
   background:
@@ -152,11 +138,10 @@
 .quickCard:focus-visible { outline: 3px solid var(--fq-gold, #f6c453); outline-offset: 3px; }
 
 .quickArt {
-  position: absolute;
-  top: 8px;
-  left: 10px;
-  width: 112px;
-  height: 112px;
+  position: relative;
+  flex: 0 0 auto;
+  width: 96px;
+  height: 96px;
   object-fit: contain;
   filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.5)) drop-shadow(0 0 18px rgba(255, 46, 147, 0.25));
   animation: fqFloat 4.5s ease-in-out infinite;
@@ -166,12 +151,26 @@
 .quickCard:nth-child(3) .quickArt { animation-delay: -3s; }
 .quickCard:nth-child(4) .quickArt { animation-delay: -0.8s; }
 
-.quickTitle { position: relative; font-size: 1.12rem; font-weight: 800; line-height: 1.15; padding-right: 44px; }
-.quickHint { position: relative; font-size: 0.86rem; color: rgba(236, 225, 255, 0.78); padding-right: 44px; }
+.quickTitle { position: relative; min-width: 0; font-size: 1.1rem; font-weight: 800; line-height: 1.2; }
+/* The card is its own container: icon and title shrink with the card, so a long word like
+   "Appointments" never runs under the arrow button. (Sizes are the card's content width.) */
+@container (max-width: 239px) {
+  .quickArt { width: 72px; height: 72px; }
+  .quickTitle { font-size: 1rem; }
+}
+@container (max-width: 199px) {
+  .quickArt { width: 56px; height: 56px; }
+  .quickTitle { font-size: 0.9rem; }
+}
+@container (max-width: 169px) {
+  .quickArt { width: 48px; height: 48px; }
+  .quickTitle { font-size: 0.84rem; }
+}
 .quickGo {
   position: absolute;
   right: 14px;
-  bottom: 16px;
+  top: 50%;
+  margin-top: -18px;
   width: 36px;
   height: 36px;
   display: grid;
@@ -259,6 +258,19 @@
 .nextEmpty { padding: 16px 18px 18px; display: grid; gap: 10px; justify-items: start; }
 .nextEmpty p { margin: 0; color: rgba(255, 244, 222, 0.85); }
 
+/* Owner (6 Dec): Your Rewards / Gift Cards had a lot of empty space — a coins / gift card picture fills it. */
+.artCard.artCard { position: relative; overflow: hidden; min-height: 230px; container-type: inline-size; }
+.artCard > :not(.blockArt) { position: relative; z-index: 1; }
+.blockArt {
+  position: absolute;
+  right: -6px;
+  bottom: -4px;
+  width: min(190px, 48%);
+  height: auto;
+  pointer-events: none;
+  animation: fqFloat 5s ease-in-out infinite;
+}
+
 /* Small 3D art beside section titles, and the assistant robot. */
 .titleArt {
   width: 40px;
@@ -280,41 +292,24 @@
   0%, 100% { transform: translateY(0) rotate(0deg); }
   50% { transform: translateY(-7px) rotate(-2deg); }
 }
-@keyframes fqStreak {
-  0%, 100% { opacity: 0.35; transform: rotate(-4deg) translateX(-6%); }
-  50% { opacity: 0.95; transform: rotate(-4deg) translateX(6%); }
-}
 
 @media (max-width: 900px) {
+  .heroMedia { width: 58%; } /* narrower screens: keep the photo clear of the greeting text */
   .quick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .quickCard:nth-child(n + 3) {
-    grid-column: span 2;
-    min-height: 100px;
-    padding-top: 10px;
-    padding-bottom: 10px;
-    align-content: center;
-    padding-left: 128px;
-  }
-  .quickCard:nth-child(n + 3) .quickArt { top: 50%; left: 14px; width: 96px; height: 96px; margin-top: -48px; }
-  .quickCard:nth-child(n + 3) .quickGo { top: 50%; bottom: auto; margin-top: -18px; }
+  .quickCard { min-height: 120px; }
 }
 @media (max-width: 520px) {
   .hero { min-height: 220px; border-radius: 22px; }
   .heroMedia { width: 62%; }
   .heroText { max-width: 66%; padding: 20px 16px 28px; }
   .quick { gap: 12px; }
-  .quickCard { min-height: 196px; padding: 14px 12px 16px; border-radius: 20px; }
-  .quickArt { width: 108px; height: 108px; top: 4px; left: 6px; }
-  .quickTitle { font-size: 1rem; padding-right: 40px; }
-  .quickHint { font-size: 0.8rem; padding-right: 40px; }
-  .quickGo { width: 32px; height: 32px; right: 10px; bottom: 14px; }
-  .quickCard:nth-child(n + 3) { padding-left: 112px; }
-  .quickCard:nth-child(n + 3) .quickArt { width: 84px; height: 84px; top: 50%; left: 14px; margin-top: -42px; }
+  .quickCard { min-height: 100px; gap: 8px; padding: 10px 42px 10px 8px; border-radius: 20px; }
+  .quickGo { width: 32px; height: 32px; right: 8px; margin-top: -16px; }
   .nextInner .nextSalon { font-size: 1.2rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hero::after,
   .quickArt,
+  .blockArt,
   .robot { animation: none; }
   .quickCard,
   .quickCard::before,

@@ -650,12 +650,10 @@
   margin-top: 24px;
 }
 
-/* Sidebar about a quarter of the width; below 961px the filters collapse behind the Filters button. */
-@media (min-width: 961px) {
-  .discoveryLayout {
-    grid-template-columns: minmax(250px, 1fr) minmax(0, 3fr);
-  }
-}
+/* Results use the full width at every size (owner, 18 Nov: filters live in the one Filters panel).
+   The old two-column rule (filter sidebar + results) squeezed the results into a quarter of the
+   page once the sidebar was gone, so salon cards overlapped at 90-100% zoom. Map view keeps its
+   own two columns (.discoveryLayoutMap). */
 
 .discoveryLayout .resultsHeading {
   align-items: center;
@@ -670,6 +668,10 @@
 .cardList {
   display: grid;
   gap: 14px;
+  /* Salon cards pick their layout from the list's own width (container queries in
+     salon-result-card.module.css), so they never overlap in a narrow column, a sidebar layout or
+     at a high browser zoom. */
+  container-type: inline-size;
 }
 
 @media (max-width: 860px) {

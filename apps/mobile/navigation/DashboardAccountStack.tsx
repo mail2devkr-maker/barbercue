@@ -4,6 +4,7 @@ import NotificationsScreen from '../screens/NotificationsScreen';
 import AssistantScreen from '../screens/AssistantScreen';
 import IssueDropBoxScreen from '../screens/IssueDropBoxScreen';
 import { useLanguage } from '../lib/language-context';
+import { useStackOptions } from './screenOptions';
 
 export type DashboardAccountStackParamList = {
   DashboardAccount: undefined;
@@ -21,8 +22,10 @@ const Stack = createNativeStackNavigator<DashboardAccountStackParamList>();
 // navigators' Account tab rather than declared twice, since they show the exact same two screens.
 export default function DashboardAccountStack() {
   const { t } = useLanguage();
+  const stackOptions = useStackOptions();
   return (
-    <Stack.Navigator>
+    // Headers follow the theme (no light native default above a dark screen).
+    <Stack.Navigator screenOptions={stackOptions}>
       <Stack.Screen name="DashboardAccount" component={DashboardAccountScreen} options={{ headerShown: false }} />
       <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ title: t.notifications }} />
       <Stack.Screen name="Assistant" component={AssistantScreen} options={{ title: 'FastQue Assistant' }} />

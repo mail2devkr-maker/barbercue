@@ -4,10 +4,10 @@ import type { CompositeNavigationProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Language, REVIEW_PATHS, type CustomerReviewDto } from '@barbercue/shared';
+import { Language, REVIEW_PATHS, type CustomerReviewDto, type PaginatedResult } from '@barbercue/shared';
 import { apiFetch } from '../lib/api';
 import { useLanguage } from '../lib/language-context';
-import { salonProfileParams, starsText } from '../lib/customer-dashboard';
+import { reviewItems, salonProfileParams, starsText } from '../lib/customer-dashboard';
 import { color, font, fontSize, radius, space } from '../lib/theme';
 import { EmptyState, InlineError, Screen, SectionHeader, Skeleton } from '../components/ui';
 import type { AccountStackParamList, TabParamList } from '../navigation/types';
@@ -28,7 +28,7 @@ export default function MyReviewsScreen() {
 
   const load = useCallback(async () => {
     try {
-      setItems(await apiFetch<CustomerReviewDto[]>(`${REVIEW_PATHS.reviews}/${REVIEW_PATHS.mine}`));
+      setItems(reviewItems(await apiFetch<CustomerReviewDto[] | PaginatedResult<CustomerReviewDto>>(`${REVIEW_PATHS.reviews}/${REVIEW_PATHS.mine}`)));
       setError(null);
     } catch {
       setError(hi ? 'आपकी समीक्षाएँ अभी लोड नहीं हो सकीं।' : "Couldn't load your reviews.");

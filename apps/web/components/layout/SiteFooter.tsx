@@ -3,6 +3,7 @@ import { BrandLockup } from "../ui/BrandLockup";
 import { FASTQUE_GOOGLE_PLAY_URL, PlayStoreQr } from "./PlayStoreQr";
 import styles from "../landing/landing.module.css";
 import { CookiePreferencesLink } from "../privacy/ConsentBanner";
+import { marketplacePublicLinksEnabled } from "../../lib/dashboard-flags";
 import app from "./footer-app.module.css";
 
 function PlayIcon() {
@@ -107,7 +108,7 @@ export function SiteFooter() {
             <Link href="/services/bridal-makeup">Bridal makeup</Link>
             <Link href="/how-to-book">How salon booking works</Link>
             <Link href="/how-live-queue-works">How live queues work</Link>
-            <Link href="/shop">Marketplace</Link>
+            {marketplacePublicLinksEnabled() && <Link href="/shop">Marketplace</Link>}
             <Link href="/app">Android app & QR</Link>
             <Link href="/account/bookings">My bookings</Link>
             <Link href="/style-advisor">Style Advisor</Link>

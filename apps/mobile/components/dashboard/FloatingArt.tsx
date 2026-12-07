@@ -6,6 +6,7 @@ export const DASHBOARD_ART = {
   live: require('../../assets/dashboard/live_board.png') as ImageSourcePropType,
   gift: require('../../assets/dashboard/gift_box.png') as ImageSourcePropType,
   robot: require('../../assets/dashboard/assistant_robot.png') as ImageSourcePropType,
+  salon: require('../../assets/dashboard/salon_store.png') as ImageSourcePropType,
 };
 
 /** 3D art that gently bobs up and down (native driver); still when reduce-motion is on. */

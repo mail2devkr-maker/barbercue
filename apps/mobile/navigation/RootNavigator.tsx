@@ -20,6 +20,7 @@ import { TabIcon, type TabIconName } from '../components/ui/TabIcon';
 import { AssistantFab } from '../components/assistant/AssistantFab';
 import { ThemeFab } from '../components/ThemeFab';
 import { AppMenuSheet, type AppMenuSection } from '../components/AppMenuSheet';
+import { ICON_ART } from '../components/dashboard/Icon3D';
 import type { TabParamList } from './types';
 import { useThemeTokens } from '../lib/theme-mode';
 
@@ -33,36 +34,48 @@ function MenuTabPlaceholder() {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the tab navigator's own navigation object, captured on press
 type TabNav = { navigate: (...args: any[]) => void };
 
-function customerMenuSections(hi: boolean, go: (tab: string, screen: string) => void, creditsEnabled: boolean): AppMenuSection[] {
+type MenuGo = (tab: string, screen: string, params?: Record<string, unknown>) => void;
+
+// Owner request (6 Dec): the same menu as the website's customer sidebar (DashboardShell.tsx),
+// in its order and wording, as collapsible sections with 3D icons. Only screens the app has.
+function customerMenuSections(hi: boolean, go: MenuGo, creditsEnabled: boolean): AppMenuSection[] {
   const L = (en: string, hin: string) => (hi ? hin : en);
   return [
     {
-      title: L('Explore', 'खोजें'),
+      title: L('Main', 'मुख्य'),
+      defaultOpen: true,
       items: [
-        { key: 'home', label: L('Home', 'होम'), onPress: () => go('HomeTab', 'CustomerDashboard') },
-        { key: 'search', label: L('Find a salon', 'सैलून खोजें'), onPress: () => go('SearchTab', 'SalonSearch') },
-        { key: 'offers', label: L('Offers', 'ऑफ़र'), onPress: () => go('SearchTab', 'Offers') },
-        { key: 'style', label: L('AI Style Advisor', 'AI स्टाइल सलाहकार'), onPress: () => go('HomeTab', 'StyleAdvisor') },
-        { key: 'recent', label: L('Recently viewed', 'हाल में देखे गए'), onPress: () => go('AccountTab', 'RecentlyViewed') },
+        { key: 'home', label: L('Dashboard', 'डैशबोर्ड'), icon: { art: ICON_ART.live, tone: 'purple' }, onPress: () => go('HomeTab', 'CustomerDashboard') },
+        { key: 'search', label: L('Discover Salons', 'सैलून खोजें'), icon: { glyph: '🔍', tone: 'blue' }, onPress: () => go('SearchTab', 'SalonSearch') },
+        { key: 'queue', label: L('Live Queue', 'लाइव कतार'), icon: { glyph: '⏱️', tone: 'pink' }, onPress: () => go('QueueTab', 'QueueHome') },
+        { key: 'bookings', label: L('My Appointments', 'मेरी अपॉइंटमेंट'), icon: { art: ICON_ART.calendar, tone: 'pink' }, onPress: () => go('BookingsTab', 'MyBookings') },
+        { key: 'favorites', label: L('My Favourites', 'मेरे पसंदीदा'), icon: { glyph: '❤️', tone: 'pink' }, onPress: () => go('SearchTab', 'SalonSearch', { initialFavoritesOnly: true }) },
       ],
     },
     {
       title: L('My activity', 'मेरी गतिविधि'),
       items: [
-        { key: 'bookings', label: L('My bookings', 'मेरी बुकिंग'), onPress: () => go('BookingsTab', 'MyBookings') },
-        { key: 'queue', label: L('My queue', 'मेरी कतार'), onPress: () => go('QueueTab', 'QueueHome') },
-        { key: 'invoices', label: L('My invoices', 'मेरे बिल'), onPress: () => go('BookingsTab', 'MyInvoices') },
-        { key: 'reviews', label: L('My reviews', 'मेरे रिव्यू'), onPress: () => go('AccountTab', 'MyReviews') },
-        ...(creditsEnabled ? [{ key: 'credits', label: L('Credits', 'क्रेडिट'), onPress: () => go('AccountTab', 'CreditsHistory') }] : []),
-        { key: 'notifications', label: L('Notifications', 'सूचनाएँ'), onPress: () => go('AccountTab', 'Notifications') },
+        ...(creditsEnabled ? [{ key: 'credits', label: L('Rewards & Gifts', 'रिवॉर्ड और गिफ़्ट'), icon: { art: ICON_ART.gift, tone: 'gold' as const }, onPress: () => go('AccountTab', 'CreditsHistory') }] : []),
+        { key: 'reviews', label: L('My Reviews', 'मेरे रिव्यू'), icon: { glyph: '⭐', tone: 'gold' }, onPress: () => go('AccountTab', 'MyReviews') },
+        { key: 'invoices', label: L('My Invoices', 'मेरे बिल'), icon: { glyph: '🧾', tone: 'green' }, onPress: () => go('BookingsTab', 'MyInvoices') },
+        { key: 'offers', label: L('Offers', 'ऑफ़र'), icon: { glyph: '🏷️', tone: 'gold' }, onPress: () => go('SearchTab', 'Offers') },
+        { key: 'recent', label: L('Recently viewed', 'हाल में देखे गए'), icon: { glyph: '👀', tone: 'blue' }, onPress: () => go('AccountTab', 'RecentlyViewed') },
+        { key: 'notifications', label: L('Notifications', 'सूचनाएँ'), icon: { glyph: '🔔', tone: 'blue' }, onPress: () => go('AccountTab', 'Notifications') },
       ],
     },
     {
-      title: L('Account', 'खाता'),
+      title: L('Settings', 'सेटिंग्स'),
       items: [
-        { key: 'account', label: L('My account', 'मेरा खाता'), onPress: () => go('AccountTab', 'Account') },
-        { key: 'assistant', label: L('FastQue Assistant', 'FastQue असिस्टेंट'), onPress: () => go('AccountTab', 'Assistant') },
-        { key: 'register', label: L('Register your shop', 'अपनी दुकान रजिस्टर करें'), onPress: () => go('AccountTab', 'RegisterShop') },
+        { key: 'account', label: L('Settings & account', 'सेटिंग्स और खाता'), icon: { glyph: '⚙️', tone: 'purple' }, onPress: () => go('AccountTab', 'Account') },
+        { key: 'register', label: L('Register your shop', 'अपनी दुकान रजिस्टर करें'), icon: { glyph: '🏪', tone: 'green' }, onPress: () => go('AccountTab', 'RegisterShop') },
+      ],
+    },
+    {
+      title: L('More from FastQue', 'FastQue से और'),
+      items: [
+        { key: 'style', label: L('AI Style Advisor', 'AI स्टाइल सलाहकार'), icon: { glyph: '✨', tone: 'purple' }, onPress: () => go('HomeTab', 'StyleAdvisor') },
+        { key: 'assistant', label: L('FastQue Assistant', 'FastQue असिस्टेंट'), icon: { art: ICON_ART.robot, tone: 'purple' }, onPress: () => go('AccountTab', 'Assistant') },
+        { key: 'dropbox', label: L('Issue DropBox', 'Issue DropBox'), icon: { glyph: '📮', tone: 'gold' }, onPress: () => go('AccountTab', 'IssueDropBox') },
       ],
     },
   ];
@@ -157,7 +170,7 @@ export default function RootNavigator() {
   const insets = useSafeAreaInsets();
   const [menuOpen, setMenuOpen] = useState(false);
   const tabNav = useRef<TabNav | null>(null);
-  const go = (tab: string, screen: string) => tabNav.current?.navigate(tab, { screen, initial: false });
+  const go: MenuGo = (tab, screen, params) => tabNav.current?.navigate(tab, { screen, params, initial: false });
 
   return (
     <>
@@ -166,6 +179,7 @@ export default function RootNavigator() {
         onClose={() => setMenuOpen(false)}
         title={language === 'HI' ? 'मेन्यू' : 'Menu'}
         sections={customerMenuSections(language === 'HI', go, isCreditsEnabled())}
+        collapsible
       />
       <GuestBookingHandoffBridge />
       <CustomerDestinationHandoffBridge />

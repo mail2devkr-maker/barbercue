@@ -14,7 +14,7 @@ import { HeroSearchField } from "../../components/landing/HeroSearchField";
 import { PlayStoreQr } from "../../components/layout/PlayStoreQr";
 import { SearchIcon, PlayIcon } from "../../components/landing/icons";
 import { EditorialImage } from "../../components/editorial/EditorialImage";
-import { homeServicesLinksEnabled, workMarketplaceLinksEnabled } from "../../lib/dashboard-flags";
+import { homeServicesLinksEnabled, marketplacePublicLinksEnabled, workMarketplaceLinksEnabled } from "../../lib/dashboard-flags";
 import styles from "../../components/landing/landing.module.css";
 
 const TITLE = "Find a barbershop, salon or spa near you";
@@ -112,6 +112,7 @@ const HOME_FAQS = [
 
 export default async function HomePage() {
   const workLinks = workMarketplaceLinksEnabled();
+  const shopLinks = marketplacePublicLinksEnabled();
   const homeLinks = homeServicesLinksEnabled();
   const [cities, featured, liveStats] = await Promise.all([
     fetchDiscoveryOrNull<CityDto[]>(DISCOVERY_PATHS.cities, DISCOVERY_REVALIDATE_SECONDS).catch(() => null),
@@ -179,11 +180,14 @@ export default async function HomePage() {
                 </span>
               </p>
             )}
+            {(shopLinks || workLinks) && (
             <div className={styles.glowLinkRow}>
-              <Link href="/shop" className={styles.glowShopLink}>
-                <span aria-hidden="true">✨</span> Marketplace <span className={styles.glowShopNew}>New</span>
-                <span className={styles.glowShopSub}>Beauty from salons near you · no login needed</span>
-              </Link>
+              {shopLinks && (
+                <Link href="/shop" className={styles.glowShopLink}>
+                  <span aria-hidden="true">✨</span> Marketplace <span className={styles.glowShopNew}>New</span>
+                  <span className={styles.glowShopSub}>Beauty from salons near you · no login needed</span>
+                </Link>
+              )}
               {workLinks && (
                 <Link href="/work" className={`${styles.glowShopLink} ${styles.glowWorkLink}`}>
                   <span aria-hidden="true">🎓</span> Earn with FastQue <span className={styles.glowShopNew}>Students</span>
@@ -191,6 +195,7 @@ export default async function HomePage() {
                 </Link>
               )}
             </div>
+            )}
             <p className={styles.ownerPrompt}>
               Run a barbershop? <Link href="/owner/register">Register your shop</Link>
             </p>
@@ -485,7 +490,7 @@ export default async function HomePage() {
           <p>Find a barbershop and choose the way you want to walk in.</p>
           <div className={styles.finalActions}>
             <Link href="/search" className={styles.finalPrimary}>Find a barber</Link>
-            <Link href="/shop" className={styles.finalSecondary}>✨ Marketplace</Link>
+            {shopLinks && <Link href="/shop" className={styles.finalSecondary}>✨ Marketplace</Link>}
             <Link href="/login" className={styles.finalSecondary}>Sign in</Link>
           </div>
         </div>

@@ -108,6 +108,17 @@ const press = (text: string) => {
     await node.props.onPress();
   });
 };
+const byTestId = (id: string, prop: string) =>
+  tree.root.findAll((n: any) => n.props.testID === id && typeof n.props[prop] === 'function')[0];
+const typeCustom = async (id: string, text: string) => {
+  await act(async () => {
+    byTestId(id, 'onChangeText').props.onChangeText(text);
+  });
+};
+const submitCustom = (id: string) =>
+  act(async () => {
+    byTestId(id, 'onSubmitEditing').props.onSubmitEditing();
+  });
 const searchCalls = () => mockedApi.mock.calls.map((call) => call[0]).filter((path: string) => path.startsWith('salons?'));
 const filtersButton = () => tree.root.findAll((n: any) => n.props.testID === 'chip-filters' && typeof n.props.onPress === 'function')[0];
 const filtersOpen = () => tree.root.findAll((n: any) => n.props.accessibilityLabel === 'Filter by shop').length > 0;
@@ -151,7 +162,8 @@ it('sends the new filters and shows the compared service price and salon type', 
   await press('• Male');
   await press('• Haircut');
   await press('Sort by: Price');
-  await press('• 4★+');
+  await typeCustom('rating-custom', '4');
+  await submitCustom('rating-custom');
   await press('• Open now');
   expect(searchCalls().at(-1)).toBe('salons?salonType=GENTS&popularService=haircut&sort=price&minRating=4&openNow=true');
   const text = textOf(tree.root);
@@ -240,4 +252,43 @@ it('opens salons straight away, and Filters opens a tabbed screen whose Clear al
   await press('Clear all');
   expect(searchCalls().at(-1)).toBe('salons?');
   expect(filtersButton().props.accessibilityLabel).toBe('Filters');
+}, 15000);
+
+it('price line: a custom range beyond the ₹2000 scale is sent as typed', async () => {
+  mockedApi.mockImplementation((path: string) =>
+    Promise.resolve(path === 'favorites/ids' ? { salonIds: [] } : { items: [salon], nextCursor: null }),
+  );
+  await render();
+  await openFilters();
+  await typeCustom('price-custom-min', '2500');
+  await typeCustom('price-custom-max', '6000');
+  await submitCustom('price-custom-min');
+  expect(searchCalls().at(-1)).toContain('priceMin=2500&priceMax=6000');
+  expect(textOf(tree.root)).toContain('₹2,500 – ₹6,000');
+}, 15000);
+
+it('price line: rejects a minimum above the maximum without searching', async () => {
+  mockedApi.mockImplementation((path: string) =>
+    Promise.resolve(path === 'favorites/ids' ? { salonIds: [] } : { items: [salon], nextCursor: null }),
+  );
+  await render();
+  await openFilters();
+  const before = searchCalls().length;
+  await typeCustom('price-custom-min', '900');
+  await typeCustom('price-custom-max', '300');
+  await submitCustom('price-custom-min');
+  expect(searchCalls().length).toBe(before);
+  expect(textOf(tree.root)).toContain('Min can’t be more than max');
+}, 15000);
+
+it('rating line: one accessibility step up commits a search for 1★', async () => {
+  mockedApi.mockImplementation((path: string) =>
+    Promise.resolve(path === 'favorites/ids' ? { salonIds: [] } : { items: [salon], nextCursor: null }),
+  );
+  await render();
+  await openFilters();
+  await act(async () => {
+    byTestId('rating-scale-thumb-0', 'onAccessibilityAction').props.onAccessibilityAction({ nativeEvent: { actionName: 'increment' } });
+  });
+  expect(searchCalls().at(-1)).toContain('minRating=1');
 }, 15000);

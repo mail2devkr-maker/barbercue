@@ -873,6 +873,9 @@ export interface BookingDetailDto extends BookingDto {
   // ISO-4217 of the salon this booking belongs to; null when unknown.
   currency: string | null;
   salonName: string;
+  // Owner (6 Dec): the shop's cover photo (else its first photo) for the My bookings card; null
+  // when the shop has no photos. Optional so older servers/clients stay compatible.
+  salonCoverPhotoUrl?: string | null;
   // Owner-operations mission — the shop's public phone, present ONLY when the owner has chosen to
   // publish it (Salon.showPhoneToCustomers). Drives the "Call shop" action for rescheduling,
   // cancellation questions and penalty disputes. Optional so older clients keep working.
@@ -1491,6 +1494,34 @@ export const NOTIFICATION_TYPES = [
   "connect.urgent",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+
+// Which notification types belong on a CUSTOMER dashboard's "Recent activity". A person can hold
+// several hats (customer + shop owner + admin reviewer), and their inbox carries all of them, so
+// the customer dashboard keeps only the customer's own events. Admin/onboarding review, shop
+// operations, Work and stock alerts stay in the full Notifications page and the admin consoles.
+const CUSTOMER_ACTIVITY_TYPES: ReadonlySet<NotificationType> = new Set<NotificationType>([
+  "booking.confirmed",
+  "booking.cancelled",
+  "booking.no_show",
+  "booking.expired",
+  "booking.reminder",
+  "booking.corrected",
+  "booking.cancelled_by_shop",
+  "booking.rescheduled_by_shop",
+  "queue.turn_approaching",
+  "queue.arrival_check",
+  "home.booking.update",
+  "commerce.order.updated",
+  "commerce.return.updated",
+  "commerce.ticket.updated",
+  "shop.order.updated",
+  "connect.message",
+  "connect.update",
+]);
+
+export function isCustomerActivityType(type: string): boolean {
+  return CUSTOMER_ACTIVITY_TYPES.has(type as NotificationType);
+}
 
 export interface NotificationDto {
   id: string;

@@ -1,8 +1,9 @@
 import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
 import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
-import { font, fontSize, fastQue } from '../lib/theme';
+import { font, fontSize } from '../lib/theme';
 import { useLanguage } from '../lib/language-context';
-import { useThemedStyles, type ThemeTokens } from '../lib/theme-mode';
+import { useThemedStyles, useThemeTokens } from '../lib/theme-mode';
+import { GradientView } from './ui/GradientView';
 
 type Nav = NavigationProp<ParamListBase>;
 
@@ -24,6 +25,7 @@ function tabNavigatorOf(navigation: Nav): Nav | null {
  */
 export function TabBackButton({ style, compact = false }: { style?: StyleProp<ViewStyle>; compact?: boolean }) {
   const styles = useThemedStyles(makeStyles);
+  const { fastQue: fq } = useThemeTokens();
   const navigation = useNavigation<Nav>();
   const { language } = useLanguage();
   const label = language === 'HI' ? 'पीछे' : 'Back';
@@ -46,13 +48,17 @@ export function TabBackButton({ style, compact = false }: { style?: StyleProp<Vi
       accessibilityLabel={label}
       style={[compact ? styles.compact : styles.button, style]}
     >
-      <Text style={styles.text}>{`‹ ${label}`}</Text>
+      {/* Owner video (3 Dec): same pink gradient pill as the Assistant button. */}
+      <GradientView colors={[fq.gradientStart, fq.gradientMid, fq.gradientEnd]} stops={[0, 0.55, 1]} style={styles.pill}>
+        <Text style={styles.text}>{`‹ ${label}`}</Text>
+      </GradientView>
     </Pressable>
   );
 }
 
-const makeStyles = ({ fastQue }: ThemeTokens) => StyleSheet.create({
-  button: { alignSelf: 'flex-start', minHeight: 40, justifyContent: 'center', paddingRight: 12, marginBottom: 4 },
-  compact: { paddingHorizontal: 4, paddingVertical: 4 },
-  text: { fontFamily: font.bodySemiBold, fontSize: fontSize.base, color: fastQue.pink },
+const makeStyles = () => StyleSheet.create({
+  button: { alignSelf: 'flex-start', minHeight: 40, justifyContent: 'center', marginBottom: 4 },
+  compact: { alignSelf: 'flex-start' },
+  pill: { flexDirection: 'row', alignItems: 'center', height: 34, paddingHorizontal: 14, borderRadius: 17 },
+  text: { fontFamily: font.bodyBold, fontSize: fontSize.sm, color: '#ffffff' },
 });

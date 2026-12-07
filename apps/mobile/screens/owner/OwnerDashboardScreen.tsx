@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
-import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AppState, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 import {
   DASHBOARD_PATHS,
   SHOP_CLOSED_TODAY_MESSAGE,
@@ -19,11 +19,13 @@ import { getRealtimeSocket, joinSalonRoom, onReconnect } from '../../lib/realtim
 import { useSalon } from '../../lib/salon-context';
 import { useUnreadNotificationCount } from '../../lib/notifications';
 import { useLanguage } from '../../lib/language-context';
-import { fastQue, font, fontSize, lineHeightFor, premiumShadow, radius, space } from '../../lib/theme';
+import { fastQue, font, fontSize, lineHeightFor, radius, space } from '../../lib/theme';
 import { EmptyState, Skeleton, InlineError, NotificationBell, PremiumButton, PremiumCard, PremiumScreen, PremiumSectionHeader } from '../../components/ui';
 import { OwnerShopHero } from '../../components/owner/OwnerShopHero';
 import { showDashboardPanelLink } from '../../lib/owner-dashboard-layout';
 import { CapacitySummaryPanel } from '../../components/dashboard/CapacitySummaryPanel';
+import { Icon3D, type Icon3DTone } from '../../components/dashboard/Icon3D';
+import { DASHBOARD_ART } from '../../components/dashboard/FloatingArt';
 import { OwnerLocationNudge } from '../../components/owner/OwnerLocationNudge';
 import type { OwnerTabParamList } from '../../navigation/OwnerNavigator';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
@@ -266,6 +268,24 @@ export default function OwnerDashboardScreen() {
     );
   }
 
+  const hiLang = language === 'HI';
+  const quickLinks: Array<{ key: string; title: string; art?: ImageSourcePropType; glyph?: string; tone: Icon3DTone; onPress: () => void }> = [
+    { key: 'bookings', title: t.tabBookings, art: DASHBOARD_ART.calendar, tone: 'pink', onPress: () => navigation.navigate('OwnerBookingsTab', undefined) },
+    { key: 'queue', title: t.liveQueue, art: DASHBOARD_ART.live, tone: 'purple', onPress: () => navigation.navigate('OwnerQueueTab') },
+    { key: 'shop', title: t.manageShop, glyph: '🏪', tone: 'blue', onPress: () => navigation.navigate('OwnerShopTab') },
+    { key: 'analytics', title: hiLang ? 'व्यावसायिक विश्लेषण' : 'Business analytics', glyph: '📊', tone: 'green', onPress: () => navigation.navigate('OwnerShopTab', { screen: 'OwnerBusiness', params: { initialPanel: 'analytics' } }) },
+    ...(showDashboardPanelLink('report')
+      ? [{ key: 'report', title: hiLang ? 'आय रिपोर्ट' : 'Revenue report', glyph: '💰', tone: 'gold' as Icon3DTone, onPress: () => navigation.navigate('OwnerShopTab', { screen: 'OwnerBusiness', params: { initialPanel: 'report' } }) }]
+      : []),
+    { key: 'inventory', title: hiLang ? 'इन्वेंटरी' : 'Inventory', glyph: '📦', tone: 'purple', onPress: () => navigation.navigate('OwnerShopTab', { screen: 'OwnerInventory' }) },
+    ...(showDashboardPanelLink('cancellations')
+      ? [{ key: 'cancellations', title: hiLang ? 'रद्दीकरण' : 'Cancellations', glyph: '✖️', tone: 'pink' as Icon3DTone, onPress: () => navigation.navigate('OwnerShopTab', { screen: 'OwnerBusiness', params: { initialPanel: 'cancellations' } }) }]
+      : []),
+    ...(showDashboardPanelLink('reviews')
+      ? [{ key: 'reviews', title: hiLang ? 'समीक्षाएँ' : 'Reviews', glyph: '⭐', tone: 'gold' as Icon3DTone, onPress: () => navigation.navigate('OwnerShopTab', { screen: 'OwnerBusiness', params: { initialPanel: 'reviews' } }) }]
+      : []),
+  ];
+
   // The bell sits in the top-right corner of the cover hero when a cover photo is shown, else in the
   // header row (owner report 16 Nov: it had dropped below the hero).
   const bell = (
@@ -374,57 +394,22 @@ export default function OwnerDashboardScreen() {
         </View>
       )}
 
-      <View style={styles.quickLinks}>
-        <Pressable style={styles.quickLink} onPress={() => navigation.navigate('OwnerBookingsTab', undefined)}>
-          <Text style={styles.quickLinkText}>{t.tabBookings}</Text>
-        </Pressable>
-        <Pressable style={styles.quickLink} onPress={() => navigation.navigate('OwnerQueueTab')}>
-          <Text style={styles.quickLinkText}>{t.liveQueue}</Text>
-        </Pressable>
-        <Pressable style={styles.quickLink} onPress={() => navigation.navigate('OwnerShopTab')}>
-          <Text style={styles.quickLinkText}>{t.manageShop}</Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          style={styles.quickLink}
-          onPress={() => navigation.navigate('OwnerShopTab', { screen: 'OwnerBusiness', params: { initialPanel: 'analytics' } })}
-        >
-          <Text style={styles.quickLinkText}>{language === 'HI' ? 'व्यावसायिक विश्लेषण' : 'Business analytics'}</Text>
-        </Pressable>
-        {showDashboardPanelLink('report') && (
+      {/* Owner (6 Dec): same premium look as the customer dashboard — 3D icon, title beside it,
+          gold arrow; no hint lines. Destinations unchanged. */}
+      <View style={styles.quickGrid}>
+        {quickLinks.map((q, i) => (
           <Pressable
+            key={q.key}
             accessibilityRole="button"
-            style={styles.quickLink}
-            onPress={() => navigation.navigate('OwnerShopTab', { screen: 'OwnerBusiness', params: { initialPanel: 'report' } })}
+            accessibilityLabel={q.title}
+            style={({ pressed }) => [styles.quickCard, i % 2 === 1 && styles.quickCardPink, pressed && styles.pressed]}
+            onPress={q.onPress}
           >
-            <Text style={styles.quickLinkText}>{language === 'HI' ? 'आय रिपोर्ट' : 'Revenue report'}</Text>
+            <Icon3D art={q.art} glyph={q.glyph} tone={q.tone} size={44} />
+            <Text style={styles.quickTitle} numberOfLines={2}>{q.title}</Text>
+            <View style={styles.go}><Text style={styles.goText}>›</Text></View>
           </Pressable>
-        )}
-        <Pressable
-          accessibilityRole="button"
-          style={styles.quickLink}
-          onPress={() => navigation.navigate('OwnerShopTab', { screen: 'OwnerInventory' })}
-        >
-          <Text style={styles.quickLinkText}>{language === 'HI' ? 'इन्वेंटरी' : 'Inventory'}</Text>
-        </Pressable>
-        {showDashboardPanelLink('cancellations') && (
-          <Pressable
-            accessibilityRole="button"
-            style={styles.quickLink}
-            onPress={() => navigation.navigate('OwnerShopTab', { screen: 'OwnerBusiness', params: { initialPanel: 'cancellations' } })}
-          >
-            <Text style={styles.quickLinkText}>{language === 'HI' ? 'रद्दीकरण' : 'Cancellations'}</Text>
-          </Pressable>
-        )}
-        {showDashboardPanelLink('reviews') && (
-          <Pressable
-            accessibilityRole="button"
-            style={styles.quickLink}
-            onPress={() => navigation.navigate('OwnerShopTab', { screen: 'OwnerBusiness', params: { initialPanel: 'reviews' } })}
-          >
-            <Text style={styles.quickLinkText}>{language === 'HI' ? 'समीक्षाएँ' : 'Reviews'}</Text>
-          </Pressable>
-        )}
+        ))}
       </View>
     </PremiumScreen>
   );
@@ -434,17 +419,23 @@ const makeStyles = ({ fastQue }: ThemeTokens) => StyleSheet.create({
   headerRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: space[2] },
   skeleton: { height: 140, borderRadius: radius.lg },
   summaryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2], marginBottom: space[4] },
+  // Owner (6 Dec): premium tiles (purple glass, gold numbers) in every theme, like the customer dashboard.
   summaryTile: {
     flexBasis: '47%',
     flexGrow: 1,
-    backgroundColor: fastQue.card,
+    backgroundColor: '#1f0c3b',
     borderWidth: 1,
-    borderColor: fastQue.border,
-    borderRadius: radius.sm,
+    borderColor: 'rgba(139,61,255,0.7)',
+    borderRadius: 18,
     padding: space[3],
+    shadowColor: '#8b3dff',
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 5,
   },
-  summaryValue: { fontFamily: font.displaySemiBold, fontSize: fontSize.xl, lineHeight: lineHeightFor(fontSize.xl), color: fastQue.text },
-  summaryLabel: { fontFamily: font.bodyMedium, fontSize: fontSize.xs, lineHeight: lineHeightFor(fontSize.xs), color: fastQue.textMuted, marginTop: 2 },
+  summaryValue: { fontFamily: font.displaySemiBold, fontSize: 26, lineHeight: 32, color: '#f6c453' },
+  summaryLabel: { fontFamily: font.bodyMedium, fontSize: fontSize.xs, lineHeight: lineHeightFor(fontSize.xs), color: 'rgba(236,225,255,0.8)', marginTop: 2 },
   pickerRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2], marginBottom: space[4] },
   pickerChip: {
     minHeight: 40,
@@ -465,7 +456,31 @@ const makeStyles = ({ fastQue }: ThemeTokens) => StyleSheet.create({
   readinessList: { marginBottom: space[3] },
   readinessItem: { fontFamily: font.bodyRegular, fontSize: fontSize.xs, color: fastQue.textSecondary, marginBottom: 2 },
   actionButton: { marginTop: space[1] },
-  quickLinks: { gap: space[2] },
-  quickLink: { backgroundColor: fastQue.card, borderWidth: 1, borderColor: fastQue.border, borderRadius: radius.sm, padding: space[4], ...premiumShadow },
-  quickLinkText: { fontFamily: font.bodySemiBold, fontSize: fontSize.sm, color: fastQue.text },
+  quickGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: space[3], marginBottom: space[4] },
+  quickCard: {
+    flexBasis: '47%',
+    flexGrow: 1,
+    minHeight: 76,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 12,
+    paddingLeft: 12,
+    paddingRight: 44,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(139,61,255,0.75)',
+    backgroundColor: '#1f0c3b',
+    shadowColor: '#8b3dff',
+    shadowOpacity: 0.35,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 6,
+    overflow: 'hidden',
+  },
+  quickCardPink: { borderColor: 'rgba(255,46,147,0.8)', backgroundColor: '#330a26', shadowColor: '#ff2e93' },
+  pressed: { transform: [{ scale: 0.97 }], opacity: 0.92 },
+  quickTitle: { flex: 1, fontFamily: font.bodySemiBold, fontSize: 14, lineHeight: 18, color: '#ffffff' },
+  go: { position: 'absolute', right: 10, top: '50%', marginTop: -14, width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: '#f6c453' },
+  goText: { fontSize: 20, lineHeight: 22, fontWeight: '900', color: '#1b0f00', marginTop: -2 },
 });

@@ -112,6 +112,13 @@ const bookingDetailInclude = {
       // every client formats slotStart/slotEnd in the salon's own zone instead of the device's.
       timezone: true,
       city: { select: { slug: true, countryCode: true } },
+      // Owner (6 Dec): the My bookings card shows the shop's own cover photo. Cover first
+      // (PhotoType declares COVER before GALLERY), same rule as salon search/profile.
+      photos: {
+        orderBy: [{ type: 'asc' as const }, { sortOrder: 'asc' as const }],
+        take: 1,
+        select: { url: true },
+      },
     },
   },
   service: { select: { name: true, durationMinutes: true, price: true } },
@@ -1594,6 +1601,7 @@ export class BookingsService {
       // Salon-scoped: a booking's amounts are denominated in its salon's currency.
       currency: booking.salon.currency,
       salonName: booking.salon.name,
+      salonCoverPhotoUrl: booking.salon.photos?.[0]?.url ?? null,
       shopPhone:
         booking.salon.showPhoneToCustomers === false
           ? null

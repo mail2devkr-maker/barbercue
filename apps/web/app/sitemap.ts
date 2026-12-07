@@ -3,6 +3,7 @@ import { DISCOVERY_PATHS } from "@barbercue/shared";
 import type { CityDto, LocalityDto, PaginatedResult, SalonListItemDto } from "@barbercue/shared";
 import { fetchDiscovery } from "../lib/discovery-api";
 import { SITE_URL } from "../lib/seo";
+import { marketplacePublicLinksEnabled } from "../lib/dashboard-flags";
 import { SEO_SERVICES } from "../lib/seo-services";
 import { isDelhiNcrCity } from "../lib/seo-region";
 
@@ -74,8 +75,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const entries: MetadataRoute.Sitemap = [
     { url: SITE_URL, changeFrequency: "daily", priority: 1 },
     { url: `${SITE_URL}/search`, changeFrequency: "weekly", priority: 0.5 },
-    { url: `${SITE_URL}/shop`, changeFrequency: "daily", priority: 0.8 },
-    { url: `${SITE_URL}/shop/browse`, changeFrequency: "daily", priority: 0.6 },
     { url: `${SITE_URL}/about-us`, changeFrequency: "monthly", priority: 0.5 },
     { url: `${SITE_URL}/contact-us`, changeFrequency: "monthly", priority: 0.5 },
     { url: `${SITE_URL}/careers`, changeFrequency: "weekly", priority: 0.6 },
@@ -85,8 +84,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE_URL}/account-deletion`, changeFrequency: "yearly", priority: 0.3 },
   ];
 
-  // Marketplace product pages: verified, public, non-test products only (decided by the backend).
-  try {
+  // Marketplace (only while it is public; owner decision 6 Dec 2026): verified, public, non-test
+  // products only (decided by the backend).
+  if (marketplacePublicLinksEnabled()) try {
+    entries.push(
+      { url: `${SITE_URL}/shop`, changeFrequency: "daily", priority: 0.8 },
+      { url: `${SITE_URL}/shop/browse`, changeFrequency: "daily", priority: 0.6 },
+    );
     const products = await fetchDiscovery<Array<{ id: string; updatedAt: string }>>("shop/sitemap-products", revalidate);
     for (const p of products)
       entries.push({ url: `${SITE_URL}/shop/p/${p.id}`, lastModified: new Date(p.updatedAt), changeFrequency: "daily", priority: 0.5 });

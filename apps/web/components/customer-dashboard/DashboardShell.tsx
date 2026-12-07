@@ -4,10 +4,11 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCustomerPrefs } from "../../lib/customer-preferences";
-import { connectLinksEnabledFlag, giftCardsEnabled, homeServicesLinksEnabled } from "../../lib/dashboard-flags";
+import { connectLinksEnabledFlag, giftCardsEnabled, homeServicesLinksEnabled, marketplacePublicLinksEnabled } from "../../lib/dashboard-flags";
 import { DashIcon, type IconName } from "./icons";
 import { payLinksEnabled } from "../../lib/pay";
 import { BrandLockup } from "../ui/BrandLockup";
+import { isCustomerActivityType } from "@barbercue/shared";
 import { NotificationBell } from "../layout/NotificationBell";
 import { ThemeSwitcher } from "../theme/ThemeSwitcher";
 import styles from "./dashboard-shell.module.css";
@@ -27,7 +28,7 @@ export const PRIMARY_NAV: NavItem[] = [
   ...(connectLinksEnabledFlag() ? [{ href: "/account/messages", label: "Messages", icon: "chat" } satisfies NavItem] : []),
   ...(connectLinksEnabledFlag() && process.env.NEXT_PUBLIC_CONNECT_RECRUITMENT_ENABLED === "true" ? [{ href: "/account/recruitment", label: "Work & Jobs", icon: "sparkle", also: ["/jobs"] } satisfies NavItem] : []),
   ...(homeServicesLinksEnabled() ? [{ href: "/account/home-services", label: "Home Services", icon: "home" } satisfies NavItem] : []),
-  { href: "/account/shop", label: "Marketplace", icon: "sparkle" },
+  ...(marketplacePublicLinksEnabled() ? [{ href: "/account/shop", label: "Marketplace", icon: "sparkle" } satisfies NavItem] : []),
   { href: "/account/favorites", label: "My Favourites", icon: "heart" },
   { href: "/account/rewards", label: "Rewards & Gifts", icon: "gift", also: ["/account/credits"] },
   { href: "/account/reviews", label: "My Reviews", icon: "star" },
@@ -53,7 +54,7 @@ const MORE_NAV: NavItem[] = [
   ...(connectLinksEnabledFlag() ? [{ href: "/account/messages", label: "Messages", icon: "chat" } satisfies NavItem] : []),
   ...(connectLinksEnabledFlag() && process.env.NEXT_PUBLIC_CONNECT_RECRUITMENT_ENABLED === "true" ? [{ href: "/account/recruitment", label: "Work & Jobs", icon: "sparkle", also: ["/jobs"] } satisfies NavItem] : []),
   ...(homeServicesLinksEnabled() ? [{ href: "/account/home-services", label: "Home Services", icon: "home" } satisfies NavItem] : []),
-  { href: "/account/shop", label: "Marketplace", icon: "sparkle" },
+  ...(marketplacePublicLinksEnabled() ? [{ href: "/account/shop", label: "Marketplace", icon: "sparkle" } satisfies NavItem] : []),
   { href: "/account/rewards", label: "Rewards & Gifts", icon: "gift" },
   { href: "/account/reviews", label: "My Reviews", icon: "star" },
   { href: "/account/invoices", label: "My Invoices", icon: "invoice" },
@@ -134,7 +135,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
       <div className={styles.main}>
         <div className={styles.topbar}>
           <Link href="/" className={styles.brand} aria-label="FastQue home">
-            <BrandLockup compact />
+            <BrandLockup compact canonicalArtwork className={styles.brandLogo} />
           </Link>
           <form className={styles.search} role="search" onSubmit={submit}>
             <DashIcon name="search" size={18} />
@@ -152,7 +153,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
             <span>{prefs.preferredCity ? prefs.preferredCity.name : "Set your city"}</span>
           </Link>
           <div className={styles.topActions}>
-            <NotificationBell />
+            <NotificationBell onlyTypes={isCustomerActivityType} />
             <ThemeSwitcher />
           </div>
         </div>
