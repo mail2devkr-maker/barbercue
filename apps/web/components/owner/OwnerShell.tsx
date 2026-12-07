@@ -277,7 +277,7 @@ function ShellInner({ salonId, children }: { salonId: string; children: ReactNod
           >
             <div className={ui.sidebarHead}>
               <div className={ui.brandRow}>
-                <BrandLockup compact canonicalArtwork />
+                <BrandLockup compact canonicalArtwork className={ui.brandLogo} />
               </div>
               <div className={ui.shopName}>{workplace?.name ?? "Your shop"}</div>
               <div className={ui.shopSub}>{kind === "owner" ? (isAdmin ? (user?.roles.includes(Role.PLATFORM_ADMIN) ? "Managing as admin" : "Managing as Co-Founder") : "Shop owner") : "Barber"}</div>

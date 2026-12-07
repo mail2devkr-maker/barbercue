@@ -271,6 +271,10 @@
 .brandRow :global(img) {
   max-width: 100%;
 }
+/* Owner (6 Dec): bigger logo, same as the customer dashboard. The repeated class beats
+   BrandLockup's own .compact.canonicalArtwork sizing; the sidebar width still caps it. */
+.brandLogo.brandLogo.brandLogo { width: 100%; max-width: 230px; }
+.brandLogo.brandLogo.brandLogo img { width: 210px; max-width: 100%; }
 .shopName {
   margin-top: 6px;
   font-weight: 700;
