@@ -11,6 +11,7 @@ import {
   ModelUnavailableError,
   costMicroUsd,
   tierConfig,
+  usageNote,
   type ModelProvider,
 } from './model-router';
 
@@ -92,6 +93,21 @@ describe('keyword providers', () => {
     Object.assign(process.env, { GOOGLE_ADS_CUSTOMER_ID: '1234567890', GOOGLE_ADS_CLIENT_ID: 'c', GOOGLE_ADS_CLIENT_SECRET: 's', GOOGLE_ADS_REFRESH_TOKEN: 'r' });
     const p = new GoogleAdsKeywordProvider((() => Promise.reject(new Error('should not be called'))) as never);
     await expect(p.generate({ ...req, geoTargetConstant: null })).rejects.toThrow('city-level');
+  });
+});
+
+describe('usage note (saved cost)', () => {
+  it('shows what a free local call would cost on the reference cloud model, marked saved', () => {
+    expect(usageNote(240, 116, 0)).toBe(
+      'IRISH AI: 240+116 tokens used. On a paid cloud AI (Claude Haiku 5.5) this would cost US$0.000082 (saved by IRISH AI)',
+    );
+  });
+  it('uses configured reference prices and shows the real cost for a paid call', () => {
+    process.env.GROWTH_AI_SAVED_REF_INPUT_USD_PER_MTOK = '2';
+    process.env.GROWTH_AI_SAVED_REF_OUTPUT_USD_PER_MTOK = '10';
+    process.env.GROWTH_AI_SAVED_REF_NAME = 'Claude Sonnet 5.5';
+    expect(usageNote(240, 116, 0)).toContain('(Claude Sonnet 5.5) this would cost US$0.001640 (saved by IRISH AI)');
+    expect(usageNote(240, 116, 82)).toBe('IRISH AI: 240+116 tokens used, cost US$0.000082');
   });
 });
 

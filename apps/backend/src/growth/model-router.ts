@@ -114,6 +114,35 @@ export function tierConfig(tier: ModelTier): TierConfig | null {
 export const costMicroUsd = (inTok: number, outTok: number, c: TierConfig) =>
   Math.round(inTok * c.inputUsdPerMTok + outTok * c.outputUsdPerMTok);
 
+/**
+ * Reference cloud price used to show what a free local-model call saved. Defaults are the
+ * Claude Haiku 5.5 list price (US$0.10 / US$0.50 per million input / output tokens,
+ * Anthropic pricing table cached 2026-11-03); override with
+ * GROWTH_AI_SAVED_REF_INPUT_USD_PER_MTOK / GROWTH_AI_SAVED_REF_OUTPUT_USD_PER_MTOK /
+ * GROWTH_AI_SAVED_REF_NAME.
+ */
+export function savedReference() {
+  const name = process.env.GROWTH_AI_SAVED_REF_NAME?.trim();
+  return {
+    name: name && /^[\w .\-]{2,40}$/.test(name) ? name : 'Claude Haiku 5.5',
+    model: 'saved-reference',
+    inputUsdPerMTok: price(process.env.GROWTH_AI_SAVED_REF_INPUT_USD_PER_MTOK) ?? 0.1,
+    outputUsdPerMTok: price(process.env.GROWTH_AI_SAVED_REF_OUTPUT_USD_PER_MTOK) ?? 0.5,
+  };
+}
+
+/**
+ * The usage line shown to people. Owner (7 Dec): show the tokens used and, when the call was free
+ * (local IRISH AI), what the same tokens would cost on a paid cloud AI, marked as saved.
+ */
+export function usageNote(inTok: number, outTok: number, costMicro: number): string {
+  const used = `IRISH AI: ${inTok}+${outTok} tokens used`;
+  if (costMicro > 0) return `${used}, cost US$${(costMicro / 1e6).toFixed(6)}`;
+  const ref = savedReference();
+  const saved = costMicroUsd(inTok, outTok, ref) / 1e6;
+  return `${used}. On a paid cloud AI (${ref.name}) this would cost US$${saved.toFixed(6)} (saved by IRISH AI)`;
+}
+
 @Injectable()
 export class ModelRouter {
   private readonly logger = new Logger(ModelRouter.name);
