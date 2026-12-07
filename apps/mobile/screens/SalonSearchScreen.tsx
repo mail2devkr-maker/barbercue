@@ -1174,6 +1174,7 @@ const makeStyles = ({ color, fastQue }: ThemeTokens) => StyleSheet.create({
   cardImageBase: {
     // Owner video (3 Dec): the photo fills the card's height (no purple block under a small photo).
     alignSelf: 'stretch',
+    width: 96,
     marginRight: space[3],
     borderRadius: radius.md + 2,
     paddingBottom: 4,
@@ -1185,7 +1186,9 @@ const makeStyles = ({ color, fastQue }: ThemeTokens) => StyleSheet.create({
     elevation: 7,
     transform: [{ perspective: 600 }, { rotateY: '-7deg' }],
   },
-  cardImage: { width: 96, height: '100%', minHeight: 96, borderRadius: radius.md, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.35)' },
+  // flex: 1 (not height '100%'): the photo grows to the frame's stretched height. A percentage
+  // height here has no definite parent height, which blew the photo up on phones (6 Dec hotfix).
+  cardImage: { width: 96, flex: 1, minHeight: 96, borderRadius: radius.md, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.35)' },
   // paddingRight keeps the name clear of the heart button (absolute, top-right).
   cardBody: { flex: 1, justifyContent: 'center', paddingRight: space[6] },
   cardTitle: { fontFamily: font.displaySemiBold, fontSize: fontSize.base, color: fastQue.text },
