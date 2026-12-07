@@ -22,10 +22,11 @@
 .heroMedia {
   position: absolute;
   inset: 0 0 0 auto;
-  width: 58%;
+  /* Owner (7 Dec): solid gradient up to ~32% of the banner, then the photo fades in. */
+  width: 68%;
   z-index: 0;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 38%);
-  mask-image: linear-gradient(90deg, transparent 0%, #000 38%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.55) 22%, #000 42%);
+  mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.55) 22%, #000 42%);
 }
 .heroPoster,
 .heroVideo {
@@ -293,6 +294,7 @@
 }
 
 @media (max-width: 900px) {
+  .heroMedia { width: 58%; } /* narrower screens: keep the photo clear of the greeting text */
   .quick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .quickCard { min-height: 120px; }
 }
