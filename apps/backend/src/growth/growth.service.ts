@@ -8,6 +8,7 @@ import {
   PRIORITY_RANK,
   financialPreview,
   inrToPaise,
+  keepValidAdLines,
   microsToPaise,
   nextStatus,
   opportunityPriority,
@@ -616,20 +617,11 @@ export class GrowthService {
           actorUserId: user.id,
         });
         const raw = out.json as Partial<AdCopy>;
-        const keep = (xs: unknown, kind: 'headline' | 'description') =>
-          (Array.isArray(xs) ? xs : [])
-            .filter((x): x is string => typeof x === 'string')
-            .map((x) => x.trim())
-            .filter(
-              (x) =>
-                validateAdCopy({
-                  headlines: kind === 'headline' ? [x] : ['a', 'b', 'c'],
-                  descriptions: kind === 'description' ? [x] : ['a', 'b'],
-                }).ok,
-            );
+        // Per-line rules only. (Checking one line with validateAdCopy also applied the
+        // "at least 3 headlines / 2 descriptions" rule, so every AI line used to be dropped.)
         const candidate = {
-          headlines: keep(raw.headlines, 'headline').slice(0, 15),
-          descriptions: keep(raw.descriptions, 'description').slice(0, 4),
+          headlines: keepValidAdLines('headline', raw.headlines),
+          descriptions: keepValidAdLines('description', raw.descriptions),
         };
         // Owner (7 Dec): users see "IRISH AI", whatever model runs underneath (the ledger keeps the real id).
         const usage = `IRISH AI (${out.inputTokens}+${out.outputTokens} tokens, US$${(out.costMicroUsd / 1e6).toFixed(6)})`;
