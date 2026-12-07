@@ -6,6 +6,13 @@ import { GradientView } from '../ui/GradientView';
 
 const HERO_VIDEO = require('../../assets/dashboard/hero_motion.mp4');
 const HERO_POSTER = require('../../assets/dashboard/hero_poster.jpg');
+/**
+ * 512 x 2 px PNG laid over the whole banner: the same pink->coral->orange brand gradient, fully opaque
+ * up to 42% of the width, then a smooth (smoothstep) fade to transparent by 70%. One stretched raster,
+ * so there are no vertical bands like the old stepped solid Views had.
+ */
+const HERO_FADE_URI =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgAAAAACCAYAAAAuL2TYAAACoElEQVR42u3W+WvPcRwH8K+bXTabzWxmZmZmZmb3wWx23/veu+/7vg9jLKWklJSUkpKSkpKSkpQkJUmSJJKIiM3u7/fz8vzs02ef9/f9/f4Hvj88/oeHatJhgpY5ik5ZcxKdpCmWs2xc4cI7IdnIO05Troq/LLcxa5tExyy5y0YteSimPUYkm3nDEk8bvIasbRENLplheYsGLG1l9St8WH0SX8WsbFuvbX491raLuq35S+b8uxQ7WJ2KAFaHZKcNge3L5lm72qwFyVot7Za1KIIVC8HNkj22NNFCiA17G20LFTXQImufrF4RxqpT7OfV0mK4wrSshkwHbIiotnawWpBUicxgWhJZtQgLpsjKBXNk5TzMmaMqZ2EGpmHKHFUxCX/M0RW/4Rf8hB/m6PLv5pjyb/AVvsBn+GSOLfsIH+C9EFv2Dt7CGyGu7LUQV/oKXsILeC7Elz6Dp0J8yRN4DI/goZBQ8gDuwz0hwXgX7giJxttwC25SovEGJRquU5LhGlyFK3AZLlGS/iId0l+A83AOztJh/Rk4DRMwTsn6MUrWjcIQ9NMRXS90QTu0UoquCeqhFqooVVcBpZSqNYCOjmrVUAT5lKbNhSzIgDRK16ZAMiRRuiaBMjRxEAOREEGZmnAIg1AIoSxNMARBIARQttof/MCXctQ+4A1e4Em5ag9wBzdwpTy1CzhTXrETOFJ+sQNsgPWwjgqK18IaWA2rqHDJyiVFRSsYKirmqDkaUaFCy9Ex9LICiYFj5JSw8lVUyiljlHMqRHmKSk4Vp1qWK6lh1HLqWDkqquc0cBo5TdmKZk4Lp1WWJWnjtHM6GJ2Zlro43ZweUYail9PH6JelSwY4g5whVpqKhjkjEpU9APYA2ANgD4A9APYA2APw/wXgH++Tmlv+Ynx5AAAAAElFTkSuQmCC';
 
 /** "Good evening" -> ["Good", "evening"]; a one-word greeting stays on the first line. */
 export function splitGreeting(greeting: string): [string, string] {
@@ -57,11 +64,9 @@ export function PremiumHero({ eyebrow, greeting, subtitle }: { eyebrow: string; 
       <View style={styles.media} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <Image source={HERO_POSTER} style={StyleSheet.absoluteFill} resizeMode="cover" />
         {video && <HeroVideo onError={dropVideo} />}
-        {/* Stepped fade so the photo's left edge blends into the gradient (no gradient native module). */}
-        {FADE_STEPS.map((opacity, i) => (
-          <View key={i} style={[styles.fadeStep, { left: `${i * 8}%`, opacity }]} />
-        ))}
       </View>
+      {/* Owner (7 Dec): solid colour up to ~42%, then the photo fades in smoothly. */}
+      <Image source={{ uri: HERO_FADE_URI }} resizeMode="stretch" style={StyleSheet.absoluteFill} accessibilityElementsHidden importantForAccessibility="no-hide-descendants" />
       <View style={styles.text}>
         <Text style={styles.eyebrow}>{eyebrow}</Text>
         <View style={styles.eyebrowLine} />
@@ -76,8 +81,6 @@ export function PremiumHero({ eyebrow, greeting, subtitle }: { eyebrow: string; 
   );
 }
 
-const FADE_STEPS = [0.95, 0.75, 0.5, 0.28, 0.1];
-
 const styles = StyleSheet.create({
   hero: {
     minHeight: 210,
@@ -90,7 +93,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   media: { position: 'absolute', top: 0, bottom: 0, right: 0, width: '60%', overflow: 'hidden' },
-  fadeStep: { position: 'absolute', top: 0, bottom: 0, width: '9%', backgroundColor: fastQue.gradientMid },
   text: { width: '62%', paddingHorizontal: 18, paddingTop: 18, paddingBottom: 26 },
   eyebrow: { fontFamily: font.bodySemiBold, fontSize: 12, letterSpacing: 3.5, color: '#ffffff' },
   eyebrowLine: { width: 70, height: 3, borderRadius: 2, backgroundColor: '#f6c453', marginTop: 6, marginBottom: 10 },
