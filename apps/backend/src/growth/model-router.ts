@@ -140,7 +140,7 @@ export function usageNote(inTok: number, outTok: number, costMicro: number): str
   if (costMicro > 0) return `${used}, cost US$${(costMicro / 1e6).toFixed(6)}`;
   const ref = savedReference();
   const saved = costMicroUsd(inTok, outTok, ref) / 1e6;
-  return `${used}. On a paid cloud AI (${ref.name}) this would cost US$${saved.toFixed(6)} (saved by IRISH AI)`;
+  return `${used}. Cost US$${saved.toFixed(6)} (saved by IRISH AI)`;
 }
 
 @Injectable()
