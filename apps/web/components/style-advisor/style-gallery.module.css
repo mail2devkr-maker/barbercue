@@ -277,3 +277,18 @@
   font-weight: 700;
   cursor: pointer;
 }
+
+/* Style Gallery (catalog of ready looks). */
+.catalogGrid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 12px;
+}
+
+.catalogGrid .tileBody {
+  align-content: start;
+}

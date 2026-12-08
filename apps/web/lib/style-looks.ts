@@ -6,8 +6,6 @@ import { apiFetch } from "./api";
 
 export type LookKind = "hair" | "beard";
 
-export const BEARD_STYLES = ["Stubble", "Short boxed beard", "Full beard", "Goatee", "Clean shave"] as const;
-
 export const LOOKS_PATH = `${STYLE_ADVISOR_PATHS.styleAdvisor}/${STYLE_LOOK_PATHS.looks}`;
 export const lookImagePath = (id: string) => `${LOOKS_PATH}/${id}/${STYLE_LOOK_PATHS.image}`;
 export const lookUseNextPath = (id: string) => `${LOOKS_PATH}/${id}/${STYLE_LOOK_PATHS.useNext}`;
