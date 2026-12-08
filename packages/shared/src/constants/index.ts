@@ -282,6 +282,24 @@ export const STYLE_ADVISOR_PATHS = {
   generate: 'generate',
 } as const;
 
+// AI Style Gallery (8 Dec). Customer routes live under style-advisor/looks; the salon reads a
+// customer's chosen look through dashboard/salons/:salonId/style-looks/:lookId/image.
+export const STYLE_LOOK_PATHS = {
+  looks: 'looks',
+  image: 'image',
+  useNext: 'use-next',
+  salonLooks: 'style-looks',
+} as const;
+
+export const STYLE_LOOK_LIMITS = {
+  /** Looks one customer can keep in the gallery. */
+  maxLooks: 30,
+  /** Largest picture accepted (Google AI Mode images are usually 1-3 MB). */
+  maxBytes: 8 * 1024 * 1024,
+  /** Days after the visit that the salon can still open the customer's look. */
+  salonAccessDays: 7,
+} as const;
+
 // A small, fixed style catalog (major-upgrade phase) — not salon-configurable data, so a shared
 // constant rather than a DB table (see AI Style Advisor's Phase E notes). Used by the landing
 // page's "Popular styles" section and the AI Style Advisor's generation request/results, so both

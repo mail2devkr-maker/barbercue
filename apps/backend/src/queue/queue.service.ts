@@ -50,6 +50,7 @@ import { NotificationsService } from '../notifications/notifications.service';
 import { PushDispatchService } from '../push-notifications/push-dispatch.service';
 import { QueueAutoAssignTrigger } from './queue-auto-assign.trigger';
 import { ServiceCompletedHook } from './service-completed.hook';
+import { attachNextStyleLook } from '../style-advisor/style-looks.service';
 
 // Allowed from 15 minutes before slotStart onward, no upper bound — the automatic no-show sweep
 // that would otherwise cap lateness isn't built in this phase (see the plan's explicit scoping).
@@ -111,6 +112,7 @@ export const queueEntryDetailInclude = {
       ...bookingServiceSnapshotSelect,
       preferredStaffId: true,
       preferredStaff: { select: { displayName: true } },
+      styleLookId: true,
     },
   },
   // Live-visit add-on mission — services the customer added at the shop.
@@ -424,6 +426,9 @@ export class QueueService {
       }
       throw err;
     }
+
+    // AI Style Gallery: the customer's "for my next visit" look goes with this walk-in.
+    await attachNextStyleLook(this.prisma, customerId, { queueEntryId: entryId });
 
     await this.recomputeEtas(salonId);
     this.realtime.emitQueueUpdated(salonId);
@@ -3266,6 +3271,7 @@ export class QueueService {
       assignedChairLabel: entry.assignedChair?.label ?? null,
       preferredStaffId: entry.booking?.preferredStaffId ?? null,
       preferredStaffName: entry.booking?.preferredStaff?.displayName ?? null,
+      styleLookId: entry.styleLookId ?? entry.booking?.styleLookId ?? null,
       activeServiceSessionId: entry.serviceSessions[0]?.id ?? null,
       joinedAt: entry.joinedAt.toISOString(),
       calledAt: entry.calledAt?.toISOString() ?? null,

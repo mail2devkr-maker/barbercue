@@ -691,6 +691,7 @@ export class QueueAutoAssignService implements OnModuleInit {
             },
             preferredStaffId: true,
             preferredStaff: { select: { displayName: true } },
+            styleLookId: true,
           },
         },
         addOns: queueEntryDetailInclude.addOns,
