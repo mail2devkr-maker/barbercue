@@ -2,10 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { HAIRSTYLE_CATALOG, type StyleLookDto } from "@barbercue/shared";
+import type { StyleLookDto } from "@barbercue/shared";
 import { ApiError } from "../../lib/api";
+import { catalogNames } from "../../lib/style-catalog";
 import {
-  BEARD_STYLES,
   copyPhotoToClipboard,
   copyTextToClipboard,
   googleAiModeUrl,
@@ -22,7 +22,12 @@ import { Button } from "../ui/Button";
 import styles from "./style-gallery.module.css";
 
 const ACCEPTED = ["image/jpeg", "image/png", "image/webp"];
-const HAIR = HAIRSTYLE_CATALOG.map((s) => s.name);
+const HAIR = catalogNames("hair");
+const BEARD = catalogNames("beard");
+const DEFAULT_LOOK = { hair: "Textured Quiff", beard: "Light Stubble" } as const;
+
+/** A look chosen in the Style Gallery; `at` changes on every tap so the same look can be re-picked. */
+export type LookPreset = { style: string; kind: LookKind; at: number };
 
 /**
  * Step 1: the customer's photo + one style -> "Generate with Google Nano Banana". Their own
@@ -30,12 +35,12 @@ const HAIR = HAIRSTYLE_CATALOG.map((s) => s.name);
  * More looks: "Copy next look" puts a one-line follow-up on the clipboard for the same Google chat
  * (Google returned no image when asked for 3 at once). FastQue's servers never send anything to Google.
  */
-export function GoogleLookMaker() {
+export function GoogleLookMaker({ preset }: { preset?: LookPreset | null } = {}) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [photo, setPhoto] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [kind, setKind] = useState<LookKind>("hair");
-  const [picked, setPicked] = useState<string>(HAIR[1]);
+  const [picked, setPicked] = useState<string>(DEFAULT_LOOK.hair);
   const [opened, setOpened] = useState<null | { copied: boolean }>(null);
   const [nextCopied, setNextCopied] = useState<null | boolean>(null);
   const [error, setError] = useState<string | null>(null);
@@ -43,7 +48,18 @@ export function GoogleLookMaker() {
 
   useEffect(() => () => void (preview && URL.revokeObjectURL(preview)), [preview]);
 
-  const options = kind === "hair" ? HAIR : [...BEARD_STYLES];
+  const sectionRef = useRef<HTMLElement>(null);
+
+  // A tap on "Try on me" in the Style Gallery selects that look here and scrolls to this card.
+  useEffect(() => {
+    if (!preset) return;
+    setKind(preset.kind);
+    setPicked(preset.style);
+    setNextCopied(null);
+    sectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [preset]);
+
+  const options = kind === "hair" ? HAIR : BEARD;
 
   function choose(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0] ?? null;
@@ -61,7 +77,7 @@ export function GoogleLookMaker() {
 
   function switchKind(next: LookKind) {
     setKind(next);
-    setPicked(next === "hair" ? HAIR[1] : BEARD_STYLES[0]);
+    setPicked(DEFAULT_LOOK[next]);
     setNextCopied(null);
   }
 
@@ -85,7 +101,7 @@ export function GoogleLookMaker() {
   }
 
   return (
-    <section className={styles.card} aria-labelledby="google-look-title">
+    <section ref={sectionRef} className={styles.card} aria-labelledby="google-look-title">
       <h2 id="google-look-title" className={styles.cardTitle}>Make your look with Google Nano Banana (free)</h2>
       <p className={styles.cardText}>
         Google AI makes the pictures in your own browser. FastQue does not send your photo anywhere.
@@ -105,15 +121,12 @@ export function GoogleLookMaker() {
           </button>
         ))}
       </div>
-      <p className={styles.hint}>Pick a look (Google makes one picture per look):</p>
-      <div className={styles.chipRow} role="radiogroup" aria-label="Look">
+      <label className={styles.hint} htmlFor="google-look-style">Look (Google makes one picture per look):</label>
+      <select id="google-look-style" className={styles.labelInput} value={picked} onChange={(e) => pick(e.target.value)}>
         {options.map((s) => (
-          <button key={s} type="button" role="radio" aria-checked={picked === s} className={picked === s ? styles.chipOn : styles.chip} onClick={() => pick(s)}>
-            {s}
-          </button>
+          <option key={s} value={s}>{s}</option>
         ))}
-      </div>
-
+      </select>
       {error && <p className={styles.error}>{error}</p>}
       <Button type="button" onClick={() => void generate()} disabled={!photo || !picked}>
         Generate with Google Nano Banana 2
