@@ -124,12 +124,13 @@ it("keeps Chat in the contact row when the owner has not published a phone numbe
   expect(order[order.length - 1]).toBe("book-again");
 });
 
-it("keeps the responsive contact/share grids and non-overflowing action sizing in the stylesheet", () => {
+it("keeps the compact responsive action grid and non-overflowing action sizing in the stylesheet", () => {
   const fs = require("fs");
   const path = require("path");
   const css = fs.readFileSync(path.join(__dirname, "../booking.module.css"), "utf8");
-  expect(css).toContain("grid-template-columns: repeat(2, minmax(0, 1fr))");
-  expect(css).toContain("grid-template-columns: minmax(0, 1fr)");
+  // Owner (8 Dec): buttons flow side by side (2 per row on phones) instead of one full-width stack.
+  expect(css).toContain("grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr))");
+  expect(css).toMatch(/\.confirmationShareRow \{\s*display: contents;/);
   expect(css).toContain("overflow-wrap: anywhere");
   expect(css).toContain("@media (max-width: 360px)");
 });

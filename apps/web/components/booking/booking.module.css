@@ -689,11 +689,14 @@
 }
 
 /* Post-confirmation actions: one ordered responsive grid keeps buttons aligned and preserves the
-   same visual, keyboard and assistive-technology order on narrow mobile screens. */
+   same visual, keyboard and assistive-technology order on narrow mobile screens.
+   Owner (8 Dec): nine full-width 48 px buttons stacked one per row looked far too big. The buttons
+   now flow side by side (2 per row on phones, 3+ on wider cards) at 40 px; the contact and share
+   row wrappers dissolve into the same grid, so the DOM and tab order are unchanged. */
 .confirmationActions {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(min(150px, 100%), 1fr));
+  gap: 8px;
   margin-top: var(--bc-space-4);
   min-width: 0;
 }
@@ -710,9 +713,10 @@
   justify-content: center;
   width: 100%;
   min-width: 0;
-  min-height: 48px;
-  padding: 10px 12px;
-  gap: 7px;
+  min-height: 40px;
+  padding: 7px 10px;
+  gap: 6px;
+  font-size: var(--bc-text-sm);
   text-align: center;
   white-space: normal;
   overflow-wrap: anywhere;
@@ -726,9 +730,10 @@
   justify-content: center;
   width: 100%;
   min-width: 0;
-  min-height: 48px;
-  padding: 10px 12px;
-  gap: 7px;
+  min-height: 40px;
+  padding: 7px 10px;
+  gap: 6px;
+  font-size: var(--bc-text-sm);
   text-align: center;
   white-space: normal;
   overflow-wrap: anywhere;
@@ -737,10 +742,7 @@
 
 .confirmationContactRow,
 .confirmationShareRow {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  min-width: 0;
+  display: contents;
 }
 
 .confirmationContactItem {
@@ -752,15 +754,11 @@
   display: none;
 }
 
-.confirmationContactItem:only-child {
-  grid-column: 1 / -1;
-}
-
 .confirmationViewBookings {
-  justify-content: flex-start;
-  color: var(--bc-ink);
+  /* Fixed dark text: the button is always white, and var(--bc-ink) turns white in dark mode. */
+  color: #1f2937;
   background: #fff;
-  border-color: var(--bc-border);
+  border-color: #dadce0;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
