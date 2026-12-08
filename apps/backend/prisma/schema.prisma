@@ -723,6 +723,8 @@ model User {
   connectAgreements             ConnectAgreement[]       @relation("ConnectAgreementPro")
   connectInterviews             ConnectInterview[]       @relation("ConnectInterviewPro")
   problemReports ProblemReport[] @relation("ProblemReportReporter")
+  // AI Style Gallery (8 Dec): looks the customer brought back from Google AI Mode.
+  styleLooks     StyleLook[]
   @@map("users")
 }
 
@@ -1715,6 +1717,9 @@ model Booking {
   // "Any Staff". See DATABASE.md's Booking section for the full rationale.
   preferredStaffId             String?
   preferredStaff               SalonStaff?                 @relation("BookingPreferredStaff", fields: [preferredStaffId], references: [id])
+  // AI Style Gallery: the look picture the customer chose for this visit (see StyleLook).
+  styleLookId                  String?
+  styleLook                    StyleLook?                  @relation("BookingStyleLook", fields: [styleLookId], references: [id], onDelete: SetNull)
   // AI Style Advisor phase: the style label the customer picked before booking (e.g. "Textured
   // Crop"), carried through so staff can see it on the dashboard queue view. A free-text snapshot
   // of a small fixed list in packages/shared, not a foreign key — no salon-configurable "style
@@ -1797,6 +1802,7 @@ model Booking {
   @@unique([salonId, id])
   connectConversation ConnectConversation?
   @@index([serviceId])
+  @@index([styleLookId])
   @@map("bookings")
 }
 
@@ -2129,6 +2135,9 @@ model QueueEntry {
   // the automatic allocator honors (plain columns, no relations).
   createdByUserId      String?
   preferredStaffId     String?
+  // AI Style Gallery: the look picture chosen for a walk-in join (bookings carry theirs on Booking).
+  styleLookId          String?
+  styleLook            StyleLook? @relation("QueueEntryStyleLook", fields: [styleLookId], references: [id], onDelete: SetNull)
   // Authoritative arrival acknowledgement, instead of widening the status enum: an appointment
   // check-in sets it at creation (arrival was already confirmed), a remote/QR join starts null and
   // staff mark it, and assigning an entry to a chair implicitly sets it (the person is in the shop).
@@ -2159,6 +2168,7 @@ model QueueEntry {
   connectConversation ConnectConversation?
   @@index([customerId, status])
   @@index([salonId, status])
+  @@index([styleLookId])
   @@map("queue_entries")
 }
 
@@ -3306,6 +3316,29 @@ model WebVitalSample {
 
   @@index([createdAt, metric])
   @@map("web_vital_samples")
+}
+
+// AI Style Gallery (owner request, 8 Dec). A hair/beard look picture the customer made with Google
+// AI Mode on their own device and brought back into their account. Private: stored in private
+// object storage (never a public URL) and readable only by the customer, and by the staff of a
+// salon the customer attached it to (one booking or one queue visit), for a limited time.
+// `useNext` marks the look to attach automatically to the customer's next booking or queue join;
+// at most one per customer (partial unique index in the migration).
+model StyleLook {
+  id         String   @id @default(uuid())
+  customerId String
+  customer   User     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  imageKey   String   @db.VarChar(200)
+  imageType  String   @db.VarChar(40)
+  label      String?  @db.VarChar(80)
+  useNext    Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  bookings     Booking[]    @relation("BookingStyleLook")
+  queueEntries QueueEntry[] @relation("QueueEntryStyleLook")
+
+  @@index([customerId, createdAt])
+  @@map("style_looks")
 }
 
 // ---------- Owner operations: invoicing & notification delivery ----------

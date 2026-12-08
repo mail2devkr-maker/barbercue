@@ -66,6 +66,7 @@ import { ReservationService } from './reservation.service';
 import { CancellationPolicyService } from './cancellation-policy.service';
 import { computeArrivalGuidance } from './arrival-guidance';
 import { resolveEffectiveBookingServices } from './effective-booking-services';
+import { attachNextStyleLook } from '../style-advisor/style-looks.service';
 import {
   OffersService,
   type LockedOfferApplication,
@@ -580,6 +581,10 @@ export class BookingsService {
 
       return created.id;
     }, TRANSACTION_OPTIONS);
+
+    // AI Style Gallery: the look the customer picked "for my next visit" goes with this booking.
+    // Never fails the booking (attachNextStyleLook swallows its own errors).
+    await attachNextStyleLook(this.prisma, customerId, { bookingId });
 
     // Only after the transaction has actually committed — never on a rolled-back create (e.g.
     // SLOT_FULL), since that never reaches this line.
@@ -1590,6 +1595,7 @@ export class BookingsService {
           ? Number(booking.cancellationChargeAmount)
           : null,
       selectedStyleName: booking.selectedStyleName,
+      styleLookId: booking.styleLookId ?? null,
       creditsRedeemedAmount:
         booking.creditsRedeemedAmount !== null
           ? Number(booking.creditsRedeemedAmount)

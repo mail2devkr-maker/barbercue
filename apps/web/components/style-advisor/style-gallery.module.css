@@ -1,0 +1,279 @@
+/* AI Style Gallery + Google look maker. Same tokens as style-advisor.module.css (theme-aware). */
+
+.page {
+  padding: 2rem 1.25rem 3rem;
+  max-width: 960px;
+  margin: 0 auto;
+  display: grid;
+  gap: var(--bc-space-5, 20px);
+}
+
+.pageTitle {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(1.5rem, 3vw, 1.9rem);
+  color: var(--bc-ink);
+  margin: 0;
+}
+
+.card {
+  background: var(--tv-bg-ffffff, #ffffff);
+  border: 1px solid var(--bc-border);
+  border-radius: var(--bc-radius-md);
+  padding: var(--bc-space-5, 20px);
+  display: grid;
+  gap: 12px;
+  justify-items: start;
+  margin-bottom: var(--bc-space-5, 20px);
+}
+
+.cardTitle {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--bc-ink);
+  margin: 0;
+}
+
+.cardText {
+  color: var(--bc-muted);
+  font-size: var(--bc-text-sm);
+  line-height: 1.5;
+  margin: 0;
+}
+
+.hint {
+  color: var(--bc-muted);
+  font-size: var(--bc-text-xs);
+  margin: 0;
+}
+
+.hiddenInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  border: 0;
+}
+
+.pickButton {
+  display: inline-block;
+  padding: 11px 18px;
+  min-height: 44px;
+  border: 1px solid var(--bc-ink);
+  border-radius: var(--bc-radius-sm);
+  font-weight: 600;
+  font-size: var(--bc-text-sm);
+  color: var(--bc-ink);
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.photoPreview {
+  width: 140px;
+  height: 140px;
+  object-fit: cover;
+  border-radius: var(--bc-radius-md);
+  border: 1px solid var(--bc-border);
+}
+
+.kindRow,
+.chipRow,
+.actionRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip,
+.chipOn {
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--bc-border);
+  background: transparent;
+  color: var(--bc-ink);
+  font-size: var(--bc-text-sm);
+  cursor: pointer;
+}
+
+.chipOn {
+  border-color: var(--bc-ink);
+  background: var(--bc-ink);
+  color: var(--tv-bg-ffffff, #ffffff);
+  font-weight: 600;
+}
+
+.steps {
+  margin: 0;
+  padding-left: 1.2rem;
+  color: var(--bc-ink);
+  font-size: var(--bc-text-sm);
+  line-height: 1.6;
+}
+
+.labelInput {
+  width: 100%;
+  max-width: 420px;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid var(--bc-border);
+  border-radius: var(--bc-radius-sm);
+  background: transparent;
+  color: var(--bc-ink);
+  font-size: var(--bc-text-sm);
+}
+
+.error {
+  color: #b42318;
+  font-size: var(--bc-text-sm);
+  margin: 0;
+}
+
+.savedNote {
+  border: 1px solid var(--bc-border);
+  border-left: 4px solid #16a34a;
+  border-radius: var(--bc-radius-sm);
+  padding: 12px 14px;
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  color: var(--bc-ink);
+  font-size: var(--bc-text-sm);
+}
+
+.savedNote p {
+  margin: 0;
+}
+
+.grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 14px;
+}
+
+.tile,
+.tileOn {
+  border: 1px solid var(--bc-border);
+  border-radius: var(--bc-radius-md);
+  overflow: hidden;
+  background: var(--tv-bg-ffffff, #ffffff);
+  display: grid;
+}
+
+.tileOn {
+  border: 2px solid #16a34a;
+}
+
+.tileImage {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  display: block;
+}
+
+.tileBody {
+  padding: 10px 12px 12px;
+  display: grid;
+  gap: 8px;
+}
+
+.tileName {
+  font-weight: 600;
+  color: var(--bc-ink);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.badge {
+  margin: 0;
+  justify-self: start;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #166534;
+  font-size: var(--bc-text-xs);
+  font-weight: 700;
+}
+
+.deleteLink {
+  justify-self: start;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: #b42318;
+  font-size: var(--bc-text-xs);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.imageLoading,
+.imageMissing {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  background: var(--bc-border);
+  display: grid;
+  place-items: center;
+  color: var(--bc-muted);
+  font-size: var(--bc-text-xs);
+}
+
+/* Salon side: thumbnail on a booking / Live Queue card + full-size view. */
+.salonLook {
+  margin-top: 6px;
+}
+
+.salonLookButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px 4px 4px;
+  border: 1px solid var(--bc-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--bc-ink);
+  font-size: var(--bc-text-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.salonLookThumb {
+  width: 40px;
+  height: 40px;
+  aspect-ratio: auto;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(0, 0, 0, 0.8);
+  display: grid;
+  place-items: center;
+  gap: 12px;
+  padding: 24px;
+}
+
+.lightboxImage {
+  max-width: min(92vw, 720px);
+  max-height: 80vh;
+  width: auto;
+  border-radius: var(--bc-radius-md);
+}
+
+.lightboxClose {
+  min-height: 44px;
+  padding: 8px 22px;
+  border-radius: 999px;
+  border: 0;
+  background: #ffffff;
+  color: #111111;
+  font-weight: 700;
+  cursor: pointer;
+}

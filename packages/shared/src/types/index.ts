@@ -766,6 +766,9 @@ export interface BookingDto {
   // "Try This Look" before booking, null for every ordinary booking. Free text at this layer
   // (not a foreign key) since HAIRSTYLE_CATALOG is a shared constant, not a DB table.
   selectedStyleName: string | null;
+  // AI Style Gallery — the look picture the customer chose for this visit (optional on the wire so
+  // older clients keep parsing). Salon staff open it via STYLE_LOOK_PATHS.salonLooks.
+  styleLookId?: string | null;
   // FastQue Credits / Wallet V1 — the actual amount applied at creation, after the server clamped
   // the customer's request to min(requested, live balance, price-based cap). Null means "redeemed
   // nothing". There is deliberately no "credits earned" field — completing a service never
@@ -794,6 +797,15 @@ export interface HairstylePreviewDto {
 
 export interface StyleAdvisorResultDto {
   results: HairstylePreviewDto[];
+}
+
+/** AI Style Gallery: one look picture in the customer's own gallery (bytes via .../image). */
+export interface StyleLookDto {
+  id: string;
+  label: string | null;
+  /** Attached automatically to the customer's next booking or queue join. */
+  useNext: boolean;
+  createdAt: string; // ISO 8601
 }
 
 // ---------- Booking flow (Phase 3B) ----------
@@ -1283,6 +1295,8 @@ export interface QueueEntryDetailDto extends QueueEntryDto {
   // WALK_IN-sourced entry (no linked booking) or an APPOINTMENT booked "Any Staff".
   preferredStaffId: string | null;
   preferredStaffName: string | null;
+  // AI Style Gallery — the customer's chosen look for this visit (walk-in or its booking).
+  styleLookId?: string | null;
   activeServiceSessionId: string | null; // target id for POST .../service-sessions/:id/complete
   joinedAt: string; // ISO 8601
   calledAt: string | null;

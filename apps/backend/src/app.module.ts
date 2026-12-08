@@ -17,6 +17,7 @@ import { SalonAccessModule } from './common/salon-access/salon-access.module';
 import { RealtimeModule } from './realtime/realtime.module';
 import { QueueModule } from './queue/queue.module';
 import { StyleAdvisorModule } from './style-advisor/style-advisor.module';
+import { StyleLooksModule } from './style-advisor/style-looks.module';
 import { PremiumModule } from './premium/premium.module';
 import { PublicQueueModule } from './public-queue/public-queue.module';
 import { SalonSetupModule } from './salon-setup/salon-setup.module';
@@ -98,6 +99,7 @@ import { ProfessionalCommitmentsModule } from './common/professional-commitments
     RealtimeModule,
     PremiumModule,
     StyleAdvisorModule,
+    StyleLooksModule,
     PublicQueueModule,
     SalonSetupModule,
     // Before AdminModule so admin/onboarding/* never meets a broader admin route first.
