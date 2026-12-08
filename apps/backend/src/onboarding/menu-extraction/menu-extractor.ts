@@ -1,5 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { GoogleGenAI } from '@google/genai';
+import {
+  MENU_ROWS_PROMPT,
+  MENU_ROWS_SCHEMA,
+  localVisionEndpoint,
+  parseMenuRows,
+  readImageAsJson,
+} from '../../common/local-vision';
 
 /** One service row read from a menu photo. Every value the menu does not state is null. */
 export interface ExtractedMenuItem {
@@ -155,10 +162,60 @@ export class GeminiMenuExtractor implements MenuExtractor {
   }
 }
 
-export function menuExtractorFromEnv(): MenuExtractor {
-  // A paid provider call, and this key may exist for other features, so it needs its own switch.
-  const key = process.env.GEMINI_API_KEY?.trim();
-  return key && process.env.ONBOARDING_MENU_EXTRACTION_ENABLED === 'true'
-    ? new GeminiMenuExtractor(key)
-    : new UnconfiguredMenuExtractor();
+/** FastQue's own self-hosted vision model (IRISH, see common/local-vision.ts). Costs nothing. */
+export class LocalVisionMenuExtractor implements MenuExtractor {
+  readonly provider = 'irish-vision';
+  readonly isConfigured = true;
+  private readonly logger = new Logger(LocalVisionMenuExtractor.name);
+
+  constructor(
+    private readonly endpoint: { url: string; token: string | null },
+    private readonly fetcher: typeof fetch = fetch,
+  ) {}
+
+  async extract(image: Buffer): Promise<ExtractedMenuItem[]> {
+    let text = '';
+    try {
+      text = await readImageAsJson(this.endpoint, MENU_ROWS_PROMPT, image, {
+        schema: MENU_ROWS_SCHEMA,
+        fetcher: this.fetcher,
+      });
+    } catch (err) {
+      this.logger.warn(
+        `Menu extraction request failed: ${err instanceof Error ? err.message : 'unknown'}`,
+      );
+      throw new MenuExtractorFailedError('Provider request failed');
+    }
+    try {
+      // Same validation as every provider: rows go through parseExtractorJson.
+      const services = parseMenuRows(text).map((r) => ({
+        name: r.name,
+        category: null,
+        gender: r.gender,
+        price: r.price,
+        priceType: r.startsFrom ? 'STARTS_FROM' : 'FIXED',
+        durationMinutes: r.minutes,
+        description: null,
+        // A small local model gives no calibrated confidence; a missing price is flagged instead.
+        confidence: null,
+        uncertainFields: r.price === null ? ['price'] : [],
+      }));
+      return parseExtractorJson(JSON.stringify({ services }));
+    } catch {
+      throw new MenuExtractorFailedError('Provider returned unreadable output');
+    }
+  }
+}
+
+export function menuExtractorFromEnv(env: NodeJS.ProcessEnv = process.env): MenuExtractor {
+  // Needs its own switch: a provider key may exist for other features.
+  if (env.ONBOARDING_MENU_EXTRACTION_ENABLED !== 'true') return new UnconfiguredMenuExtractor();
+  if (env.ONBOARDING_MENU_EXTRACTION_PROVIDER === 'local') {
+    const endpoint = localVisionEndpoint(env);
+    return 'error' in endpoint
+      ? new UnconfiguredMenuExtractor()
+      : new LocalVisionMenuExtractor(endpoint);
+  }
+  const key = env.GEMINI_API_KEY?.trim();
+  return key ? new GeminiMenuExtractor(key) : new UnconfiguredMenuExtractor();
 }
