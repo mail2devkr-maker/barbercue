@@ -1,15 +1,20 @@
 // AI Style Gallery: the Google AI Mode hand-off is built on the customer's device only.
-import { googleAiModeUrl, googleLookPrompt, lookImagePath, salonLookImagePath } from "../style-looks";
+import { googleAiModeUrl, googleLookPrompt, googleNextLookPrompt, lookImagePath, salonLookImagePath } from "../style-looks";
 
 describe("Google look hand-off", () => {
-  it("asks Google to wait for the photo and to change only the hair or beard, at most 3 looks", () => {
-    const p = googleLookPrompt(["Fade", "Crop", "Undercut", "Buzz Cut"], "hair");
+  it("asks Google to wait for the photo and make ONE image that changes only the hair or beard", () => {
+    const p = googleLookPrompt("Textured Quiff", "hair");
     expect(p).toContain("I will send my photo in my next message");
-    expect(p).toContain("3 separate realistic images");
-    expect(p).toContain("1) Fade, 2) Crop, 3) Undercut");
-    expect(p).not.toContain("Buzz Cut");
-    expect(p).toContain("change only the hair");
-    expect(googleLookPrompt(["Stubble"], "beard")).toContain("change only the beard");
+    expect(p).toContain("ONE edited image of MY photo");
+    expect(p).toContain("change only my hair to a Textured Quiff hairstyle");
+    expect(p).not.toMatch(/separate|3 /);
+    expect(googleLookPrompt("Stubble", "beard")).toContain("change only my beard to a Stubble beard style");
+  });
+
+  it("asks for the next look in the same Google chat", () => {
+    const p = googleNextLookPrompt("Crop", "hair");
+    expect(p).toContain("ONE more edited image of my same photo");
+    expect(p).toContain("change only my hair to a Crop hairstyle");
   });
 
   it("opens Google Search in AI Mode with the prompt encoded", () => {

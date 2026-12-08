@@ -14,20 +14,39 @@ export const lookUseNextPath = (id: string) => `${LOOKS_PATH}/${id}/${STYLE_LOOK
 export const salonLookImagePath = (salonId: string, lookId: string) =>
   `dashboard/salons/${salonId}/${STYLE_LOOK_PATHS.salonLooks}/${lookId}/${STYLE_LOOK_PATHS.image}`;
 
+const lookWord = (kind: LookKind) => (kind === "beard" ? "beard" : "hair");
+const keepSame = "Keep my face, skin tone, glasses, age, clothes and background exactly the same.";
+
 /**
  * The first message sent to Google AI Mode. It is sent before the photo exists in the chat (the
- * link submits it at once), so it asks Google to wait for the photo instead of drawing a stranger.
+ * link submits it at once), so it asks Google to wait for the photo. ONE look per image: asking
+ * for 3 images in one turn made Google show "Generating image" and then return text only (8 Dec).
  */
-export function googleLookPrompt(styles: string[], kind: LookKind): string {
-  const picked = styles.slice(0, 3);
-  const what = kind === "beard" ? "beard style" : "hairstyle";
-  const list = picked.map((s, i) => `${i + 1}) ${s}`).join(", ");
+export function googleLookPrompt(style: string, kind: LookKind): string {
   return (
-    `I will send my photo in my next message. When I send it, edit MY photo with Nano Banana into ` +
-    `${picked.length} separate realistic images, one ${what} each: ${list}. Keep my face, skin tone, ` +
-    `age and background exactly the same; change only the ${kind === "beard" ? "beard" : "hair"}. ` +
-    `For now reply only: "Send your photo".`
+    `I will send my photo in my next message. When I send it, use Nano Banana to make ONE edited ` +
+    `image of MY photo: change only my ${lookWord(kind)} to a ${style} ${kind === "beard" ? "beard style" : "hairstyle"}. ` +
+    `${keepSame} Show the image. For now reply only: "Send your photo".`
   );
+}
+
+/** Follow-up for the same Google chat: one more look on the same photo. */
+export function googleNextLookPrompt(style: string, kind: LookKind): string {
+  return (
+    `Now make ONE more edited image of my same photo with Nano Banana: change only my ${lookWord(kind)} ` +
+    `to a ${style} ${kind === "beard" ? "beard style" : "hairstyle"}. ${keepSame} Show the image.`
+  );
+}
+
+/** Puts text on the clipboard. Returns false where the browser does not allow it. */
+export async function copyTextToClipboard(text: string): Promise<boolean> {
+  try {
+    if (!navigator.clipboard?.writeText) return false;
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Google Search in AI Mode (udm=50) with the prompt already filled in. */
