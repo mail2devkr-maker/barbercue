@@ -34,8 +34,10 @@ export function shouldPlayHeroVideo(
  * Decorative hero motion (muted, looped, inline). The poster image is always painted first, so the
  * page never waits on the video; the video is only mounted after hydration and is dropped again on
  * any load or playback error, leaving the static poster.
+ * `className` replaces the dashboard's own layer box (size, position, fade) so the landing page and
+ * the search page can place the same clip in their heroes (owner, 8 Dec).
  */
-export function HeroMotion() {
+export function HeroMotion({ className }: { className?: string } = {}) {
   const [playVideo, setPlayVideo] = useState(false);
 
   useEffect(() => {
@@ -45,7 +47,7 @@ export function HeroMotion() {
   }, []);
 
   return (
-    <div className={styles.heroMedia} aria-hidden="true">
+    <div className={className ?? styles.heroMedia} aria-hidden="true">
       {/* eslint-disable-next-line @next/next/no-img-element -- small static poster, also the fallback when video can't play */}
       <img className={styles.heroPoster} src={POSTER} alt="" width={480} height={518} decoding="async" fetchPriority="high" />
       {playVideo && (

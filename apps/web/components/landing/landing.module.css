@@ -462,6 +462,29 @@
   transform: scaleX(-1);
 }
 
+/* Video hero (owner, 8 Dec): plain dark base instead of the old photo, clip on the right. */
+.heroMediaVideo::before {
+  background: var(--fq-void);
+  filter: none;
+}
+
+.heroMotion {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 62%;
+  z-index: 1;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.6) 22%, #000 45%);
+  mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.6) 22%, #000 45%);
+}
+
+@media (max-width: 720px) {
+  .heroMotion {
+    width: 100%;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+
 .heroPhotoImg {
   /* Owner direction: `fill` + `object-fit: cover` forced this 900x672 (4:3) photo to stretch-cover
      the whole full-bleed hero width, scaling the customer's head far beyond its intended size —
