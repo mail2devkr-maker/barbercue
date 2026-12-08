@@ -2073,18 +2073,17 @@
 .placeSwitch a:last-child { background: var(--bc-brand-gradient); }
 .placeSwitch a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
-/* Owner (8 Dec, screen recording): at 100% browser zoom on a laptop (about 1280x610 CSS px) the
-   hero was taller than the screen, so the slideshow photo was cut off and the headline looked
-   oversized; it only fitted at 67% zoom. On desktop the hero now fills exactly one screen below
-   the fixed header, and its type and spacing scale with the screen height. */
+/* Desktop hero is at least one viewport below the fixed header. At 100% zoom, the
+   search layout can be taller than the available viewport; let the section grow so its centered
+   content never overflows upward into the hero's clipping edge. */
 @media (min-width: 981px) {
   .hero {
     box-sizing: border-box;
     display: flex;
     align-items: center;
-    height: calc(100svh - 152px);
-    min-height: 430px;
-    max-height: 880px;
+    height: auto;
+    min-height: clamp(430px, calc(100svh - 152px), 880px);
+    max-height: none;
     padding-top: clamp(14px, 3.5vh, 48px);
     padding-bottom: clamp(14px, 3.5vh, 56px);
   }
