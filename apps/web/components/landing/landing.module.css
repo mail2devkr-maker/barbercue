@@ -462,26 +462,60 @@
   transform: scaleX(-1);
 }
 
-/* Video hero (owner, 8 Dec): plain dark base instead of the old photo, clip on the right. */
-.heroMediaVideo::before {
+/* Slideshow hero (owner, 8 Dec): plain dark base instead of the old photo. On wide screens each
+   photo is shown whole on the right (contain), over a blurred copy of itself; phones crop it. */
+.heroMediaSlides::before {
   background: var(--fq-void);
   filter: none;
 }
 
-.heroMotion {
+.heroSlide {
   position: absolute;
-  inset: 0 0 0 auto;
-  width: 62%;
+  inset: 0;
   z-index: 1;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.6) 22%, #000 45%);
-  mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.6) 22%, #000 45%);
+  opacity: 0;
+  transition: opacity 1.2s ease;
 }
 
-@media (max-width: 720px) {
-  .heroMotion {
-    width: 100%;
-    -webkit-mask-image: none;
-    mask-image: none;
+.heroSlideOn {
+  opacity: 1;
+}
+
+.heroSlideFill,
+.heroSlideImg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+}
+
+.heroSlideFill {
+  object-fit: cover;
+  filter: blur(28px) brightness(0.45) saturate(0.9);
+  transform: scale(1.12);
+}
+
+.heroSlideImg {
+  object-fit: contain;
+  object-position: right center;
+}
+
+.heroMediaSlides .heroScrim {
+  background: linear-gradient(100deg, rgba(9, 9, 12, 0.94) 0%, rgba(9, 9, 12, 0.8) 30%, rgba(9, 9, 12, 0.3) 55%, transparent 75%),
+    linear-gradient(180deg, transparent 70%, rgba(9, 9, 12, 0.5) 100%);
+}
+
+@media (max-width: 980px) {
+  .heroSlideImg {
+    object-fit: cover;
+    object-position: center center;
+  }
+  .heroSlideFill {
+    display: none;
+  }
+  .heroMediaSlides .heroScrim {
+    background: linear-gradient(180deg, rgba(9, 9, 12, 0.45) 0%, rgba(9, 9, 12, 0.72) 55%, rgba(9, 9, 12, 0.92) 100%);
   }
 }
 
