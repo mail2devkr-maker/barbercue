@@ -2072,3 +2072,35 @@
 .placeSwitch a[aria-current] { background: rgba(255, 255, 255, 0.16); }
 .placeSwitch a:last-child { background: var(--bc-brand-gradient); }
 .placeSwitch a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* Owner (8 Dec, screen recording): at 100% browser zoom on a laptop (about 1280x610 CSS px) the
+   hero was taller than the screen, so the slideshow photo was cut off and the headline looked
+   oversized; it only fitted at 67% zoom. On desktop the hero now fills exactly one screen below
+   the fixed header, and its type and spacing scale with the screen height. */
+@media (min-width: 981px) {
+  .hero {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    height: calc(100svh - 152px);
+    min-height: 430px;
+    max-height: 880px;
+    padding-top: clamp(14px, 3.5vh, 48px);
+    padding-bottom: clamp(14px, 3.5vh, 56px);
+  }
+  .heroInner {
+    min-height: 0;
+    gap: clamp(14px, 3vh, 40px);
+  }
+  .heroEyebrow {
+    margin-bottom: clamp(6px, 1.4vh, 18px);
+  }
+  .heroHeadline {
+    font-size: clamp(2rem, min(4.2vw, 7.6vh), 3.6rem);
+    margin-bottom: clamp(8px, 1.8vh, 22px);
+  }
+  .heroSub {
+    font-size: clamp(0.88rem, 2vh, 1.05rem);
+    margin-bottom: clamp(10px, 2.2vh, 26px);
+  }
+}
