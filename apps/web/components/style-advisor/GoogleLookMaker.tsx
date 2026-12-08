@@ -7,8 +7,10 @@ import { ApiError } from "../../lib/api";
 import {
   BEARD_STYLES,
   copyPhotoToClipboard,
+  copyTextToClipboard,
   googleAiModeUrl,
   googleLookPrompt,
+  googleNextLookPrompt,
   imageFromPaste,
   readClipboardImage,
   saveLook,
@@ -23,17 +25,19 @@ const ACCEPTED = ["image/jpeg", "image/png", "image/webp"];
 const HAIR = HAIRSTYLE_CATALOG.map((s) => s.name);
 
 /**
- * Step 1: the customer's photo + up to 3 styles -> "Generate with Google Nano Banana". Their own
+ * Step 1: the customer's photo + one style -> "Generate with Google Nano Banana". Their own
  * browser opens Google AI Mode with the prompt ready and their photo on the clipboard to paste.
- * FastQue's servers never send anything to Google.
+ * More looks: "Copy next look" puts a one-line follow-up on the clipboard for the same Google chat
+ * (Google returned no image when asked for 3 at once). FastQue's servers never send anything to Google.
  */
 export function GoogleLookMaker() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [photo, setPhoto] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [kind, setKind] = useState<LookKind>("hair");
-  const [picked, setPicked] = useState<string[]>([HAIR[1], HAIR[7], HAIR[4]]);
+  const [picked, setPicked] = useState<string>(HAIR[1]);
   const [opened, setOpened] = useState<null | { copied: boolean }>(null);
+  const [nextCopied, setNextCopied] = useState<null | boolean>(null);
   const [error, setError] = useState<string | null>(null);
   const png = useRef<Promise<Blob> | null>(null);
 
@@ -57,20 +61,27 @@ export function GoogleLookMaker() {
 
   function switchKind(next: LookKind) {
     setKind(next);
-    setPicked(next === "hair" ? [HAIR[1], HAIR[7], HAIR[4]] : [BEARD_STYLES[0], BEARD_STYLES[1], BEARD_STYLES[2]]);
+    setPicked(next === "hair" ? HAIR[1] : BEARD_STYLES[0]);
+    setNextCopied(null);
   }
 
-  function toggle(style: string) {
-    setPicked((now) => (now.includes(style) ? now.filter((s) => s !== style) : now.length >= 3 ? now : [...now, style]));
+  function pick(style: string) {
+    setPicked(style);
+    setNextCopied(null);
   }
 
   async function generate() {
-    if (!photo || !png.current || picked.length === 0) return;
+    if (!photo || !png.current || !picked) return;
     setError(null);
+    setNextCopied(null);
     // Both happen inside this click, which browsers require for the clipboard and the new tab.
     const copying = copyPhotoToClipboard(png.current);
     window.open(googleAiModeUrl(googleLookPrompt(picked, kind)), "_blank", "noopener");
     setOpened({ copied: await copying });
+  }
+
+  async function copyNextLook() {
+    setNextCopied(await copyTextToClipboard(googleNextLookPrompt(picked, kind)));
   }
 
   return (
@@ -94,17 +105,17 @@ export function GoogleLookMaker() {
           </button>
         ))}
       </div>
-      <p className={styles.hint}>Pick up to 3 looks ({picked.length}/3):</p>
-      <div className={styles.chipRow}>
+      <p className={styles.hint}>Pick a look (Google makes one picture per look):</p>
+      <div className={styles.chipRow} role="radiogroup" aria-label="Look">
         {options.map((s) => (
-          <button key={s} type="button" aria-pressed={picked.includes(s)} className={picked.includes(s) ? styles.chipOn : styles.chip} onClick={() => toggle(s)}>
+          <button key={s} type="button" role="radio" aria-checked={picked === s} className={picked === s ? styles.chipOn : styles.chip} onClick={() => pick(s)}>
             {s}
           </button>
         ))}
       </div>
 
       {error && <p className={styles.error}>{error}</p>}
-      <Button type="button" onClick={() => void generate()} disabled={!photo || picked.length === 0}>
+      <Button type="button" onClick={() => void generate()} disabled={!photo || !picked}>
         Generate with Google Nano Banana 2
       </Button>
 
@@ -116,8 +127,25 @@ export function GoogleLookMaker() {
               : "Google AI Mode opened in a new tab. Your browser did not allow copying the photo, so attach it with the + button there."}
           </li>
           <li>{opened.copied ? "Paste it there (Ctrl+V, or long-press → Paste) and press Enter." : "Attach your photo and press Enter."}</li>
-          <li>On the look you like: long-press (or right-click) → <strong>Copy image</strong>, then come back here.</li>
+          <li>When the picture appears: long-press (or right-click) → <strong>Copy image</strong>, then come back here.</li>
+          <li>
+            Want another look? Pick it above, tap <strong>Copy next look</strong>, paste it in the same Google chat and press Enter.
+          </li>
         </ol>
+      )}
+      {opened && (
+        <div className={styles.actionRow}>
+          <Button type="button" variant="outline" onClick={() => void copyNextLook()}>
+            Copy next look ({picked})
+          </Button>
+        </div>
+      )}
+      {nextCopied !== null && (
+        <p className={nextCopied ? styles.hint : styles.error} role="status">
+          {nextCopied
+            ? "Copied. Paste it in the Google chat and press Enter."
+            : `Copy was blocked. In the Google chat, type: make one more picture with a ${picked} ${kind === "beard" ? "beard" : "hairstyle"}.`}
+        </p>
       )}
     </section>
   );
