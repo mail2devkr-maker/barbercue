@@ -7,6 +7,7 @@ import {
   parseMenuRows,
   readImageAsJson,
 } from '../../common/local-vision';
+import { geminiTextModel } from '../../common/gemini-model';
 
 /** One service row read from a menu photo. Every value the menu does not state is null. */
 export interface ExtractedMenuItem {
@@ -119,7 +120,7 @@ export function parseExtractorJson(text: string): ExtractedMenuItem[] {
 
 /** Google Gemini, the same provider and key (GEMINI_API_KEY) the owner catalog import uses. */
 export class GeminiMenuExtractor implements MenuExtractor {
-  readonly provider = 'gemini-2.5-flash';
+  readonly provider = geminiTextModel();
   readonly isConfigured = true;
   private readonly logger = new Logger(GeminiMenuExtractor.name);
   private readonly client: GoogleGenAI;
@@ -132,7 +133,7 @@ export class GeminiMenuExtractor implements MenuExtractor {
     let text = '';
     try {
       const response = await this.client.models.generateContent({
-        model: 'gemini-2.5-flash',
+        model: geminiTextModel(),
         contents: [
           {
             role: 'user',

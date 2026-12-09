@@ -7,8 +7,9 @@ import {
 } from '@barbercue/shared';
 import { AppException } from '../common/exceptions/app.exception';
 import { AiImageProvider } from './ai-image-provider';
+import { geminiImageModel } from '../common/gemini-model';
 
-const MODEL = 'gemini-2.5-flash-image';
+const MODEL = geminiImageModel();
 
 // Fixed set of 3 catalog styles previewed per request. Not a personalized recommendation — Gemini
 // generates an edited photo for each of these fixed styles, it does not choose them. A future

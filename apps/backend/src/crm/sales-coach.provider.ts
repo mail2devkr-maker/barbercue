@@ -1,5 +1,6 @@
 import { GoogleGenAI } from '@google/genai';
 import { SALES_COACH_CRITERIA, type SalesCoachReport } from '@barbercue/shared';
+import { geminiTextModel } from '../common/gemini-model';
 
 /**
  * AI Sales Coach provider. Ordinary CRM work never needs it. With no provider configured (the
@@ -177,7 +178,7 @@ class GeminiSalesCoach implements SalesCoach {
       throw new SalesCoachUnavailableError(
         'AI analysis is turned off (SALES_COACH_ENABLED).',
       );
-    const model = 'gemini-2.5-flash';
+    const model = geminiTextModel();
     const response = await this.client.models.generateContent({
       model,
       contents: [
