@@ -937,6 +937,15 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
       confirmPassword: 'Owner-Pass-12345!',
     });
     expect([200, 201, 204]).toContain(ok.status);
+    // Owner (9 Dec): activation tells the owner the Login ID (the email here).
+    expect(ok.body.loginId).toBe(ownerEmail);
+    // An owner can also sign in with the Shop ID; a wrong password still fails.
+    const shop = await prisma.salon.findUniqueOrThrow({ where: { id: ids.salon }, select: { publicId: true } });
+    const byShopId = await api('post', 'auth/staff/login').send({ email: shop.publicId.toLowerCase(), password: 'Owner-Pass-12345!' });
+    expect([200, 201]).toContain(byShopId.status);
+    expect(byShopId.body.user.id).toBe(ids.owner);
+    await api('post', 'auth/staff/login').send({ email: shop.publicId, password: 'Wrong-Pass-12345!' }).expect(401);
+    await api('post', 'auth/staff/login').send({ email: 'BC-SHOP-999999', password: 'Owner-Pass-12345!' }).expect(401);
     const replay = await api('post', 'auth/reset-password').send({
       token: fresh,
       newPassword: 'Another-Pass-12345!',

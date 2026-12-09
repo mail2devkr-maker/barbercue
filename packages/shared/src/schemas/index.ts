@@ -586,8 +586,16 @@ const passwordSchema = z
   .min(8, "password must be at least 8 characters")
   .max(72, "password must be at most 72 characters"); // bcrypt truncates beyond 72 bytes
 
+/** Owner (9 Dec): a shop owner without an email signs in with the Shop ID (e.g. BC-SHOP-000067). */
+export const SHOP_ID_LOGIN_PATTERN = /^BC-SHOP-\d{6}$/i;
 export const staffLoginSchema = z.object({
-  email: z.string().email(),
+  // Field name kept as `email` for API compatibility; it also accepts a Shop ID.
+  email: z
+    .string()
+    .trim()
+    .refine((v) => SHOP_ID_LOGIN_PATTERN.test(v) || z.string().email().safeParse(v).success, {
+      message: "Enter your email or Shop ID",
+    }),
   password: passwordSchema,
 });
 export type StaffLoginInput = z.infer<typeof staffLoginSchema>;

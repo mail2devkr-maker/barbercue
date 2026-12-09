@@ -23,6 +23,7 @@ import {
   Language,
   type MeResponse,
   type PasswordAudience,
+  SHOP_ID_LOGIN_PATTERN,
 } from '@barbercue/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { AppException } from '../common/exceptions/app.exception';
@@ -1165,7 +1166,7 @@ export class AuthService {
     twoFactorRequired: boolean;
   }> {
     return this.withLoginLockout(
-      { kind: 'email', value: email },
+      { kind: 'email', value: email.toLowerCase() },
       () => this.staffLoginOnce(email, password, deviceInfo),
       (e) => AuthService.isCodedError(e, AuthErrorCode.INVALID_CREDENTIALS),
     );
@@ -1180,14 +1181,30 @@ export class AuthService {
     tokens: AuthTokens;
     twoFactorRequired: boolean;
   }> {
-    const user = await this.prisma.user.findUnique({
-      where: { email },
-      include: { roles: true },
-    });
+    // Owner (9 Dec): an owner without an email signs in with the Shop ID (e.g. BC-SHOP-000067).
+    // It resolves only to that shop's owner (never staff); failures look like a wrong email.
+    const byShopId = SHOP_ID_LOGIN_PATTERN.test(email);
+    const shop = byShopId
+      ? await this.prisma.salon.findUnique({
+          where: { publicId: email.toUpperCase() },
+          select: { ownerUserId: true },
+        })
+      : null;
+    const user = byShopId
+      ? shop
+        ? await this.prisma.user.findUnique({
+            where: { id: shop.ownerUserId },
+            include: { roles: true },
+          })
+        : null
+      : await this.prisma.user.findUnique({
+          where: { email },
+          include: { roles: true },
+        });
     const roles = user?.roles.map((r) => r.role) ?? [];
-    const isStaffOrOwner = roles.some(
-      (r) => r === Role.SALON_STAFF || r === Role.SALON_OWNER,
-    );
+    const isStaffOrOwner = byShopId
+      ? roles.includes(Role.SALON_OWNER)
+      : roles.some((r) => r === Role.SALON_STAFF || r === Role.SALON_OWNER);
 
     // Constant-shape failure path: compare against a hash even when the user doesn't exist (or
     // isn't staff/owner), so response timing doesn't leak which emails are registered.
@@ -2318,7 +2335,10 @@ export class AuthService {
       : { devResetUrl: resetUrl };
   }
 
-  async resetPassword(rawToken: string, newPassword: string): Promise<void> {
+  async resetPassword(
+    rawToken: string,
+    newPassword: string,
+  ): Promise<{ loginId?: string }> {
     const tokenHash = hashResetToken(rawToken);
     const resetToken = await this.prisma.passwordResetToken.findUnique({
       where: { tokenHash },
@@ -2379,7 +2399,15 @@ export class AuthService {
     if (resetUser?.email) {
       await this.loginThrottle?.clear({ kind: 'email', value: resetUser.email });
     }
-    if (accepted) await this.notifyOwnerActivated(accepted);
+    if (!accepted) return {};
+    await this.notifyOwnerActivated(accepted);
+    // Owner invitation: tell the owner what to sign in with (email, else the Shop ID).
+    if (resetUser?.email) return { loginId: resetUser.email };
+    const app = await this.prisma.salonOnboardingApplication.findUnique({
+      where: { id: accepted.applicationId },
+      select: { salon: { select: { publicId: true } } },
+    });
+    return app?.salon?.publicId ? { loginId: app.salon.publicId } : {};
   }
 
   private async notifyOwnerActivated(accepted: {

@@ -48,6 +48,7 @@ function OwnerLoginForm() {
       />
       <EmailPasswordLoginForm
         forgotPasswordHref="/forgot-password?audience=owner"
+        allowShopId
         onSubmit={async (input) => {
           const user = await staffLogin(input);
           router.replace(safeNextPath(searchParams.get("next")) ?? workspaceLandingPath(user));
