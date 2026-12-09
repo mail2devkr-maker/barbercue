@@ -783,6 +783,8 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
       .expect(201);
     expect(approved.body.alreadyApproved).toBe(false);
     expect(approved.body.application.status).toBe('OWNER_INVITED');
+    // Owner (9 Dec): the approving admin also gets the link to send to the owner's mobile.
+    expect(approved.body.inviteShareUrl).toEqual(expect.stringContaining('token='));
     expect(approved.body.invitation).toMatchObject({
       status: 'FAILED',
       attempts: 1,

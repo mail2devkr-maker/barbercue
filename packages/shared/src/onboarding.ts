@@ -1070,6 +1070,11 @@ export interface OnboardingApprovalResultDto {
   invitation: OnboardingInvitationDto | null;
   /** Dev only: the invite link captured by the console email sender. Never present in production. */
   devInviteUrl?: string;
+  /**
+   * The single-use owner invitation link, returned only to the admin who just approved or
+   * resent (never stored, never listed). Shared to the owner's mobile via WhatsApp / copy.
+   */
+  inviteShareUrl?: string;
   servicesNeedingOwnerInput: string[];
   hoursNeedingOwnerInput: number[];
   alreadyApproved: boolean;

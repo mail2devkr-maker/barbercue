@@ -288,3 +288,18 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Owner invitation share (9 Dec): WhatsApp green, same height as the outline buttons. */
+.whatsAppButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: #25d366;
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+}
+.whatsAppButton:hover { background: #1ebe5a; }
