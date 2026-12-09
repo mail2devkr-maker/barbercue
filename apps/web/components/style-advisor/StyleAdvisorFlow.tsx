@@ -1,195 +1,101 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
-import { PREMIUM_PATHS, STYLE_ADVISOR_PATHS } from "@barbercue/shared";
-import type {
-  AiCreditBalanceDto,
-  HairstylePreviewDto,
-  PremiumEntitlementDto,
-  StyleAdvisorResultDto,
-} from "@barbercue/shared";
-import { apiFetch, ApiError } from "../../lib/api";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import type { HairstylePreviewDto, StyleAdvisorAllowanceDto } from "@barbercue/shared";
+import { getAllowance, keepLookForSalon, lookError, makeLooks } from "../../lib/style-advisor-api";
 import { Button, LinkButton } from "../ui/Button";
 import { SalonImage } from "../ui/SalonImage";
+import { PhotoPicker } from "./PhotoPicker";
 import styles from "./style-advisor.module.css";
 
-const MAX_BYTES = 5 * 1024 * 1024;
-const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp"];
-
-type Status = "idle" | "analyzing" | "results" | "error";
-// "checking": entitlement/credit lookup in flight. "locked": not Premium. "no-credits": Premium
-// but zero AI credits left this period. "ready": Premium with at least one credit available.
-type PremiumStatus = "checking" | "locked" | "no-credits" | "ready";
-
-// Upload -> analyze -> results grid -> "Try This Look" -> booking hand-off. Premium phase: the
-// upload form itself is gated behind an active Premium subscription + available AI credit (see
-// PremiumEntitlementService/AiCreditService on the backend) — a free or out-of-credits customer
-// never sees the upload UI at all. The actual generation call still fails today even for a
-// Premium customer with credits: Gemini (the only real provider implemented) requires paid
-// billing we haven't enabled, and no verified free alternative was found (see
-// style-advisor.module.ts / ARCHITECTURE.md §19) — disclosed via the AI_PROVIDER_NOT_CONFIGURED
-// branch below, never hidden or faked. The results-grid rendering path is fully implemented and
-// will start working the moment a real provider is wired in, with no UI changes needed.
+/**
+ * AI Style Advisor (split from the gallery 9 Dec): the customer's photo goes to Gemini (through
+ * FastQue) and comes back as 3 new hairstyles on their own face. Free looks per day; any look can
+ * be shown to the salon at the next booking or queue join, or used to find a salon.
+ */
 export function StyleAdvisorFlow() {
-  const router = useRouter();
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [allowance, setAllowance] = useState<StyleAdvisorAllowanceDto | null>(null);
   const [file, setFile] = useState<File | null>(null);
-  const [status, setStatus] = useState<Status>("idle");
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [results, setResults] = useState<HairstylePreviewDto[]>([]);
-  const [premiumStatus, setPremiumStatus] = useState<PremiumStatus>("checking");
-  const [credits, setCredits] = useState<AiCreditBalanceDto | null>(null);
+  const [kept, setKept] = useState<string | null>(null);
+  const [keeping, setKeeping] = useState<string | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
-    Promise.all([
-      apiFetch<PremiumEntitlementDto>(`${PREMIUM_PATHS.premium}/${PREMIUM_PATHS.me}`),
-      apiFetch<AiCreditBalanceDto>(`${PREMIUM_PATHS.premium}/${PREMIUM_PATHS.credits}`),
-    ])
-      .then(([entitlement, balance]) => {
-        if (cancelled) return;
-        setCredits(balance);
-        if (!entitlement.isPremium) setPremiumStatus("locked");
-        else setPremiumStatus(balance.available > 0 ? "ready" : "no-credits");
-      })
-      .catch(() => {
-        if (!cancelled) setPremiumStatus("locked");
-      });
-    return () => {
-      cancelled = true;
-    };
+    getAllowance().then(setAllowance).catch(() => setAllowance({ available: false, freePerDay: 0, freeLeftToday: 0, advisorRunImages: 3 }));
   }, []);
 
-  function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const selected = e.target.files?.[0];
+  async function make() {
+    if (!file) return;
+    setBusy(true);
     setError(null);
-    setStatus("idle");
-    if (!selected) {
-      setFile(null);
-      setPreviewUrl(null);
-      return;
+    setKept(null);
+    try {
+      const out = await makeLooks(file);
+      setResults(out.results);
+      if (allowance && typeof out.freeLeftToday === "number") setAllowance({ ...allowance, freeLeftToday: out.freeLeftToday });
+    } catch (err) {
+      setError(lookError(err));
+    } finally {
+      setBusy(false);
     }
-    if (!ACCEPTED_TYPES.includes(selected.type) || selected.size > MAX_BYTES) {
-      setFile(null);
-      setPreviewUrl(null);
-      setError("Please choose a JPEG, PNG, or WebP photo under 5MB.");
-      return;
-    }
-    setFile(selected);
-    setPreviewUrl(URL.createObjectURL(selected));
   }
 
-  async function handleAnalyze() {
-    if (!file) return;
-    setStatus("analyzing");
+  async function keep(r: HairstylePreviewDto) {
+    setKeeping(r.styleId);
     setError(null);
     try {
-      const form = new FormData();
-      form.append("image", file);
-      const result = await apiFetch<StyleAdvisorResultDto>(
-        `${STYLE_ADVISOR_PATHS.styleAdvisor}/${STYLE_ADVISOR_PATHS.generate}`,
-        { method: "POST", body: form },
-      );
-      setResults(result.results);
-      setStatus("results");
-      // Reflect the just-spent credit immediately rather than showing a stale count — best-effort,
-      // a failed refresh here doesn't affect the backend's authoritative balance.
-      apiFetch<AiCreditBalanceDto>(`${PREMIUM_PATHS.premium}/${PREMIUM_PATHS.credits}`)
-        .then((balance) => setCredits(balance))
-        .catch(() => {});
+      await keepLookForSalon(r.previewUrl, r.styleName);
+      setKept(r.styleId);
     } catch (err) {
-      // Defense in depth: the pre-check above already hides the upload form from a non-Premium or
-      // out-of-credits customer, but the backend is the real authority — if entitlement changed
-      // between page load and this request, reflect that instead of showing a generic error.
-      if (err instanceof ApiError && err.code === "PREMIUM_REQUIRED") {
-        setPremiumStatus("locked");
-        return;
-      }
-      if (err instanceof ApiError && err.code === "AI_CREDITS_EXHAUSTED") {
-        setPremiumStatus("no-credits");
-        return;
-      }
-      if (err instanceof ApiError && err.code === "AI_PROVIDER_NOT_CONFIGURED") {
-        setError("AI Style Preview is temporarily unavailable while we prepare the image-generation service. Your photo was not stored.");
-      } else {
-        setError(err instanceof ApiError ? err.message : "Something went wrong. Please try again.");
-      }
-      setStatus("error");
+      setError(lookError(err));
+    } finally {
+      setKeeping(null);
     }
   }
 
-  function handleTryThisLook(styleName: string) {
-    router.push(`/search?style=${encodeURIComponent(styleName)}`);
-  }
+  if (!allowance) return <p className={styles.loadingText}>Getting the AI Style Advisor ready…</p>;
 
-  function handleStartOver() {
-    setFile(null);
-    setPreviewUrl(null);
-    setResults([]);
-    setError(null);
-    setStatus("idle");
-    if (fileInputRef.current) fileInputRef.current.value = "";
-  }
-
-  if (premiumStatus === "checking") {
-    return <p className={styles.loadingText}>Checking your Premium status…</p>;
-  }
-
-  if (premiumStatus === "locked") {
+  if (!allowance.available) {
     return (
       <div className={styles.gateCard}>
-        <span className={styles.gateIcon} aria-hidden="true">🔒</span>
-        <p className={styles.gateTitle}>AI Style Advisor is a Premium feature</p>
-        <p className={styles.gateText}>
-          Upgrade to Premium to preview hairstyles on your photo.
-        </p>
-        <LinkButton href="/account/premium" variant="secondary">
-          View Premium Plans
-        </LinkButton>
+        <p className={styles.gateTitle}>AI looks are paused right now</p>
+        <p className={styles.gateText}>Please try again a little later. You can still browse ready looks.</p>
+        <LinkButton href="/style-gallery" variant="secondary">Open AI Style Gallery</LinkButton>
       </div>
     );
   }
 
-  if (premiumStatus === "no-credits") {
-    return (
-      <div className={styles.gateCard}>
-        <p className={styles.gateText} style={{ marginBottom: 20 }}>
-          You&apos;ve used all your AI Style Credits for this subscription period.
-        </p>
-        <LinkButton href="/account/premium" variant="secondary">
-          View Premium Plans
-        </LinkButton>
-      </div>
-    );
-  }
+  const enough = allowance.freeLeftToday >= allowance.advisorRunImages;
 
-  if (status === "results") {
+  if (results.length > 0) {
     return (
       <div>
-        <p className={styles.resultsIntro}>
-          Here are a few looks to consider. Each shows an AI Style Match — not a guarantee of how
-          it will turn out on you.
-        </p>
+        <p className={styles.resultsIntro}>Your new looks, made by AI on your own photo. The real cut depends on your hair and your barber.</p>
         <div className={styles.resultsGrid}>
           {results.map((r) => (
             <div key={r.styleId} className={styles.resultCard}>
-              <SalonImage url={r.previewUrl} alt={`Preview of the ${r.styleName} style`} aspectRatio="1 / 1" rounded={0} />
+              <SalonImage url={r.previewUrl} alt={`You with a ${r.styleName}`} aspectRatio="1 / 1" rounded={0} />
               <div className={styles.resultBody}>
                 <p className={styles.resultName}>{r.styleName}</p>
-                <p className={styles.resultMatch}>AI Style Match: {r.matchPercent}%</p>
-                <Button type="button" variant="secondary" onClick={() => handleTryThisLook(r.styleName)}>
-                  Try This Look
-                </Button>
+                {kept === r.styleId ? (
+                  <p className={styles.keptNote} role="status">✓ Your salon will see this at your next visit</p>
+                ) : (
+                  <Button type="button" variant="secondary" disabled={keeping !== null} onClick={() => void keep(r)}>
+                    {keeping === r.styleId ? "Saving…" : "Show to my salon"}
+                  </Button>
+                )}
+                <LinkButton href={`/search?style=${encodeURIComponent(r.styleName)}`} variant="outline">Book this look</LinkButton>
               </div>
             </div>
           ))}
         </div>
+        {error && <p className={styles.errorBanner}>{error}</p>}
         <div className={styles.startOverWrap}>
-          <Button type="button" variant="outline" onClick={handleStartOver}>
-            Start over
-          </Button>
+          <Button type="button" variant="outline" onClick={() => { setResults([]); setKept(null); }}>Make more looks</Button>
+          <LinkButton href="/account/style-gallery" variant="outline">My Looks</LinkButton>
         </div>
       </div>
     );
@@ -197,39 +103,25 @@ export function StyleAdvisorFlow() {
 
   return (
     <div className={styles.uploadCard}>
-      <input
-        ref={fileInputRef}
-        id="style-advisor-file"
-        type="file"
-        accept={ACCEPTED_TYPES.join(",")}
-        onChange={handleFileChange}
-        className={styles.fileInputWrap}
-      />
-      <label htmlFor="style-advisor-file" className={styles.chooseButton}>
-        {file ? "Choose a different photo" : "+ Choose a photo"}
-      </label>
-      <p className={styles.hint}>JPEG, PNG, or WebP, up to 5MB.</p>
-
-      {previewUrl && (
-        // eslint-disable-next-line @next/next/no-img-element -- local object URL preview, not an optimizable remote asset
-        <img src={previewUrl} alt="Your uploaded photo" className={styles.previewImg} />
-      )}
-
+      <PhotoPicker id="style-advisor-file" file={file} onFile={setFile} onError={setError} />
       {error && <p className={styles.errorBanner}>{error}</p>}
-
-      {credits && (
-        <p className={styles.creditsNote}>
-          AI Credits remaining: <strong>{credits.available}</strong>
+      <p className={styles.creditsNote}>
+        Free today: <strong>{allowance.freeLeftToday}</strong> of {allowance.freePerDay} AI pictures. One go makes {allowance.advisorRunImages} looks.
+      </p>
+      {enough ? (
+        <Button type="button" variant="secondary" onClick={() => void make()} disabled={!file || busy}>
+          {busy ? "Making your looks… (about 30 seconds)" : `Make ${allowance.advisorRunImages} looks for me`}
+        </Button>
+      ) : (
+        <p className={styles.hint}>
+          {allowance.freeLeftToday > 0 ? (
+            <>Only {allowance.freeLeftToday} free {allowance.freeLeftToday === 1 ? "picture" : "pictures"} left today: try single looks in the <Link href="/style-gallery">AI Style Gallery</Link>.</>
+          ) : (
+            <>Today&apos;s free looks are used up. Come back tomorrow for more.</>
+          )}
         </p>
       )}
-
-      <Button type="button" variant="secondary" onClick={() => void handleAnalyze()} disabled={!file || status === "analyzing"}>
-        {status === "analyzing" ? "Analyzing…" : "Analyze my photo"}
-      </Button>
-
-      <p className={styles.privacyNote}>
-        Your photo is used only to generate these previews and is not stored.
-      </p>
+      <p className={styles.privacyNote}>Your photo is sent to Google Gemini only to make these looks. FastQue does not store it unless you save a look.</p>
     </div>
   );
 }

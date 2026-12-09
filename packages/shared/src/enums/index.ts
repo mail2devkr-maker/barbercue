@@ -624,6 +624,12 @@ export const StyleAdvisorErrorCode = {
   // upsell ("go Premium" vs. "you're out of credits this period").
   PREMIUM_REQUIRED: 'PREMIUM_REQUIRED',
   AI_CREDITS_EXHAUSTED: 'AI_CREDITS_EXHAUSTED',
+  // Free looks (9 Dec): today's free pictures are used up and there is no Premium credit.
+  FREE_LIMIT_REACHED: 'STYLE_ADVISOR_FREE_LIMIT_REACHED',
+  // The whole site reached today's picture ceiling (cost guard).
+  DAILY_CAPACITY_REACHED: 'STYLE_ADVISOR_DAILY_CAPACITY_REACHED',
+  // A gallery try-on named a look that is not in STYLE_GALLERY_CATALOG.
+  UNKNOWN_STYLE: 'STYLE_ADVISOR_UNKNOWN_STYLE',
 } as const;
 export type StyleAdvisorErrorCode = (typeof StyleAdvisorErrorCode)[keyof typeof StyleAdvisorErrorCode];
 

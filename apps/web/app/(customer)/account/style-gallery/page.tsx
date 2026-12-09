@@ -11,8 +11,9 @@ import { Button, LinkButton } from "../../../../components/ui/Button";
 import styles from "../../../../components/style-advisor/style-gallery.module.css";
 
 /**
- * AI Style Gallery: every look the customer brought back from Google. One tap on "Use this
- * picture in my next booking" and the salon sees it with their next booking or queue join.
+ * My Looks (was "AI Style Gallery" until 9 Dec, when that name moved to the 49-look page at
+ * /style-gallery): every look the customer saved. One tap on "Use this picture in my next
+ * booking" and the salon sees it with their next booking or queue join.
  */
 export default function StyleGalleryPage() {
   const [looks, setLooks] = useState<StyleLookDto[] | null>(null);
@@ -43,10 +44,10 @@ export default function StyleGalleryPage() {
 
   return (
     <main className={styles.page}>
-      <h1 className={styles.pageTitle}>AI Style Gallery</h1>
+      <h1 className={styles.pageTitle}>My Looks</h1>
       <p className={styles.cardText}>
-        Your looks from Google AI. Pick one for your next visit and the salon will see it when you book or join the queue.{" "}
-        <Link href="/style-advisor">Make new looks</Link>
+        Looks you saved. Pick one for your next visit and the salon will see it when you book or join the queue.{" "}
+        <Link href="/style-advisor">AI Style Advisor</Link> · <Link href="/style-gallery">AI Style Gallery</Link>
       </p>
 
       {next && (
@@ -61,7 +62,7 @@ export default function StyleGalleryPage() {
       {looks === null ? (
         <p className={styles.hint}>Loading your looks…</p>
       ) : looks.length === 0 ? (
-        <p className={styles.hint}>No looks yet. Make one with Google on the AI Style Advisor page, then bring it back below.</p>
+        <p className={styles.hint}>No looks yet. Make one in the AI Style Advisor or the AI Style Gallery and tap “Show to my salon”.</p>
       ) : (
         <ul className={styles.grid}>
           {looks.map((look) => (

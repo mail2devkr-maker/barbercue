@@ -9348,3 +9348,17 @@ model VideoStudioJob {
   @@index([status, createdAt])
   @@map("video_studio_jobs")
 }
+
+/// Free AI Style Advisor / Gallery pictures per customer per IST day (owner request 9 Dec 2026).
+/// Counts Gemini pictures only; it never stores a photo. `userId` is not a foreign key so the
+/// counter costs nothing on account deletion; rows are tiny and only the current day is read.
+model StyleAdvisorUsage {
+  userId    String
+  day       String   @db.VarChar(10)
+  images    Int      @default(0)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  @@id([userId, day])
+  @@index([day])
+  @@map("style_advisor_usage")
+}

@@ -11,9 +11,9 @@ import styles from "./style-gallery.module.css";
 type Filter = "all" | "hair" | "beard";
 
 /**
- * FastQue Style Gallery: 49 ready looks. "Try on me" hands the look to GoogleLookMaker (the
- * customer's own photo, Google on their own device). "Show to my salon" saves the picture to the
- * customer's AI Style Gallery and marks it for the next booking / queue join.
+ * FastQue AI Style Gallery: 49 ready looks. "Put this look on me" hands the look to GalleryTryOn
+ * (Gemini draws it on the customer's own photo). "Send this picture" saves the gallery picture to
+ * My Looks and marks it for the next booking / queue join.
  */
 export function StyleCatalog({ onTry }: { onTry: (style: CatalogStyle) => void }) {
   const [filter, setFilter] = useState<Filter>("all");
@@ -39,9 +39,9 @@ export function StyleCatalog({ onTry }: { onTry: (style: CatalogStyle) => void }
 
   return (
     <section className={styles.card} aria-labelledby="style-catalog-title">
-      <h2 id="style-catalog-title" className={styles.cardTitle}>Style Gallery ({STYLE_CATALOG.length} looks)</h2>
+      <h2 id="style-catalog-title" className={styles.cardTitle}>{STYLE_CATALOG.length} ready looks</h2>
       <p className={styles.cardText}>
-        Pick a look. Try it on your own photo with Google, or send the picture to your salon for your next visit.
+        Pick a look. AI can put it on your own photo, or send this picture to your salon for your next visit.
       </p>
       <div className={styles.kindRow} role="radiogroup" aria-label="Show">
         {(["all", "hair", "beard"] as const).map((f) => (
@@ -59,12 +59,12 @@ export function StyleCatalog({ onTry }: { onTry: (style: CatalogStyle) => void }
             <div className={styles.tileBody}>
               <p className={styles.tileName}>{s.name}</p>
               <p className={styles.hint}>{s.note}</p>
-              <Button type="button" onClick={() => onTry(s)}>Try on me (Google)</Button>
+              <Button type="button" onClick={() => onTry(s)}>Put this look on me</Button>
               {doneId === s.id ? (
                 <p className={styles.badge} role="status">✓ Salon will see this at your next visit</p>
               ) : (
                 <Button type="button" variant="outline" onClick={() => void showToSalon(s)} disabled={busyId !== null}>
-                  {busyId === s.id ? "Saving…" : "Show to my salon"}
+                  {busyId === s.id ? "Saving…" : "Send this picture to my salon"}
                 </Button>
               )}
             </div>
@@ -73,7 +73,7 @@ export function StyleCatalog({ onTry }: { onTry: (style: CatalogStyle) => void }
       </ul>
       {doneId && (
         <p className={styles.hint}>
-          <Link href="/account/style-gallery">Open AI Style Gallery</Link> · <Link href="/search">Book now</Link>
+          <Link href="/account/style-gallery">Open My Looks</Link> · <Link href="/search">Book now</Link>
         </p>
       )}
       <p className={styles.hint}>Gallery pictures are AI-made examples, not real customers.</p>
