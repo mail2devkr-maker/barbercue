@@ -170,6 +170,7 @@ export class CrmAccessService {
       employee,
       can: {
         importLeads: a.manage,
+        exportLeads: a.team,
         assignLeads: a.manage,
         reviewRecordings: a.manage,
         manageTickets: a.manage,

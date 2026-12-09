@@ -38,6 +38,7 @@ describe('EmployeeService CRM', () => {
     createdAt: new Date('2026-09-21T00:00:00.000Z'),
     updatedAt: new Date('2026-09-21T00:00:00.000Z'),
     onboardedSalon: null,
+    onboardingApplication: null,
   };
 
   beforeEach(() => {
@@ -111,6 +112,9 @@ describe('EmployeeService CRM', () => {
       }),
       include: {
         onboardedSalon: { select: { id: true, publicId: true, name: true } },
+        onboardingApplication: {
+          select: { id: true, reference: true, status: true },
+        },
       },
     });
   });
