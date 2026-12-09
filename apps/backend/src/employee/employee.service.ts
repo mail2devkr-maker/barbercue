@@ -6,6 +6,7 @@ import {
   CrmFollowUpStatus,
   CrmLeadStatus,
   CrmVisitOutcome,
+  crmLeadStatusView,
   type CreateCrmFollowUpInput,
   type CreateCrmLeadInput,
   type CreateCrmVisitInput,
@@ -25,7 +26,9 @@ import { AppException } from '../common/exceptions/app.exception';
 const LIST_LIMIT = 200;
 const DASHBOARD_LIMIT = 8;
 
-function emptyToNull(value: string | null | undefined): string | null | undefined {
+function emptyToNull(
+  value: string | null | undefined,
+): string | null | undefined {
   if (value === undefined || value === null) return value;
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : null;
@@ -45,7 +48,10 @@ export class EmployeeService {
    * employee's lead id is indistinguishable from a missing one (same 404). A lead that was never onboarded answers with
    * `onboarded: false` and no shop - nothing is invented. Only shop-facing facts are selected (no owner contact data).
    */
-  async getLeadShop(userId: string, leadId: string): Promise<EmployeeLeadShopDto> {
+  async getLeadShop(
+    userId: string,
+    leadId: string,
+  ): Promise<EmployeeLeadShopDto> {
     const profile = await this.getProfileEntity(userId);
     const lead = await this.prisma.employeeCrmLead.findFirst({
       where: { id: leadId, employeeProfileId: profile.id },
@@ -58,7 +64,8 @@ export class EmployeeService {
         HttpStatus.NOT_FOUND,
       );
     }
-    if (!lead.onboardedSalonId) return { leadId: lead.id, onboarded: false, shop: null };
+    if (!lead.onboardedSalonId)
+      return { leadId: lead.id, onboarded: false, shop: null };
     const salon = await this.prisma.salon.findUnique({
       where: { id: lead.onboardedSalonId },
       select: {
@@ -73,7 +80,13 @@ export class EmployeeService {
         city: { select: { name: true, slug: true, countryCode: true } },
         photos: {
           orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
-          select: { id: true, url: true, altText: true, type: true, sortOrder: true },
+          select: {
+            id: true,
+            url: true,
+            altText: true,
+            type: true,
+            sortOrder: true,
+          },
         },
         chairs: {
           orderBy: { createdAt: 'asc' },
@@ -94,10 +107,24 @@ export class EmployeeService {
         cityName: salon.city.name,
         publicPath: `/${salon.city.countryCode.toLowerCase()}/${salon.city.slug}/${salon.slug}`,
         onboardedAt: lead.onboardedAt ? lead.onboardedAt.toISOString() : null,
-        businessPhone: salon.showPhoneToCustomers === false ? null : (salon.phone ?? null),
-        photos: salon.photos.map((p) => ({ id: p.id, url: p.url, altText: p.altText ?? null, type: p.type, sortOrder: p.sortOrder })),
-        chairs: salon.chairs.map((c) => ({ id: c.id, label: c.label, status: c.status })),
-        chairCounts: { total: salon.chairs.length, active: salon.chairs.filter((c) => c.status === 'ACTIVE').length },
+        businessPhone:
+          salon.showPhoneToCustomers === false ? null : (salon.phone ?? null),
+        photos: salon.photos.map((p) => ({
+          id: p.id,
+          url: p.url,
+          altText: p.altText ?? null,
+          type: p.type,
+          sortOrder: p.sortOrder,
+        })),
+        chairs: salon.chairs.map((c) => ({
+          id: c.id,
+          label: c.label,
+          status: c.status,
+        })),
+        chairCounts: {
+          total: salon.chairs.length,
+          active: salon.chairs.filter((c) => c.status === 'ACTIVE').length,
+        },
       },
     };
   }
@@ -117,15 +144,26 @@ export class EmployeeService {
       recentVisitRows,
       upcomingFollowUpRows,
     ] = await Promise.all([
-      this.prisma.employeeCrmLead.count({ where: { employeeProfileId: profile.id } }),
       this.prisma.employeeCrmLead.count({
-        where: { employeeProfileId: profile.id, status: CrmLeadStatus.ONBOARDED },
+        where: { employeeProfileId: profile.id },
+      }),
+      this.prisma.employeeCrmLead.count({
+        where: {
+          employeeProfileId: profile.id,
+          status: CrmLeadStatus.ONBOARDED,
+        },
       }),
       this.prisma.employeeCrmVisit.count({
-        where: { employeeProfileId: profile.id, visitedAt: { gte: thirtyDaysAgo } },
+        where: {
+          employeeProfileId: profile.id,
+          visitedAt: { gte: thirtyDaysAgo },
+        },
       }),
       this.prisma.employeeCrmFollowUp.count({
-        where: { employeeProfileId: profile.id, status: CrmFollowUpStatus.OPEN },
+        where: {
+          employeeProfileId: profile.id,
+          status: CrmFollowUpStatus.OPEN,
+        },
       }),
       this.prisma.employeeCrmFollowUp.count({
         where: {
@@ -138,7 +176,12 @@ export class EmployeeService {
         where: { employeeProfileId: profile.id },
         orderBy: { updatedAt: 'desc' },
         take: DASHBOARD_LIMIT,
-        include: { onboardedSalon: { select: { id: true, publicId: true, name: true } } },
+        include: {
+          onboardedSalon: { select: { id: true, publicId: true, name: true } },
+          onboardingApplication: {
+            select: { id: true, reference: true, status: true },
+          },
+        },
       }),
       this.prisma.employeeCrmVisit.findMany({
         where: { employeeProfileId: profile.id },
@@ -147,7 +190,10 @@ export class EmployeeService {
         include: { lead: { select: { shopName: true } } },
       }),
       this.prisma.employeeCrmFollowUp.findMany({
-        where: { employeeProfileId: profile.id, status: CrmFollowUpStatus.OPEN },
+        where: {
+          employeeProfileId: profile.id,
+          status: CrmFollowUpStatus.OPEN,
+        },
         orderBy: { dueAt: 'asc' },
         take: DASHBOARD_LIMIT,
         include: { lead: { select: { shopName: true } } },
@@ -156,15 +202,27 @@ export class EmployeeService {
 
     return {
       profile: this.profileDto(profile),
-      counts: { leads, onboarded, visitsLast30Days, openFollowUps, overdueFollowUps },
-      conversionRatePercent: leads > 0 ? Math.round((onboarded / leads) * 1000) / 10 : 0,
+      counts: {
+        leads,
+        onboarded,
+        visitsLast30Days,
+        openFollowUps,
+        overdueFollowUps,
+      },
+      conversionRatePercent:
+        leads > 0 ? Math.round((onboarded / leads) * 1000) / 10 : 0,
       recentLeads: recentLeadRows.map((row) => this.leadDto(row)),
       recentVisits: recentVisitRows.map((row) => this.visitDto(row)),
-      upcomingFollowUps: upcomingFollowUpRows.map((row) => this.followUpDto(row)),
+      upcomingFollowUps: upcomingFollowUpRows.map((row) =>
+        this.followUpDto(row),
+      ),
     };
   }
 
-  async listLeads(userId: string, status?: string): Promise<EmployeeCrmLeadDto[]> {
+  async listLeads(
+    userId: string,
+    status?: string,
+  ): Promise<EmployeeCrmLeadDto[]> {
     const profile = await this.getProfileEntity(userId);
     const normalizedStatus =
       status && Object.values(CrmLeadStatus).includes(status as CrmLeadStatus)
@@ -178,12 +236,20 @@ export class EmployeeService {
       },
       orderBy: { updatedAt: 'desc' },
       take: LIST_LIMIT,
-      include: { onboardedSalon: { select: { id: true, publicId: true, name: true } } },
+      include: {
+        onboardedSalon: { select: { id: true, publicId: true, name: true } },
+        onboardingApplication: {
+          select: { id: true, reference: true, status: true },
+        },
+      },
     });
     return rows.map((row) => this.leadDto(row));
   }
 
-  async createLead(userId: string, input: CreateCrmLeadInput): Promise<EmployeeCrmLeadDto> {
+  async createLead(
+    userId: string,
+    input: CreateCrmLeadInput,
+  ): Promise<EmployeeCrmLeadDto> {
     const profile = await this.getProfileEntity(userId);
     const row = await this.prisma.employeeCrmLead.create({
       data: {
@@ -198,7 +264,12 @@ export class EmployeeService {
         source: input.source,
         notes: emptyToNull(input.notes) ?? null,
       },
-      include: { onboardedSalon: { select: { id: true, publicId: true, name: true } } },
+      include: {
+        onboardedSalon: { select: { id: true, publicId: true, name: true } },
+        onboardingApplication: {
+          select: { id: true, reference: true, status: true },
+        },
+      },
     });
     return this.leadDto(row);
   }
@@ -220,27 +291,49 @@ export class EmployeeService {
     const row = await this.prisma.employeeCrmLead.update({
       where: { id: lead.id },
       data: {
-        ...(input.shopName !== undefined ? { shopName: input.shopName.trim() } : {}),
-        ...(input.contactName !== undefined ? { contactName: emptyToNull(input.contactName) ?? null } : {}),
-        ...(input.phone !== undefined ? { phone: emptyToNull(input.phone) ?? null } : {}),
-        ...(input.email !== undefined
-          ? { email: input.email === null ? null : emptyToNull(input.email)?.toLowerCase() ?? null }
+        ...(input.shopName !== undefined
+          ? { shopName: input.shopName.trim() }
           : {}),
-        ...(input.city !== undefined ? { city: emptyToNull(input.city) ?? null } : {}),
-        ...(input.locality !== undefined ? { locality: emptyToNull(input.locality) ?? null } : {}),
+        ...(input.contactName !== undefined
+          ? { contactName: emptyToNull(input.contactName) ?? null }
+          : {}),
+        ...(input.phone !== undefined
+          ? { phone: emptyToNull(input.phone) ?? null }
+          : {}),
+        ...(input.email !== undefined
+          ? {
+              email:
+                input.email === null
+                  ? null
+                  : (emptyToNull(input.email)?.toLowerCase() ?? null),
+            }
+          : {}),
+        ...(input.city !== undefined
+          ? { city: emptyToNull(input.city) ?? null }
+          : {}),
+        ...(input.locality !== undefined
+          ? { locality: emptyToNull(input.locality) ?? null }
+          : {}),
         ...(input.addressLine !== undefined
           ? { addressLine: emptyToNull(input.addressLine) ?? null }
           : {}),
         ...(input.source !== undefined ? { source: input.source } : {}),
         ...(input.status !== undefined ? { status: input.status } : {}),
-        ...(input.notes !== undefined ? { notes: emptyToNull(input.notes) ?? null } : {}),
+        ...(input.notes !== undefined
+          ? { notes: emptyToNull(input.notes) ?? null }
+          : {}),
         ...(input.lostReason !== undefined
           ? { lostReason: emptyToNull(input.lostReason) ?? null }
           : input.status !== undefined && input.status !== CrmLeadStatus.LOST
             ? { lostReason: null }
             : {}),
       },
-      include: { onboardedSalon: { select: { id: true, publicId: true, name: true } } },
+      include: {
+        onboardedSalon: { select: { id: true, publicId: true, name: true } },
+        onboardingApplication: {
+          select: { id: true, reference: true, status: true },
+        },
+      },
     });
 
     // Keep the profile lookup materially used: it protects ownership before the write.
@@ -324,7 +417,10 @@ export class EmployeeService {
         });
       });
     } catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
         throw new AppException(
           CrmErrorCode.SALON_ALREADY_ATTRIBUTED,
           'This FastQue shop is already attributed to another CRM lead.',
@@ -348,9 +444,13 @@ export class EmployeeService {
     return rows.map((row) => this.visitDto(row));
   }
 
-  async createVisit(userId: string, input: CreateCrmVisitInput): Promise<EmployeeCrmVisitDto> {
+  async createVisit(
+    userId: string,
+    input: CreateCrmVisitInput,
+  ): Promise<EmployeeCrmVisitDto> {
     const profile = await this.getProfileEntity(userId);
-    let lead: { id: string; shopName: string; status: CrmLeadStatus } | null = null;
+    let lead: { id: string; shopName: string; status: CrmLeadStatus } | null =
+      null;
     if (input.leadId) {
       const owned = await this.requireOwnedLead(userId, input.leadId, profile);
       lead = {
@@ -391,7 +491,11 @@ export class EmployeeService {
         include: { lead: { select: { shopName: true } } },
       });
 
-      if (lead && lead.status !== CrmLeadStatus.ONBOARDED && lead.status !== CrmLeadStatus.LOST) {
+      if (
+        lead &&
+        lead.status !== CrmLeadStatus.ONBOARDED &&
+        lead.status !== CrmLeadStatus.LOST
+      ) {
         const nextStatus =
           input.outcome === CrmVisitOutcome.INTERESTED ||
           input.outcome === CrmVisitOutcome.DEMO_COMPLETED
@@ -402,7 +506,10 @@ export class EmployeeService {
                 ? CrmLeadStatus.CONTACTED
                 : null;
         if (nextStatus && nextStatus !== lead.status) {
-          await tx.employeeCrmLead.update({ where: { id: lead.id }, data: { status: nextStatus } });
+          await tx.employeeCrmLead.update({
+            where: { id: lead.id },
+            data: { status: nextStatus },
+          });
         }
       }
       return created;
@@ -411,10 +518,14 @@ export class EmployeeService {
     return this.visitDto(row);
   }
 
-  async listFollowUps(userId: string, status?: string): Promise<EmployeeCrmFollowUpDto[]> {
+  async listFollowUps(
+    userId: string,
+    status?: string,
+  ): Promise<EmployeeCrmFollowUpDto[]> {
     const profile = await this.getProfileEntity(userId);
     const normalizedStatus =
-      status && Object.values(CrmFollowUpStatus).includes(status as CrmFollowUpStatus)
+      status &&
+      Object.values(CrmFollowUpStatus).includes(status as CrmFollowUpStatus)
         ? (status as CrmFollowUpStatus)
         : undefined;
     const rows = await this.prisma.employeeCrmFollowUp.findMany({
@@ -495,8 +606,12 @@ export class EmployeeService {
         ...(input.dueAt !== undefined ? { dueAt: new Date(input.dueAt) } : {}),
         ...(input.channel !== undefined ? { channel: input.channel } : {}),
         ...(input.status !== undefined ? { status: input.status } : {}),
-        ...(input.notes !== undefined ? { notes: emptyToNull(input.notes) ?? null } : {}),
-        ...(input.outcome !== undefined ? { outcome: emptyToNull(input.outcome) ?? null } : {}),
+        ...(input.notes !== undefined
+          ? { notes: emptyToNull(input.notes) ?? null }
+          : {}),
+        ...(input.outcome !== undefined
+          ? { outcome: emptyToNull(input.outcome) ?? null }
+          : {}),
         ...(input.status !== undefined
           ? { completedAt: terminal ? new Date() : null }
           : {}),
@@ -525,10 +640,18 @@ export class EmployeeService {
     return { profile, lead };
   }
 
-  private async getLeadById(profileId: string, leadId: string): Promise<EmployeeCrmLeadDto> {
+  private async getLeadById(
+    profileId: string,
+    leadId: string,
+  ): Promise<EmployeeCrmLeadDto> {
     const row = await this.prisma.employeeCrmLead.findFirst({
       where: { id: leadId, employeeProfileId: profileId },
-      include: { onboardedSalon: { select: { id: true, publicId: true, name: true } } },
+      include: {
+        onboardedSalon: { select: { id: true, publicId: true, name: true } },
+        onboardingApplication: {
+          select: { id: true, reference: true, status: true },
+        },
+      },
     });
     if (!row) {
       throw new AppException(
@@ -591,9 +714,18 @@ export class EmployeeService {
     createdAt: Date;
     updatedAt: Date;
     onboardedSalon: { id: string; publicId: string; name: string } | null;
+    onboardingApplication: {
+      id: string;
+      reference: string;
+      status: string;
+    } | null;
   }): EmployeeCrmLeadDto {
+    const { onboardingApplication, ...lead } = row;
     return {
-      ...row,
+      ...lead,
+      onboarding: onboardingApplication,
+      statusLabel: crmLeadStatusView(row.status, onboardingApplication?.status)
+        .label,
       onboardedAt: row.onboardedAt?.toISOString() ?? null,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
