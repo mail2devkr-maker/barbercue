@@ -1,5 +1,6 @@
 import { AssistantActionId } from '@barbercue/shared';
 import {
+  GEMINI_OPENAI_CHAT_URL,
   LocalModelInterpreter,
   RuleInterpreter,
   interpreterFromEnv,
@@ -121,6 +122,77 @@ describe('assistant interpreter selection', () => {
     expect(
       () => new LocalModelInterpreter('https://api.openai.com', 'm'),
     ).toThrow(/private/);
+  });
+});
+
+describe('assistant model providers (gemini now, irish later)', () => {
+  const token = 'x'.repeat(40);
+  it('selects gemini only with a key, and irish only with a valid IRISH endpoint', () => {
+    expect(interpreterFromEnv({ ASSISTANT_INTERPRETER: 'gemini' }).name).toBe('rules');
+    expect(
+      interpreterFromEnv({ ASSISTANT_INTERPRETER: 'gemini', GEMINI_API_KEY: 'k' }).name,
+    ).toBe('gemini');
+    expect(interpreterFromEnv({ ASSISTANT_INTERPRETER: 'irish' }).name).toBe('rules');
+    expect(
+      interpreterFromEnv({
+        ASSISTANT_INTERPRETER: 'irish',
+        LOCAL_VISION_MODEL_URL: 'https://irish.example.com',
+      }).name,
+    ).toBe('rules');
+    expect(
+      interpreterFromEnv({
+        ASSISTANT_INTERPRETER: 'irish',
+        LOCAL_VISION_MODEL_URL: 'https://irish.example.com',
+        LOCAL_VISION_MODEL_TOKEN: token,
+      }).name,
+    ).toBe('irish');
+  });
+
+  it.each([
+    ['gemini', GEMINI_OPENAI_CHAT_URL, 'gem-key'],
+    ['irish', 'https://irish.example.com/v1/chat/completions', token],
+  ] as const)(
+    '%s sends the same prompt with a bearer token and is validated like local',
+    async (provider, chatUrl, bearer) => {
+      const fetcher = reply('{"action":"insights.today","topic":"revenue"}');
+      const i = new LocalModelInterpreter('', 'm', undefined, fetcher as never, 4000, {
+        provider,
+        chatUrl,
+        token: bearer,
+      });
+      expect(i.name).toBe(provider);
+      await expect(i.interpret('aaj kitna kamaya')).resolves.toMatchObject({
+        action: AssistantActionId.TODAY_INSIGHTS,
+      });
+      const [url, init] = fetcher.mock.calls[0];
+      expect(url).toBe(chatUrl);
+      expect(init.headers.Authorization).toBe(`Bearer ${bearer}`);
+      expect(init.redirect).toBe('error');
+      const body = JSON.parse(init.body);
+      expect(body.messages[1]).toEqual({ role: 'user', content: 'aaj kitna kamaya' });
+    },
+  );
+
+  it('falls back to the rules when the cloud model fails', async () => {
+    const fetcher = jest.fn().mockRejectedValue(new Error('down'));
+    const i = new LocalModelInterpreter('', 'm', undefined, fetcher as never, 4000, {
+      provider: 'gemini',
+      chatUrl: GEMINI_OPENAI_CHAT_URL,
+      token: 'k',
+    });
+    const rules = await new RuleInterpreter().interpret('show staff');
+    await expect(i.interpret('show staff')).resolves.toEqual(rules);
+  });
+
+  it('never lets a customer-surface reply manage a shop', async () => {
+    const fetcher = reply('{"action":"services.archive"}');
+    const i = new LocalModelInterpreter('', 'm', undefined, fetcher as never, 4000, {
+      provider: 'gemini',
+      chatUrl: GEMINI_OPENAI_CHAT_URL,
+      token: 'k',
+    });
+    const out = await i.interpret('delete all services', 'customer');
+    expect(out?.action).not.toBe(AssistantActionId.SERVICE_ARCHIVE);
   });
 });
 
