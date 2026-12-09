@@ -7,6 +7,7 @@ import { SalonAccessService } from '../common/salon-access/salon-access.service'
 import { AppException } from '../common/exceptions/app.exception';
 import { ensureServiceTaxonomy } from './service-taxonomy';
 import { MENU_ROWS_PROMPT, MENU_ROWS_SCHEMA, localVisionEndpoint, parseMenuRows, readImageAsJson } from '../common/local-vision';
+import { geminiTextModel } from '../common/gemini-model';
 
 export interface CatalogCandidate {
   name: string;
@@ -290,7 +291,7 @@ export class ServiceCatalogImportService {
       let responseText = '';
       try {
         const response = await client.models.generateContent({
-          model: 'gemini-2.5-flash',
+          model: geminiTextModel(),
           contents: [{ role: 'user', parts: [
             { text: CATALOG_PROMPT },
             { inlineData: { mimeType: mime, data: file.buffer.toString('base64') } },
