@@ -6,7 +6,7 @@ import {
   StyleAdvisorErrorCode,
 } from '@barbercue/shared';
 import { AppException } from '../common/exceptions/app.exception';
-import { AiImageProvider } from './ai-image-provider';
+import { AiImageProvider, type StyleTarget } from './ai-image-provider';
 import { geminiImageModel } from '../common/gemini-model';
 
 const MODEL = geminiImageModel();
@@ -29,7 +29,26 @@ const PRESENTATION_MATCH_PERCENTS: Record<
   undercut: 81,
 };
 
-function buildPrompt(styleName: string): string {
+function buildBeardPrompt(styleName: string): string {
+  return [
+    'You are helping a barbershop customer preview a new beard or moustache before booking, by',
+    'editing the attached photo of a real person.',
+    '',
+    `Give this exact person a "${styleName}" beard / moustache style.`,
+    '',
+    'Strict requirements:',
+    "- Preserve this exact person's face, identity, skin tone, hair and facial proportions exactly.",
+    '  Do not replace their face or generate a different person.',
+    '- Change only the facial hair to a realistic, well-groomed "' + styleName + '".',
+    '- The result must look like a real, unedited photograph — no cartoon, sketch, or painting style.',
+    '- Do not add any text, captions, logos, or watermarks anywhere in the image.',
+    '- Do not add unrelated objects, people, or background changes.',
+    '- Return a generated image. Do not respond with only a text description.',
+  ].join('\n');
+}
+
+function buildPrompt(styleName: string, kind: StyleTarget['kind'] = 'hair'): string {
+  if (kind === 'beard') return buildBeardPrompt(styleName);
   return [
     'You are helping a barbershop customer preview a new haircut before booking, by editing the',
     'attached photo of a real person.',
@@ -72,9 +91,21 @@ export class GeminiAiImageProvider implements AiImageProvider {
   async generate(
     image: Buffer,
     mimeType: string,
+    styles?: readonly StyleTarget[],
   ): Promise<HairstylePreviewDto[]> {
     const base64Image = image.toString('base64');
     const results: HairstylePreviewDto[] = [];
+
+    // AI Style Gallery try-on: exactly the looks asked for (already checked against the shared
+    // gallery list by StyleAdvisorService), one picture each, sequentially like below.
+    if (styles?.length) {
+      for (const style of styles) {
+        results.push(
+          await this.generateOne(style.id, style.name, base64Image, mimeType, 0, style.kind),
+        );
+      }
+      return results;
+    }
 
     for (const styleId of PREVIEW_STYLE_IDS) {
       const catalogEntry = HAIRSTYLE_CATALOG.find((s) => s.id === styleId);
@@ -104,6 +135,7 @@ export class GeminiAiImageProvider implements AiImageProvider {
     base64Image: string,
     mimeType: string,
     matchPercent: number,
+    kind: StyleTarget['kind'] = 'hair',
   ): Promise<HairstylePreviewDto> {
     let response: Awaited<ReturnType<GoogleGenAI['models']['generateContent']>>;
     try {
@@ -113,7 +145,7 @@ export class GeminiAiImageProvider implements AiImageProvider {
           {
             role: 'user',
             parts: [
-              { text: buildPrompt(styleName) },
+              { text: buildPrompt(styleName, kind) },
               { inlineData: { mimeType, data: base64Image } },
             ],
           },

@@ -1,21 +1,17 @@
 import Link from "next/link";
 import { StyleAdvisorFlow } from "../../../components/style-advisor/StyleAdvisorFlow";
-import { StyleLookStudio } from "../../../components/style-advisor/StyleLookStudio";
 import styles from "../../../components/style-advisor/style-advisor.module.css";
 
-// Auth gating (RequireRole) and the CustomerShell now live in this route's layout.tsx —
-// StyleAdvisorFlow itself (upload/analyze/results/hand-off logic) is untouched.
+// AI Style Advisor (9 Dec, owner request): only the Advisor here. Ready looks live on their own
+// page, /style-gallery. Auth gating (RequireRole) and the CustomerShell live in layout.tsx.
 export default function StyleAdvisorPage() {
   return (
     <main className={styles.page}>
       <h1 className={styles.pageTitle}>AI Style Advisor</h1>
       <p className={styles.pageSubtitle}>
-        Upload a photo and preview a few hairstyles on your own face before you book. Saved looks live in your{" "}
-        <Link href="/account/style-gallery">AI Style Gallery</Link>, and the one you pick is shown to the salon at your next visit.
+        Upload your photo and AI shows you with 3 new hairstyles. Like one? Show it to your salon at your next visit.
+        Already know the look you want? Pick it in the <Link href="/style-gallery">AI Style Gallery</Link>.
       </p>
-      {/* AI Style Gallery (8 Dec): free for every signed-in customer; Google runs on their own device. Style Gallery: 49 ready looks. */}
-      <StyleLookStudio />
-      <h2 className={styles.pageTitle}>FastQue AI preview (Premium)</h2>
       <StyleAdvisorFlow />
     </main>
   );

@@ -801,6 +801,18 @@ export interface HairstylePreviewDto {
 
 export interface StyleAdvisorResultDto {
   results: HairstylePreviewDto[];
+  /** Free looks left today after this request (null when a Premium credit paid for it). */
+  freeLeftToday?: number | null;
+}
+
+/** GET style-advisor/allowance: what the customer can make right now. */
+export interface StyleAdvisorAllowanceDto {
+  /** False when no image provider is switched on, or the whole site hit today's ceiling. */
+  available: boolean;
+  freePerDay: number;
+  freeLeftToday: number;
+  /** Pictures one Advisor run makes (a gallery try-on makes one). */
+  advisorRunImages: number;
 }
 
 /** AI Style Gallery: one look picture in the customer's own gallery (bytes via .../image). */
