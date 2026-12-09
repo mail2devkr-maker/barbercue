@@ -76,6 +76,24 @@ export function SiteHeader() {
     setMobileOpen(false);
   }, [pathname]);
 
+  // Owner (9 Dec): the spacer under the fixed header was a fixed 152px while the header is often
+  // shorter (e.g. 122px), leaving an empty strip above the hero. Publish the real header height
+  // as --site-header-h so the spacer and the landing hero follow it exactly.
+  const headerRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const root = document.documentElement;
+    const publish = () => root.style.setProperty("--site-header-h", `${Math.round(el.getBoundingClientRect().height)}px`);
+    publish();
+    const ro = new ResizeObserver(publish);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      root.style.removeProperty("--site-header-h");
+    };
+  }, []);
+
   useEffect(() => {
     if (!currentSalonId) {
       setWorkplaces(null);
@@ -144,7 +162,7 @@ export function SiteHeader() {
 
   return (
     <>
-      <header className={styles.landingHeader}>
+      <header ref={headerRef} className={styles.landingHeader}>
         <div className={styles.utilityBar}>
           <div className={styles.utilityInner}>
             <div className={styles.utilityLeft}>
