@@ -35,6 +35,11 @@ export function connectLinksEnabledFlag(env: string | undefined = process.env.NE
   return env === "true";
 }
 
+/** Owner SMS activation (/owner/activate + the login-page link). Keep OFF until the backend runs with ONBOARDING_ACTIVATION_ENABLED=true. */
+export function ownerActivationEnabled(env: string | undefined = process.env.NEXT_PUBLIC_ONBOARDING_ACTIVATION_ENABLED): boolean {
+  return env === "true";
+}
+
 export function homeServicesLinksEnabled(env: string | undefined = process.env.NEXT_PUBLIC_FASTQUE_HOME_ENABLED): boolean {
   return env === "true";
 }

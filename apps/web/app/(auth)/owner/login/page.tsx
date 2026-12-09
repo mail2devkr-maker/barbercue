@@ -11,6 +11,7 @@ import { OwnerPhoneOtpPanel } from "../../../../components/auth/OwnerPhoneOtpPan
 import authStyles from "../../../../components/auth/customer-auth.module.css";
 import { safeNextPath } from "../../../../lib/safe-next-path";
 import { isWorkspaceUser, workspaceLandingPath } from "../../../../lib/workspace-route";
+import { ownerActivationEnabled } from "../../../../lib/dashboard-flags";
 
 function OwnerLoginForm() {
   const { staffLogin, user, status } = useAuth();
@@ -64,6 +65,12 @@ function OwnerLoginForm() {
       <p style={{ margin: "18px 0 0", textAlign: "center" }}>
         New to FastQue? <Link href="/owner/register">Create your account &amp; register your shop</Link>
       </p>
+      {ownerActivationEnabled() && (
+        <p style={{ margin: "8px 0 0", textAlign: "center" }}>
+          {/* Owners whose salon a FastQue employee onboarded get an SMS code at approval. */}
+          First time? <Link href="/owner/activate">Activate your shop account</Link>
+        </p>
+      )}
     </AuthCard>
   );
 }
