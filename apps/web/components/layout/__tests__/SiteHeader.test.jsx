@@ -128,3 +128,8 @@ describe('SiteHeader mobile navigation', () => {
     expect(mobileNavOf(tree)).toBeUndefined();
   });
 });
+
+it('never shows a notification bell on public pages', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../SiteHeader.tsx'), 'utf8');
+  expect(src).not.toContain('NotificationBell');
+});
