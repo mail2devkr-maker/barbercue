@@ -56,7 +56,7 @@ export default function AdminDashboardPage() {
   async function handleDeleteShop(shopId: string, shopName: string) {
     const reason = window.prompt(`Delete shop "${shopName}"?
 
-Why should this shop be deleted? (The Super Admin confirms or cancels; a confirmed deletion can be restored for 30 days.)`);
+Why should this shop be deleted? (The FastQue review team confirms or cancels; a confirmed deletion can be restored for 30 days.)`);
     if (reason === null) return;
     if (reason.trim().length < 3) {
       window.alert("Please write a short reason (at least 3 characters).");
