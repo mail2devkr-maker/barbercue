@@ -490,18 +490,16 @@
   max-width: none;
 }
 
-/* Owner (9 Dec, second pass): the photo is never cropped. The whole photo is shown in the centre
-   and scales with the screen and zoom (contain); the rest of the hero is a blurred copy of the
-   same photo, so the picture runs edge to edge and the copy sits on top of it. A soft left-side
-   scrim keeps the copy readable. Phones (<=980px) still crop to fill (see below). */
+/* Owner (9 Dec): the photo fills the whole hero width and is never cropped (see .hero 16:9 below);
+   the copy sits on top with a soft left-side scrim. Phones (<=980px) crop to fill (see below). */
 .heroSlideFill {
-  object-fit: cover;
-  filter: blur(26px) brightness(0.5) saturate(0.95);
-  transform: scale(1.15);
+  display: none;
 }
 
+/* The hero is 16:9 on desktop, the same shape as the photos, so cover fills edge to edge with no
+   visible crop (a 1376x768 photo loses under 1%). */
 .heroSlideImg {
-  object-fit: contain;
+  object-fit: cover;
   object-position: center center;
 }
 
@@ -2086,7 +2084,10 @@
     display: flex;
     align-items: center;
     height: auto;
-    min-height: clamp(430px, calc(100svh - var(--site-header-h, 152px)), 880px);
+    /* Owner (9 Dec, final): the hero has the photos' own 16:9 shape, so each photo fills the
+       full width without cropping and simply scales with screen size and zoom. */
+    aspect-ratio: 16 / 9;
+    min-height: 430px;
     max-height: none;
     padding-top: clamp(14px, 3.5vh, 48px);
     padding-bottom: clamp(14px, 3.5vh, 56px);
@@ -2152,16 +2153,3 @@
   }
 }
 
-/* Owner (9 Dec): when zoomed out (very wide viewport) the slideshow stuck to the right edge while
-   the copy sat in the middle. On wide screens the slideshow is a centred box behind the copy, with
-   soft side edges, so zooming in or out keeps the hero centred. */
-@media (min-width: 2000px) {
-  .hero .heroMediaSlides {
-    left: 50%;
-    right: auto;
-    width: 1920px;
-    transform: translateX(-50%);
-    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 6%, #000 94%, transparent 100%);
-    mask-image: linear-gradient(90deg, transparent 0, #000 6%, #000 94%, transparent 100%);
-  }
-}
