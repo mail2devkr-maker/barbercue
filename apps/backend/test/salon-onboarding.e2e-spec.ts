@@ -1131,11 +1131,20 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
       .send({ applicationVersion: v })
       .expect(201);
     expect(approved.body.application.status).toBe('AWAITING_OWNER_ACTIVATION');
-    expect(approved.body.application.invitations).toHaveLength(1);
-    expect(approved.body.invitation).toMatchObject({
-      channel: 'SMS',
+    // A mobile-only owner gets the SMS code and the set-password link, which the admin shares to the
+    // owner's mobile (no email, so the link stays PENDING and is never "sent").
+    const invites = approved.body.application.invitations as Array<{
+      channel: string;
+      status: string;
+    }>;
+    expect(invites).toHaveLength(2);
+    expect(invites.find((i) => i.channel === 'SMS')).toMatchObject({
       status: 'SENT',
     });
+    expect(invites.find((i) => i.channel === 'EMAIL')).toMatchObject({
+      status: 'PENDING',
+    });
+    expect(approved.body.inviteShareUrl).toEqual(expect.any(String));
     expect(approved.body.devInviteUrl).toBeUndefined();
     const code = sms.lastCode(e164);
     const challenge = await prisma.otpRequest.findFirstOrThrow({
