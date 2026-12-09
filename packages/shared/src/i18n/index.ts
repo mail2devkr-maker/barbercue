@@ -958,6 +958,8 @@ export interface UiStrings {
   passwordLabel: string;
   forgotPasswordQuestion: string;
   enterValidEmailPassword: string;
+  /** Owner sign-in (9 Dec): owners without an email sign in with the Shop ID. */
+  emailOrShopId: string;
   couldNotSignIn: string;
   enterValidEmail: string;
   recoveryUnavailableNotice: string;
@@ -1763,6 +1765,7 @@ const enUi: UiStrings = {
   passwordLabel: 'Password',
   forgotPasswordQuestion: 'Forgot password?',
   enterValidEmailPassword: 'Enter a valid email and password.',
+  emailOrShopId: 'Email or Shop ID',
   couldNotSignIn: 'Could not sign in. Please try again.',
   enterValidEmail: 'Enter a valid email address.',
   recoveryUnavailableNotice: 'Password recovery is temporarily unavailable. Please try again shortly.',
@@ -2543,6 +2546,7 @@ const hiUi: UiStrings = {
   passwordLabel: 'पासवर्ड',
   forgotPasswordQuestion: 'पासवर्ड भूल गए?',
   enterValidEmailPassword: 'एक मान्य ईमेल और पासवर्ड दर्ज करें।',
+  emailOrShopId: 'ईमेल या शॉप ID',
   couldNotSignIn: 'साइन इन नहीं हो सका। कृपया फिर कोशिश करें।',
   enterValidEmail: 'एक मान्य ईमेल पता दर्ज करें।',
   recoveryUnavailableNotice: 'पासवर्ड पुनर्प्राप्ति अस्थायी रूप से उपलब्ध नहीं है। कृपया थोड़ी देर बाद फिर कोशिश करें।',
