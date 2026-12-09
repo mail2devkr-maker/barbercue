@@ -2,20 +2,24 @@ import { createHash } from 'crypto';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
+  CRM_LEAD_EXPORT_MAX_ROWS,
   CRM_LEAD_STATUS_META,
   CRM_MANUAL_LEAD_STATUSES,
   CRM_WORKFLOW_LOCKED_STATUSES,
   CrmLeadSource,
+  ONBOARDING_STATUS_LABELS,
   crmLeadStatusView,
   type CrmActivityDto,
   type CrmEmployeeRefDto,
   type CrmImportPreviewDto,
   type CrmLeadDto,
+  type CrmLeadExportQuery,
   type CrmLeadInput,
   type CrmLeadListQuery,
   type CrmLeadStatus,
   type CrmLeadUpdateInput,
   type CrmPageDto,
+  type OnboardingStatus,
 } from '@barbercue/shared';
 import { AppException } from '../common/exceptions/app.exception';
 import { PrismaService } from '../prisma/prisma.service';
@@ -26,6 +30,7 @@ import {
   notFound,
   type CrmActor,
 } from './crm-access.service';
+import { csvCell } from '../owner-ops/revenue-report.service';
 import { logLeadActivity, notifyCrm } from './crm-events';
 
 export const employeeSelect = {
@@ -107,6 +112,100 @@ export function toLeadDto(l: LeadRow): CrmLeadDto {
     createdAt: l.createdAt.toISOString(),
     updatedAt: l.updatedAt.toISOString(),
   };
+}
+
+const IST_DATE_TIME = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Kolkata',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
+/** "08/12/2026, 14:05" in India time, or blank. */
+const istText = (iso: string | null) =>
+  iso ? IST_DATE_TIME.format(new Date(iso)) : null;
+
+export const LEAD_EXPORT_HEADER = [
+  'Onboarding ID',
+  'Salon',
+  'Status',
+  'Lead stage',
+  'Onboarding status',
+  'Priority',
+  'Business type',
+  'Owner name',
+  'Contact name',
+  'Phone',
+  'WhatsApp',
+  'Email',
+  'Address',
+  'Area',
+  'City',
+  'State',
+  'PIN code',
+  'Territory',
+  'Source',
+  'Employee',
+  'Employee code',
+  'Next follow-up (IST)',
+  'Last contacted (IST)',
+  'Contact attempts',
+  'Next action',
+  'Notes',
+  'Lost reason',
+  'Created (IST)',
+  'Updated (IST)',
+] as const;
+
+/** FIELD_VISIT → Field visit. */
+const words = (v: string) =>
+  v.charAt(0) + v.slice(1).toLowerCase().replace(/_/g, ' ');
+
+/** CSV of leads, one row per lead, with the same status people see on screen. */
+export function leadsCsv(items: CrmLeadDto[]): string {
+  const rows = items.map((l) => [
+    l.onboarding?.reference ?? null,
+    l.shopName,
+    l.statusLabel,
+    CRM_LEAD_STATUS_META[l.status].label,
+    l.onboarding
+      ? (ONBOARDING_STATUS_LABELS[l.onboarding.status as OnboardingStatus] ??
+        l.onboarding.status)
+      : null,
+    words(l.priority),
+    l.businessType ? words(l.businessType) : null,
+    l.ownerName,
+    l.contactName,
+    l.phone,
+    l.whatsappPhone,
+    l.email,
+    l.addressLine,
+    l.locality,
+    l.city,
+    l.state,
+    l.postalCode,
+    l.territory,
+    words(l.source),
+    l.assignedEmployee.fullName,
+    l.assignedEmployee.employeeCode,
+    istText(l.nextFollowUpAt),
+    istText(l.lastContactedAt),
+    l.contactAttempts,
+    l.nextAction,
+    l.notes,
+    l.lostReason,
+    istText(l.createdAt),
+    istText(l.updatedAt),
+  ]);
+  return (
+    '\uFEFF' +
+    [[...LEAD_EXPORT_HEADER], ...rows]
+      .map((r) => r.map((v) => csvCell(v ?? null)).join(','))
+      .join('\r\n') +
+    '\r\n'
+  );
 }
 
 /** Digits only, last 10 (Indian mobile numbers) — used for duplicate detection. */
@@ -299,9 +398,35 @@ export class CrmLeadsService {
     };
   }
 
+  /**
+   * Every lead matching the list filters, in the list's order, as CSV (UTF-8 with BOM so Excel
+   * reads Indian-language names). Same scope as the list; capped at CRM_LEAD_EXPORT_MAX_ROWS.
+   */
+  async exportCsv(
+    a: CrmActor,
+    q: CrmLeadExportQuery,
+  ): Promise<{ csv: string; rows: number; truncated: boolean }> {
+    const { where, orderBy } = this.listQuery(a, q);
+    const rows = await this.prisma.employeeCrmLead.findMany({
+      where,
+      include: leadInclude,
+      orderBy,
+      take: CRM_LEAD_EXPORT_MAX_ROWS + 1,
+    });
+    const truncated = rows.length > CRM_LEAD_EXPORT_MAX_ROWS;
+    const items = (
+      truncated ? rows.slice(0, CRM_LEAD_EXPORT_MAX_ROWS) : rows
+    ).map(toLeadDto);
+    return {
+      csv: leadsCsv(items),
+      rows: items.length,
+      truncated,
+    };
+  }
+
   private listQuery(
     a: CrmActor,
-    q: Omit<CrmLeadListQuery, 'page' | 'limit'>,
+    q: CrmLeadExportQuery,
   ): {
     where: Prisma.EmployeeCrmLeadWhereInput;
     orderBy: Prisma.EmployeeCrmLeadOrderByWithRelationInput[];
