@@ -27,6 +27,7 @@ import { OtpService } from '../auth/services/otp.service';
 import { isPhoneOtpConfigured } from '../auth/services/otp-config';
 import { resolveAutoTimezone } from '../common/timezone/timezone-resolution';
 import { AdminOnboardingService } from './admin-onboarding.service';
+import { ownerSmsActivationEnabled } from './onboarding-activation';
 import {
   assertOnboardingTransition,
   canOnboardingTransition,
@@ -556,7 +557,9 @@ export class OnboardingApprovalService {
       emailInvite = { invitationId: invitation.id, rawToken, address: email };
     }
     let smsInvite: PreparedInvite['sms'] = null;
-    if (phone) {
+    // The SMS code is a separate switch (OWNER_SMS_ACTIVATION_ENABLED); while it is off only the
+    // link invitation is created.
+    if (phone && ownerSmsActivationEnabled()) {
       const invitation = await tx.salonOnboardingInvitation.create({
         data: {
           applicationId,

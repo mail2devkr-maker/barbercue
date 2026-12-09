@@ -255,6 +255,7 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
   beforeAll(async () => {
     process.env.PRIVATE_STORAGE_DIR = privateDir;
     process.env.ONBOARDING_ACTIVATION_ENABLED = 'true';
+    process.env.OWNER_SMS_ACTIVATION_ENABLED = 'true';
     process.env.LOCAL_STORAGE_DIR = publicDir;
     process.env.LOCAL_STORAGE_PUBLIC_BASE_URL = 'https://uploads.example.test';
     delete process.env.STORAGE_DRIVER;
