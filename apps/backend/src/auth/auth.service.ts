@@ -1166,7 +1166,10 @@ export class AuthService {
     twoFactorRequired: boolean;
   }> {
     return this.withLoginLockout(
-      { kind: 'email', value: email.toLowerCase() },
+      {
+        kind: 'email',
+        value: SHOP_ID_LOGIN_PATTERN.test(email) ? email.toUpperCase() : email,
+      },
       () => this.staffLoginOnce(email, password, deviceInfo),
       (e) => AuthService.isCodedError(e, AuthErrorCode.INVALID_CREDENTIALS),
     );
