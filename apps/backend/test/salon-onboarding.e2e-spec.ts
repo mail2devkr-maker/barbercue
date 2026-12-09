@@ -875,6 +875,11 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     await api('patch', `admin/onboarding-applications/${ids.main}/corrections`, tok.admin)
       .send({ changes: { ownerPhone: '+919811111111' }, reason: 'Trying to change owner mobile', applicationVersion: ok.body.version })
       .expect(409);
+    // Restore the shared fixture so later publication tests see the original name and landmark.
+    await api('patch', `admin/onboarding-applications/${ids.main}/corrections`, tok.admin)
+      .send({ changes: { salonName: before.salonName, landmark: before.landmark }, reason: 'Restore test fixture', applicationVersion: ok.body.version })
+      .expect(200);
+    expect((await prisma.salon.findUniqueOrThrow({ where: { id: ids.salon } })).name).toBe(before.salonName);
   });
 
   it('creates exactly one salon under concurrent duplicate approvals', async () => {
