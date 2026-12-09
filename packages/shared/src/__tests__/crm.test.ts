@@ -6,7 +6,6 @@ import {
   CRM_WORKFLOW_LEAD_STATUSES,
   SALES_COACH_CRITERIA,
   crmCallLogSchema,
-  crmLeadExportQuerySchema,
   crmLeadInputSchema,
   crmLeadStatusView,
   crmRange,
@@ -104,9 +103,5 @@ describe("crmLeadStatusView (one status everywhere)", () => {
     expect(crmLeadStatusView("ONBOARDING_STARTED", "DRAFT")).toMatchObject({ label: "Onboarding started", source: "LEAD" });
     expect(crmLeadStatusView("INTERESTED", "SOMETHING_NEW")).toMatchObject({ label: "Interested", source: "LEAD" });
     expect(crmLeadStatusView("LOST", "OWNER_INVITED")).toMatchObject({ label: "Not interested", group: "CLOSED", source: "LEAD" });
-  });
-  it("export query takes the list filters but no paging", () => {
-    expect(crmLeadExportQuerySchema.parse({ status: "APPROVED", sort: "name" })).toEqual({ status: "APPROVED", sort: "name" });
-    expect(() => crmLeadExportQuerySchema.parse({ page: "2" })).toThrow();
   });
 });

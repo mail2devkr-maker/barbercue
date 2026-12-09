@@ -41,7 +41,7 @@ const dashboard: EmployeeCrmDashboardDto = {
   recentLeads: [{
     id: 'lead-1', shopName: 'Synthetic Shop', contactName: null, phone: null, email: null, city: 'Bengaluru', locality: null,
     addressLine: null, source: 'OTHER', status: 'NEW', notes: null, lostReason: null, onboardedAt: null,
-    onboardedSalon: null, createdAt: '2026-10-01T00:00:00.000Z', updatedAt: '2026-10-01T00:00:00.000Z',
+    onboardedSalon: null, onboarding: null, statusLabel: 'New', createdAt: '2026-10-01T00:00:00.000Z', updatedAt: '2026-10-01T00:00:00.000Z',
   }],
   recentVisits: [],
   upcomingFollowUps: [],
