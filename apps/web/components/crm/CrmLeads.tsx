@@ -6,8 +6,10 @@ import {
   CRM_BUSINESS_TYPE_LABEL,
   CRM_BUSINESS_TYPES,
   CRM_LEAD_STATUS_META,
+  crmLeadStatusView,
   CRM_LEAD_STATUSES,
   CRM_MANUAL_LEAD_STATUSES,
+  CRM_PATHS,
   CRM_WORKFLOW_LOCKED_STATUSES,
   CrmLeadPriority,
   CrmLeadSource,
@@ -26,9 +28,10 @@ import { clean, Dialog, Drawer, Empty, Field, Pager, Pill } from "./ui";
 import s from "./crm.module.css";
 
 const GROUP_TONE = { OPEN: "brand", WORKING: "warn", PIPELINE: "brand", WON: "ok", CLOSED: "bad" } as const;
-export function LeadStatus({ status }: { status: CrmLeadStatus }) {
-  const meta = CRM_LEAD_STATUS_META[status];
-  return <Pill tone={GROUP_TONE[meta.group]}>{meta.label}</Pill>;
+/** The lead's status as shown everywhere: the onboarding application's status once it is submitted. */
+export function LeadStatus({ status, onboardingStatus }: { status: CrmLeadStatus; onboardingStatus?: string | null }) {
+  const view = crmLeadStatusView(status, onboardingStatus);
+  return <Pill tone={GROUP_TONE[view.group]}>{view.label}</Pill>;
 }
 
 /** Leads: search/filter, create, detail drawer with timeline; managers also import and assign. */
@@ -119,7 +122,7 @@ export function CrmLeads() {
             <thead>
               <tr>
                 {me?.can.assignLeads && <th aria-label="Select"><input type="checkbox" checked={selected.length === data.items.length} onChange={(e) => setSelected(e.target.checked ? data.items.map((l) => l.id) : [])} /></th>}
-                <th>Salon</th><th>Contact</th><th>Area</th><th>Status</th><th>Priority</th><th>Next follow-up</th>{team && <th>Owner</th>}
+                <th>Salon</th><th>Onboarding ID</th><th>Contact</th><th>Area</th><th>Status</th><th>Priority</th><th>Next follow-up</th>{team && <th>Owner</th>}
               </tr>
             </thead>
             <tbody>
@@ -131,9 +134,10 @@ export function CrmLeads() {
                     </td>
                   )}
                   <td><strong>{l.shopName}</strong><div className={s.faint}>{l.businessType ? CRM_BUSINESS_TYPE_LABEL[l.businessType as keyof typeof CRM_BUSINESS_TYPE_LABEL] ?? l.businessType : pretty(l.source)}</div></td>
+                  <td>{l.onboarding ? <code>{l.onboarding.reference}</code> : <span className={s.faint}>—</span>}</td>
                   <td>{l.ownerName ?? l.contactName ?? "—"}<div className={s.faint}>{l.phone ?? ""}</div></td>
                   <td>{[l.locality, l.city].filter(Boolean).join(", ") || "—"}</td>
-                  <td><LeadStatus status={l.status} /></td>
+                  <td><LeadStatus status={l.status} onboardingStatus={l.onboarding?.status} /></td>
                   <td>{pretty(l.priority)}</td>
                   <td>{l.nextFollowUpAt ? when(l.nextFollowUpAt) : "—"}</td>
                   {team && <td>{l.assignedEmployee.fullName}</td>}
@@ -352,10 +356,10 @@ function LeadDrawer({ id, onClose, onChanged }: { id: string; onClose: () => voi
       {!lead ? <div className={s.skel} /> : (
         <>
           <div className={s.toolbar}>
-            <LeadStatus status={lead.status} />
+            <LeadStatus status={lead.status} onboardingStatus={lead.onboarding?.status} />
             <Pill>{pretty(lead.priority)} priority</Pill>
             {lead.interestLevel && <Pill tone="brand">Interest {lead.interestLevel}/5</Pill>}
-            {lead.onboarding && <Pill tone="ok">{lead.onboarding.reference}</Pill>}
+            {lead.onboarding && <Pill tone="ok">Onboarding ID {lead.onboarding.reference}</Pill>}
           </div>
           {canWrite && (
             <div className={s.toolbar}>

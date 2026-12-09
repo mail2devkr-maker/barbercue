@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CrmLeadSource, CrmLeadStatus } from "./enums";
+import { ONBOARDING_APPROVED_STATUSES, ONBOARDING_STATUS_LABELS, type OnboardingStatus } from "./onboarding";
 
 // FastQue Employee CRM 2.0 — field sales CRM shared by the employee portal (/employee) and the
 // manager/admin views. Every module hangs off ONE lead record (employee_crm_leads). All numbers
@@ -77,6 +78,31 @@ export const CRM_MANUAL_LEAD_STATUSES: readonly CrmLeadStatus[] = [
 export const CRM_WORKFLOW_LOCKED_STATUSES: readonly CrmLeadStatus[] = ["PENDING_APPROVAL", "APPROVED", "ONBOARDED"];
 /** Statuses that are milestones of the onboarding workflow (set by the system or an admin). */
 export const CRM_WORKFLOW_LEAD_STATUSES: readonly CrmLeadStatus[] = ["ONBOARDING_STARTED", "PENDING_APPROVAL", "APPROVED", "ONBOARDED", "REJECTED"];
+
+export type CrmLeadStatusGroup = (typeof CRM_LEAD_STATUS_META)[CrmLeadStatus]["group"];
+/** Lead statuses a person closes the lead with; they win over the onboarding application's status. */
+const CRM_CLOSING_LEAD_STATUSES: readonly CrmLeadStatus[] = ["LOST", "DUPLICATE", "INVALID_CONTACT"];
+
+/**
+ * The one status a person sees for a lead, everywhere (CRM 2.0, the older Field CRM page, the
+ * employee portal). Once the salon's onboarding application has been submitted, its
+ * status (the one Onboarding Review shows, e.g. "Owner invited") is more precise than the lead's
+ * coarse milestone ("Approved"), so it is shown instead. A draft application, or a lead someone
+ * closed by hand, keeps the lead's own status.
+ */
+export function crmLeadStatusView(
+  status: CrmLeadStatus,
+  onboardingStatus?: string | null,
+): { label: string; group: CrmLeadStatusGroup; source: "LEAD" | "ONBOARDING" } {
+  const meta = CRM_LEAD_STATUS_META[status];
+  const ob = onboardingStatus as OnboardingStatus | null | undefined;
+  if (!ob || ob === "DRAFT" || !(ob in ONBOARDING_STATUS_LABELS) || CRM_CLOSING_LEAD_STATUSES.includes(status)) {
+    return { label: meta.label, group: meta.group, source: "LEAD" };
+  }
+  const group: CrmLeadStatusGroup =
+    ob === "REJECTED" || ob === "SUSPENDED" ? "CLOSED" : ONBOARDING_APPROVED_STATUSES.includes(ob) ? "WON" : "PIPELINE";
+  return { label: ONBOARDING_STATUS_LABELS[ob], group, source: "ONBOARDING" };
+}
 
 export const CrmLeadPriority = { LOW: "LOW", NORMAL: "NORMAL", HIGH: "HIGH", URGENT: "URGENT" } as const;
 export type CrmLeadPriority = (typeof CrmLeadPriority)[keyof typeof CrmLeadPriority];

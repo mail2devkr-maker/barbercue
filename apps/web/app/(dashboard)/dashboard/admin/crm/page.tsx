@@ -416,7 +416,7 @@ export default function AdminCrmPage() {
                     <td><strong>{lead.employee.fullName}</strong><small>{lead.employee.employeeCode}</small></td>
                     <td>{lead.contactName ?? "—"}<small>{lead.phone ?? lead.email ?? "No contact"}</small></td>
                     <td>{[lead.locality, lead.city].filter(Boolean).join(", ") || "—"}</td>
-                    <td><span className={styles.status}>{pretty(lead.status)}</span></td>
+                    <td><span className={styles.status}>{lead.statusLabel}</span>{lead.onboarding && <small>Onboarding ID {lead.onboarding.reference}</small>}</td>
                     <td>{lead.onboardedSalon ? <><strong>{lead.onboardedSalon.publicId}</strong><small>{lead.onboardedSalon.name}</small></> : "—"}</td>
                     <td>{dateTime(lead.updatedAt)}</td>
                   </tr>

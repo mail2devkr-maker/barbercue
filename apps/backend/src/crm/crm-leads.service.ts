@@ -6,6 +6,7 @@ import {
   CRM_MANUAL_LEAD_STATUSES,
   CRM_WORKFLOW_LOCKED_STATUSES,
   CrmLeadSource,
+  crmLeadStatusView,
   type CrmActivityDto,
   type CrmEmployeeRefDto,
   type CrmImportPreviewDto,
@@ -81,7 +82,8 @@ export function toLeadDto(l: LeadRow): CrmLeadDto {
     existingSoftware: l.existingSoftware,
     territory: l.territory,
     status: l.status,
-    statusLabel: CRM_LEAD_STATUS_META[l.status].label,
+    statusLabel: crmLeadStatusView(l.status, l.onboardingApplication?.status)
+      .label,
     priority: l.priority,
     interestLevel: l.interestLevel,
     nextAction: l.nextAction,
@@ -278,6 +280,32 @@ export class CrmLeadsService {
     a: CrmActor,
     q: CrmLeadListQuery,
   ): Promise<CrmPageDto<CrmLeadDto>> {
+    const { where, orderBy } = this.listQuery(a, q);
+    const [total, rows] = await Promise.all([
+      this.prisma.employeeCrmLead.count({ where }),
+      this.prisma.employeeCrmLead.findMany({
+        where,
+        include: leadInclude,
+        orderBy,
+        skip: (q.page - 1) * q.limit,
+        take: q.limit,
+      }),
+    ]);
+    return {
+      items: rows.map(toLeadDto),
+      total,
+      page: q.page,
+      pageSize: q.limit,
+    };
+  }
+
+  private listQuery(
+    a: CrmActor,
+    q: Omit<CrmLeadListQuery, 'page' | 'limit'>,
+  ): {
+    where: Prisma.EmployeeCrmLeadWhereInput;
+    orderBy: Prisma.EmployeeCrmLeadOrderByWithRelationInput[];
+  } {
     const statuses = q.status
       ?.split(',')
       .filter((s) => s in CRM_LEAD_STATUS_META) as CrmLeadStatus[] | undefined;
@@ -351,22 +379,7 @@ export class CrmLeadsService {
             : q.sort === 'priority'
               ? [{ priority: 'desc' }, { updatedAt: 'desc' }]
               : [{ updatedAt: 'desc' }];
-    const [total, rows] = await Promise.all([
-      this.prisma.employeeCrmLead.count({ where }),
-      this.prisma.employeeCrmLead.findMany({
-        where,
-        include: leadInclude,
-        orderBy: [...orderBy, { id: 'asc' }],
-        skip: (q.page - 1) * q.limit,
-        take: q.limit,
-      }),
-    ]);
-    return {
-      items: rows.map(toLeadDto),
-      total,
-      page: q.page,
-      pageSize: q.limit,
-    };
+    return { where, orderBy: [...orderBy, { id: 'asc' }] };
   }
 
   async get(a: CrmActor, id: string): Promise<CrmLeadDto> {

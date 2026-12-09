@@ -7,6 +7,7 @@ import {
   SALES_COACH_CRITERIA,
   crmCallLogSchema,
   crmLeadInputSchema,
+  crmLeadStatusView,
   crmRange,
   leadStatusAfterCall,
   salesRecordingMetaSchema,
@@ -87,5 +88,20 @@ describe('definitions', () => {
   it('documents every KPI and the 13 coaching criteria', () => {
     for (const v of Object.values(CRM_KPI_DEFINITIONS)) expect(v.length).toBeGreaterThan(10);
     expect(SALES_COACH_CRITERIA).toHaveLength(13);
+  });
+});
+
+describe("crmLeadStatusView (one status everywhere)", () => {
+  it("shows the onboarding application's status once it is submitted (Approved lead, owner invited)", () => {
+    expect(crmLeadStatusView("APPROVED", "OWNER_INVITED")).toEqual({ label: "Owner invited", group: "WON", source: "ONBOARDING" });
+    expect(crmLeadStatusView("PENDING_APPROVAL", "UNDER_REVIEW")).toMatchObject({ label: "Under review", group: "PIPELINE" });
+    expect(crmLeadStatusView("REJECTED", "REJECTED")).toMatchObject({ label: "Rejected", group: "CLOSED" });
+    expect(crmLeadStatusView("ONBOARDED", "SUSPENDED")).toMatchObject({ label: "Suspended", group: "CLOSED" });
+  });
+  it("keeps the lead's own status with no application, a draft, an unknown status, or a lead closed by hand", () => {
+    expect(crmLeadStatusView("APPROVED", null)).toMatchObject({ label: "Approved", source: "LEAD" });
+    expect(crmLeadStatusView("ONBOARDING_STARTED", "DRAFT")).toMatchObject({ label: "Onboarding started", source: "LEAD" });
+    expect(crmLeadStatusView("INTERESTED", "SOMETHING_NEW")).toMatchObject({ label: "Interested", source: "LEAD" });
+    expect(crmLeadStatusView("LOST", "OWNER_INVITED")).toMatchObject({ label: "Not interested", group: "CLOSED", source: "LEAD" });
   });
 });

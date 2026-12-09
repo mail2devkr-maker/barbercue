@@ -174,6 +174,10 @@ export interface EmployeeCrmLeadDto {
   lostReason: string | null;
   onboardedAt: string | null;
   onboardedSalon: { id: string; publicId: string; name: string } | null;
+  /** The salon's onboarding application, once one exists (reference = the Onboarding ID). */
+  onboarding: { id: string; reference: string; status: string } | null;
+  /** What to show as the status everywhere (crmLeadStatusView): e.g. "Owner invited" once approved. */
+  statusLabel: string;
   createdAt: string;
   updatedAt: string;
 }
