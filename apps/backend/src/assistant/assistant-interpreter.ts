@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { z } from 'zod';
 import { AssistantActionId } from '@barbercue/shared';
 import { parseAssistantText, type ParsedIntent } from './assistant-parser';
+import { localVisionEndpoint } from '../common/local-vision';
 
 /**
  * Turns the user's words into ONE allowlisted intent. Provider-independent:
@@ -10,18 +11,39 @@ import { parseAssistantText, type ParsedIntent } from './assistant-parser';
  *   local  an optional self-hosted model (Ollama, llama.cpp server, vLLM...) speaking the
  *          OpenAI-compatible chat API, for freer Hindi/Hinglish conversation. Off unless
  *          ASSISTANT_INTERPRETER=local AND ASSISTANT_LOCAL_MODEL_URL point at a private host.
+ *   gemini Google Gemini through its OpenAI-compatible endpoint (owner decision 9 Dec 2026,
+ *          replacing the #362 "no paid cloud" rule). Needs GEMINI_API_KEY.
+ *          ASSISTANT_GEMINI_MODEL picks the model (default gemini-3.5-flash-lite, ~1 s).
+ *   irish  FastQue's own self-hosted model, IRISH, on the same host and token as menu reading
+ *          (LOCAL_VISION_MODEL_URL / LOCAL_VISION_MODEL_TOKEN, see common/local-vision.ts).
+ *          ASSISTANT_IRISH_MODEL picks the model name sent (default LOCAL_VISION_MODEL).
  *
- * Paid cloud providers are deliberately not implemented (owner decision, issue #362), and the
- * local URL must be loopback / private / *.railway.internal, so it cannot be pointed at one.
+ * All three model providers send the SAME prompt to the SAME OpenAI-compatible chat API and get
+ * the SAME validation, so moving from Gemini to IRISH (e.g. once the Oracle server exists) is one
+ * Railway variable: ASSISTANT_INTERPRETER=irish. Nothing else changes. ASSISTANT_MODEL_TIMEOUT_MS
+ * overrides the wait (default 4 s for gemini/local, 20 s for irish); on timeout the rules answer.
  *
  * A model's answer is untrusted text: it is parsed as JSON, validated against the same intent
  * schema as the rules, and anything else falls back to the rules. The model never chooses the user,
  * the shop or an existing record - the executor resolves and re-authorizes those itself.
  */
 export type Surface = 'shop' | 'customer' | 'admin' | 'employee';
+export type InterpreterName = 'rules' | 'local' | 'gemini' | 'irish';
+export type ModelProvider = Exclude<InterpreterName, 'rules'>;
+
+/** Where a model provider is reached. `token` is sent as a Bearer header when present. */
+export interface ModelEndpoint {
+  provider: ModelProvider;
+  chatUrl: string;
+  token: string | null;
+}
+
+export const GEMINI_OPENAI_CHAT_URL =
+  'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
+export const ASSISTANT_GEMINI_MODEL_DEFAULT = 'gemini-3.5-flash-lite';
 
 export interface IntentInterpreter {
-  readonly name: 'rules' | 'local';
+  readonly name: InterpreterName;
   interpret(text: string, surface?: Surface): Promise<ParsedIntent | null>;
 }
 
@@ -145,17 +167,25 @@ export function isPrivateModelUrl(raw: string): boolean {
 }
 
 export class LocalModelInterpreter implements IntentInterpreter {
-  readonly name = 'local' as const;
+  readonly name: ModelProvider;
   private readonly logger = new Logger(LocalModelInterpreter.name);
+  private readonly endpoint: ModelEndpoint;
 
   constructor(
-    private readonly baseUrl: string,
+    baseUrl: string,
     private readonly model: string,
     private readonly fallback: IntentInterpreter = new RuleInterpreter(),
     private readonly fetcher: typeof fetch = fetch,
     private readonly timeoutMs = 4000,
+    endpoint?: ModelEndpoint,
   ) {
-    if (!isPrivateModelUrl(baseUrl))
+    this.endpoint = endpoint ?? {
+      provider: 'local',
+      chatUrl: `${baseUrl.replace(/\/$/, '')}/v1/chat/completions`,
+      token: null,
+    };
+    this.name = this.endpoint.provider;
+    if (this.endpoint.provider === 'local' && !isPrivateModelUrl(baseUrl))
       throw new Error(
         'ASSISTANT_LOCAL_MODEL_URL must be a private/loopback host',
       );
@@ -166,11 +196,15 @@ export class LocalModelInterpreter implements IntentInterpreter {
     surface: Surface = 'shop',
   ): Promise<ParsedIntent | null> {
     try {
-      const res = await this.fetcher(
-        `${this.baseUrl.replace(/\/$/, '')}/v1/chat/completions`,
-        {
+      const res = await this.fetcher(this.endpoint.chatUrl, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          redirect: 'error',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(this.endpoint.token
+              ? { Authorization: `Bearer ${this.endpoint.token}` }
+              : {}),
+          },
           signal: AbortSignal.timeout(this.timeoutMs),
           body: JSON.stringify({
             model: this.model,
@@ -182,8 +216,7 @@ export class LocalModelInterpreter implements IntentInterpreter {
               { role: 'user', content: text },
             ],
           }),
-        },
-      );
+        });
       if (!res.ok) throw new Error(`status ${res.status}`);
       const body = (await res.json()) as {
         choices?: Array<{ message?: { content?: string } }>;
@@ -198,7 +231,7 @@ export class LocalModelInterpreter implements IntentInterpreter {
         const canonical = parseAssistantText(json.command, surface);
         if (canonical) return canonical;
         this.logger.warn(
-          'local model command was not a recognized FastQue command; using rules',
+          `${this.name} model command was not a recognized FastQue command; using rules`,
         );
         return this.fallback.interpret(text, surface);
       }
@@ -213,11 +246,11 @@ export class LocalModelInterpreter implements IntentInterpreter {
         return parsed.data;
       }
       this.logger.warn(
-        'local model returned an intent outside the allowlist; using rules',
+        `${this.name} model returned an intent outside the allowlist; using rules`,
       );
     } catch (err) {
       this.logger.warn(
-        `local model unavailable (${err instanceof Error ? err.message : 'error'}); using rules`,
+        `${this.name} model unavailable (${err instanceof Error ? err.message : 'error'}); using rules`,
       );
     }
     return this.fallback.interpret(text, surface);
@@ -227,7 +260,43 @@ export class LocalModelInterpreter implements IntentInterpreter {
 export function interpreterFromEnv(
   env: NodeJS.ProcessEnv = process.env,
 ): IntentInterpreter {
-  if (env.ASSISTANT_INTERPRETER !== 'local') return new RuleInterpreter();
+  const mode = env.ASSISTANT_INTERPRETER?.trim().toLowerCase();
+  const log = new Logger('AssistantInterpreter');
+  const timeout = (fallbackMs: number) => {
+    const n = Number(env.ASSISTANT_MODEL_TIMEOUT_MS);
+    return Number.isFinite(n) && n >= 500 && n <= 120_000 ? n : fallbackMs;
+  };
+  if (mode === 'gemini') {
+    const key = env.GEMINI_API_KEY?.trim();
+    if (!key) {
+      log.warn('ASSISTANT_INTERPRETER=gemini but GEMINI_API_KEY is not set; using rules');
+      return new RuleInterpreter();
+    }
+    const model =
+      env.ASSISTANT_GEMINI_MODEL?.trim() || ASSISTANT_GEMINI_MODEL_DEFAULT;
+    return new LocalModelInterpreter('', model, undefined, fetch, timeout(4000), {
+      provider: 'gemini',
+      chatUrl: GEMINI_OPENAI_CHAT_URL,
+      token: key,
+    });
+  }
+  if (mode === 'irish') {
+    const endpoint = localVisionEndpoint(env);
+    if ('error' in endpoint) {
+      log.warn(`ASSISTANT_INTERPRETER=irish but ${endpoint.error} Using rules`);
+      return new RuleInterpreter();
+    }
+    const model =
+      env.ASSISTANT_IRISH_MODEL?.trim() ||
+      env.LOCAL_VISION_MODEL?.trim() ||
+      'irish-vision';
+    return new LocalModelInterpreter('', model, undefined, fetch, timeout(20_000), {
+      provider: 'irish',
+      chatUrl: `${endpoint.url}/v1/chat/completions`,
+      token: endpoint.token,
+    });
+  }
+  if (mode !== 'local') return new RuleInterpreter();
   const url = env.ASSISTANT_LOCAL_MODEL_URL?.trim() ?? '';
   const model = env.ASSISTANT_LOCAL_MODEL?.trim() || 'qwen2.5:7b-instruct';
   if (!isPrivateModelUrl(url)) {
@@ -236,5 +305,5 @@ export function interpreterFromEnv(
     );
     return new RuleInterpreter();
   }
-  return new LocalModelInterpreter(url, model);
+  return new LocalModelInterpreter(url, model, undefined, fetch, timeout(4000));
 }
