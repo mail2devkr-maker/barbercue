@@ -27,6 +27,10 @@ type Dialog = null | "approve" | "changes" | "reject" | "correct" | "suspend";
 type Json = Record<string, unknown>;
 
 const REVIEWABLE = ["SUBMITTED", "UNDER_REVIEW", "RESUBMITTED"];
+// Owner (9 Dec): after approval, until the owner activates the shop, the admin can still correct
+// the shop name, category, description, address and services (the created salon is updated too).
+const POST_APPROVAL_EDITABLE = ["APPROVED", "OWNER_INVITED", "AWAITING_OWNER_ACTIVATION"];
+const POST_APPROVAL_KEYS = new Set(["salonName", "genderCategory", "description", "shopNumber", "buildingName", "streetAddress", "landmark", "locality", "postalCode"]);
 
 // Owner request (3 Dec 2026): every review section can be edited in place.
 type EditSection = "identity" | "owner" | "address" | "staff";
@@ -200,6 +204,7 @@ export default function AdminOnboardingReviewPage() {
   if (!app) return <main className={styles.page}><p className={styles.empty} aria-busy="true">Loading application…</p></main>;
 
   const menus = app.media.filter((m) => m.category === "MENU");
+  const afterApproval = app.canDecide && !!app.salonId && POST_APPROVAL_EDITABLE.includes(app.status);
   const saveSection = async (section: EditSection, changes: Json, reason: string) => {
     if (await act(`edit-${section}`, "corrections", { changes, reason, applicationVersion: app.version }, "Changes saved.")) setEditing(null);
   };
@@ -209,7 +214,7 @@ export default function AdminOnboardingReviewPage() {
   const sectionEditor = (section: EditSection, title: string) => (
     <ReviewSectionEditor
       title={title}
-      fields={SECTION_FIELDS[section]}
+      fields={afterApproval ? SECTION_FIELDS[section].filter((f) => POST_APPROVAL_KEYS.has(f.key)) : SECTION_FIELDS[section]}
       values={app as unknown as Json}
       busy={busy === `edit-${section}`}
       onSave={(changes, reason) => void saveSection(section, changes, reason)}
@@ -378,7 +383,7 @@ export default function AdminOnboardingReviewPage() {
       <div className={local.review}>
         <div className={local.column}>
           <section className={local.card}>
-            <h2>Salon identity{reviewable && editing !== "identity" && <EditTrigger label="Salon identity" onClick={() => setEditing("identity")} />}</h2>
+            <h2>Salon identity{(reviewable || afterApproval) && editing !== "identity" && <EditTrigger label="Salon identity" onClick={() => setEditing("identity")} />}</h2>
             {editing === "identity" ? sectionEditor("identity", "Salon identity") : (<dl>
               <dt>Category</dt><dd><Value v={app.genderCategory} /></dd>
               <dt>Type</dt><dd><Value v={salonKindsText(app.salonKinds, app.salonKindOther) || null} /></dd>
@@ -403,7 +408,7 @@ export default function AdminOnboardingReviewPage() {
             </dl>)}
           </section>
           <section className={local.card}>
-            <h2>Address{reviewable && editing !== "address" && <EditTrigger label="Address" onClick={() => setEditing("address")} />}</h2>
+            <h2>Address{(reviewable || afterApproval) && editing !== "address" && <EditTrigger label="Address" onClick={() => setEditing("address")} />}</h2>
             {editing === "address" ? sectionEditor("address", "Address") : (<dl>
               <dt>Shop / building</dt><dd><Value v={[app.shopNumber, app.buildingName].filter(Boolean).join(", ")} /></dd>
               <dt>Street</dt><dd><Value v={app.streetAddress} /></dd>
@@ -472,7 +477,7 @@ export default function AdminOnboardingReviewPage() {
                 )}
               </div>
               <table className={local.miniTable}>
-                <thead><tr><th>Service</th><th>Price</th><th>Min</th><th>Source</th>{reviewable && <th aria-label="Edit" />}</tr></thead>
+                <thead><tr><th>Service</th><th>Price</th><th>Min</th><th>Source</th>{(reviewable || afterApproval) && <th aria-label="Edit" />}</tr></thead>
                 <tbody>
                   {app.services.map((s) => (
                     editing === `service:${s.id}` ? (
@@ -497,7 +502,7 @@ export default function AdminOnboardingReviewPage() {
                         {s.sourceType === "AI_EXTRACTED" ? `Menu photo${s.extractionConfidence !== null ? ` ${Math.round(s.extractionConfidence * 100)}%` : ""}` : "Manual"}
                         {!s.confirmedByEmployee && <small className={local.warn} style={{ display: "block" }}>Unconfirmed</small>}
                       </td>
-                      {reviewable && <td><EditTrigger label={s.serviceName} onClick={() => setEditing(`service:${s.id}`)} /></td>}
+                      {(reviewable || afterApproval) && <td><EditTrigger label={s.serviceName} onClick={() => setEditing(`service:${s.id}`)} /></td>}
                     </tr>
                     )
                   ))}
