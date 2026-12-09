@@ -170,6 +170,8 @@ export class CrmAccessService {
       employee,
       can: {
         importLeads: a.manage,
+        // Owner (9 Dec): bulk lead export (phones, emails) is for platform admins and co-founders only.
+        exportLeads: a.kind === 'ADMIN',
         assignLeads: a.manage,
         reviewRecordings: a.manage,
         manageTickets: a.manage,

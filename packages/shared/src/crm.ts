@@ -20,6 +20,7 @@ export const CRM_PATHS = {
   importCommit: "commit",
   imports: "leads/imports",
   importTemplate: "leads/import/template.csv",
+  leadsExport: "leads/export.csv",
   employees: "employees",
   tasks: "tasks",
   meetings: "meetings",
@@ -85,7 +86,7 @@ const CRM_CLOSING_LEAD_STATUSES: readonly CrmLeadStatus[] = ["LOST", "DUPLICATE"
 
 /**
  * The one status a person sees for a lead, everywhere (CRM 2.0, the older Field CRM page, the
- * employee portal). Once the salon's onboarding application has been submitted, its
+ * employee portal, CSV exports). Once the salon's onboarding application has been submitted, its
  * status (the one Onboarding Review shows, e.g. "Owner invited") is more precise than the lead's
  * coarse milestone ("Approved"), so it is shown instead. A draft application, or a lead someone
  * closed by hand, keeps the lead's own status.
@@ -332,6 +333,10 @@ export const crmLeadListQuerySchema = z
     sort: z.enum(["updated", "created", "followUp", "name", "priority"]).default("updated"),
   })
   .strict();
+/** The same filters as the lead list, without paging: the export returns every matching lead (capped). */
+export const crmLeadExportQuerySchema = crmLeadListQuerySchema.omit({ page: true, limit: true });
+export type CrmLeadExportQuery = z.infer<typeof crmLeadExportQuerySchema>;
+export const CRM_LEAD_EXPORT_MAX_ROWS = 10000;
 export type CrmLeadListQuery = z.infer<typeof crmLeadListQuerySchema>;
 
 export const crmAssignSchema = z.object({ employeeId: z.string().uuid(), note: optText(300) }).strict();
@@ -570,7 +575,7 @@ export interface CrmEmployeeRefDto {
 export interface CrmMeDto {
   role: "FIELD_EMPLOYEE" | "SALES_MANAGER" | "ADMIN" | "VIEWER";
   employee: CrmEmployeeRefDto | null;
-  can: { importLeads: boolean; assignLeads: boolean; reviewRecordings: boolean; manageTickets: boolean; viewTeam: boolean; approveOnboarding: boolean };
+  can: { importLeads: boolean; exportLeads: boolean; assignLeads: boolean; reviewRecordings: boolean; manageTickets: boolean; viewTeam: boolean; approveOnboarding: boolean };
   ai: { configured: boolean; enabled: boolean; provider: string };
 }
 

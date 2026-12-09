@@ -5,6 +5,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import {
   CRM_BUSINESS_TYPE_LABEL,
   CRM_BUSINESS_TYPES,
+  CRM_LEAD_EXPORT_MAX_ROWS,
   CRM_LEAD_STATUS_META,
   crmLeadStatusView,
   CRM_LEAD_STATUSES,
@@ -54,6 +55,30 @@ export function CrmLeads() {
   const [selected, setSelected] = useState<string[]>([]);
   const [bulkTo, setBulkTo] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+
+  /** Downloads every lead matching the current filters (not just this page) as CSV. */
+  async function exportCsv() {
+    setExporting(true);
+    setMsg(null);
+    try {
+      const p = new URLSearchParams({ sort: filters.sort });
+      for (const k of ["q", "status", "priority", "employeeId", "followUpDue"] as const) if (filters[k]) p.set(k, filters[k]);
+      const { blob, filename } = await apiFetchBlob(`crm/${CRM_PATHS.leadsExport}?${p}`);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename ?? "fastque-leads.csv";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (ex) {
+      setMsg(errorText(ex, "Could not export leads."));
+    } finally {
+      setExporting(false);
+    }
+  }
 
   const setF = (k: keyof typeof filters) => (e: { target: { value: string } }) => {
     setPage(1);
@@ -102,6 +127,11 @@ export function CrmLeads() {
         </select>
         {me?.role !== "VIEWER" && <button type="button" className={`${s.btn} ${s.btnPrimary}`} onClick={() => setCreating(true)}>+ Add lead</button>}
         {me?.can.importLeads && <button type="button" className={s.btn} onClick={() => setImporting(true)}>Import</button>}
+        {me?.can.exportLeads && (
+          <button type="button" className={s.btn} disabled={exporting} onClick={() => void exportCsv()} title={`Download all leads matching these filters as CSV (up to ${CRM_LEAD_EXPORT_MAX_ROWS.toLocaleString("en-IN")})`}>
+            {exporting ? "Exporting…" : "Export CSV"}
+          </button>
+        )}
       </div>
       {me?.can.assignLeads && selected.length > 0 && (
         <div className={`${s.alert} ${s.alertInfo}`} style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
