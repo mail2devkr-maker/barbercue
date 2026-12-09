@@ -88,7 +88,7 @@ export default function AdminAccessPage() {
     <main className={styles.page}>
       <header className={styles.header}>
         <div>
-          <p className={styles.eyebrow}>Super Admin only</p>
+          <p className={styles.eyebrow}>Restricted</p>
           <h1>CRM access management</h1>
           <p>Grant separate FastQue accounts to co-founders, HR, sales, or read-only viewers. Password sharing is not required.</p>
         </div>
@@ -138,7 +138,7 @@ export default function AdminAccessPage() {
                           Remove {labelRole(r)}
                         </button>
                       ))}
-                    {item.roles.includes(Role.PLATFORM_ADMIN) && <small>Super Admin protected</small>}
+                    {item.roles.includes(Role.PLATFORM_ADMIN) && <small>Protected</small>}
                   </td>
                 </tr>
               ))}
