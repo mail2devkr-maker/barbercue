@@ -16,7 +16,6 @@ import {
 } from "../../lib/workspace-route";
 import { BrandLockup } from "../ui/BrandLockup";
 import { ThemeSwitcher } from "../theme/ThemeSwitcher";
-import { NotificationBell } from "./NotificationBell";
 import { CloseIcon, LocationIcon, MenuIcon } from "../landing/icons";
 import styles from "../landing/landing.module.css";
 
@@ -162,7 +161,6 @@ export function SiteHeader() {
               {/* Company and audience links live in the footer's Customers / Shops / FastQue columns. */}
               <Link href="/dashboard/register-shop">Partner With Us</Link>
               <ShopSwitcher />
-              {authenticatedUser && <NotificationBell />}
               <ThemeSwitcher />
               <span className={styles.utilityDivider} aria-hidden="true" />
               <div className={styles.utilityAuth}>
@@ -208,7 +206,6 @@ export function SiteHeader() {
             <div className={styles.headerWideRow}>
               <ShopSwitcher />
               <FavoritesLink />
-              {authenticatedUser && <NotificationBell />}
               <ThemeSwitcher />
               <Link href={workspaceHref} className={styles.headerSignIn}>
                 {workspaceLabel}
@@ -220,9 +217,9 @@ export function SiteHeader() {
               )}
             </div>
 
+            {/* Owner (9 Dec): no notification bell on public pages; it lives in the account and dashboard shells. */}
             <div className={styles.siteMobileBell}>
               <ThemeSwitcher />
-              {authenticatedUser && <NotificationBell />}
             </div>
 
             <div className={styles.mobileNavHost} onKeyDown={handleMobileNavKeyDown}>
