@@ -168,8 +168,14 @@ describe('SalonsService', () => {
       expect(result).toEqual({ liveWaitingCount: 5 });
       expect(prisma.salon.count).not.toHaveBeenCalled();
       expect(prisma.queueEntry.count).toHaveBeenCalledWith({
-        where: { status: { in: ['WAITING', 'CALLED', 'IN_SERVICE'] } },
+        where: {
+          joinedAt: { gte: expect.any(Date) },
+          salon: { status: 'ACTIVE' },
+          status: { in: ['WAITING', 'CALLED', 'IN_SERVICE'] },
+        },
       });
+      const since = prisma.queueEntry.count.mock.calls[0][0].where.joinedAt.gte as Date;
+      expect(Date.now() - since.getTime()).toBeGreaterThanOrEqual(12 * 60 * 60 * 1000 - 1000);
     });
 
     it('returns a real zero queue count on an empty platform, never a fabricated placeholder', async () => {
