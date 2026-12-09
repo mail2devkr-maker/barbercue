@@ -46,14 +46,19 @@ export async function acceptOnboardingInvitationInTx(
     return null;
   }
   const now = new Date();
+  // Only a link the email provider accepted (SENT) proves the owner controls the inbox. A link
+  // the admin shared to the owner's mobile (still PENDING / FAILED) must not verify the email.
+  const deliveredByEmail = invitation.status === 'SENT';
   await tx.salonOnboardingInvitation.update({
     where: { id: invitation.id },
     data: { status: 'ACCEPTED', acceptedAt: now },
   });
-  await tx.user.updateMany({
-    where: { id: userId, emailVerifiedAt: null },
-    data: { emailVerifiedAt: now },
-  });
+  if (deliveredByEmail) {
+    await tx.user.updateMany({
+      where: { id: userId, emailVerifiedAt: null },
+      data: { emailVerifiedAt: now },
+    });
+  }
   const app = invitation.application;
   if (canOnboardingTransition('OWNER_ACTIVATED', app.status, 'SYSTEM')) {
     const next = assertOnboardingTransition(

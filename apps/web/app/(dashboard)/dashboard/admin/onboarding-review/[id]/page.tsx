@@ -111,6 +111,10 @@ export default function AdminOnboardingReviewPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [devLink, setDevLink] = useState<string | null>(null);
+  // Owner (9 Dec): the single-use invitation link is also sent to the owner's mobile (WhatsApp /
+  // copy). Returned only right after approve / resend; never stored or shown again.
+  const [shareLink, setShareLink] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [notes, setNotes] = useState("");
@@ -155,6 +159,8 @@ export default function AdminOnboardingReviewPage() {
       });
       if ("application" in result) {
         setDevLink(result.devInviteUrl ?? null);
+        setShareLink(result.inviteShareUrl ?? null);
+        setCopied(false);
         const inv = result.invitation;
         setNotice(
           result.alreadyApproved
@@ -165,6 +171,8 @@ export default function AdminOnboardingReviewPage() {
                     ? "Invitation accepted by the email provider (not yet confirmed delivered)."
                     : inv.status === "CAPTURED_DEV"
                       ? "Development mode: invitation captured locally, nothing was sent."
+                      : inv.status === "PENDING" && result.inviteShareUrl
+                        ? "Owner has no email: send the invitation link below to the owner's mobile."
                       : `Invitation not delivered (${inv.status.toLowerCase().replace(/_/g, " ")}). You can retry.`
                   : result.ownerLinkedExisting
                     ? "Linked to the owner's existing verified account."
@@ -238,6 +246,37 @@ export default function AdminOnboardingReviewPage() {
       )}
       {error && <p className={styles.error} role="alert">{error}</p>}
       {notice && <p className={styles.success} role="status">{notice}</p>}
+      {shareLink && app && (
+        <div className={styles.readOnlyNotice} data-testid="invite-share">
+          <p>
+            <strong>Send the invitation to the owner&apos;s mobile{app.ownerPhone ? ` (${app.ownerPhone})` : ""}.</strong>{" "}
+            This link lets the owner set a password and open the account. Share it only with the owner; it works once and expires.
+          </p>
+          <div className={local.actionBar}>
+            {app.ownerPhone && (
+              <a
+                className={local.whatsAppButton}
+                href={`https://wa.me/${app.ownerPhone.replace(/\D/g, "")}?text=${encodeURIComponent(
+                  `Namaste! ${app.salonName} FastQue par approve ho gaya hai. Is link se apna password banaiye aur apna FastQue account chalu kijiye: ${shareLink}`,
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Send on WhatsApp
+              </a>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                void navigator.clipboard?.writeText(shareLink).then(() => setCopied(true)).catch(() => setCopied(false));
+              }}
+            >
+              {copied ? "Link copied" : "Copy link"}
+            </Button>
+          </div>
+        </div>
+      )}
       {devLink && (
         <p className={styles.readOnlyNotice}>
           Dev-only invite link (never shown in production): <span className={local.devLink}>{devLink}</span>

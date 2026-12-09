@@ -62,7 +62,14 @@ function slugify(name: string): string {
 interface PreparedInvite {
   invitationId: string;
   rawToken: string;
-  email: string;
+  /** Null when the owner has no email: the link is then shared by the admin (WhatsApp / copy). */
+  email: string | null;
+}
+
+/** What deliver() hands back to the admin who approved / resent. */
+interface DeliveredInvite {
+  devInviteUrl?: string;
+  inviteShareUrl?: string;
 }
 
 /**
@@ -119,10 +126,9 @@ export class OnboardingApprovalService {
     if (outcome.alreadyApproved)
       return this.result(user, id, { alreadyApproved: true });
 
-    let devInviteUrl: string | undefined;
-    if (outcome.invite) {
-      devInviteUrl = await this.deliver(outcome.invite, outcome.salonName, id);
-    }
+    const delivered = outcome.invite
+      ? await this.deliver(outcome.invite, outcome.salonName, id)
+      : undefined;
     await this.notifier.toEmployee(
       outcome.assignedEmployeeId,
       'onboarding.approved',
@@ -142,7 +148,7 @@ export class OnboardingApprovalService {
     }
     return this.result(user, id, {
       alreadyApproved: false,
-      devInviteUrl,
+      ...delivered,
       servicesNeedingOwnerInput: outcome.servicesNeedingOwnerInput,
       hoursNeedingOwnerInput: outcome.hoursNeedingOwnerInput,
       ownerLinkedExisting: outcome.ownerLinkedExisting,
@@ -485,8 +491,8 @@ export class OnboardingApprovalService {
 
   /**
    * Creates a single-use, expiring token (only its sha256 is stored, in PasswordResetToken) and
-   * an invitation row. Without an email there is no configured channel: the invitation is
-   * recorded as DELIVERY_UNAVAILABLE rather than pretending an SMS went out.
+   * an invitation row. The raw link is returned once to the approving admin so it can also be
+   * sent to the owner's mobile; with no email that is the only channel.
    */
   private async prepareInvite(
     tx: Prisma.TransactionClient,
@@ -495,28 +501,9 @@ export class OnboardingApprovalService {
     email: string | null,
     actorId: string,
   ): Promise<PreparedInvite | null> {
+    // Owner (9 Dec): an owner without email still gets an invitation; the admin shares the
+    // single-use link to the owner's mobile (WhatsApp / copy) from the review screen.
     const expiresAt = new Date(Date.now() + inviteTtlHours() * 3_600_000);
-    if (!email) {
-      await tx.salonOnboardingInvitation.create({
-        data: {
-          applicationId,
-          ownerUserId,
-          status: 'DELIVERY_UNAVAILABLE',
-          lastError:
-            'Owner has no email address and no SMS provider is configured.',
-          createdById: actorId,
-          expiresAt,
-        },
-      });
-      await this.moveTo(
-        tx,
-        applicationId,
-        'INVITE_FAILED',
-        actorId,
-        'Invitation could not be sent: no email address',
-      );
-      return null;
-    }
     const rawToken = randomBytes(32).toString('hex');
     const token = await tx.passwordResetToken.create({
       data: { userId: ownerUserId, tokenHash: sha256(rawToken), expiresAt },
@@ -536,14 +523,21 @@ export class OnboardingApprovalService {
     return { invitationId: invitation.id, rawToken, email };
   }
 
-  /** Sends after commit and records the truthful outcome. Returns the dev capture link, if any. */
+  /**
+   * Sends after commit and records the truthful outcome. Always returns the single-use link to
+   * the approving admin (owner, 9 Dec: the invitation must also reach the owner's mobile), plus
+   * the dev capture link outside production. An invitation shared only by the admin stays
+   * PENDING (never SENT), so accepting it does not mark the owner's email as verified.
+   */
   private async deliver(
     invite: PreparedInvite,
     salonName: string,
     applicationId: string,
-  ): Promise<string | undefined> {
+  ): Promise<DeliveredInvite> {
     const captured = this.emailSender instanceof ConsoleEmailSender;
-    let url: string;
+    // A misconfigured web base URL must not break approval after the commit; the email path
+    // below records it as a failed delivery, exactly as before.
+    let url: string | null = null;
     try {
       url = buildPasswordLink(
         passwordWebBaseUrl(),
@@ -551,6 +545,24 @@ export class OnboardingApprovalService {
         'owner',
         'invite',
       );
+    } catch {
+      url = null;
+    }
+    if (!invite.email && url) {
+      await this.prisma.$transaction(async (tx) => {
+        await this.moveTo(
+          tx,
+          applicationId,
+          'INVITE_SENT',
+          null,
+          'Owner has no email; invitation link handed to the admin to share on the owner mobile',
+        );
+      });
+      return { inviteShareUrl: url };
+    }
+    try {
+      if (!url) throw new Error('Owner invitation link could not be built.');
+      if (!invite.email) throw new Error('Owner has no email address.');
       this.emailSender.assertAvailable();
       await this.emailSender.sendOwnerInvitation(
         invite.email,
@@ -581,7 +593,7 @@ export class OnboardingApprovalService {
           'Invitation delivery failed; admin can retry',
         );
       });
-      return undefined;
+      return url ? { inviteShareUrl: url } : {};
     }
     await this.prisma.$transaction(async (tx) => {
       await tx.salonOnboardingInvitation.update({
@@ -605,7 +617,10 @@ export class OnboardingApprovalService {
           : 'Invitation accepted by the email provider',
       );
     });
-    return process.env.NODE_ENV === 'production' ? undefined : url;
+    return {
+      inviteShareUrl: url,
+      ...(process.env.NODE_ENV === 'production' ? {} : { devInviteUrl: url }),
+    };
   }
 
   private async moveTo(
@@ -711,10 +726,10 @@ export class OnboardingApprovalService {
         salonName: app.salonName,
       };
     });
-    const devInviteUrl = prepared.invite
+    const delivered = prepared.invite
       ? await this.deliver(prepared.invite, prepared.salonName, id)
       : undefined;
-    return this.result(user, id, { alreadyApproved: false, devInviteUrl });
+    return this.result(user, id, { alreadyApproved: false, ...delivered });
   }
 
   private async result(
@@ -737,6 +752,7 @@ export class OnboardingApprovalService {
       ownerLinkedExisting: extra.ownerLinkedExisting ?? false,
       invitation: latest,
       ...(extra.devInviteUrl ? { devInviteUrl: extra.devInviteUrl } : {}),
+      ...(extra.inviteShareUrl ? { inviteShareUrl: extra.inviteShareUrl } : {}),
       servicesNeedingOwnerInput: extra.servicesNeedingOwnerInput ?? [],
       hoursNeedingOwnerInput: extra.hoursNeedingOwnerInput ?? [],
       alreadyApproved: extra.alreadyApproved,
