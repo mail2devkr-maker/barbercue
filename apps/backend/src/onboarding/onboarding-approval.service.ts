@@ -740,7 +740,16 @@ export class OnboardingApprovalService {
     const application = await this.admin.get(user, id);
     const app = await this.prisma.salonOnboardingApplication.findUnique({
       where: { id },
-      select: { salonId: true, salon: { select: { ownerUserId: true } } },
+      select: {
+        salonId: true,
+        salon: {
+          select: {
+            ownerUserId: true,
+            publicId: true,
+            owner: { select: { email: true } },
+          },
+        },
+      },
     });
     if (!app?.salonId || !app.salon) throw onboardingNotFound();
     const latest: OnboardingInvitationDto | null =
@@ -753,6 +762,7 @@ export class OnboardingApprovalService {
       invitation: latest,
       ...(extra.devInviteUrl ? { devInviteUrl: extra.devInviteUrl } : {}),
       ...(extra.inviteShareUrl ? { inviteShareUrl: extra.inviteShareUrl } : {}),
+      ownerLoginId: app.salon.owner?.email ?? app.salon.publicId,
       servicesNeedingOwnerInput: extra.servicesNeedingOwnerInput ?? [],
       hoursNeedingOwnerInput: extra.hoursNeedingOwnerInput ?? [],
       alreadyApproved: extra.alreadyApproved,

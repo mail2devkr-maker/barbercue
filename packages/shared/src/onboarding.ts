@@ -1101,6 +1101,8 @@ export interface OnboardingApprovalResultDto {
    * resent (never stored, never listed). Shared to the owner's mobile via WhatsApp / copy.
    */
   inviteShareUrl?: string;
+  /** What the owner signs in with: their email, or the Shop ID when there is no email. */
+  ownerLoginId?: string;
   servicesNeedingOwnerInput: string[];
   hoursNeedingOwnerInput: number[];
   alreadyApproved: boolean;

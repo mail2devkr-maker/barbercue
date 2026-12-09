@@ -23,6 +23,9 @@ function ResetPasswordForm() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
+  // Owner invitation (9 Dec): the backend says what to sign in with (email, or the Shop ID when
+  // the owner has no email). Shown after activation instead of an automatic redirect.
+  const [loginId, setLoginId] = useState<string | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -34,9 +37,10 @@ function ResetPasswordForm() {
     }
     setSubmitting(true);
     try {
-      await apiFetch(`auth/${AUTH_PATHS.resetPassword}`, { method: "POST", body: JSON.stringify(parsed.data) });
+      const res = await apiFetch<{ loginId?: string } | undefined>(`auth/${AUTH_PATHS.resetPassword}`, { method: "POST", body: JSON.stringify(parsed.data) });
       setDone(true);
-      setTimeout(() => router.replace(loginPath), 2000);
+      if (res?.loginId) setLoginId(res.loginId);
+      else setTimeout(() => router.replace(loginPath), 2000);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "This reset link is invalid or has expired.");
     } finally {
@@ -50,6 +54,22 @@ function ResetPasswordForm() {
         <p className={authStyles.errorMessage} role="alert">
           This link is missing a reset token. Request a new link from the password recovery page.
         </p>
+      </AuthCard>
+    );
+  }
+
+  if (done && loginId) {
+    return (
+      <AuthCard audience="recovery" title="Your FastQue account is ready" showAudienceLinks={false}>
+        <p className={authStyles.successMessage} role="status">
+          Your Login ID: <strong data-testid="activated-login-id">{loginId}</strong>
+        </p>
+        <p className={authStyles.contextLine}>
+          Sign in with this Login ID and the password you just set. Save it, you will need it every time.
+        </p>
+        <button type="button" className={authStyles.primaryButton} onClick={() => router.replace(loginPath)}>
+          Go to sign in
+        </button>
       </AuthCard>
     );
   }

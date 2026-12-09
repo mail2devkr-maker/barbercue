@@ -488,8 +488,11 @@ export class AuthController {
   @Post(AUTH_PATHS.resetPassword)
   @UsePipes(new ZodValidationPipe(resetPasswordSchema))
   async resetPassword(@Body() body: ResetPasswordInput) {
-    await this.authService.resetPassword(body.token, body.newPassword);
-    return { success: true };
+    const result = await this.authService.resetPassword(
+      body.token,
+      body.newPassword,
+    );
+    return { success: true, ...result };
   }
 
   @Post(AUTH_PATHS.initialPassword)

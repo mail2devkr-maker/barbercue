@@ -118,6 +118,7 @@ export default function AdminOnboardingReviewPage() {
   // Owner (9 Dec): the single-use invitation link is also sent to the owner's mobile (WhatsApp /
   // copy). Returned only right after approve / resend; never stored or shown again.
   const [shareLink, setShareLink] = useState<string | null>(null);
+  const [loginId, setLoginId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -164,6 +165,7 @@ export default function AdminOnboardingReviewPage() {
       if ("application" in result) {
         setDevLink(result.devInviteUrl ?? null);
         setShareLink(result.inviteShareUrl ?? null);
+        setLoginId(result.ownerLoginId ?? null);
         setCopied(false);
         const inv = result.invitation;
         setNotice(
@@ -257,12 +259,23 @@ export default function AdminOnboardingReviewPage() {
             <strong>Send the invitation to the owner&apos;s mobile{app.ownerPhone ? ` (${app.ownerPhone})` : ""}.</strong>{" "}
             This link lets the owner set a password and open the account. Share it only with the owner; it works once and expires.
           </p>
+          {loginId && (
+            <p data-testid="invite-login-id">
+              Owner&apos;s Login ID: <strong>{loginId}</strong> (sign in at fastque.com/owner/login with this ID and the new password)
+            </p>
+          )}
           <div className={local.actionBar}>
             {app.ownerPhone && (
               <a
                 className={local.whatsAppButton}
                 href={`https://wa.me/${app.ownerPhone.replace(/\D/g, "")}?text=${encodeURIComponent(
-                  `Namaste! ${app.salonName} FastQue par approve ho gaya hai. Is link se apna password banaiye aur apna FastQue account chalu kijiye: ${shareLink}`,
+                  `Namaste! ${app.salonName} FastQue par approve ho gaya hai. Is link se apna password banaiye aur apna FastQue account chalu kijiye: ${shareLink}` +
+                    (loginId
+                      ? `
+
+Aapka Login ID: ${loginId}
+Login yahan kijiye: https://fastque.com/owner/login (Login ID + naya password)`
+                      : ""),
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -274,7 +287,8 @@ export default function AdminOnboardingReviewPage() {
               type="button"
               variant="outline"
               onClick={() => {
-                void navigator.clipboard?.writeText(shareLink).then(() => setCopied(true)).catch(() => setCopied(false));
+                void navigator.clipboard?.writeText(loginId ? `${shareLink}
+Login ID: ${loginId}` : shareLink).then(() => setCopied(true)).catch(() => setCopied(false));
               }}
             >
               {copied ? "Link copied" : "Copy link"}
