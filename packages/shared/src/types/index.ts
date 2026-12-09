@@ -1718,6 +1718,26 @@ export interface PremiumEntitlementDto {
 
 // GET premium/credits response — available is always allocated - reserved - consumed, computed
 // server-side; clients never derive or trust their own copy of this number.
+/** GET premium/upi: where to pay by UPI. upiId null = buying is switched off. */
+export interface PremiumUpiDto {
+  upiId: string | null;
+  payeeName: string;
+}
+
+export type PremiumPaymentStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+/** A customer's "I paid" record (UTR), checked by FastQue before Premium starts. */
+export interface PremiumPaymentClaimDto {
+  id: string;
+  planId: string;
+  planName: string;
+  amountInr: number;
+  utr: string;
+  status: PremiumPaymentStatus;
+  createdAt: string;
+  reviewedAt: string | null;
+}
+
 export interface AiCreditBalanceDto {
   allocated: number;
   reserved: number;

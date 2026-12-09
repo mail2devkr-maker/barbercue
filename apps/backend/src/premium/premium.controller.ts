@@ -11,9 +11,12 @@ import {
   PremiumErrorCode,
   Role,
   devActivatePremiumSchema,
+  premiumPaymentClaimSchema,
   type AuthenticatedUser,
   type DevActivatePremiumInput,
+  type PremiumPaymentClaimInput,
 } from '@barbercue/shared';
+import { Throttle } from '@nestjs/throttler';
 import { AppException } from '../common/exceptions/app.exception';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { Public } from '../auth/decorators/public.decorator';
@@ -22,6 +25,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { PremiumPlansService } from './premium-plans.service';
 import { PremiumEntitlementService } from './premium-entitlement.service';
 import { AiCreditService } from './ai-credit.service';
+import { PremiumPaymentsService } from './premium-payments.service';
 
 @Controller(PREMIUM_PATHS.premium)
 export class PremiumController {
@@ -29,7 +33,32 @@ export class PremiumController {
     private readonly plans: PremiumPlansService,
     private readonly entitlement: PremiumEntitlementService,
     private readonly aiCredits: AiCreditService,
+    private readonly payments: PremiumPaymentsService,
   ) {}
+
+  /** Where to pay by UPI (null upiId = buying switched off). */
+  @Roles(Role.CUSTOMER)
+  @Get(PREMIUM_PATHS.upi)
+  upi() {
+    return this.payments.upi();
+  }
+
+  /** "I paid": records the UTR as PENDING. Premium starts only after FastQue checks it. */
+  @Roles(Role.CUSTOMER)
+  @Throttle({ default: { limit: 5, ttl: 600_000 } })
+  @Post(PREMIUM_PATHS.payments)
+  claimPayment(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(premiumPaymentClaimSchema)) body: PremiumPaymentClaimInput,
+  ) {
+    return this.payments.claim(user.id, body);
+  }
+
+  @Roles(Role.CUSTOMER)
+  @Get(PREMIUM_PATHS.payments)
+  myPayments(@CurrentUser() user: AuthenticatedUser) {
+    return this.payments.mine(user.id);
+  }
 
   // Public: plan pricing is marketing content, not per-customer data — same reasoning as
   // discovery endpoints being @Public().

@@ -394,6 +394,9 @@ export const PREMIUM_PATHS = {
   // Dev/test-only activation — PremiumController rejects this outside a non-production
   // environment; never reachable in production regardless of who calls it.
   devActivate: 'dev/activate',
+  // Pay by UPI (9 Dec): where to pay, and the customer's own payment claims (UTR).
+  upi: 'upi',
+  payments: 'payments',
 } as const;
 
 // Single authoritative list of Premium plan ids — used to validate PremiumDevActivateInput and

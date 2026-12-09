@@ -12,7 +12,7 @@ describe('PremiumController', () => {
     plans = { listActivePlans: jest.fn() };
     entitlement = { getEntitlement: jest.fn(), activateForDevelopment: jest.fn() };
     aiCredits = { getBalance: jest.fn() };
-    controller = new PremiumController(plans as never, entitlement as never, aiCredits as never);
+    controller = new PremiumController(plans as never, entitlement as never, aiCredits as never, {} as never);
   });
 
   afterEach(() => {
