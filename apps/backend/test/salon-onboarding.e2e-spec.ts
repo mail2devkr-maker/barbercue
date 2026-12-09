@@ -259,7 +259,9 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     process.env.LOCAL_STORAGE_DIR = publicDir;
     process.env.LOCAL_STORAGE_PUBLIC_BASE_URL = 'https://uploads.example.test';
     delete process.env.STORAGE_DRIVER;
-    // SMS activation codes go through the real OtpService with an in-memory sender.
+    // SMS activation codes go through the real OtpService with an in-memory sender. That sender is
+    // only enabled under NODE_ENV=test, and the full-suite CI step runs with NODE_ENV=development.
+    process.env.NODE_ENV = 'test';
     process.env.OTP_TEST_SENDER_ENABLED = 'true';
     process.env.OTP_HASH_SECRET = randomUUID() + randomUUID();
     process.env.OTP_ALLOWED_COUNTRY_CALLING_CODES = '91';
