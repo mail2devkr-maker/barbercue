@@ -860,6 +860,28 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     expect(tokenRow.tokenHash).toMatch(/^[0-9a-f]{64}$/);
   });
 
+  // Owner (9 Dec): after approval, until the owner activates, the admin can still correct the shop.
+  it('corrects an approved shop before owner activation and keeps owner identity locked', async () => {
+    const before = (await api('get', `admin/onboarding-applications/${ids.main}`, tok.admin)).body;
+    expect(['APPROVED', 'OWNER_INVITED', 'AWAITING_OWNER_ACTIVATION']).toContain(before.status);
+    const renamed = `Renamed After Approval ${run}`;
+    const ok = await api('patch', `admin/onboarding-applications/${ids.main}/corrections`, tok.admin)
+      .send({ changes: { salonName: renamed, landmark: 'Near the clock tower' }, reason: 'Owner asked for the correct name', applicationVersion: before.version })
+      .expect(200);
+    expect(ok.body.salonName).toBe(renamed);
+    const salon = await prisma.salon.findUniqueOrThrow({ where: { id: ids.salon } });
+    expect(salon.name).toBe(renamed);
+    expect(salon.landmark).toBe('Near the clock tower');
+    await api('patch', `admin/onboarding-applications/${ids.main}/corrections`, tok.admin)
+      .send({ changes: { ownerPhone: '+919811111111' }, reason: 'Trying to change owner mobile', applicationVersion: ok.body.version })
+      .expect(409);
+    // Restore the shared fixture so later publication tests see the original name and landmark.
+    await api('patch', `admin/onboarding-applications/${ids.main}/corrections`, tok.admin)
+      .send({ changes: { salonName: before.salonName, landmark: before.landmark }, reason: 'Restore test fixture', applicationVersion: ok.body.version })
+      .expect(200);
+    expect((await prisma.salon.findUniqueOrThrow({ where: { id: ids.salon } })).name).toBe(before.salonName);
+  });
+
   it('creates exactly one salon under concurrent duplicate approvals', async () => {
     const other = await completeApplication('empA', {
       salonName: `Concurrent ${run}`,

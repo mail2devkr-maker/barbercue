@@ -235,6 +235,32 @@ export const ONBOARDING_STATUS_LABELS: Record<OnboardingStatus, string> = {
 export const ONBOARDING_EMPLOYEE_EDITABLE: readonly OnboardingStatus[] = ["DRAFT", "CHANGES_REQUESTED"];
 /** Statuses an admin may approve / reject / request changes from. */
 export const ONBOARDING_REVIEWABLE: readonly OnboardingStatus[] = ["SUBMITTED", "UNDER_REVIEW", "RESUBMITTED"];
+/**
+ * Owner (9 Dec): after approval an admin can still correct the shop until the owner activates it.
+ * Only these statuses (salon created, owner not yet active) allow post-approval corrections.
+ */
+export const ONBOARDING_POST_APPROVAL_EDITABLE: readonly OnboardingStatus[] = [
+  "APPROVED",
+  "OWNER_INVITED",
+  "AWAITING_OWNER_ACTIVATION",
+];
+/**
+ * Application fields an admin may still correct after approval; each is copied onto the created
+ * salon. Owner identity (name, mobile, email) and the city are deliberately excluded: they belong
+ * to the owner's login account and the salon's link and currency.
+ */
+export const ONBOARDING_POST_APPROVAL_FIELDS: readonly string[] = [
+  "salonName",
+  "genderCategory",
+  "description",
+  "shopNumber",
+  "buildingName",
+  "streetAddress",
+  "landmark",
+  "locality",
+  "postalCode",
+  "coordinates",
+];
 /** Statuses where the admin-approved salon exists (approval happened). */
 export const ONBOARDING_APPROVED_STATUSES: readonly OnboardingStatus[] = [
   "APPROVED",
