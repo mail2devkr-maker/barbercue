@@ -204,9 +204,7 @@ export class OnboardingPublishService {
     });
     // SalonActivationService syncs the application to ACTIVE in the same transaction that opens
     // the salon (see its onboarding hooks).
-    await this.activation.updateStatusAsAdmin(user.id, app.salonId as string, {
-      status: 'ACTIVE',
-    });
+    await this.activation.openFromOnboardingPublish(user.id, app.salonId as string);
     const owner = await this.prisma.salon.findUnique({
       where: { id: app.salonId as string },
       select: { ownerUserId: true },

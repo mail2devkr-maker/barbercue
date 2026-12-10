@@ -1,9 +1,11 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
+  AuthErrorCode,
   BookingErrorCode,
   ChairStatus,
   OnboardingErrorCode,
+  Role,
   SalonSetupErrorCode,
   SalonStatus,
   StaffMemberStatus,
@@ -134,6 +136,47 @@ export class SalonActivationService {
     input: UpdateSalonStatusInput,
   ): Promise<SalonStatusResultDto> {
     await this.salonAccess.assertPlatformAdminAccess(adminUserId, salonId);
+    return this.changeStatus(adminUserId, salonId, input);
+  }
+
+  /**
+   * Owner decision (10 Dec 2026, #595): a co-founder may open a PENDING salon, but only through
+   * the onboarding publish flow (which records publishAuthorizedAt first; the transaction below
+   * re-checks that, readiness and photos). Suspend and reopen stay platform-admin only.
+   */
+  async openFromOnboardingPublish(
+    actorUserId: string,
+    salonId: string,
+  ): Promise<SalonStatusResultDto> {
+    const role = await this.prisma.userRole.findFirst({
+      where: {
+        userId: actorUserId,
+        role: { in: [Role.PLATFORM_ADMIN, Role.CO_FOUNDER] },
+        salonId: null,
+      },
+      select: { id: true },
+    });
+    if (!role) {
+      throw new AppException(
+        AuthErrorCode.FORBIDDEN_ROLE,
+        'Only a platform admin or co-founder can publish a salon.',
+        HttpStatus.FORBIDDEN,
+      );
+    }
+    return this.changeStatus(
+      actorUserId,
+      salonId,
+      { status: SalonStatus.ACTIVE },
+      SalonStatus.PENDING,
+    );
+  }
+
+  private async changeStatus(
+    adminUserId: string,
+    salonId: string,
+    input: UpdateSalonStatusInput,
+    requiredFrom?: SalonStatus,
+  ): Promise<SalonStatusResultDto> {
     const salon = await this.prisma.salon.findUnique({
       where: { id: salonId },
       select: {
@@ -147,6 +190,13 @@ export class SalonActivationService {
         BookingErrorCode.SALON_NOT_FOUND,
         'Salon not found.',
         HttpStatus.NOT_FOUND,
+      );
+    }
+    if (requiredFrom && salon.status !== requiredFrom) {
+      throw new AppException(
+        'SALON_STATUS_TRANSITION_INVALID',
+        `Cannot change shop status from ${salon.status} to ${input.status}.`,
+        HttpStatus.CONFLICT,
       );
     }
 
