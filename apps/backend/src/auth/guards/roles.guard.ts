@@ -9,6 +9,11 @@ import {
 import type { Request } from 'express';
 import { AppException } from '../../common/exceptions/app.exception';
 import { ROLES_KEY } from '../decorators/roles.decorator';
+import {
+  DELEGATED_ACCESS_KEY,
+  hasDelegatedAccess,
+  type DelegatedAccessKey,
+} from '../delegated-access';
 
 /**
  * Runs after JwtAuthGuard (request.user is already populated). A route with no @Roles()
@@ -62,6 +67,13 @@ export class RolesGuard {
         }
         return true;
       });
+    // Owner decision (10 Dec 2026): named co-founders may use a few listed routes (see delegated-access.ts).
+    const delegatedKey = this.reflector.getAllAndOverride<
+      DelegatedAccessKey | undefined
+    >(DELEGATED_ACCESS_KEY, [context.getHandler(), context.getClass()]);
+    if (!hasValidMatch && delegatedKey && hasDelegatedAccess(user, delegatedKey)) {
+      return true;
+    }
     if (!hasValidMatch) {
       throw new AppException(
         AuthErrorCode.FORBIDDEN_ROLE,

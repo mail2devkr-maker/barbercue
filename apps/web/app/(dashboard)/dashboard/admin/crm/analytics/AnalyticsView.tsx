@@ -5,6 +5,7 @@ import { CrmErrorCode, Role } from "@barbercue/shared";
 import type { AdminCrmAnalyticsDto, AdminCrmFollowUpDto, AdminCrmLeadDto, AdminCrmVisitDto } from "@barbercue/shared";
 import { ApiError, apiFetch } from "../../../../../../lib/api";
 import { useAuth } from "../../../../../../lib/auth-context";
+import { useDelegatedAccess } from "../../../../../../lib/delegated-access";
 import { LinkButton } from "../../../../../../components/ui/Button";
 import { useCursorList } from "../../../../../../lib/use-cursor-list";
 import {
@@ -81,7 +82,9 @@ function totalsCards(data: AdminCrmAnalyticsDto): Metric[] {
 
 export default function AnalyticsView() {
   const { user } = useAuth();
-  const isPlatformAdmin = !!user && user.roles.includes(Role.PLATFORM_ADMIN);
+  // Owner decision (10 Dec 2026): named co-founders (delegated crmAnalytics) may open this too.
+  const delegated = useDelegatedAccess(user);
+  const isPlatformAdmin = !!user && (user.roles.includes(Role.PLATFORM_ADMIN) || !!delegated?.includes("crmAnalytics"));
 
   const initial = useMemo(() => presetDays("30d", new Date()), []);
   const [preset, setPreset] = useState<RangePresetId | "custom">("30d");

@@ -212,4 +212,37 @@ describe('RolesGuard', () => {
       ),
     ).toBe(true);
   });
+
+  describe('delegated access (owner decision, 10 Dec 2026)', () => {
+    const ID = '11111111-2222-4333-8444-555555555555';
+    const reflector = {
+      getAllAndOverride: (key: string) =>
+        key === 'delegatedAccess' ? 'crmAnalytics' : [Role.PLATFORM_ADMIN],
+    } as unknown as Reflector;
+    const guard = new RolesGuard(reflector);
+    const before = process.env.DELEGATED_CRM_ANALYTICS_USER_IDS;
+    beforeEach(() => {
+      process.env.DELEGATED_CRM_ANALYTICS_USER_IDS = ID;
+    });
+    afterEach(() => {
+      if (before === undefined) delete process.env.DELEGATED_CRM_ANALYTICS_USER_IDS;
+      else process.env.DELEGATED_CRM_ANALYTICS_USER_IDS = before;
+    });
+
+    it('admits a listed co-founder in an admin session', () => {
+      expect(
+        guard.canActivate(makeContext({ id: ID, roles: [Role.CO_FOUNDER], audience: SessionAudience.ADMIN })),
+      ).toBe(true);
+    });
+
+    it('refuses an unlisted co-founder, a staff session and a non-co-founder', () => {
+      for (const user of [
+        { id: '99999999-2222-4333-8444-555555555555', roles: [Role.CO_FOUNDER], audience: SessionAudience.ADMIN },
+        { id: ID, roles: [Role.CO_FOUNDER], audience: SessionAudience.STAFF },
+        { id: ID, roles: [Role.SALES_ADMIN], audience: SessionAudience.ADMIN },
+      ]) {
+        expect(() => guard.canActivate(makeContext(user))).toThrow(AppException);
+      }
+    });
+  });
 });
