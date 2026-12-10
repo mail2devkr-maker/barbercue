@@ -15,6 +15,7 @@ import { OnboardingNotifierService } from './onboarding-notifier.service';
 import { OnboardingDuplicatesService } from './onboarding-duplicates.service';
 import { OnboardingOwnerActivationService } from './onboarding-owner-activation.service';
 import { OwnerActivationController } from './owner-activation.controller';
+import { MenuTrainingService } from './menu-training.service';
 import {
   MENU_EXTRACTOR,
   menuExtractorFromEnv,
@@ -38,6 +39,7 @@ import {
     OnboardingNotifierService,
     OnboardingDuplicatesService,
     OnboardingOwnerActivationService,
+    MenuTrainingService,
     { provide: MENU_EXTRACTOR, useFactory: menuExtractorFromEnv },
   ],
   exports: [OnboardingAnalyticsService],

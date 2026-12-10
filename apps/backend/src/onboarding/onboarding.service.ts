@@ -1,5 +1,6 @@
 import { syncLeadFromOnboarding } from '../crm/crm-events';
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Optional } from '@nestjs/common';
+import { MenuTrainingService } from './menu-training.service';
 import { Prisma, type OnboardingStatus } from '@prisma/client';
 import {
   AuthErrorCode,
@@ -148,6 +149,7 @@ export class OnboardingService {
     private readonly prisma: PrismaService,
     private readonly notifier: OnboardingNotifierService,
     private readonly duplicates: OnboardingDuplicatesService,
+    @Optional() private readonly training?: MenuTrainingService,
   ) {}
 
   // ---------- Creation ----------
@@ -527,6 +529,7 @@ export class OnboardingService {
       employee: profile.fullName,
       resubmitted: result.next === 'RESUBMITTED',
     });
+    await this.training?.snapshot(id, 'SUBMITTED');
     return this.get(userId, id);
   }
 

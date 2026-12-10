@@ -4133,6 +4133,24 @@ model SalonOnboardingExtraction {
   @@map("salon_onboarding_extractions")
 }
 
+/// Owner decision (10 Dec 2026): every onboarded menu becomes training data for IRISH. A frozen
+/// copy of the menu photos, what the AI read and the list the employee (SUBMITTED) and then the
+/// admin (APPROVED) confirmed. No foreign key on purpose: the example outlives the application.
+model MenuTrainingExample {
+  id            String   @id @default(uuid())
+  applicationId String
+  stage         String   @db.VarChar(16)
+  menuImages    Json
+  aiReads       Json
+  finalRows     Json
+  rowCount      Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([applicationId, stage])
+  @@map("menu_training_examples")
+}
+
 model SalonOnboardingReview {
   id                 String                     @id @default(uuid())
   applicationId      String
