@@ -74,6 +74,7 @@ function customerMenuSections(hi: boolean, go: MenuGo, creditsEnabled: boolean):
       title: L('More from FastQue', 'FastQue से और'),
       items: [
         { key: 'style', label: L('AI Style Advisor', 'AI स्टाइल सलाहकार'), icon: { glyph: '✨', tone: 'purple' }, onPress: () => go('HomeTab', 'StyleAdvisor') },
+        { key: 'style-gallery', label: L('AI Style Gallery', 'AI स्टाइल गैलरी'), icon: { glyph: '💇', tone: 'pink' }, onPress: () => go('HomeTab', 'StyleGallery') },
         { key: 'assistant', label: L('FastQue Assistant', 'FastQue असिस्टेंट'), icon: { art: ICON_ART.robot, tone: 'purple' }, onPress: () => go('AccountTab', 'Assistant') },
         { key: 'dropbox', label: L('Issue DropBox', 'Issue DropBox'), icon: { glyph: '📮', tone: 'gold' }, onPress: () => go('AccountTab', 'IssueDropBox') },
       ],

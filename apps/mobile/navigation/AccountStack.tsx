@@ -1,6 +1,7 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import AccountScreen from '../screens/AccountScreen';
 import StyleAdvisorScreen from '../screens/StyleAdvisorScreen';
+import StyleGalleryScreen from '../screens/StyleGalleryScreen';
 import NotificationsScreen from '../screens/NotificationsScreen';
 import CustomerDashboardScreen from '../screens/CustomerDashboardScreen';
 import RecentlyViewedScreen from '../screens/RecentlyViewedScreen';
@@ -35,6 +36,11 @@ export default function AccountStack() {
         name="StyleAdvisor"
         component={StyleAdvisorScreen}
         options={{ ...stackOptions, title: t.aiStyleAdvisor, headerRight: () => <HomeHeaderButton /> }}
+      />
+      <Stack.Screen
+        name="StyleGallery"
+        component={StyleGalleryScreen}
+        options={{ ...stackOptions, title: 'AI Style Gallery', headerRight: () => <HomeHeaderButton /> }}
       />
       <Stack.Screen name="Notifications" component={CustomerNotificationsScreen} options={{ title: t.notifications }} />
       <Stack.Screen name="CustomerDashboard" component={CustomerDashboardScreen} options={{ title: t.tabAccount === 'Account' ? 'Dashboard' : t.tabAccount }} />

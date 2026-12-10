@@ -1,130 +1,70 @@
 import { useEffect, useState } from 'react';
-import { FlatList, Image, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Image, StyleSheet, Text } from 'react-native';
 import type { CompositeScreenProps } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
-import * as ImagePicker from 'expo-image-picker';
-import { PREMIUM_PATHS, STYLE_ADVISOR_PATHS } from '@barbercue/shared';
-import type {
-  AiCreditBalanceDto,
-  HairstylePreviewDto,
-  PremiumEntitlementDto,
-  StyleAdvisorResultDto,
-} from '@barbercue/shared';
-import { apiFetch, ApiError } from '../lib/api';
+import type * as ImagePicker from 'expo-image-picker';
+import { Language } from '@barbercue/shared';
+import type { HairstylePreviewDto, StyleAdvisorAllowanceDto } from '@barbercue/shared';
 import { useLanguage } from '../lib/language-context';
-import { color, font, fontSize, radius, space } from '../lib/theme';
+import { font, fontSize, radius, space } from '../lib/theme';
 import { Screen, SectionHeader, Card, Button, InlineError, Skeleton, SafeImage } from '../components/ui';
 import type { HomeStackParamList, TabParamList } from '../navigation/types';
 import { useThemedStyles, type ThemeTokens } from '../lib/theme-mode';
+import { getAllowance, lookError, makeLooks, pickPhoto } from '../lib/style-looks-api';
 
-// Registered in both HomeStack and AccountStack with the identical `StyleAdvisor: undefined`
-// route shape — HomeStackParamList used here as the stack half is arbitrary (AccountStackParamList
-// would type-check identically); TabParamList lets it navigate cross-tab into Search regardless
-// of which stack it was actually reached from.
+// Registered in both HomeStack and AccountStack with the identical route shape.
 type Props = CompositeScreenProps<NativeStackScreenProps<HomeStackParamList, 'StyleAdvisor'>, BottomTabScreenProps<TabParamList>>;
-type Status = 'idle' | 'analyzing' | 'results' | 'error';
-// Same meaning as apps/web's StyleAdvisorFlow. No native Premium-purchase screen exists yet
-// (out of scope — "do not redesign mobile"), so a locked/no-credits state here is informational
-// only; the web app's /account/premium page is the actual place to manage a subscription today.
-type PremiumStatus = 'checking' | 'locked' | 'no-credits' | 'ready';
+type Status = 'idle' | 'analyzing' | 'results';
 
-// Same upload -> analyze -> results -> "Try This Look" flow as apps/web's StyleAdvisorFlow; see
-// that component's own doc comment for why every real attempt fails today (Gemini requires paid
-// billing we haven't enabled, no verified free alternative found) — disclosed via the
-// AI_PROVIDER_NOT_CONFIGURED branch below, never faked.
+// AI Style Advisor (app parity with web #592, 10 Dec): free daily looks, no Premium lock. The
+// customer's photo goes to Gemini through FastQue and is not stored.
 export default function StyleAdvisorScreen({ navigation }: Props) {
   const styles = useThemedStyles(makeStyles);
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const hi = language === Language.HI;
+  const L = (en: string, hin: string) => (hi ? hin : en);
   const [asset, setAsset] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [status, setStatus] = useState<Status>('idle');
   const [error, setError] = useState<string | null>(null);
   const [results, setResults] = useState<HairstylePreviewDto[]>([]);
-  const [premiumStatus, setPremiumStatus] = useState<PremiumStatus>('checking');
-  const [credits, setCredits] = useState<AiCreditBalanceDto | null>(null);
+  const [allowance, setAllowance] = useState<StyleAdvisorAllowanceDto | null | 'loading'>('loading');
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([
-      apiFetch<PremiumEntitlementDto>(`${PREMIUM_PATHS.premium}/${PREMIUM_PATHS.me}`),
-      apiFetch<AiCreditBalanceDto>(`${PREMIUM_PATHS.premium}/${PREMIUM_PATHS.credits}`),
-    ])
-      .then(([entitlement, balance]) => {
-        if (cancelled) return;
-        setCredits(balance);
-        if (!entitlement.isPremium) setPremiumStatus('locked');
-        else setPremiumStatus(balance.available > 0 ? 'ready' : 'no-credits');
-      })
-      .catch(() => {
-        if (!cancelled) setPremiumStatus('locked');
-      });
-    return () => {
-      cancelled = true;
-    };
+    getAllowance()
+      .then((a) => { if (!cancelled) setAllowance(a); })
+      .catch(() => { if (!cancelled) setAllowance(null); });
+    return () => { cancelled = true; };
   }, []);
 
-  async function pickImage() {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      setError(t.photoLibraryAccessNeeded);
-      return;
-    }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      quality: 0.8,
-    });
-    if (result.canceled || result.assets.length === 0) return;
-    setAsset(result.assets[0]);
+  async function choose() {
+    const picked = await pickPhoto();
+    if (picked === 'denied') { setError(t.photoLibraryAccessNeeded); return; }
+    if (!picked) return;
+    setAsset(picked);
     setError(null);
     setStatus('idle');
   }
 
-  async function handleAnalyze() {
+  async function analyze() {
     if (!asset) return;
     setStatus('analyzing');
     setError(null);
     try {
-      const form = new FormData();
-      // React Native's FormData accepts this {uri, name, type} shape for a file part — it is not
-      // a real Blob/File, which don't exist as uploadable objects on native.
-      form.append('image', {
-        uri: asset.uri,
-        name: asset.fileName ?? 'selfie.jpg',
-        type: asset.mimeType ?? 'image/jpeg',
-      } as unknown as Blob);
-
-      const result = await apiFetch<StyleAdvisorResultDto>(
-        `${STYLE_ADVISOR_PATHS.styleAdvisor}/${STYLE_ADVISOR_PATHS.generate}`,
-        { method: 'POST', body: form },
-      );
-      setResults(result.results);
+      const out = await makeLooks(asset);
+      setResults(out.results);
       setStatus('results');
-      apiFetch<AiCreditBalanceDto>(`${PREMIUM_PATHS.premium}/${PREMIUM_PATHS.credits}`)
-        .then((balance) => setCredits(balance))
-        .catch(() => {});
+      if (allowance && allowance !== 'loading' && typeof out.freeLeftToday === 'number') {
+        setAllowance({ ...allowance, freeLeftToday: out.freeLeftToday });
+      }
     } catch (err) {
-      if (err instanceof ApiError && err.code === 'PREMIUM_REQUIRED') {
-        setPremiumStatus('locked');
-        return;
-      }
-      if (err instanceof ApiError && err.code === 'AI_CREDITS_EXHAUSTED') {
-        setPremiumStatus('no-credits');
-        return;
-      }
-      if (err instanceof ApiError && err.code === 'AI_PROVIDER_NOT_CONFIGURED') {
-        setError(t.aiStylePreviewUnavailable);
-      } else {
-        setError(err instanceof ApiError ? err.message : t.genericError);
-      }
-      setStatus('error');
+      setError(lookError(err, hi));
+      setStatus('idle');
     }
   }
 
-  function handleTryThisLook(styleName: string) {
-    navigation.navigate('SearchTab', { screen: 'SalonSearch', params: { selectedStyleName: styleName } });
-  }
-
-  if (premiumStatus === 'checking') {
+  if (allowance === 'loading') {
     return (
       <Screen contentStyle={styles.checkingContent}>
         <Skeleton style={styles.checkingSkeleton} />
@@ -132,25 +72,8 @@ export default function StyleAdvisorScreen({ navigation }: Props) {
     );
   }
 
-  if (premiumStatus === 'locked') {
-    return (
-      <Screen scroll={false} contentStyle={styles.screenContent}>
-        <SectionHeader eyebrow={t.premiumLabel} title={t.aiStyleAdvisorPremiumTitle} subtitle={t.upgradeToPreviewHairstyles} />
-      </Screen>
-    );
-  }
-
-  if (premiumStatus === 'no-credits') {
-    return (
-      <Screen scroll={false} contentStyle={styles.screenContent}>
-        <SectionHeader
-          eyebrow={t.aiStyleAdvisorEyebrow}
-          title={t.outOfAiStyleCreditsTitle}
-          subtitle={t.outOfAiStyleCreditsSubtitle}
-        />
-      </Screen>
-    );
-  }
+  const runSize = allowance?.advisorRunImages ?? 3;
+  const canMake = !!allowance?.available && allowance.freeLeftToday >= runSize;
 
   if (status === 'results') {
     return (
@@ -160,12 +83,13 @@ export default function StyleAdvisorScreen({ navigation }: Props) {
           data={results}
           keyExtractor={(item) => item.styleId}
           contentContainerStyle={styles.resultsList}
+          ListFooterComponent={<Button title={L('Try another photo', 'Doosri photo try karein')} variant="outline" onPress={() => { setStatus('idle'); setResults([]); }} />}
           renderItem={({ item }) => (
             <Card style={styles.resultCard}>
               <SafeImage url={item.previewUrl} alt={item.styleName} style={styles.previewImage} />
               <Text style={styles.cardTitle}>{item.styleName}</Text>
               <Text style={styles.cardSubtitle}>{t.aiStyleMatchPrefix}{item.matchPercent}{t.aiStyleMatchSuffix}</Text>
-              <Button title={t.tryThisLookAction} onPress={() => handleTryThisLook(item.styleName)} />
+              <Button title={t.tryThisLookAction} onPress={() => navigation.navigate('SearchTab', { screen: 'SalonSearch', params: { selectedStyleName: item.styleName } })} />
             </Card>
           )}
         />
@@ -175,21 +99,40 @@ export default function StyleAdvisorScreen({ navigation }: Props) {
 
   return (
     <Screen contentStyle={styles.screenContent}>
-      <SectionHeader eyebrow={t.aiStyleAdvisorEyebrow} title={t.previewYourNextLookTitle} subtitle={t.uploadPhotoPreviewSubtitle} />
+      <SectionHeader
+        eyebrow={t.aiStyleAdvisorEyebrow}
+        title={t.previewYourNextLookTitle}
+        subtitle={L(`Add a clear front photo. We make ${runSize} looks that suit your face.`, `Saaf saamne wali photo daaliye. Hum aapke chehre par ${runSize} looks banayenge.`)}
+      />
 
       {asset && <Image source={{ uri: asset.uri }} style={styles.preview} />}
 
-      <Button title={asset ? t.chooseDifferentPhotoAction : t.choosePhotoAction} variant="secondary" onPress={() => void pickImage()} style={styles.pickButton} />
+      <Button title={asset ? t.chooseDifferentPhotoAction : t.choosePhotoAction} variant="secondary" onPress={() => void choose()} style={styles.pickButton} />
 
       {error && <InlineError message={error} />}
 
-      {credits && <Text style={styles.note}>{t.aiCreditsRemainingPrefix}{credits.available}</Text>}
+      {allowance ? (
+        <Text style={styles.note}>
+          {allowance.available
+            ? L(`Free today: ${allowance.freeLeftToday} of ${allowance.freePerDay} pictures`, `Aaj free: ${allowance.freeLeftToday} / ${allowance.freePerDay} pictures`)
+            : L('AI looks are busy right now. Please try again later.', 'AI looks abhi busy hain. Thodi der baad try karein.')}
+        </Text>
+      ) : null}
+      {allowance && allowance.available && !canMake && (
+        <Text style={styles.note}>{L('You have used today\u2019s free looks. Come back tomorrow, or try one look in the Style Gallery.', 'Aaj ke free looks khatam. Kal phir aaiye, ya Style Gallery mein ek look try karein.')}</Text>
+      )}
 
       <Button
-        title={t.analyzeMyPhotoAction}
-        onPress={() => void handleAnalyze()}
+        title={L(`Make ${runSize} looks for me`, `Mere liye ${runSize} looks banao`)}
+        onPress={() => void analyze()}
         loading={status === 'analyzing'}
-        disabled={!asset}
+        disabled={!asset || !canMake}
+        style={styles.analyzeButton}
+      />
+      <Button
+        title={L('Open AI Style Gallery', 'AI Style Gallery kholein')}
+        variant="outline"
+        onPress={() => navigation.navigate('StyleGallery')}
         style={styles.analyzeButton}
       />
 
@@ -204,10 +147,10 @@ const makeStyles = ({ color }: ThemeTokens) => StyleSheet.create({
   checkingSkeleton: { width: 200, height: 20, borderRadius: 6 },
   note: { fontFamily: font.bodyRegular, fontSize: fontSize.xs, color: color.muted, marginTop: space[4] },
   preview: { width: 180, height: 180, borderRadius: radius.lg, marginBottom: space[4], alignSelf: 'center' },
-  previewImage: { width: '100%', height: 200, borderRadius: radius.md, marginBottom: space[3] },
+  previewImage: { width: '100%', height: 260, borderRadius: radius.md, marginBottom: space[3] },
   pickButton: { marginTop: space[2] },
   analyzeButton: { marginTop: space[3] },
-  resultsList: { paddingTop: space[2] },
+  resultsList: { paddingTop: space[2], paddingBottom: space[6] },
   resultCard: { marginBottom: space[3] },
   cardTitle: { fontFamily: font.displaySemiBold, fontSize: fontSize.base, color: color.ink },
   cardSubtitle: { fontFamily: font.bodyRegular, fontSize: fontSize.xs, color: color.muted, marginTop: space[1], marginBottom: space[3] },

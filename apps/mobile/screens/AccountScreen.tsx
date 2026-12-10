@@ -241,6 +241,10 @@ export default function AccountScreen() {
           <Icon3D art={ICON_ART.robot} tone="purple" size={38} style={styles.shortcutIcon} />
           <Text style={styles.shortcutTitle}>{t.aiStyleAdvisor}</Text>
         </Pressable>
+        <Pressable style={styles.shortcutCard} onPress={() => navigation.navigate('StyleGallery')}>
+          <Icon3D glyph="💇" tone="pink" size={38} style={styles.shortcutIcon} />
+          <Text style={styles.shortcutTitle}>AI Style Gallery</Text>
+        </Pressable>
         <Pressable style={styles.shortcutCard} onPress={() => navigation.navigate('Notifications')}>
           <Icon3D glyph="🔔" tone="blue" size={38} style={styles.shortcutIcon} />
           <Text style={styles.shortcutTitle}>{t.notifications}</Text>
