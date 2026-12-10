@@ -93,6 +93,7 @@ export type HomeStackParamList = {
   CustomerDashboard: undefined;
   Home: undefined;
   StyleAdvisor: undefined;
+  StyleGallery: undefined;
 };
 
 export type BookingsStackParamList = {
@@ -111,6 +112,7 @@ export type AccountStackParamList = {
   Account: undefined;
   Assistant: { salonId?: string } | undefined;
   StyleAdvisor: undefined;
+  StyleGallery: undefined;
   Notifications: undefined;
   CreditsHistory: undefined;
   // Customer dashboard (website parity, 17 Nov 2026)
