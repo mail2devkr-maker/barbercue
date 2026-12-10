@@ -9361,6 +9361,7 @@ model StyleAdvisorUsage {
   @@id([userId, day])
   @@index([day])
   @@map("style_advisor_usage")
+}
 
 enum PremiumPaymentStatus {
   PENDING
