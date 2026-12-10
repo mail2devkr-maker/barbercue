@@ -76,7 +76,18 @@ export const MENU_ROWS_PROMPT =
   'number or null (only if printed for that service, never estimate); t "F" fixed or "S" when the ' +
   'price says from, onwards, starting or ends with + (still give the number, e.g. "Rs. 500+" is 500 ' +
   'with "S"); g "M" if under a men/gents heading, "W" if under women/ladies, else null; m minutes ' +
-  'only if printed, else null. Skip totals, taxes, phone numbers and addresses. At most 200 services.';
+  'only if printed, else null. Skip totals, taxes, phone numbers and addresses. At most 200 services. ' +
+  // Learned 10 Dec 2026 from a real menu (owner taught it): combo/offer cards.
+  'COMBO MENUS: many Indian salon cards print each line as "<service>  <other service> ....Free  ' +
+  '<price>" or "Complimentary". That is ONE combo: the first service is paid, the second is free, ' +
+  'and the price is for the whole combo. The free service is the word(s) just before ".....Free"; ' +
+  'n MUST contain both names joined by " + " and end with " (free)" - a name without the free ' +
+  'service is wrong. Read such a card line by line, left to right, and return ' +
+  'ONE row per line with n "<service> + <other service> (free)" and p the price printed on that line. Never give ' +
+  'the price to the free service alone and never list the paid service without its price. Example: ' +
+  'line "Haircut   Eyebrow ......Free   200/-" under FEMALE SERVICES is {"n":"Haircut + Eyebrow ' +
+  '(free)","p":200,"t":"F","g":"W","m":null}; under MALE SERVICES "Haircut   Beard ....Free   ' +
+  '150/-" is {"n":"Haircut + Beard (free)","p":150,"t":"F","g":"M","m":null}.';
 
 export const MENU_ROWS_SCHEMA = {
   type: 'object',
