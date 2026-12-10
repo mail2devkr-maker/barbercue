@@ -1,4 +1,5 @@
-import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
+import { HttpStatus, Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import { MenuTrainingService } from './menu-training.service';
 import {
   ChairStatus,
   Prisma,
@@ -102,6 +103,7 @@ export class OnboardingApprovalService {
     private readonly notifier: OnboardingNotifierService,
     @Inject(EMAIL_SENDER) private readonly emailSender: EmailSender,
     private readonly otp: OtpService,
+    @Optional() private readonly training?: MenuTrainingService,
   ) {}
 
   async approve(
@@ -139,6 +141,7 @@ export class OnboardingApprovalService {
     }
     if (outcome.alreadyApproved)
       return this.result(user, id, { alreadyApproved: true });
+    await this.training?.snapshot(id, 'APPROVED');
 
     const delivered = outcome.invite
       ? await this.deliver(outcome.invite, outcome.salonName, id)
