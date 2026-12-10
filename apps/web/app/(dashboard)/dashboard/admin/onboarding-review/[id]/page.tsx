@@ -346,7 +346,7 @@ Login ID: ${loginId}` : shareLink).then(() => setCopied(true)).catch(() => setCo
             <div role="status" aria-label="Why the salon cannot be published yet" style={{ marginTop: 8, padding: "8px 12px", borderRadius: 8, background: "rgba(255,180,80,.12)", color: "#ffd59a" }}>
               <strong>Publish is waiting for:</strong>
               <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
-                {readiness.checks.filter((c) => !c.ok).map((c) => (
+                {readiness.checks.filter((c) => !c.ok && !c.optional).map((c) => (
                   <li key={c.key}>{c.label}{c.detail ? ` — ${c.detail}` : ""}</li>
                 ))}
               </ul>
@@ -685,7 +685,7 @@ Login ID: ${loginId}` : shareLink).then(() => setCopied(true)).catch(() => setCo
               {readiness && (
                 <ul className={local.checks} style={{ marginTop: 8 }}>
                   {readiness.checks.map((c) => (
-                    <li key={c.key} className={c.ok ? local.ok : local.warn}>{c.ok ? "✓" : "✕"} {c.label}{c.detail ? ` (${c.detail})` : ""}</li>
+                    <li key={c.key} className={c.ok ? local.ok : local.warn}>{c.ok ? "✓" : c.optional ? "○" : "✕"} {c.label}{c.detail ? ` (${c.detail})` : ""}</li>
                   ))}
                 </ul>
               )}

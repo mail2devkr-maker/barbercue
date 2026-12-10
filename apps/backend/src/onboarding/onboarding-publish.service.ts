@@ -106,18 +106,25 @@ export class OnboardingPublishService {
       },
       {
         key: 'owner',
-        label: 'Owner account activated and verified',
-        ok:
-          owner.status === 'ACTIVE' &&
-          !!owner.passwordHash &&
-          !!(owner.emailVerifiedAt || owner.phoneVerifiedAt),
+        // Owner decision (10 Dec 2026, confirmed twice): a password is enough to publish; the
+        // owner verifies their mobile later (FastQue support helps if needed).
+        label: 'Owner account activated (password set)',
+        ok: owner.status === 'ACTIVE' && !!owner.passwordHash,
         detail: !owner.passwordHash
           ? 'The owner has not accepted the invitation yet.'
-          : !(owner.emailVerifiedAt || owner.phoneVerifiedAt)
-            ? 'The owner set a password but has not verified their mobile number yet. Ask them to sign in and use Settings → Verify mobile.'
-            : owner.status !== 'ACTIVE'
-              ? 'The owner account is not active.'
-              : undefined,
+          : owner.status !== 'ACTIVE'
+            ? 'The owner account is not active.'
+            : undefined,
+      },
+      {
+        key: 'ownerVerified',
+        label: 'Owner mobile or email verified (optional)',
+        ok: !!(owner.emailVerifiedAt || owner.phoneVerifiedAt),
+        optional: true,
+        detail:
+          owner.emailVerifiedAt || owner.phoneVerifiedAt
+            ? undefined
+            : 'Does not block publishing. The owner can verify later in Settings → Verify mobile.',
       },
       {
         key: 'profile',
@@ -150,7 +157,7 @@ export class OnboardingPublishService {
         detail: `${validPhotoCount(photos)} valid public photos`,
       },
     );
-    return { ready: checks.every((c) => c.ok), checks };
+    return { ready: checks.every((c) => c.ok || c.optional), checks };
   }
 
   /** Records the authorized publication decision, then opens the salon through the existing

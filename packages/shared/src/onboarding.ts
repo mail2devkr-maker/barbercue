@@ -1119,7 +1119,8 @@ export interface OnboardingDuplicateDto {
 
 export interface OnboardingPublishReadinessDto {
   ready: boolean;
-  checks: Array<{ key: string; label: string; ok: boolean; detail?: string }>;
+  /** `optional` checks are shown for information only and never block publishing. */
+  checks: Array<{ key: string; label: string; ok: boolean; detail?: string; optional?: boolean }>;
 }
 
 export interface OnboardingApprovalResultDto {
