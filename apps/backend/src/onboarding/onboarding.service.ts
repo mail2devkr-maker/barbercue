@@ -33,6 +33,7 @@ import {
 import { assertOnboardingTransition } from './onboarding-transitions';
 import { OnboardingNotifierService } from './onboarding-notifier.service';
 import { OnboardingDuplicatesService } from './onboarding-duplicates.service';
+import { RateCardService } from './rate-card/rate-card.service';
 import { newPublicQueueToken } from '../public-queue/public-queue-token.service';
 
 type Db = PrismaService | Prisma.TransactionClient;
@@ -149,6 +150,7 @@ export class OnboardingService {
     private readonly prisma: PrismaService,
     private readonly notifier: OnboardingNotifierService,
     private readonly duplicates: OnboardingDuplicatesService,
+    private readonly rateCards: RateCardService,
     @Optional() private readonly training?: MenuTrainingService,
   ) {}
 
@@ -530,6 +532,9 @@ export class OnboardingService {
       resubmitted: result.next === 'RESUBMITTED',
     });
     await this.training?.snapshot(id, 'SUBMITTED');
+    // Read the MENU photos (rate card / brochure) in the background as admin-review drafts. Never
+    // blocks or fails the submit; the same photo is never imported twice (unique per file hash).
+    void this.rateCards.enqueue(id);
     return this.get(userId, id);
   }
 
