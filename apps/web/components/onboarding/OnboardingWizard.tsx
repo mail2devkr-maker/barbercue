@@ -498,6 +498,27 @@ export function OnboardingWizard({ applicationId }: Props) {
     setServicesDirty(true);
   };
 
+  // Owner request (10 Dec 2026): after the menu is read, one tap confirms every row the employee
+  // has looked over. A missing duration takes the "Average service time" entered on the visit;
+  // rows still missing a name, price or duration stay unconfirmed and highlighted.
+  const unconfirmedCount = rows.filter((r) => !r.confirmedByEmployee).length;
+  const confirmAll = () => {
+    const avg = Number(form.averageServiceMinutes) || null;
+    let left = 0;
+    const next = rows.map((r) => {
+      if (r.confirmedByEmployee) return r;
+      const durationMinutes = r.durationMinutes || avg;
+      if (!r.serviceName?.trim() || r.basePrice === null || r.basePrice === undefined || !durationMinutes) {
+        left += 1;
+        return r;
+      }
+      return { ...r, durationMinutes, confirmedByEmployee: true, uncertainFields: [] };
+    });
+    setRows(next);
+    setServicesDirty(true);
+    setNotice(left ? `${left} service(s) still need a price or duration before they can be confirmed.` : "All services confirmed.");
+  };
+
   const menuMedia = app.media.filter((m) => m.category === "MENU");
   const statusLabel = ONBOARDING_STATUS_LABELS[app.status];
 
@@ -866,6 +887,11 @@ export function OnboardingWizard({ applicationId }: Props) {
               {!readOnly && (
                 <button type="button" className={base.primaryButton} onClick={() => { setRows((r) => [...r, newServiceRow()]); setServicesDirty(true); }}>
                   + Add service
+                </button>
+              )}
+              {!readOnly && unconfirmedCount > 0 && (
+                <button type="button" className={base.smallButton} onClick={confirmAll}>
+                  Confirm all ({unconfirmedCount})
                 </button>
               )}
             </div>

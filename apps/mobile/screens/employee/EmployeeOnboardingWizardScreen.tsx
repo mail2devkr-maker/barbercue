@@ -425,6 +425,27 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
     setServicesDirty(true);
   };
 
+  // Owner request (10 Dec 2026): after the menu is read, one tap confirms every row the employee
+  // has looked over. A missing duration takes the "Average service time" entered on the visit;
+  // rows still missing a name, price or duration stay unconfirmed and highlighted.
+  const unconfirmedCount = rows.filter((r) => !r.confirmedByEmployee).length;
+  const confirmAll = () => {
+    const avg = Number(form.averageServiceMinutes) || null;
+    let left = 0;
+    const next = rows.map((r) => {
+      if (r.confirmedByEmployee) return r;
+      const durationMinutes = r.durationMinutes || avg;
+      if (!r.serviceName?.trim() || r.basePrice === null || r.basePrice === undefined || !durationMinutes) {
+        left += 1;
+        return r;
+      }
+      return { ...r, durationMinutes, confirmedByEmployee: true, uncertainFields: [] };
+    });
+    setRows(next);
+    setServicesDirty(true);
+    setNotice(left ? `${left} service(s) still need a price or duration before they can be confirmed.` : "All services confirmed.");
+  };
+
   // ---------- field builders ----------
   const text = (key: string, label: string, opts: { required?: boolean; keyboard?: 'phone-pad' | 'email-address' | 'url' | 'number-pad'; placeholder?: string; maxLength?: number; multiline?: boolean } = {}) => (
     <Field label={label} required={opts.required} key={`${key}-${label}`}>
@@ -737,6 +758,7 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
               {!readOnly ? (
                 <View style={styles.rowWrap}>
                   <PremiumButton title="+ Add service" onPress={() => { setRows((r) => [...r, newServiceRow()]); setServicesDirty(true); }} style={styles.flex} />
+                  {unconfirmedCount > 0 ? <PremiumButton title={`Confirm all (${unconfirmedCount})`} variant="secondary" onPress={confirmAll} style={styles.flex} /> : null}
                   {sheetImport ? <PremiumButton title="Import Excel / CSV" variant="secondary" disabled={!!busy} onPress={() => void importSheet()} style={styles.flex} /> : null}
                 </View>
               ) : null}
