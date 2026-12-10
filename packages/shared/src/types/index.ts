@@ -2056,6 +2056,15 @@ export interface CustomerCreditTransactionDto {
 // PROMO_GRANT transaction, same shape as one CustomerCreditTransactionDto row.
 export type PromotionalCreditGrantResultDto = CustomerCreditTransactionDto;
 
+/** GET admin/credits/customer?phone= — the Give credits form's customer lookup (phone masked). */
+export interface AdminCreditCustomerDto {
+  customerId: string;
+  phoneMasked: string;
+  balance: number;
+  /** Largest single grant this caller may make; null = no limit. */
+  maxGrantInr: number | null;
+}
+
 /**
  * What a PENDING salon still needs before it can be opened. Carried as the `details` payload of a
  * SALON_SETUP_INCOMPLETE error so the client can render a per-item checklist ("✓ Service added /

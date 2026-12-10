@@ -81,6 +81,8 @@ export function canOpenAdminPath(roles: Role[], pathname: string, delegated: rea
   if (pathname.startsWith("/dashboard/admin/field-crm")) return superAdmin || coFounder || sales || roles.includes(Role.PLATFORM_VIEWER);
   // The platform CRM analytics and its cursor-paged rows are PLATFORM_ADMIN only on the server (ADMIN_CRM_ANALYTICS_V1).
   // Owner decision (10 Dec 2026): also named co-founders (delegated crmAnalytics, checked again on the server).
+  // Give credits: POST admin/credits/grant (PLATFORM_ADMIN, or a co-founder with delegated customerCredits).
+  if (pathname.startsWith("/dashboard/admin/credits")) return superAdmin || (coFounder && delegated.includes("customerCredits"));
   if (pathname.startsWith("/dashboard/admin/crm/analytics")) return superAdmin || (coFounder && delegated.includes("crmAnalytics"));
   if (pathname.startsWith("/dashboard/admin/crm")) return superAdmin || coFounder || hr || sales;
   if (pathname.startsWith("/dashboard/admin/employees")) return superAdmin || coFounder || hr;
