@@ -108,7 +108,8 @@ describe("access", () => {
     install(standard);
     const r = await mount();
     expect(text(r)).toContain("Only platform admins can see CRM analytics.");
-    expect(calls).toHaveLength(0);
+    // A co-founder only asks which delegated pages they hold (owner decision, 10 Dec 2026); no CRM data.
+    expect(calls.filter((c) => c !== "admin/delegated-access")).toHaveLength(0);
     expect(r.root.findAllByType("table")).toHaveLength(0);
   });
 
