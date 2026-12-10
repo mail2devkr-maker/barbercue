@@ -1410,10 +1410,12 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     const verified = ready.body.checks.find((c: Json) => c.key === 'ownerVerified');
     expect(verified).toMatchObject({ ok: false, optional: true });
 
+    // A co-founder can publish end to end (owner decision, 10 Dec 2026): opening the salon must
+    // not fall back to the platform-admin-only lifecycle check.
     const published = await api(
       'post',
       `admin/onboarding-applications/${ids.main}/publish`,
-      tok.admin,
+      tok.cofounder,
     );
     if (published.status !== 201)
       throw new Error(
