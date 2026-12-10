@@ -1396,12 +1396,19 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
         },
       });
     }
+    // Owner decision (10 Dec 2026): an unverified owner mobile/email no longer blocks publishing.
+    await prisma.user.update({
+      where: { id: ids.owner },
+      data: { emailVerifiedAt: null, phoneVerifiedAt: null },
+    });
     const ready = await api(
       'get',
       `admin/onboarding-applications/${ids.main}/publish-readiness`,
       tok.admin,
     ).expect(200);
     expect(ready.body.ready).toBe(true);
+    const verified = ready.body.checks.find((c: Json) => c.key === 'ownerVerified');
+    expect(verified).toMatchObject({ ok: false, optional: true });
 
     const published = await api(
       'post',
