@@ -341,6 +341,17 @@ Login ID: ${loginId}` : shareLink).then(() => setCopied(true)).catch(() => setCo
             )}
             {superAdmin && app.status === "ACTIVE" && <Button type="button" variant="outline" disabled={!!busy} onClick={() => setDialog("suspend")}>Suspend</Button>}
           </div>
+          {/* Owner request (10 Dec 2026): say why "Publish salon" is switched off, right next to it. */}
+          {canPublish && app.salonId && app.status !== "ACTIVE" && app.status !== "SUSPENDED" && readiness && !readiness.ready && (
+            <div role="status" aria-label="Why the salon cannot be published yet" style={{ marginTop: 8, padding: "8px 12px", borderRadius: 8, background: "rgba(255,180,80,.12)", color: "#ffd59a" }}>
+              <strong>Publish is waiting for:</strong>
+              <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
+                {readiness.checks.filter((c) => !c.ok).map((c) => (
+                  <li key={c.key}>{c.label}{c.detail ? ` — ${c.detail}` : ""}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           <span>Reviewer: {app.reviewer?.name ?? "Unassigned"}</span>
         </div>
       )}

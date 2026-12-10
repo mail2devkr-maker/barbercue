@@ -111,9 +111,13 @@ export class OnboardingPublishService {
           owner.status === 'ACTIVE' &&
           !!owner.passwordHash &&
           !!(owner.emailVerifiedAt || owner.phoneVerifiedAt),
-        detail: owner.passwordHash
-          ? undefined
-          : 'The owner has not accepted the invitation yet.',
+        detail: !owner.passwordHash
+          ? 'The owner has not accepted the invitation yet.'
+          : !(owner.emailVerifiedAt || owner.phoneVerifiedAt)
+            ? 'The owner set a password but has not verified their mobile number yet. Ask them to sign in and use Settings → Verify mobile.'
+            : owner.status !== 'ACTIVE'
+              ? 'The owner account is not active.'
+              : undefined,
       },
       {
         key: 'profile',
