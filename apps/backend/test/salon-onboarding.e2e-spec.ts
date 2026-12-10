@@ -694,8 +694,18 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
 
     // Owner request (3 Dec 2026): section "Edit" saves several fields at once, and a service row
     // can be edited during review; both land in the review trail.
+    // Owner request (10 Dec 2026): opening hours can be corrected during review.
+    const hoursEdited = await api('patch', `admin/onboarding-applications/${ids.main}/corrections`, tok.admin)
+      .send({
+        changes: { hours: [0, 1, 2, 3, 4, 5, 6].map((d) => ({ dayOfWeek: d, isClosed: false, opensAt: '09:00', closesAt: '21:00' })) },
+        reason: 'Owner confirmed timings',
+        applicationVersion: review.body.version,
+      })
+      .expect(200);
+    expect(hoursEdited.body.hours).toHaveLength(7);
+    expect(hoursEdited.body.hours.every((h: Json) => h.opensAt === '09:00' && h.closesAt === '21:00')).toBe(true);
     const edited = await api('patch', `admin/onboarding-applications/${ids.main}/corrections`, tok.admin)
-      .send({ changes: { brandName: `Edited Brand ${run}`, landmark: `Edited Landmark ${run}` }, reason: 'Owner confirmed on call', applicationVersion: review.body.version })
+      .send({ changes: { brandName: `Edited Brand ${run}`, landmark: `Edited Landmark ${run}` }, reason: 'Owner confirmed on call', applicationVersion: hoursEdited.body.version })
       .expect(200);
     expect(edited.body).toMatchObject({ brandName: `Edited Brand ${run}`, landmark: `Edited Landmark ${run}` });
     const svc = edited.body.services[0];

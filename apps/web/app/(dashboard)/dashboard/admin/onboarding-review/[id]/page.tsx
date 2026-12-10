@@ -79,6 +79,8 @@ const SECTION_FIELDS: Record<EditSection, EditField[]> = {
     { key: "employeeCount", label: "Employees", type: "number", min: 0, max: 5000 },
     { key: "chairCount", label: "Chairs", type: "number", min: 0, max: 1000 },
     { key: "activeChairCount", label: "Active chairs", type: "number", min: 0, max: 1000 },
+    { key: "staffNames", label: "Staff names (comma separated)", type: "list" },
+    { key: "hours", label: "Opening hours", type: "hours" },
     { key: "walkInsAccepted", label: "Walk-ins", type: "bool" },
     { key: "bookingsAccepted", label: "Bookings", type: "bool" },
     { key: "liveQueueSupported", label: "Live queue", type: "bool" },

@@ -36,11 +36,14 @@ export const WEEK_DAYS: ReadonlyArray<{ day: number; label: string }> = [
   { day: 0, label: "Sunday" },
 ];
 
-/** Every day starts unanswered-but-open with empty times: nothing is pre-filled for the employee. */
+/** Owner request (10 Dec 2026): every day not yet answered starts open 09:00-21:00; the employee
+ * changes only the days that differ (or marks them closed). */
+export const DEFAULT_OPENS_AT = "09:00";
+export const DEFAULT_CLOSES_AT = "21:00";
 export function initialHours(existing: OnboardingHoursDto[]): OnboardingHoursDto[] {
   return WEEK_DAYS.map(({ day }) => {
     const found = existing.find((h) => h.dayOfWeek === day);
-    return found ?? { dayOfWeek: day, isClosed: false, opensAt: null, closesAt: null, closesNextDay: false };
+    return found ?? { dayOfWeek: day, isClosed: false, opensAt: DEFAULT_OPENS_AT, closesAt: DEFAULT_CLOSES_AT, closesNextDay: false };
   });
 }
 
