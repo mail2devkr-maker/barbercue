@@ -35,6 +35,7 @@ import {
   OnboardingService,
   draftToData,
   onboardingNotFound,
+  replaceHours,
   writeStatusHistory,
 } from './onboarding.service';
 import { assertOnboardingTransition } from './onboarding-transitions';
@@ -447,9 +448,10 @@ export class AdminOnboardingService {
           );
         }
       }
-      const data = draftToData(input.changes);
+      const { hours, ...fieldChanges } = input.changes;
+      const data = draftToData(fieldChanges);
       const before = app as unknown as Record<string, unknown>;
-      const diff = Object.entries(data)
+      const diff: Array<{ field: string; from: unknown; to: unknown }> = Object.entries(data)
         .filter(
           ([k, v]) =>
             k !== 'version' &&
@@ -460,6 +462,25 @@ export class AdminOnboardingService {
           from: before[field] ?? null,
           to: to ?? null,
         }));
+      if (hours !== undefined) {
+        // Owner request (10 Dec 2026): opening hours can be corrected during review (the
+        // after-approval guard above already rejects them once the salon exists).
+        const previous = await tx.salonOnboardingHours.findMany({
+          where: { applicationId: id },
+          orderBy: { dayOfWeek: 'asc' },
+        });
+        await replaceHours(tx, id, hours);
+        diff.push({
+          field: 'hours',
+          from: previous.map((h) => ({
+            dayOfWeek: h.dayOfWeek,
+            isClosed: h.isClosed,
+            opensAt: h.opensAt,
+            closesAt: h.closesAt,
+          })),
+          to: hours,
+        });
+      }
       if (!diff.length) return;
       const updated = await tx.salonOnboardingApplication.update({
         where: { id },

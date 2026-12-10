@@ -643,7 +643,7 @@ export const onboardingPhotoExceptionSchema = z
   .strict();
 export const onboardingCorrectionSchema = z
   .object({
-    changes: onboardingDraftSchema.innerType().omit({ expectedVersion: true, hours: true }).partial(),
+    changes: onboardingDraftSchema.innerType().omit({ expectedVersion: true }).partial(),
     reason: z.string().trim().min(3, "Say why this correction is needed").max(1000),
     applicationVersion: z.number().int().min(1),
   })

@@ -2,18 +2,54 @@
 
 import { useState } from "react";
 import { Button } from "../../ui/Button";
+import { WEEK_DAYS } from "../../../lib/onboarding";
 
 export type EditField =
   | { key: string; label: string; type: "text" | "email" | "tel" | "url" | "textarea"; max?: number }
   | { key: string; label: string; type: "number"; min?: number; max?: number }
   | { key: string; label: string; type: "bool" }
-  | { key: string; label: string; type: "select"; options: Array<{ value: string; label: string }> };
+  | { key: string; label: string; type: "select"; options: Array<{ value: string; label: string }> }
+  // Owner request (10 Dec 2026): staff names (comma separated) and a per-day opening-hours editor.
+  | { key: string; label: string; type: "list" }
+  | { key: string; label: string; type: "hours" };
+
+type HoursRow = { dayOfWeek: number; isClosed: boolean; opensAt: string | null; closesAt: string | null };
+const HOURS_SEP = "|";
+
+/** One text box per day ("09:00-21:00" or "Closed"), held as "seg|seg|..." in WEEK_DAYS order. */
+function hoursToInput(v: unknown): string {
+  const rows = Array.isArray(v) ? (v as HoursRow[]) : [];
+  return WEEK_DAYS.map(({ day }) => {
+    const h = rows.find((r) => r.dayOfWeek === day);
+    if (!h) return "";
+    return h.isClosed ? "Closed" : h.opensAt && h.closesAt ? `${h.opensAt}-${h.closesAt}` : "";
+  }).join(HOURS_SEP);
+}
+
+function pad(t: string): string {
+  const [h, m] = t.split(":");
+  return `${h.padStart(2, "0")}:${m}`;
+}
+
+function hoursFromInput(raw: string): HoursRow[] {
+  const segs = raw.split(HOURS_SEP);
+  const rows: HoursRow[] = [];
+  WEEK_DAYS.forEach(({ day }, i) => {
+    const s = (segs[i] ?? "").trim();
+    if (/^closed$/i.test(s)) rows.push({ dayOfWeek: day, isClosed: true, opensAt: null, closesAt: null });
+    const m = /^(\d{1,2}:\d{2})\s*[-–to ]+\s*(\d{1,2}:\d{2})$/i.exec(s);
+    if (m) rows.push({ dayOfWeek: day, isClosed: false, opensAt: pad(m[1]), closesAt: pad(m[2]) });
+  });
+  return rows;
+}
 
 type Values = Record<string, unknown>;
 
 function toInput(v: unknown, type: EditField["type"]): string {
   if (v === null || v === undefined) return "";
   if (type === "bool") return v ? "true" : "false";
+  if (type === "list") return Array.isArray(v) ? v.join(", ") : "";
+  if (type === "hours") return hoursToInput(v);
   return String(v);
 }
 
@@ -21,6 +57,8 @@ function fromInput(raw: string, field: EditField): unknown {
   if (field.type === "number") return raw.trim() === "" ? null : Number(raw);
   if (field.type === "bool") return raw === "" ? null : raw === "true";
   if (field.type === "select") return raw === "" ? null : raw;
+  if (field.type === "list") return raw.split(",").map((s) => s.trim()).filter(Boolean);
+  if (field.type === "hours") return hoursFromInput(raw);
   return raw;
 }
 
@@ -75,7 +113,42 @@ export function ReviewSectionEditor({
         return (
           <label key={f.key} htmlFor={id} style={{ display: "grid", gap: 4, fontSize: ".85rem" }}>
             <span style={{ color: "#a7a7b4" }}>{f.label}</span>
-            {f.type === "textarea" ? (
+            {f.type === "hours" ? (
+              <span style={{ display: "grid", gap: 6 }}>
+                <small style={{ color: "#a7a7b4" }}>Each day: 09:00-21:00, or Closed. Fill all days with Monday&apos;s time:{" "}
+                  <button
+                    type="button"
+                    style={{ border: "1px solid #3a3a46", borderRadius: 6, background: "transparent", color: "inherit", cursor: "pointer" }}
+                    onClick={() => setDraft((d) => {
+                      const segs = (d[f.key] ?? "").split(HOURS_SEP);
+                      const first = segs[0] || "09:00-21:00";
+                      return { ...d, [f.key]: WEEK_DAYS.map(() => first).join(HOURS_SEP) };
+                    })}
+                  >
+                    Same for all days
+                  </button>
+                </small>
+                {WEEK_DAYS.map(({ day, label }, i) => (
+                  <span key={day} style={{ display: "grid", gridTemplateColumns: "110px 1fr", gap: 8, alignItems: "center" }}>
+                    <span>{label}</span>
+                    <input
+                      aria-label={`${label} hours`}
+                      placeholder="09:00-21:00"
+                      value={(draft[f.key] ?? "").split(HOURS_SEP)[i] ?? ""}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        setDraft((d) => {
+                          const segs = (d[f.key] ?? "").split(HOURS_SEP);
+                          const next = WEEK_DAYS.map((_, j) => (j === i ? v.replace(/\|/g, "") : segs[j] ?? ""));
+                          return { ...d, [f.key]: next.join(HOURS_SEP) };
+                        });
+                      }}
+                      style={common.style}
+                    />
+                  </span>
+                ))}
+              </span>
+            ) : f.type === "textarea" ? (
               <textarea {...common} rows={3} maxLength={f.max} />
             ) : f.type === "bool" ? (
               <select {...common}>
