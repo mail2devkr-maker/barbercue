@@ -8,6 +8,10 @@ import {
   readImageAsJson,
 } from '../../common/local-vision';
 import { geminiTextModel } from '../../common/gemini-model';
+import {
+  geminiIrishFallbackEnabled,
+  isGeminiUnavailableError,
+} from '../../common/gemini-fallback';
 
 /** One service row read from a menu photo. Every value the menu does not state is null. */
 export interface ExtractedMenuItem {
@@ -32,6 +36,8 @@ export const MENU_EXTRACTOR = Symbol('MENU_EXTRACTOR');
 
 export class MenuExtractorUnavailableError extends Error {}
 export class MenuExtractorFailedError extends Error {}
+/** Gemini could not serve the request (credit used up, quota, rate limit, overload). */
+export class MenuExtractorProviderUnavailableError extends MenuExtractorFailedError {}
 
 /** The safe default: no provider key, so extraction reports "not configured" and the employee
  * continues with manual entry. Never fabricates rows. */
@@ -153,6 +159,8 @@ export class GeminiMenuExtractor implements MenuExtractor {
       this.logger.warn(
         `Menu extraction request failed: ${err instanceof Error ? err.message : 'unknown'}`,
       );
+      if (isGeminiUnavailableError(err))
+        throw new MenuExtractorProviderUnavailableError('Gemini is unavailable');
       throw new MenuExtractorFailedError('Provider request failed');
     }
     try {
@@ -208,6 +216,43 @@ export class LocalVisionMenuExtractor implements MenuExtractor {
   }
 }
 
+/** Gemini first; when Gemini cannot serve (credit/quota/rate limit), the same photo goes to IRISH.
+ * `provider` reports the one that answered last, for the extraction log. */
+export class FallbackMenuExtractor implements MenuExtractor {
+  readonly isConfigured = true;
+  private readonly logger = new Logger(FallbackMenuExtractor.name);
+  private last: string;
+
+  constructor(
+    private readonly primary: MenuExtractor,
+    private readonly secondary: MenuExtractor,
+  ) {
+    this.last = primary.provider;
+  }
+
+  get provider(): string {
+    return this.last;
+  }
+
+  async extract(image: Buffer, mimeType: string): Promise<ExtractedMenuItem[]> {
+    try {
+      const rows = await this.primary.extract(image, mimeType);
+      this.last = this.primary.provider;
+      return rows;
+    } catch (err) {
+      if (!(err instanceof MenuExtractorProviderUnavailableError)) {
+        this.last = this.primary.provider;
+        throw err;
+      }
+      this.logger.warn(
+        `${this.primary.provider} unavailable; reading the menu with ${this.secondary.provider}`,
+      );
+      this.last = this.secondary.provider;
+      return this.secondary.extract(image, mimeType);
+    }
+  }
+}
+
 export function menuExtractorFromEnv(env: NodeJS.ProcessEnv = process.env): MenuExtractor {
   // Needs its own switch: a provider key may exist for other features.
   if (env.ONBOARDING_MENU_EXTRACTION_ENABLED !== 'true') return new UnconfiguredMenuExtractor();
@@ -218,5 +263,11 @@ export function menuExtractorFromEnv(env: NodeJS.ProcessEnv = process.env): Menu
       : new LocalVisionMenuExtractor(endpoint);
   }
   const key = env.GEMINI_API_KEY?.trim();
-  return key ? new GeminiMenuExtractor(key) : new UnconfiguredMenuExtractor();
+  if (!key) return new UnconfiguredMenuExtractor();
+  const gemini = new GeminiMenuExtractor(key);
+  if (!geminiIrishFallbackEnabled(env)) return gemini;
+  const endpoint = localVisionEndpoint(env);
+  return 'error' in endpoint
+    ? gemini
+    : new FallbackMenuExtractor(gemini, new LocalVisionMenuExtractor(endpoint));
 }
