@@ -307,3 +307,69 @@
     animation: none;
   }
 }
+
+/* Buy by UPI (9 Dec). */
+.buyPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+}
+
+.buyStep {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.buyHint {
+  margin: 0;
+  font-size: 0.82rem;
+  opacity: 0.75;
+}
+
+.upiRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.upiId {
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px dashed currentColor;
+  font-size: 1rem;
+  font-weight: 700;
+  word-break: break-all;
+}
+
+.upiAppLink {
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.utrForm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.utrInput {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(127, 127, 127, 0.45);
+  background: transparent;
+  color: inherit;
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+}
+
+.buyActions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}

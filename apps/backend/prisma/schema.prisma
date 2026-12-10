@@ -9362,3 +9362,28 @@ model StyleAdvisorUsage {
   @@index([day])
   @@map("style_advisor_usage")
 }
+
+enum PremiumPaymentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// Premium bought by UPI (owner request 9 Dec 2026): the customer pays the FastQue UPI ID and
+/// enters the UTR here. Premium starts only after FastQue checks the money arrived.
+model PremiumPaymentClaim {
+  id             String               @id @default(uuid()) @db.Uuid
+  userId         String
+  planId         String
+  amountInr      Decimal              @db.Decimal(10, 2)
+  utr            String               @unique @db.VarChar(30)
+  status         PremiumPaymentStatus @default(PENDING)
+  createdAt      DateTime             @default(now()) @db.Timestamptz(6)
+  reviewedAt     DateTime?            @db.Timestamptz(6)
+  reviewedById   String?
+  subscriptionId String?
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@map("premium_payment_claims")
+}

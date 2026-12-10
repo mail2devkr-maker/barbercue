@@ -764,6 +764,10 @@ export const PremiumErrorCode = {
   // The dev-only test-activation endpoint was called outside a non-production environment — see
   // PremiumController's dev-activate route, which is unreachable in production by design.
   DEV_ACTIVATION_DISABLED: 'DEV_ACTIVATION_DISABLED',
+  // Pay by UPI (9 Dec)
+  UPI_NOT_CONFIGURED: 'PREMIUM_UPI_NOT_CONFIGURED',
+  UTR_ALREADY_USED: 'PREMIUM_UTR_ALREADY_USED',
+  PAYMENT_ALREADY_PENDING: 'PREMIUM_PAYMENT_ALREADY_PENDING',
 } as const;
 export type PremiumErrorCode = (typeof PremiumErrorCode)[keyof typeof PremiumErrorCode];
 

@@ -1448,6 +1448,17 @@ export const devActivatePremiumSchema = z.object({
 });
 export type DevActivatePremiumInput = z.infer<typeof devActivatePremiumSchema>;
 
+// POST premium/payments — "I paid by UPI": the plan and the UPI transaction id (UTR / UPI ref no.).
+export const premiumPaymentClaimSchema = z.object({
+  planId: z.enum(PREMIUM_PLAN_IDS),
+  utr: z
+    .string()
+    .trim()
+    .transform((v) => v.replace(/\s+/g, '').toUpperCase())
+    .pipe(z.string().regex(/^[0-9A-Z]{10,30}$/, 'Enter the UPI transaction ID (UTR) from your payment app.')),
+});
+export type PremiumPaymentClaimInput = z.infer<typeof premiumPaymentClaimSchema>;
+
 // ---------- Ratings & Reviews (Phase 16) ----------
 
 // POST reviews — one review per booking (Review.bookingId is @unique; ReviewsService's own
