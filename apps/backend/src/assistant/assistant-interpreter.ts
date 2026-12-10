@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { AssistantActionId } from '@barbercue/shared';
 import { parseAssistantText, type ParsedIntent } from './assistant-parser';
 import { localVisionEndpoint } from '../common/local-vision';
+import { geminiIrishFallbackEnabled } from '../common/gemini-fallback';
 
 /**
  * Turns the user's words into ONE allowlisted intent. Provider-independent:
@@ -274,7 +275,27 @@ export function interpreterFromEnv(
     }
     const model =
       env.ASSISTANT_GEMINI_MODEL?.trim() || ASSISTANT_GEMINI_MODEL_DEFAULT;
-    return new LocalModelInterpreter('', model, undefined, fetch, timeout(4000), {
+    // Owner decision (10 Dec 2026): if Gemini does not answer (e.g. credit used up), IRISH tries
+    // next, then the rules. See common/gemini-fallback.ts.
+    const irishEndpoint = localVisionEndpoint(env);
+    const next: IntentInterpreter =
+      geminiIrishFallbackEnabled(env) && !('error' in irishEndpoint)
+        ? new LocalModelInterpreter(
+            '',
+            env.ASSISTANT_IRISH_MODEL?.trim() ||
+              env.LOCAL_VISION_MODEL?.trim() ||
+              'irish-vision',
+            undefined,
+            fetch,
+            timeout(20_000),
+            {
+              provider: 'irish',
+              chatUrl: `${irishEndpoint.url}/v1/chat/completions`,
+              token: irishEndpoint.token,
+            },
+          )
+        : new RuleInterpreter();
+    return new LocalModelInterpreter('', model, next, fetch, timeout(4000), {
       provider: 'gemini',
       chatUrl: GEMINI_OPENAI_CHAT_URL,
       token: key,
