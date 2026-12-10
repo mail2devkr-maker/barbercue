@@ -179,6 +179,8 @@ export function OnboardingWizard({ applicationId }: Props) {
     if (!(await save(true))) return;
     setError(null);
     const fix = fromCamera && category !== "CONSENT_EVIDENCE" ? await quickPosition() : null;
+    const before = new Set(app.media.map((m) => m.id));
+    let latest: OnboardingApplicationDto | null = null;
     for (const file of files) {
       if (file.size > ONBOARDING_MEDIA_LIMITS.maxBytes) {
         setError(`${file.name} is larger than 10 MB.`);
@@ -202,11 +204,19 @@ export function OnboardingWizard({ applicationId }: Props) {
           body,
         });
         accept(next, false);
+        latest = next;
         setNotice(`${file.name} uploaded.`);
       } catch (err) {
         setError(message(err, `Could not upload ${file.name}.`));
       } finally {
         setBusy(null);
+      }
+    }
+    // Co-founder report #13 (10 Dec 2026): menus were uploaded but "Read menu" was never tapped, so
+    // no services were read. A new menu photo is now read straight away; the button stays for retries.
+    if (category === "MENU" && latest) {
+      for (const m of latest.media) {
+        if (m.category === "MENU" && !before.has(m.id)) await extract(m.id);
       }
     }
   };
@@ -515,6 +525,27 @@ export function OnboardingWizard({ applicationId }: Props) {
   const updateRow = (key: string, patch: Partial<ServiceRow>) => {
     setRows((current) => current.map((r) => (r.key === key ? { ...r, ...patch } : r)));
     setServicesDirty(true);
+  };
+
+  // Owner request (10 Dec 2026): after the menu is read, one tap confirms every row the employee
+  // has looked over. A missing duration takes the "Average service time" entered on the visit;
+  // rows still missing a name, price or duration stay unconfirmed and highlighted.
+  const unconfirmedCount = rows.filter((r) => !r.confirmedByEmployee).length;
+  const confirmAll = () => {
+    const avg = Number(form.averageServiceMinutes) || null;
+    let left = 0;
+    const next = rows.map((r) => {
+      if (r.confirmedByEmployee) return r;
+      const durationMinutes = r.durationMinutes || avg;
+      if (!r.serviceName?.trim() || r.basePrice === null || r.basePrice === undefined || !durationMinutes) {
+        left += 1;
+        return r;
+      }
+      return { ...r, durationMinutes, confirmedByEmployee: true, uncertainFields: [] };
+    });
+    setRows(next);
+    setServicesDirty(true);
+    setNotice(left ? `${left} service(s) still need a price or duration before they can be confirmed.` : "All services confirmed.");
   };
 
   const menuMedia = app.media.filter((m) => m.category === "MENU");
@@ -886,6 +917,11 @@ export function OnboardingWizard({ applicationId }: Props) {
               {!readOnly && (
                 <button type="button" className={base.primaryButton} onClick={() => { setRows((r) => [...r, newServiceRow()]); setServicesDirty(true); }}>
                   + Add service
+                </button>
+              )}
+              {!readOnly && unconfirmedCount > 0 && (
+                <button type="button" className={base.smallButton} onClick={confirmAll}>
+                  Confirm all ({unconfirmedCount})
                 </button>
               )}
             </div>
