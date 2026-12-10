@@ -156,6 +156,8 @@ export default function AdminOnboardingReviewPage() {
   const [menuIndex, setMenuIndex] = useState(0);
   const [selectedPhotos, setSelectedPhotos] = useState<string[]>([]);
   const superAdmin = !!user?.roles.includes("PLATFORM_ADMIN");
+  // Owner decision (10 Dec 2026): co-founders may make photos public and publish; suspend stays admin-only.
+  const canPublish = superAdmin || !!user?.roles.includes("CO_FOUNDER");
 
   const load = useCallback(async () => {
     try {
@@ -334,7 +336,7 @@ Login ID: ${loginId}` : shareLink).then(() => setCopied(true)).catch(() => setCo
             {reviewable && <Button type="button" variant="outline" disabled={!!busy} onClick={() => setDialog("correct")}>Correct a field</Button>}
             {!app.reviewer && <Button type="button" variant="outline" disabled={!!busy} onClick={() => user && void act("assign", "assign-reviewer", { reviewerId: user.id }, "Assigned to you.")}>Assign to me</Button>}
             {canResend && <Button type="button" variant="outline" disabled={!!busy} onClick={() => void act("resend", "invitation/resend", {}, "New invitation issued.")}>Resend invitation</Button>}
-            {superAdmin && app.salonId && app.status !== "ACTIVE" && app.status !== "SUSPENDED" && (
+            {canPublish && app.salonId && app.status !== "ACTIVE" && app.status !== "SUSPENDED" && (
               <Button type="button" disabled={!!busy || !readiness?.ready} onClick={() => void act("publish", "publish", {}, "Salon published. It is now visible to customers.")}>Publish salon</Button>
             )}
             {superAdmin && app.status === "ACTIVE" && <Button type="button" variant="outline" disabled={!!busy} onClick={() => setDialog("suspend")}>Suspend</Button>}
@@ -565,7 +567,7 @@ Login ID: ${loginId}` : shareLink).then(() => setCopied(true)).catch(() => setCo
             <div className={local.thumbs}>
               {photos.map((m) => (
                 <div key={m.id} className={local.thumb}>
-                  {superAdmin && app.salonId && m.category !== "BARBER_PORTRAIT" && (
+                  {canPublish && app.salonId && m.category !== "BARBER_PORTRAIT" && (
                     <input
                       type="checkbox"
                       aria-label={`Approve ${m.category} photo for public display`}
@@ -587,7 +589,7 @@ Login ID: ${loginId}` : shareLink).then(() => setCopied(true)).catch(() => setCo
                 </div>
               ))}
             </div>
-            {superAdmin && app.salonId && selectedPhotos.length > 0 && (
+            {canPublish && app.salonId && selectedPhotos.length > 0 && (
               <div style={{ marginTop: 8 }}>
                 <Button type="button" variant="outline" disabled={!!busy} onClick={() => void act("photos", "photos/publish", { mediaIds: selectedPhotos }, "Photos approved for the public profile.").then(() => setSelectedPhotos([]))}>
                   Make {selectedPhotos.length} photo(s) public

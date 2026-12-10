@@ -238,7 +238,7 @@ export class AdminOnboardingController {
   }
 
   @Post(':id/photos/publish')
-  @Roles(Role.PLATFORM_ADMIN)
+  @Roles(Role.PLATFORM_ADMIN, Role.CO_FOUNDER)
   promotePhotos(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseUUIDPipe) id: string,
@@ -250,7 +250,7 @@ export class AdminOnboardingController {
   }
 
   @Post(':id/publish')
-  @Roles(Role.PLATFORM_ADMIN)
+  @Roles(Role.PLATFORM_ADMIN, Role.CO_FOUNDER)
   publish(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseUUIDPipe) id: string,

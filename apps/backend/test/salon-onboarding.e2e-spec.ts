@@ -1341,11 +1341,12 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
       ownerToken,
     ).send({ status: 'ACTIVE' });
     expect(ownerPatch.status).toBe(409);
+    // Co-founders may publish (owner decision, 10 Dec 2026); the readiness gate still applies.
     await api(
       'post',
       `admin/onboarding-applications/${ids.main}/publish`,
       tok.cofounder,
-    ).expect(403);
+    ).expect(409);
     await api(
       'post',
       `admin/onboarding-applications/${ids.main}/publish`,
@@ -1379,7 +1380,7 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     const promoted = await api(
       'post',
       `admin/onboarding-applications/${ids.main}/photos/publish`,
-      tok.admin,
+      tok.cofounder,
     )
       .send({ mediaIds: detail.body.media.map((m: Json) => m.id) })
       .expect(201);
@@ -1413,6 +1414,14 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
       );
     expect(published.body.status).toBe('ACTIVE');
     expect(published.body.publishAuthorizedAt).not.toBeNull();
+    // Suspending a live salon stays with platform admins only.
+    await api(
+      'post',
+      `admin/onboarding-applications/${ids.main}/suspend`,
+      tok.cofounder,
+    )
+      .send({ reason: 'co-founder may not suspend' })
+      .expect(403);
     expect(
       (await prisma.salon.findUniqueOrThrow({ where: { id: ids.salon } }))
         .status,
