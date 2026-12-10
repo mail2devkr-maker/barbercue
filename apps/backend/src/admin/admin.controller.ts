@@ -81,6 +81,7 @@ import {
   type ExportCategory,
 } from './analytics/admin-data-export.service';
 import type { Response } from 'express';
+import { AllowDelegated, delegatedAccessFor } from '../auth/delegated-access';
 
 const shopDeletionRequestSchema = z.object({ reason: z.string().trim().min(3).max(500) }).strict();
 const totpBodySchema = z.object({ totpCode: z.string().regex(/^\d{6}$/, 'Enter the 6-digit authenticator code') }).strict();
@@ -467,6 +468,7 @@ export class AdminController {
   // restricted to PLATFORM_ADMIN. Legacy bounded array routes above retain their existing RBAC.
   @Get(`${ADMIN_PATHS.crm}/analytics`)
   @Roles(Role.PLATFORM_ADMIN)
+  @AllowDelegated('crmAnalytics')
   @Header('Cache-Control', 'private, no-store')
   crmAnalytics(
     @Query(new ZodValidationPipe(adminCrmAnalyticsQuerySchema))
@@ -477,6 +479,7 @@ export class AdminController {
 
   @Get(`${ADMIN_PATHS.crm}/${ADMIN_PATHS.leads}/page`)
   @Roles(Role.PLATFORM_ADMIN)
+  @AllowDelegated('crmAnalytics')
   @Header('Cache-Control', 'private, no-store')
   crmLeadsPage(
     @CurrentUser() user: AuthenticatedUser,
@@ -488,6 +491,7 @@ export class AdminController {
 
   @Get(`${ADMIN_PATHS.crm}/${ADMIN_PATHS.visits}/page`)
   @Roles(Role.PLATFORM_ADMIN)
+  @AllowDelegated('crmAnalytics')
   @Header('Cache-Control', 'private, no-store')
   crmVisitsPage(
     @CurrentUser() user: AuthenticatedUser,
@@ -499,6 +503,7 @@ export class AdminController {
 
   @Get(`${ADMIN_PATHS.crm}/${ADMIN_PATHS.followUps}/page`)
   @Roles(Role.PLATFORM_ADMIN)
+  @AllowDelegated('crmAnalytics')
   @Header('Cache-Control', 'private, no-store')
   crmFollowUpsPage(
     @CurrentUser() user: AuthenticatedUser,
@@ -508,7 +513,9 @@ export class AdminController {
     return this.crm.pageFollowUps(user.id, query);
   }
 
+  // Owner decision (10 Dec 2026): co-founders may review shop location proposals too.
   @Get(ADMIN_PATHS.locationVerifications)
+  @Roles(Role.PLATFORM_ADMIN, Role.CO_FOUNDER)
   listLocationProposals(
     @CurrentUser() user: AuthenticatedUser,
     @Query('cursor') cursor?: string,
@@ -520,6 +527,7 @@ export class AdminController {
   @Post(
     `${ADMIN_PATHS.locationVerifications}/:proposalId/${ADMIN_PATHS.decision}`,
   )
+  @Roles(Role.PLATFORM_ADMIN, Role.CO_FOUNDER)
   decideLocationProposal(
     @CurrentUser() user: AuthenticatedUser,
     @Param('proposalId') proposalId: string,
@@ -527,6 +535,14 @@ export class AdminController {
     body: DecideSalonLocationProposalInput,
   ) {
     return this.location.decide(user.id, proposalId, body);
+  }
+
+  /** The delegated powers the caller holds (owner decision, 10 Dec 2026) — drives the web menu only. */
+  @Get('delegated-access')
+  @Roles(Role.PLATFORM_ADMIN, Role.CO_FOUNDER)
+  @Header('Cache-Control', 'private, no-store')
+  delegatedAccess(@CurrentUser() user: AuthenticatedUser) {
+    return { keys: delegatedAccessFor(user) };
   }
 
   @Get(ADMIN_PATHS.access)

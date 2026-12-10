@@ -2,6 +2,7 @@ import { Body, Controller, HttpStatus, Post, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import {
   ADMIN_CREDITS_PATHS,
+  AuthErrorCode,
   BookingErrorCode,
   Role,
   grantPromotionalCreditsSchema,
@@ -13,6 +14,10 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { Idempotent } from '../common/decorators/idempotent.decorator';
 import { AppException } from '../common/exceptions/app.exception';
+import {
+  AllowDelegated,
+  DELEGATED_CREDIT_GRANT_MAX_INR,
+} from '../auth/delegated-access';
 import { CustomerCreditsService } from './customer-credits.service';
 
 /**
@@ -33,7 +38,10 @@ import { CustomerCreditsService } from './customer-credits.service';
 export class AdminCreditsController {
   constructor(private readonly credits: CustomerCreditsService) {}
 
+  // Owner decision (10 Dec 2026): named co-founders may grant too, up to
+  // DELEGATED_CREDIT_GRANT_MAX_INR per grant (see delegated-access.ts).
   @Post(ADMIN_CREDITS_PATHS.grant)
+  @AllowDelegated('customerCredits')
   @Idempotent()
   async grant(
     @CurrentUser() user: AuthenticatedUser,
@@ -50,6 +58,16 @@ export class AdminCreditsController {
         BookingErrorCode.IDEMPOTENCY_KEY_REQUIRED,
         'An Idempotency-Key header is required for this request.',
         HttpStatus.BAD_REQUEST,
+      );
+    }
+    if (
+      !user.roles.includes(Role.PLATFORM_ADMIN) &&
+      body.amount > DELEGATED_CREDIT_GRANT_MAX_INR
+    ) {
+      throw new AppException(
+        AuthErrorCode.FORBIDDEN_ROLE,
+        `You can grant at most ₹${DELEGATED_CREDIT_GRANT_MAX_INR} at a time.`,
+        HttpStatus.FORBIDDEN,
       );
     }
     return this.credits.grantPromotionalCredits(user.id, idempotencyKey, body);

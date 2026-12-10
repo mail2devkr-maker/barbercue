@@ -9,7 +9,7 @@ const INTERNAL_ADMIN_ROLES: ReadonlySet<Role> = new Set([
 ]);
 
 /** Client-side route affordance only; backend RolesGuard remains authoritative. */
-export function canOpenAdminPath(roles: Role[], pathname: string): boolean {
+export function canOpenAdminPath(roles: Role[], pathname: string, delegated: readonly string[] = []): boolean {
   const internalAdmin = roles.some((role) => INTERNAL_ADMIN_ROLES.has(role));
   if (!internalAdmin) return false;
 
@@ -80,7 +80,8 @@ export function canOpenAdminPath(roles: Role[], pathname: string): boolean {
   // Field CRM 2.0 (manager/admin views): mirrors the crm/* API roles (SALES_ADMIN, PLATFORM_ADMIN, CO_FOUNDER; PLATFORM_VIEWER read-only).
   if (pathname.startsWith("/dashboard/admin/field-crm")) return superAdmin || coFounder || sales || roles.includes(Role.PLATFORM_VIEWER);
   // The platform CRM analytics and its cursor-paged rows are PLATFORM_ADMIN only on the server (ADMIN_CRM_ANALYTICS_V1).
-  if (pathname.startsWith("/dashboard/admin/crm/analytics")) return superAdmin;
+  // Owner decision (10 Dec 2026): also named co-founders (delegated crmAnalytics, checked again on the server).
+  if (pathname.startsWith("/dashboard/admin/crm/analytics")) return superAdmin || (coFounder && delegated.includes("crmAnalytics"));
   if (pathname.startsWith("/dashboard/admin/crm")) return superAdmin || coFounder || hr || sales;
   if (pathname.startsWith("/dashboard/admin/employees")) return superAdmin || coFounder || hr;
   if (pathname.startsWith("/dashboard/admin/verification")) return superAdmin || coFounder;

@@ -232,8 +232,8 @@ export const ADMIN_NAV_ITEMS: ReadonlyArray<AdminNavItem> = [
 export const hrefOf = (item: AdminNavItem) => (item.query ? `${item.href}?${item.query}` : item.href);
 
 /** Items this user may open. Planned pages are visible to every internal admin. */
-export function adminNavFor(roles: Role[]): AdminNavItem[] {
-  return ADMIN_NAV_ITEMS.filter((item) => item.status === "planned" || canOpenAdminPath(roles, item.href));
+export function adminNavFor(roles: Role[], delegated: readonly string[] = []): AdminNavItem[] {
+  return ADMIN_NAV_ITEMS.filter((item) => item.status === "planned" || canOpenAdminPath(roles, item.href, delegated));
 }
 
 /** The sidebar item for the current URL: exact path + query first, then path alone, then prefix. */
