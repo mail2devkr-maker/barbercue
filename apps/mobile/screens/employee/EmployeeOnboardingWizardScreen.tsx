@@ -229,6 +229,7 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
         fix = null;
       }
     }
+    const before = new Set(app.media.map((m) => m.id));
     let latest: OnboardingApplicationDto | null = null;
     for (const asset of assets) {
       if (typeof asset.fileSize === 'number' && asset.fileSize > ONBOARDING_MEDIA_LIMITS.maxBytes) {
@@ -255,6 +256,12 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
         setError(uploadMessage(err, 'Could not upload the photo.'));
       } finally {
         setBusy(null);
+      }
+    }
+    // Co-founder report #13 (10 Dec 2026): a new menu photo is read straight away; the button stays for retries.
+    if (category === 'MENU' && latest) {
+      for (const m of latest.media) {
+        if (m.category === 'MENU' && !before.has(m.id)) await extract(m.id);
       }
     }
   };

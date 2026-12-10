@@ -179,6 +179,8 @@ export function OnboardingWizard({ applicationId }: Props) {
     if (!(await save(true))) return;
     setError(null);
     const fix = fromCamera && category !== "CONSENT_EVIDENCE" ? await quickPosition() : null;
+    const before = new Set(app.media.map((m) => m.id));
+    let latest: OnboardingApplicationDto | null = null;
     for (const file of files) {
       if (file.size > ONBOARDING_MEDIA_LIMITS.maxBytes) {
         setError(`${file.name} is larger than 10 MB.`);
@@ -202,11 +204,19 @@ export function OnboardingWizard({ applicationId }: Props) {
           body,
         });
         accept(next, false);
+        latest = next;
         setNotice(`${file.name} uploaded.`);
       } catch (err) {
         setError(message(err, `Could not upload ${file.name}.`));
       } finally {
         setBusy(null);
+      }
+    }
+    // Co-founder report #13 (10 Dec 2026): menus were uploaded but "Read menu" was never tapped, so
+    // no services were read. A new menu photo is now read straight away; the button stays for retries.
+    if (category === "MENU" && latest) {
+      for (const m of latest.media) {
+        if (m.category === "MENU" && !before.has(m.id)) await extract(m.id);
       }
     }
   };
