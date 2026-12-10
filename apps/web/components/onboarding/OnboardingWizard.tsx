@@ -394,6 +394,35 @@ export function OnboardingWizard({ applicationId }: Props) {
       />
     </label>
   );
+  // Owner request (10 Dec 2026): one name box per staff member, as many as "Total employees".
+  // Held in the form as "Raju,,Pooja" so an empty box keeps its place; blanks are dropped on save.
+  const staffNameInputs = () => {
+    const count = Math.min(30, Math.max(0, Number(form.employeeCount) || 0));
+    if (!count) return null;
+    const names = String(form.staffNames ?? "").split(",");
+    return (
+      <div className={styles.full}>
+        <span>Staff names ({count})</span>
+        <div className={styles.fields}>
+          {Array.from({ length: count }, (_, i) => (
+            <label key={i}>
+              <span>{`Staff ${i + 1} name`}</span>
+              <input
+                type="text"
+                maxLength={60}
+                value={names[i] ?? ""}
+                disabled={readOnly}
+                onChange={(e) => {
+                  const next = Array.from({ length: count }, (_, j) => (j === i ? e.target.value.replace(/,/g, " ") : names[j] ?? ""));
+                  set("staffNames", next.join(","));
+                }}
+              />
+            </label>
+          ))}
+        </div>
+      </div>
+    );
+  };
   const number = (key: string, label: string, required = false) => (
     <label>
       <span className={required ? styles.required : undefined}>{label}</span>
@@ -735,12 +764,12 @@ export function OnboardingWizard({ applicationId }: Props) {
         {step === 3 && (
           <div className={styles.fields}>
             {number("employeeCount", "Total employees", true)}
+            {staffNameInputs()}
             {number("chairCount", "Total service chairs", true)}
             {number("activeChairCount", "Active chairs")}
             {number("averageServiceMinutes", "Average service time (min)")}
             {number("maleStaffCount", "Male staff (if separate)")}
             {number("femaleStaffCount", "Female staff (if separate)")}
-            {text("staffNames", "Staff names (comma separated)", { full: true, placeholder: "e.g. Raju, Imran, Pooja", maxLength: 1000 })}
             {yesNo("walkInsAccepted", "Walk-ins accepted")}
             {yesNo("bookingsAccepted", "Scheduled bookings accepted")}
             {yesNo("liveQueueSupported", "Live queue supported")}
