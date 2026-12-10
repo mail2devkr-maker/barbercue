@@ -64,7 +64,7 @@ export const DRAFT_FIELDS = [
   "mapsUrl", "isFranchise", "branchCount", "ownerName", "ownerPhone", "ownerWhatsapp", "ownerEmail",
   "alternatePhone", "managerName", "managerPhone", "preferredLanguage", "shopNumber", "buildingName",
   "streetAddress", "locality", "city", "district", "state", "postalCode", "country", "landmark",
-  "employeeCount", "chairCount", "activeChairCount", "maleStaffCount", "femaleStaffCount",
+  "employeeCount", "chairCount", "activeChairCount", "maleStaffCount", "femaleStaffCount", "staffNames",
   "walkInsAccepted", "bookingsAccepted", "liveQueueSupported", "appointmentIntervalMinutes",
   "averageServiceMinutes", "specialTimings", "consentContact", "consentListing", "consentAccuracy",
   "consentAuthorization", "gstin", "businessRegistration", "employeeNotes", "openQuestions",
@@ -81,7 +81,7 @@ const ENUM_FIELDS = new Set(["genderCategory", "ownerTrainingStatus", "consentMe
 const TRISTATE_FIELDS = new Set(["isFranchise", "walkInsAccepted", "bookingsAccepted", "liveQueueSupported", "qrInstallReady", "inventoryInterest"]);
 const CONSENT_FLAGS = new Set(["consentContact", "consentListing", "consentAccuracy", "consentAuthorization"]);
 /** Array fields, held in the form as comma-separated strings ("0,6", "parking,wifi"). */
-const LIST_FIELDS = new Set(["weeklyHolidays", "amenities", "salonKinds"]);
+const LIST_FIELDS = new Set(["weeklyHolidays", "amenities", "salonKinds", "staffNames"]);
 
 export function formFromApplication(app: OnboardingApplicationDto): DraftForm {
   const form: DraftForm = {};
@@ -113,7 +113,7 @@ export function draftPayload(form: DraftForm): Record<string, unknown> {
     const value = form[key];
     if (value === undefined) continue;
     if (LIST_FIELDS.has(key)) {
-      const items = typeof value === "string" ? value.split(",").filter(Boolean) : [];
+      const items = typeof value === "string" ? value.split(",").map((v) => v.trim()).filter(Boolean) : [];
       out[key] = key === "weeklyHolidays" ? items.map(Number) : items;
     } else if (NUMBER_FIELDS.has(key)) {
       out[key] = value === "" || value === null ? null : Number(value);

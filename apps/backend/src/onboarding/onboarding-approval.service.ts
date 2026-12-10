@@ -1,5 +1,13 @@
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
-import { ChairStatus, Prisma, SalonType, UserStatus } from '@prisma/client';
+import {
+  ChairStatus,
+  Prisma,
+  Role,
+  SalonStaffRole,
+  SalonType,
+  StaffMemberStatus,
+  UserStatus,
+} from '@prisma/client';
 import { createHash, randomBytes } from 'node:crypto';
 import {
   ONBOARDING_APPROVED_STATUSES,
@@ -371,6 +379,30 @@ export class OnboardingApprovalService {
           label: `Chair ${i + 1}`,
           status: i < active ? ChairStatus.ACTIVE : ChairStatus.INACTIVE,
         })),
+      });
+    }
+
+    // 5b. Staff named on the visit (co-founder report #14, 10 Dec 2026). Each gets a roster row
+    // without a login - no phone or email is collected - exactly like a staff member an admin adds
+    // without contact details; the owner can invite them later from the dashboard.
+    const staffNames = [
+      ...new Set((app.staffNames ?? []).map((n) => n.trim()).filter(Boolean)),
+    ];
+    for (const displayName of staffNames) {
+      const staffUser = await tx.user.create({
+        data: { status: UserStatus.ACTIVE },
+      });
+      await tx.userRole.create({
+        data: { userId: staffUser.id, role: Role.SALON_STAFF, salonId: salon.id },
+      });
+      await tx.salonStaff.create({
+        data: {
+          salonId: salon.id,
+          userId: staffUser.id,
+          displayName,
+          roleInSalon: SalonStaffRole.BARBER,
+          status: StaffMemberStatus.ACTIVE,
+        },
       });
     }
 

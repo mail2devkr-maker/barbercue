@@ -205,6 +205,7 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
         country: 'India',
         employeeCount: 10,
         chairCount: 9,
+        staffNames: ['Raju', ' Imran ', 'Raju'],
         consentContact: true,
         consentListing: true,
         consentAccuracy: true,
@@ -902,6 +903,14 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     expect(salon.services).toHaveLength(2);
     expect(salon.operatingHours).toHaveLength(7);
     expect(salon.chairs).toHaveLength(9);
+    // Staff named on the visit become roster rows without logins (co-founder report #14).
+    const staff = await prisma.salonStaff.findMany({
+      where: { salonId: salon.id },
+      include: { user: true },
+      orderBy: { displayName: 'asc' },
+    });
+    expect(staff.map((s) => s.displayName)).toEqual(['Imran', 'Raju']);
+    expect(staff.every((s) => !s.user.phone && !s.user.email && !s.user.passwordHash)).toBe(true);
     const owner = await prisma.user.findUniqueOrThrow({
       where: { id: ids.owner },
     });
@@ -1360,7 +1369,9 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     const failing = notReady.body.error.details.checks
       .filter((c: Json) => !c.ok)
       .map((c: Json) => c.key);
-    expect(failing).toEqual(expect.arrayContaining(['capacity', 'photos']));
+    // Staff named on the visit already give the salon barbers, so only the photos are missing.
+    expect(failing).toEqual(expect.arrayContaining(['photos']));
+    expect(failing).not.toContain('capacity');
 
     // Owner-side setup the dashboard normally does: a barber, plus photos approved for display.
     await prisma.salonStaff.create({

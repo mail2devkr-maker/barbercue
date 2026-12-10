@@ -740,6 +740,7 @@ export function OnboardingWizard({ applicationId }: Props) {
             {number("averageServiceMinutes", "Average service time (min)")}
             {number("maleStaffCount", "Male staff (if separate)")}
             {number("femaleStaffCount", "Female staff (if separate)")}
+            {text("staffNames", "Staff names (comma separated)", { full: true, placeholder: "e.g. Raju, Imran, Pooja", maxLength: 1000 })}
             {yesNo("walkInsAccepted", "Walk-ins accepted")}
             {yesNo("bookingsAccepted", "Scheduled bookings accepted")}
             {yesNo("liveQueueSupported", "Live queue supported")}

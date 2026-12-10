@@ -437,6 +437,8 @@ export const onboardingDraftSchema = z
     activeChairCount: optCount(1000),
     maleStaffCount: optCount(5000),
     femaleStaffCount: optCount(5000),
+    /** Staff names from the visit (no phone numbers); staff rows are created on approval. */
+    staffNames: z.array(z.string().trim().min(1).max(60)).max(50).optional(),
     walkInsAccepted: z.boolean().nullable().optional(),
     bookingsAccepted: z.boolean().nullable().optional(),
     liveQueueSupported: z.boolean().nullable().optional(),
@@ -751,6 +753,7 @@ export const ONBOARDING_FIELD_LABELS: Record<string, string> = {
   activeChairCount: "Active chairs",
   maleStaffCount: "Male staff",
   femaleStaffCount: "Female staff",
+  staffNames: "Staff names",
   appointmentIntervalMinutes: "Appointment interval (min)",
   averageServiceMinutes: "Average service time (min)",
   specialTimings: "Special timings",
@@ -1013,6 +1016,7 @@ export interface OnboardingApplicationDto {
   activeChairCount: number | null;
   maleStaffCount: number | null;
   femaleStaffCount: number | null;
+  staffNames: string[];
   walkInsAccepted: boolean | null;
   bookingsAccepted: boolean | null;
   liveQueueSupported: boolean | null;
