@@ -435,6 +435,27 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
       />
     </Field>
   );
+  // Owner request (10 Dec 2026): one name box per staff member, as many as "Total employees".
+  // Held in the form as "Raju,,Pooja" so an empty box keeps its place; blanks are dropped on save.
+  const staffNameInputs = () => {
+    const count = Math.min(30, Math.max(0, Number(form.employeeCount) || 0));
+    if (!count) return null;
+    const names = String(form.staffNames ?? '').split(',');
+    return Array.from({ length: count }, (_, i) => (
+      <Field label={`Staff ${i + 1} name`} key={`staff-name-${i}`}>
+        <PremiumTextField
+          value={names[i] ?? ''}
+          editable={!readOnly}
+          maxLength={60}
+          accessibilityLabel={`Staff ${i + 1} name`}
+          onChangeText={(v) => {
+            const next = Array.from({ length: count }, (_, j) => (j === i ? v.replace(/,/g, ' ') : names[j] ?? ''));
+            set('staffNames', next.join(','));
+          }}
+        />
+      </Field>
+    ));
+  };
   const number = (key: string, label: string, required = false) => (
     <Field label={label} required={required} key={key}>
       <PremiumTextField value={String(form[key] ?? '')} editable={!readOnly} keyboardType="number-pad" accessibilityLabel={label} onChangeText={(v) => set(key, v.replace(/\D/g, ''))} />
@@ -642,6 +663,7 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
           {step === 3 ? (
             <>
               {number('employeeCount', 'Total employees', true)}
+              {staffNameInputs()}
               {number('chairCount', 'Total service chairs', true)}
               {number('activeChairCount', 'Active chairs')}
               {number('averageServiceMinutes', 'Average service time (min)')}

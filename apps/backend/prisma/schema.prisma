@@ -3968,6 +3968,9 @@ model SalonOnboardingApplication {
   // CRM 2.0 operations details
   washStationCount           Int?
   weeklyHolidays             String[]             @default([])
+  // Co-founder report #14 (10 Dec 2026): staff names captured on the visit; staff rows are
+  // created from them (without logins) when the application is approved.
+  staffNames                 String[]             @default([])
   amenities                  Json?
   qrInstallReady             Boolean?
   inventoryInterest          Boolean?

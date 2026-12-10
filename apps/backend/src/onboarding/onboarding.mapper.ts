@@ -265,6 +265,7 @@ export function toApplicationDto(
     activeChairCount: app.activeChairCount,
     maleStaffCount: app.maleStaffCount,
     femaleStaffCount: app.femaleStaffCount,
+    staffNames: app.staffNames ?? [],
     walkInsAccepted: app.walkInsAccepted,
     bookingsAccepted: app.bookingsAccepted,
     liveQueueSupported: app.liveQueueSupported,

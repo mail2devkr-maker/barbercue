@@ -474,6 +474,7 @@ Login ID: ${loginId}` : shareLink).then(() => setCopied(true)).catch(() => setCo
             {editing === "staff" ? sectionEditor("staff", "Staff, chairs and hours") : (<dl>
               <dt>Employees</dt><dd><Value v={app.employeeCount} /></dd>
               <dt>Chairs (active)</dt><dd><Value v={app.chairCount} /> (<Value v={app.activeChairCount} />)</dd>
+              <dt>Staff names</dt><dd>{app.staffNames?.length ? app.staffNames.join(", ") : <Value v={null} />}</dd>
               <dt>Walk-ins / bookings / queue</dt><dd><Value v={app.walkInsAccepted} /> / <Value v={app.bookingsAccepted} /> / <Value v={app.liveQueueSupported} /></dd>
               {WEEK_DAYS.map(({ day, label }) => {
                 const h = app.hours.find((x) => x.dayOfWeek === day);
