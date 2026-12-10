@@ -163,6 +163,8 @@ export function ReviewSectionEditor({
               </select>
             ) : f.type === "number" ? (
               <input {...common} type="number" inputMode="numeric" min={f.min} max={f.max} />
+            ) : f.type === "list" ? (
+              <input {...common} type="text" maxLength={1000} placeholder="e.g. Raju, Imran, Pooja" />
             ) : (
               <input {...common} type={f.type} maxLength={f.max} />
             )}
