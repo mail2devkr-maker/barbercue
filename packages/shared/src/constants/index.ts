@@ -424,6 +424,8 @@ export const ADMIN_CREDITS_PATHS = {
   admin: 'admin',
   credits: 'credits',
   grant: 'grant',
+  /** GET ?phone= — find one customer for the Give credits form (10 Dec 2026). */
+  customer: 'customer',
 } as const;
 
 // FastQue Credits REDEMPTION CAP (not an earn rate — see schema.prisma's CreditTransactionType

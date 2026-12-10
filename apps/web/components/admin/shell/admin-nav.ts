@@ -140,6 +140,7 @@ export const ADMIN_NAV_ITEMS: ReadonlyArray<AdminNavItem> = [
   { id: "customer-trends", label: "Customer Booking Trends", group: "CUSTOMERS", href: CHARTS, query: "preset=customers", status: "live" },
   { id: "customer-overview", label: "Customer Overview", group: "CUSTOMERS", href: "/dashboard/admin/customers", status: "live" },
   { id: "customer-export", label: "Customer Data Export", group: "CUSTOMERS", href: "/dashboard/admin/customers", query: "view=export", status: "live" },
+  { id: "give-credits", label: "Give Credits", group: "CUSTOMERS", href: "/dashboard/admin/credits", status: "live" },
 
   { id: "field-crm-2", label: "Field CRM 2.0", group: "SALES", href: "/dashboard/admin/field-crm", status: "live" },
   { id: "onboarding-review", label: "Onboarding Review", group: "SALES", href: "/dashboard/admin/onboarding-review", status: "live" },

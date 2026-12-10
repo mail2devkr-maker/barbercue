@@ -1,9 +1,20 @@
-import { Body, Controller, HttpStatus, Post, Req } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  HttpStatus,
+  Post,
+  Query,
+  Req,
+} from '@nestjs/common';
 import type { Request } from 'express';
 import {
   ADMIN_CREDITS_PATHS,
   AuthErrorCode,
   BookingErrorCode,
+  CreditsErrorCode,
+  type AdminCreditCustomerDto,
   Role,
   grantPromotionalCreditsSchema,
   type AuthenticatedUser,
@@ -40,6 +51,38 @@ export class AdminCreditsController {
 
   // Owner decision (10 Dec 2026): named co-founders may grant too, up to
   // DELEGATED_CREDIT_GRANT_MAX_INR per grant (see delegated-access.ts).
+  /** Finds one customer by mobile number for the Give credits form; the phone is returned masked. */
+  @Get(ADMIN_CREDITS_PATHS.customer)
+  @AllowDelegated('customerCredits')
+  @Header('Cache-Control', 'private, no-store')
+  async customer(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query('phone') raw: string | undefined,
+  ): Promise<AdminCreditCustomerDto> {
+    const digits = (raw ?? '').replace(/\D/g, '');
+    const phone =
+      digits.length === 10 ? `+91${digits}` : digits.length >= 11 ? `+${digits}` : '';
+    const found = /^\+[1-9]\d{7,14}$/.test(phone)
+      ? await this.credits.findCustomerByPhone(phone)
+      : null;
+    if (!found) {
+      throw new AppException(
+        CreditsErrorCode.CUSTOMER_NOT_FOUND,
+        'No customer found with that mobile number.',
+        HttpStatus.NOT_FOUND,
+      );
+    }
+    const { balance } = await this.credits.getBalance(found.id);
+    return {
+      customerId: found.id,
+      phoneMasked: `${phone.slice(0, -10)} ••••••${phone.slice(-4)}`,
+      balance,
+      maxGrantInr: user.roles.includes(Role.PLATFORM_ADMIN)
+        ? null
+        : DELEGATED_CREDIT_GRANT_MAX_INR,
+    };
+  }
+
   @Post(ADMIN_CREDITS_PATHS.grant)
   @AllowDelegated('customerCredits')
   @Idempotent()
