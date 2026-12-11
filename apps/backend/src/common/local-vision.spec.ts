@@ -1,6 +1,15 @@
 import sharp from 'sharp';
 import { LocalVisionMenuExtractor, menuExtractorFromEnv, UnconfiguredMenuExtractor } from '../onboarding/menu-extraction/menu-extractor';
-import { LOCAL_VISION_MAX_SIDE, localVisionEndpoint, parseMenuRows, prepareVisionImage, readImageAsJson } from './local-vision';
+import {
+  LOCAL_VISION_LOCATE_SIDE,
+  LOCAL_VISION_MAX_SIDE,
+  localVisionEndpoint,
+  menuCropBox,
+  parseMenuRows,
+  prepareVisionImage,
+  readImageAsJson,
+  readMenuRowsWithIrish,
+} from './local-vision';
 
 const TOKEN = 'x'.repeat(40);
 /** An OpenAI-style streamed answer, split into two chunks like a real server. */
@@ -108,5 +117,74 @@ describe('menu extraction through IRISH', () => {
       ['Hair Spa', null, 'FIXED', null, 45],
     ]);
     expect(rows[2].uncertainFields).toEqual(['basePrice']);
+  });
+});
+
+describe('reading only the menu card (IRISH)', () => {
+  const endpoint = { url: 'https://irish.example.com', token: TOKEN };
+  const rowsJson = JSON.stringify({ s: [{ n: 'Haircut + Eyebrow (free)', p: 200, t: 'F', g: 'W', m: null }] });
+  const sentSide = async (init: RequestInit) => {
+    const body = JSON.parse(String(init.body));
+    const b64 = String(body.messages[0].content[1].image_url.url).split(',')[1];
+    const meta = await sharp(Buffer.from(b64, 'base64')).metadata();
+    return { prompt: String(body.messages[0].content[0].text), side: Math.max(meta.width ?? 0, meta.height ?? 0) };
+  };
+
+  it('turns the 0-1000 box into pixels with a margin, and distrusts unusable boxes', () => {
+    expect(menuCropBox('{"x1":100,"y1":150,"x2":850,"y2":750}', 591, 1280)).toEqual({
+      left: 23, top: 115, width: 515, height: 922,
+    });
+    expect(menuCropBox('not json', 591, 1280)).toBeNull();
+    expect(menuCropBox('{"x1":1,"y1":2}', 591, 1280)).toBeNull();
+    expect(menuCropBox('{"x1":100,"y1":100,"x2":200,"y2":900}', 591, 1280)).toBeNull(); // too narrow
+    expect(menuCropBox('{"x1":0,"y1":0,"x2":1000,"y2":1000}', 591, 1280)).toBeNull(); // whole photo
+  });
+
+  it('finds the card on a small copy, then reads only the card at full size', async () => {
+    const calls: Array<{ prompt: string; side: number }> = [];
+    const fetcher = (async (_u: string, init: RequestInit) => {
+      calls.push(await sentSide(init));
+      return sse(calls.length === 1 ? '{"x1":200,"y1":200,"x2":500,"y2":600}' : rowsJson);
+    }) as unknown as typeof fetch;
+    const out = await readMenuRowsWithIrish(endpoint, await photo(), { fetcher });
+    expect(out).toEqual({ text: rowsJson, cropped: true });
+    expect(calls).toHaveLength(2);
+    expect(calls[0].prompt).toMatch(/0-1000 coordinates/);
+    expect(calls[0].side).toBe(LOCAL_VISION_LOCATE_SIDE);
+    expect(calls[1].prompt).toMatch(/salon service menus/);
+    expect(calls[1].side).toBe(LOCAL_VISION_MAX_SIDE);
+  });
+
+  it('reads the whole photo when finding the card fails', async () => {
+    let n = 0;
+    const fetcher = (async () => {
+      n += 1;
+      return n === 1 ? new Response('busy', { status: 503 }) : sse(rowsJson);
+    }) as unknown as typeof fetch;
+    await expect(readMenuRowsWithIrish(endpoint, await photo(), { fetcher })).resolves.toEqual({
+      text: rowsJson,
+      cropped: false,
+    });
+    expect(n).toBe(2);
+  });
+
+  it('skips the first step when LOCAL_VISION_MENU_CROP=false', async () => {
+    const before = process.env.LOCAL_VISION_MENU_CROP;
+    process.env.LOCAL_VISION_MENU_CROP = 'false';
+    try {
+      let n = 0;
+      const fetcher = (async () => {
+        n += 1;
+        return sse(rowsJson);
+      }) as unknown as typeof fetch;
+      await expect(readMenuRowsWithIrish(endpoint, await photo(), { fetcher })).resolves.toEqual({
+        text: rowsJson,
+        cropped: false,
+      });
+      expect(n).toBe(1);
+    } finally {
+      if (before === undefined) delete process.env.LOCAL_VISION_MENU_CROP;
+      else process.env.LOCAL_VISION_MENU_CROP = before;
+    }
   });
 });
