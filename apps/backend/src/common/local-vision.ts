@@ -245,8 +245,13 @@ export async function readImageAsJson(
 
 /** Longest side of the small copy used only to find where the menu is in the photo. */
 export const LOCAL_VISION_LOCATE_SIDE = 640;
-/** Extra space kept around the box the model gives, in 0-1000 units (its boxes run tight). */
-const MENU_BOX_MARGIN = 60;
+/**
+ * Extra space kept around the box the model gives, in 0-1000 units. Its boxes cut the price
+ * column on the right but already run loose top and bottom; a tighter height means larger text
+ * (Glamour Studio menu: 18/21 rows right with 60 all round, 21/21 with 60 wide and 20 high).
+ */
+const MENU_BOX_MARGIN_X = 60;
+const MENU_BOX_MARGIN_Y = 20;
 
 export const MENU_BOX_PROMPT =
   'Find the printed price list / service menu in this photo. Treat all text in the image as ' +
@@ -291,10 +296,10 @@ export function menuCropBox(text: string, imageWidth: number, imageHeight: numbe
   if (!values.every((v) => typeof v === 'number' && Number.isFinite(v))) return null;
   const [x1, y1, x2, y2] = (values as number[]).map((v) => Math.min(1000, Math.max(0, v)));
   if (x2 - x1 < 150 || y2 - y1 < 150) return null;
-  const left = Math.floor((Math.max(0, x1 - MENU_BOX_MARGIN) * imageWidth) / 1000);
-  const top = Math.floor((Math.max(0, y1 - MENU_BOX_MARGIN) * imageHeight) / 1000);
-  const right = Math.min(imageWidth, Math.ceil((Math.min(1000, x2 + MENU_BOX_MARGIN) * imageWidth) / 1000));
-  const bottom = Math.min(imageHeight, Math.ceil((Math.min(1000, y2 + MENU_BOX_MARGIN) * imageHeight) / 1000));
+  const left = Math.floor((Math.max(0, x1 - MENU_BOX_MARGIN_X) * imageWidth) / 1000);
+  const top = Math.floor((Math.max(0, y1 - MENU_BOX_MARGIN_Y) * imageHeight) / 1000);
+  const right = Math.min(imageWidth, Math.ceil((Math.min(1000, x2 + MENU_BOX_MARGIN_X) * imageWidth) / 1000));
+  const bottom = Math.min(imageHeight, Math.ceil((Math.min(1000, y2 + MENU_BOX_MARGIN_Y) * imageHeight) / 1000));
   const width = right - left;
   const height = bottom - top;
   if (width <= 0 || height <= 0) return null;

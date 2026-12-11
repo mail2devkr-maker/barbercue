@@ -132,7 +132,7 @@ describe('reading only the menu card (IRISH)', () => {
 
   it('turns the 0-1000 box into pixels with a margin, and distrusts unusable boxes', () => {
     expect(menuCropBox('{"x1":100,"y1":150,"x2":850,"y2":750}', 591, 1280)).toEqual({
-      left: 23, top: 115, width: 515, height: 922,
+      left: 23, top: 166, width: 515, height: 820,
     });
     expect(menuCropBox('not json', 591, 1280)).toBeNull();
     expect(menuCropBox('{"x1":1,"y1":2}', 591, 1280)).toBeNull();
