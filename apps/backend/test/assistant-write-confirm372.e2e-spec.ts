@@ -213,7 +213,7 @@ maybe(
       const t = await say('owner', 'Chair 2 band karo');
       const noAck = await decide('owner', t.confirmation!.token, 'confirm');
       expect(noAck.status).toBe('NEEDS_CONFIRMATION');
-      expect(noAck.message).toMatch(/samajhta\/samajhti/);
+      expect(noAck.message).toMatch(/Tick the "I understand" box first/);
       expect((await chair('Chair 2')).status).toBe('ACTIVE');
       const done = await decide(
         'owner',
