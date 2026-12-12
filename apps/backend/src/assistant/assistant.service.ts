@@ -158,20 +158,20 @@ const WRITES_OFF = EDIT_DISABLED_MESSAGE;
 
 // Where an owner can make a refused change by hand (issue #372): a chip that opens the page.
 const PAGE_FOR_PREFIX: Record<string, string> = {
-  chairs: 'Chairs page kholo',
-  staff: 'Staff page kholo',
-  services: 'Services page kholo',
-  hours: 'Settings kholo',
-  queue: 'Live queue kholo',
-  bookings: 'Bookings kholo',
-  schedule: 'Bookings kholo',
-  offers: 'Offers kholo',
-  reviews: 'Reviews kholo',
+  chairs: 'Open chairs page',
+  staff: 'Open staff page',
+  services: 'Open services page',
+  hours: 'Open settings',
+  queue: 'Open live queue',
+  bookings: 'Open bookings',
+  schedule: 'Open bookings',
+  offers: 'Open offers',
+  reviews: 'Open reviews',
 };
 function pageOption(actionId: string, surface: string) {
   const text =
     surface === 'shop' ? PAGE_FOR_PREFIX[actionId.split('.')[0]] : undefined;
-  return text ? [{ label: text.replace(' kholo', ''), text }] : undefined;
+  return text ? [{ label: text, text }] : undefined;
 }
 
 @Injectable()

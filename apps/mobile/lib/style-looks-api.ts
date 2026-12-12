@@ -39,8 +39,8 @@ export async function pickPhoto(): Promise<ImagePicker.ImagePickerAsset | 'denie
 export function lookError(err: unknown, hi: boolean): string {
   if (err instanceof ApiError) {
     if (err.code === 'AI_PROVIDER_NOT_CONFIGURED')
-      return hi ? 'AI looks abhi band hain. Thodi der baad try karein. Aapki photo save nahin hui.' : 'AI looks are switched off right now. Please try again later. Your photo was not stored.';
+      return hi ? 'AI लुक्स अभी बंद हैं। कृपया थोड़ी देर बाद कोशिश करें। आपकी फ़ोटो सेव नहीं हुई।' : 'AI looks are switched off right now. Please try again later. Your photo was not stored.';
     return err.message;
   }
-  return hi ? 'Kuch gadbad hui. Dobara try karein.' : 'Something went wrong. Please try again.';
+  return hi ? 'कुछ गड़बड़ हुई। कृपया दोबारा कोशिश करें।' : 'Something went wrong. Please try again.';
 }

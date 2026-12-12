@@ -720,7 +720,7 @@ export function OnboardingWizard({ applicationId }: Props) {
                   {busy === "pin" ? "Saving…" : "Save lat / long"}
                 </button>
               </div>
-              <span className={styles.hint}>Google Maps mein shop par long-press karke numbers copy karein aur Latitude box mein paste karein. Saved pin neeche &ldquo;GPS coordinates&rdquo; mein dikhega.</span>
+              <span className={styles.hint}>Long-press the shop in Google Maps, copy the numbers and paste them in the Latitude box. The saved pin appears below under &ldquo;GPS coordinates&rdquo;.</span>
             </div>
             {text("landmark", "Landmark")}
             {text("locality", "Locality / area", { required: true })}

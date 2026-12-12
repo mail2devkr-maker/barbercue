@@ -83,7 +83,7 @@ export default function StyleAdvisorScreen({ navigation }: Props) {
           data={results}
           keyExtractor={(item) => item.styleId}
           contentContainerStyle={styles.resultsList}
-          ListFooterComponent={<Button title={L('Try another photo', 'Doosri photo try karein')} variant="outline" onPress={() => { setStatus('idle'); setResults([]); }} />}
+          ListFooterComponent={<Button title={L('Try another photo', 'दूसरी फ़ोटो आज़माएँ')} variant="outline" onPress={() => { setStatus('idle'); setResults([]); }} />}
           renderItem={({ item }) => (
             <Card style={styles.resultCard}>
               <SafeImage url={item.previewUrl} alt={item.styleName} style={styles.previewImage} />
@@ -102,7 +102,7 @@ export default function StyleAdvisorScreen({ navigation }: Props) {
       <SectionHeader
         eyebrow={t.aiStyleAdvisorEyebrow}
         title={t.previewYourNextLookTitle}
-        subtitle={L(`Add a clear front photo. We make ${runSize} looks that suit your face.`, `Saaf saamne wali photo daaliye. Hum aapke chehre par ${runSize} looks banayenge.`)}
+        subtitle={L(`Add a clear front photo. We make ${runSize} looks that suit your face.`, `सामने से ली गई साफ़ फ़ोटो जोड़ें। हम आपके चेहरे पर जँचने वाले ${runSize} लुक्स बनाएँगे।`)}
       />
 
       {asset && <Image source={{ uri: asset.uri }} style={styles.preview} />}
@@ -114,23 +114,23 @@ export default function StyleAdvisorScreen({ navigation }: Props) {
       {allowance ? (
         <Text style={styles.note}>
           {allowance.available
-            ? L(`Free today: ${allowance.freeLeftToday} of ${allowance.freePerDay} pictures`, `Aaj free: ${allowance.freeLeftToday} / ${allowance.freePerDay} pictures`)
-            : L('AI looks are busy right now. Please try again later.', 'AI looks abhi busy hain. Thodi der baad try karein.')}
+            ? L(`Free today: ${allowance.freeLeftToday} of ${allowance.freePerDay} pictures`, `आज मुफ़्त: ${allowance.freePerDay} में से ${allowance.freeLeftToday} तस्वीरें`)
+            : L('AI looks are busy right now. Please try again later.', 'AI लुक्स अभी व्यस्त हैं। कृपया थोड़ी देर बाद कोशिश करें।')}
         </Text>
       ) : null}
       {allowance && allowance.available && !canMake && (
-        <Text style={styles.note}>{L('You have used today\u2019s free looks. Come back tomorrow, or try one look in the Style Gallery.', 'Aaj ke free looks khatam. Kal phir aaiye, ya Style Gallery mein ek look try karein.')}</Text>
+        <Text style={styles.note}>{L('You have used today\u2019s free looks. Come back tomorrow, or try one look in the Style Gallery.', 'आज के मुफ़्त लुक्स पूरे हो गए। कल फिर आएँ, या स्टाइल गैलरी में एक लुक आज़माएँ।')}</Text>
       )}
 
       <Button
-        title={L(`Make ${runSize} looks for me`, `Mere liye ${runSize} looks banao`)}
+        title={L(`Make ${runSize} looks for me`, `मेरे लिए ${runSize} लुक्स बनाएँ`)}
         onPress={() => void analyze()}
         loading={status === 'analyzing'}
         disabled={!asset || !canMake}
         style={styles.analyzeButton}
       />
       <Button
-        title={L('Open AI Style Gallery', 'AI Style Gallery kholein')}
+        title={L('Open AI Style Gallery', 'AI स्टाइल गैलरी खोलें')}
         variant="outline"
         onPress={() => navigation.navigate('StyleGallery')}
         style={styles.analyzeButton}

@@ -194,13 +194,13 @@ maybe(
       }
     });
 
-    it('"Chair 2 hatao": asks "Kya aap sach mein ...?", shows Before → After, high risk, changes nothing yet', async () => {
+    it('"Chair 2 hatao": asks "Do you really want to ...?", shows Before → After, high risk, changes nothing yet', async () => {
       const t = await say('owner', 'Chair 2 band karo');
       expect(t.status).toBe('NEEDS_CONFIRMATION');
       expect(t.message).toMatch(
-        /^Kya aap sach mein Chair 2 ko hatana \(.+\) chahte hain\?/,
+        /^Do you really want to take Chair 2 out of service \(.+\)\?/,
       );
-      expect(t.message).toMatch(/Abhi kuch bhi change nahi hua hai/);
+      expect(t.message).toMatch(/Nothing has changed yet/);
       expect(t.preview?.risk).toBe('high');
       expect(t.preview?.warning).toMatch(/not a permanent delete/);
       expect(t.preview?.rows[0]).toMatchObject({
@@ -213,7 +213,7 @@ maybe(
       const t = await say('owner', 'Chair 2 band karo');
       const noAck = await decide('owner', t.confirmation!.token, 'confirm');
       expect(noAck.status).toBe('NEEDS_CONFIRMATION');
-      expect(noAck.message).toMatch(/samajhta\/samajhti/);
+      expect(noAck.message).toMatch(/Tick the "I understand" box first/);
       expect((await chair('Chair 2')).status).toBe('ACTIVE');
       const done = await decide(
         'owner',
@@ -236,21 +236,21 @@ maybe(
       });
     });
 
-    it('Cancel: "Cancelled, kuch bhi change nahi hua"', async () => {
+    it('Cancel: "Cancelled. Nothing was changed."', async () => {
       const t = await say('owner', 'Chair 1 band karo');
       const c = await decide('owner', t.confirmation!.token, 'cancel');
       expect(c).toMatchObject({
         status: 'CANCELLED',
-        message: 'Cancelled, kuch bhi change nahi hua. (Nothing was changed.)',
+        message: 'Cancelled. Nothing was changed.',
       });
       expect((await chair('Chair 1')).status).toBe('ACTIVE');
     });
 
-    it('price: "Kya aap Haircut ki price ₹100 se ₹150 karna chahte hain?"', async () => {
+    it('price: "Do you want to change the Haircut price from ₹100 to ₹150?"', async () => {
       const t = await say('owner', 'Haircut ka price 150 karo');
       expect(t.status).toBe('NEEDS_CONFIRMATION');
       expect(t.message).toMatch(
-        /^Kya aap Haircut ki price ₹100(\.00)? se ₹150(\.00)? karna chahte hain\?/,
+        /^Do you want to change the Haircut price from ₹100(\.00)? to ₹150(\.00)?\?/,
       );
       expect(t.preview?.risk).toBe('high');
       expect(
@@ -293,7 +293,7 @@ maybe(
         ),
       });
       expect(t.confirmation).toBeUndefined();
-      expect(t.options?.[0]?.text).toBe('Chairs page kholo');
+      expect(t.options?.[0]?.text).toBe('Open chairs page');
     });
 
     it('an action that is not allowlisted (hours) is disabled, with no token', async () => {
@@ -349,7 +349,7 @@ maybe(
       for (const text of [
         'chairs dikhao',
         'kitni chairs free hain',
-        'Chairs page kholo',
+        'Open chairs page',
       ]) {
         const t = await say('owner', text);
         expect(t.confirmation).toBeUndefined();

@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { Prisma, ProblemReportPriority, ProblemReportStatus } from '@prisma/client';
 import {
+  PROBLEM_REPORT_AUTO_REPLY,
   PROBLEM_REPORT_DAILY_LIMIT,
   PROBLEM_REPORT_IMAGE_MAX_BYTES,
   PROBLEM_REPORT_MAX_IMAGES,
@@ -128,6 +129,7 @@ export class ProblemReportsService {
           appVersion: input.appVersion ?? null,
           userAgent: userAgent?.slice(0, 300) ?? null,
           images: { create: stored.map((s) => ({ storageKey: s.key, mimeType: s.mime, sizeBytes: s.size })) },
+          messages: { create: { fromFastQue: true, body: PROBLEM_REPORT_AUTO_REPLY } },
         },
         include,
       });

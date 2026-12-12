@@ -43,13 +43,13 @@ export const BATCH9_HANDLERS: HandlerMap = {
         c.text,
         (l) => l.shopName,
         'Which of your leads is the follow-up for?',
-        (l) => `${l.shopName} ka follow up ${c.text}`,
+        (l) => `${l.shopName} follow up ${c.text}`,
       );
       const day = (p.day as DaySpec | null) ?? null;
       if (!day)
         return {
           status: 'NEEDS_INPUT',
-          message: `When should you follow up with ${lead.shopName}? Say a day and time, for example "kal 4 baje".`,
+          message: `When should you follow up with ${lead.shopName}? Say a day and time, for example "tomorrow 4 pm".`,
         };
       const today = utcToZonedDateStr(new Date(), IST);
       const date = resolveDay(day, today, zonedDateToDayOfWeek(today));
@@ -149,7 +149,7 @@ export const BATCH9_HANDLERS: HandlerMap = {
           message: 'Which review should change?',
           options: (named.length ? named : mine).slice(0, MAX).map((r) => ({
             label: label(r),
-            text: `${r.booking.service.name} ${r.salon.name} ka review badlo ${c.text}`,
+            text: `Change ${r.booking.service.name} ${r.salon.name} review ${c.text}`,
           })),
         };
       }

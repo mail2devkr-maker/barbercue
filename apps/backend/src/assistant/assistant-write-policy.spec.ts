@@ -41,32 +41,32 @@ describe('write policy (issue #372)', () => {
       [
         AssistantActionId.CHAIRS_SET_STATUS,
         [{ label: 'Chair 2 status', before: 'In use', after: 'Off' }],
-        'Kya aap sach mein Chair 2 ko hatana (Off) chahte hain?',
+        'Do you really want to take Chair 2 out of service (Off)?',
       ],
       [
         AssistantActionId.STAFF_SET_STATUS,
         [{ label: 'Ramesh status', before: 'Active', after: 'Inactive' }],
-        'Kya aap sach mein Ramesh ko hatana (Inactive) chahte hain?',
+        'Do you really want to take Ramesh out of service (Inactive)?',
       ],
       [
         AssistantActionId.SERVICE_SET_PRICE,
         [{ label: 'Haircut price', before: '₹100', after: '₹150' }],
-        'Kya aap Haircut ki price ₹100 se ₹150 karna chahte hain?',
+        'Do you want to change the Haircut price from ₹100 to ₹150?',
       ],
       [
         AssistantActionId.CHAIRS_SET_STATUS,
         [{ label: 'Chair 2 status', before: 'Off', after: 'In use' }],
-        'Kya aap sach mein Chair 2 ko wapas chalu (In use) karna chahte hain?',
+        'Do you really want to bring Chair 2 back into service (In use)?',
       ],
       [
         AssistantActionId.SERVICE_RENAME,
         [{ label: 'Service name', before: 'Hair cut', after: 'Haircut' }],
-        'Kya aap sach mein Service name ko Hair cut se Haircut karna chahte hain?',
+        'Do you really want to change Service name from Hair cut to Haircut?',
       ],
       [
         AssistantActionId.CHAIRS_ADD,
         [{ label: 'New chair', before: null, after: 'Chair 6' }],
-        'Kya aap sach mein New chair: Chair 6 karna chahte hain?',
+        'Do you really want to continue with New chair: Chair 6?',
       ],
     ])('%s', (id, rows, q) => {
       expect(confirmationQuestion(id, ASSISTANT_ACTIONS[id].title, rows)).toBe(
@@ -80,7 +80,7 @@ describe('write policy (issue #372)', () => {
           'Pause an offer',
           [],
         ),
-      ).toBe('Kya aap sach mein yeh badlav karna chahte hain: Pause an offer?');
+      ).toBe('Do you really want to make this change: Pause an offer?');
     });
   });
 

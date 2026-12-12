@@ -238,7 +238,7 @@ export function QueueStatusPanel({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="WhatsApp the shop about your Live Queue"
-          onPress={() => void Linking.openURL(whatsappLink(`Namaste, mera FastQue Live Queue token #${entry.tokenNumber} hai. `, shopPhone)).catch(() =>
+          onPress={() => void Linking.openURL(whatsappLink(`Hello, my FastQue Live Queue token is #${entry.tokenNumber}. `, shopPhone)).catch(() =>
             Alert.alert('WhatsApp', 'WhatsApp could not be opened on this phone.'),
           )}
           style={[styles.cancelQueueButton, styles.waButton]}

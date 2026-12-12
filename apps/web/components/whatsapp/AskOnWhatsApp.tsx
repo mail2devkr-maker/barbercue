@@ -43,6 +43,6 @@ export function AskOnWhatsApp({
 export const FASTQUE_WHATSAPP = process.env.NEXT_PUBLIC_FASTQUE_WHATSAPP ?? null;
 
 export function AskFastQueOnWhatsApp({ topic, compact, className }: { topic?: string; compact?: boolean; className?: string }) {
-  const text = topic ? `Namaste FastQue team, mera sawaal ${topic} ke baare mein hai: ` : "Namaste FastQue team, mera sawaal hai: ";
+  const text = topic ? `Hello FastQue team, I have a question about ${topic}: ` : "Hello FastQue team, I have a question: ";
   return <AskOnWhatsApp phone={FASTQUE_WHATSAPP} text={text} compact={compact} className={className} />;
 }

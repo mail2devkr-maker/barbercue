@@ -175,17 +175,17 @@ export function helpTurn(
         : head[0];
   const parts = [
     greeting
-      ? 'Namaste! I am your FastQue Assistant.'
+      ? 'Hello! I am your FastQue Assistant.'
       : 'I am your FastQue Assistant.',
     list ? `Ask me about ${list}.` : '',
-    canNavigate ? 'I can open any page too: say "Bookings kholo".' : '',
+    canNavigate ? 'I can open any page too: say "Open bookings".' : '',
     writesOn
       ? 'Changes always need your confirmation on screen.'
       : 'Changes are switched off for now, so I only look things up.',
   ].filter(Boolean);
   const options = ordered.map(([, cs]) => example(cs[0])).slice(0, 5);
   if (canNavigate)
-    options.push({ label: 'Bookings kholo', text: 'Bookings kholo' });
+    options.push({ label: 'Open bookings', text: 'Open bookings' });
   return {
     status: 'DONE',
     message: parts.join(' '),

@@ -31,6 +31,10 @@ export const PROBLEM_REPORT_MAX_IMAGES = 3;
 export const PROBLEM_REPORT_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 export const PROBLEM_REPORT_DAILY_LIMIT = 10;
 
+/** First reply in every new report's thread, sent automatically. English only (owner, 12 Dec 2026). */
+export const PROBLEM_REPORT_AUTO_REPLY =
+  "Thank you for reporting this. We will fix the issue and let you know here.";
+
 export const PROBLEM_REPORT_PRIORITIES = ["CO_FOUNDER", "GENERAL"] as const;
 export type ProblemReportPriority = (typeof PROBLEM_REPORT_PRIORITIES)[number];
 

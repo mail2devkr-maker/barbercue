@@ -1,3 +1,4 @@
+import { PROBLEM_REPORT_AUTO_REPLY } from '@barbercue/shared';
 import { ProblemReportsService } from './problem-reports.service';
 
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
@@ -49,6 +50,15 @@ describe('ProblemReportsService', () => {
     expect(storage.put).toHaveBeenCalledWith(expect.stringMatching(/^problem-reports\//), PNG, 'image/png');
     expect(prisma.problemReport.create.mock.calls[0][0].data.images.create).toHaveLength(1);
     expect(dto).not.toHaveProperty('internalNote');
+  });
+
+  it('answers a new report at once, in English, without an owner or approval mention', async () => {
+    const { prisma, svc } = setup();
+    await svc.create('u1', { description: 'Meri booking nahi dikh rahi' }, [], 'UA');
+    expect(prisma.problemReport.create.mock.calls[0][0].data.messages).toEqual({
+      create: { fromFastQue: true, body: PROBLEM_REPORT_AUTO_REPLY },
+    });
+    expect(PROBLEM_REPORT_AUTO_REPLY).toBe('Thank you for reporting this. We will fix the issue and let you know here.');
   });
 
   it('rejects non-images, oversize files, more than 3 screenshots and more than 10 reports a day', async () => {

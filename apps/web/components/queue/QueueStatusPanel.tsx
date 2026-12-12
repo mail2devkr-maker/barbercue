@@ -250,7 +250,7 @@ export function QueueStatusPanel({
           {" · "}
           <a
             className={styles.waLink}
-            href={whatsappLink(`Namaste, mera FastQue Live Queue token #${entry.tokenNumber} hai. `, shopPhone)}
+            href={whatsappLink(`Hello, my FastQue Live Queue token is #${entry.tokenNumber}. `, shopPhone)}
             target="_blank" rel="noopener noreferrer"
             aria-label="WhatsApp the shop about your Live Queue"
           >
