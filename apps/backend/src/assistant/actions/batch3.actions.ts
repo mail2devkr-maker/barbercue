@@ -46,7 +46,7 @@ export const BATCH3_HANDLERS: HandlerMap = {
   [AssistantActionId.CHAIRS_LIST]: {
     async plan(c) {
       const rows = await c.deps.chairs.list(c.user.id, c.salonId);
-      // Issue #368: "kitni chairs free hain" asks what is free RIGHT NOW. A working chair is busy
+      // Issue #368: "How many chairs are free" asks what is free RIGHT NOW. A working chair is busy
       // while a service runs in it or while it is marked occupied by hand (the Live Queue's rule).
       const working = rows
         .filter((r) => r.status === 'ACTIVE')
@@ -154,7 +154,9 @@ export const BATCH3_HANDLERS: HandlerMap = {
         (r) => r.label,
         'Which chair?',
         (r) =>
-          `${r.label} ${status === 'ACTIVE' ? 'chalu karo' : status === 'MAINTENANCE' ? 'maintenance mein daalo' : 'band karo'}`,
+          status === 'MAINTENANCE'
+            ? `Put ${r.label} in maintenance`
+            : `${status === 'ACTIVE' ? 'Activate' : 'Deactivate'} ${r.label}`,
       );
       if (target.status === status)
         return {
@@ -209,7 +211,7 @@ export const BATCH3_HANDLERS: HandlerMap = {
         c.text,
         (s) => s.displayName,
         'Whose hours?',
-        (s) => `${s.displayName} staff ki timing dikhao`,
+        (s) => `Show staff ${s.displayName}'s hours`,
       );
       const rows = await c.deps.staffHours.list(c.user.id, c.salonId, staff.id);
       return {
@@ -722,7 +724,7 @@ export const BATCH3_HANDLERS: HandlerMap = {
         return {
           status: 'NEEDS_INPUT',
           message:
-            'Open the salon’s page first, then say "is salon ko favorite karo".',
+            'Open the salon’s page first, then say "Add this salon to favorites".',
         };
       const salon = await c.deps.availability.getSalonOrThrow(c.salonId);
       const { salonIds } = await c.deps.favorites.ids(c.user.id);
@@ -764,7 +766,7 @@ export const BATCH3_HANDLERS: HandlerMap = {
           c.text,
           (s) => s.name,
           'Which salon?',
-          (s) => `${s.name} favorite se hatao`,
+          (s) => `Remove ${s.name} from favorites`,
         );
       return c.seal({ salonId: target.id }, { favorite: true, id: target.id }, [
         { label: target.name, before: 'Favorite', after: 'Not saved' },
@@ -882,7 +884,7 @@ function offerToggle(
         (o) => o.title,
         'Which offer?',
         (o) =>
-          `${o.title} offer ${kind === 'pause' ? 'pause karo' : 'live karo'}`,
+          `${kind === 'pause' ? 'Pause' : 'Publish'} ${o.title} offer`,
       );
       return c.seal(
         { offerId: target.id },

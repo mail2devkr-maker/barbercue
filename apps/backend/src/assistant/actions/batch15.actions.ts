@@ -155,7 +155,7 @@ export const BATCH15_HANDLERS: HandlerMap = {
           message: 'Which page should I open?',
           options: COMMON.map((k) => ({
             label: NAV_PAGES[k].label,
-            text: `${NAV_PAGES[k].label} kholo`,
+            text: `Open ${NAV_PAGES[k].label}`,
           })),
         });
       }
@@ -178,7 +178,7 @@ export const BATCH15_HANDLERS: HandlerMap = {
           options: ADMIN_COMMON.filter((k) => mayOpenAdminPage(roles, k)).map(
             (k) => ({
               label: ADMIN_NAV_PAGES[k].label,
-              text: `${ADMIN_NAV_PAGES[k].label} kholo`,
+              text: `Open ${ADMIN_NAV_PAGES[k].label}`,
             }),
           ),
         });

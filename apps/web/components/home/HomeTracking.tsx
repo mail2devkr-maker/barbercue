@@ -60,7 +60,7 @@ export function HomeTracking({ code }: { code: string }) {
             <div className={s.grow}><span className={s.strong}>{b.professional.name}</span><br />{b.professional.badges.map((x) => <span key={x.label} className={`${s.badge} ${s.green}`}>✓ {x.label}</span>)}</div>
             {b.professional.phone && <a className={`${s.ghost} ${s.small}`} href={`tel:${b.professional.phone}`}>Call</a>}
             {b.professional.phone && whatsappNumber(b.professional.phone) && (
-              <a className={`${s.ghost} ${s.small}`} href={whatsappLink(`Namaste ${b.professional.name}, meri FastQue home service booking ${b.code} ke baare mein. `, b.professional.phone)} target="_blank" rel="noopener noreferrer">
+              <a className={`${s.ghost} ${s.small}`} href={whatsappLink(`Hello ${b.professional.name}, about my FastQue home service booking ${b.code}: `, b.professional.phone)} target="_blank" rel="noopener noreferrer">
                 WhatsApp
               </a>
             )}

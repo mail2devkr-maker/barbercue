@@ -144,7 +144,7 @@ export const REPORT_HANDLERS: HandlerMap = {
         : `booking${matching === 1 ? '' : 's'}`;
       const pages = Math.max(1, Math.ceil(matching / REPORT_PAGE_SIZE));
       const shown = rows.length
-        ? ` Showing ${(page - 1) * REPORT_PAGE_SIZE + 1}–${(page - 1) * REPORT_PAGE_SIZE + rows.length} of ${matching}${page < pages ? ' (say "aur dikhao" for more)' : ''}.`
+        ? ` Showing ${(page - 1) * REPORT_PAGE_SIZE + 1}–${(page - 1) * REPORT_PAGE_SIZE + rows.length} of ${matching}${page < pages ? ' (say "show more" for more)' : ''}.`
         : page > 1
           ? ' There are no more bookings in this period.'
           : '';
@@ -166,7 +166,7 @@ export const REPORT_HANDLERS: HandlerMap = {
         },
         options:
           page < pages
-            ? [{ label: 'Show more', text: 'aur dikhao' }]
+            ? [{ label: 'Show more', text: 'Show more' }]
             : undefined,
         // The Bookings page opens filtered to the same period (and status) on the main screen.
         navigateTo: `/dashboard/salons/${c.salonId}/bookings?${new URLSearchParams({

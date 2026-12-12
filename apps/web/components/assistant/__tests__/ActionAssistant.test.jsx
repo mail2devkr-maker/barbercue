@@ -226,7 +226,7 @@ describe('ActionAssistant drawer', () => {
   it('sends the customer surface and shows customer examples on customer screens', async () => {
     route([{ ...applied, refresh: ['myBookings'], status: 'DONE', action: null, message: 'You have no upcoming appointments.' }]);
     const tree = await open({ surface: 'customer' });
-    expect(textOf(tree.root)).toContain('Meri bookings dikhao');
+    expect(textOf(tree.root)).toContain('Show my bookings');
     expect(textOf(tree.root)).not.toContain('Sunday band rakho');
     await say(tree, 'meri bookings dikhao');
     expect(JSON.parse(callsTo('assistant/turns')[0][1].body)).toEqual({ text: 'meri bookings dikhao', inputMode: 'text', surface: 'customer' });
@@ -331,11 +331,11 @@ describe('mandatory confirmation UI (#372)', () => {
     await act(async () => tree.root.findByType('form').props.onSubmit({ preventDefault() {} }));
     return tree;
   }
-  const question = 'Kya aap sach mein Chair 2 ko hatana (Off) chahte hain?';
+  const question = 'Do you really want to turn off Chair 2 (Off)?';
   const highRisk = {
     ...preview,
     action: { id: 'chairs.setStatus', title: 'Change chair status', kind: 'WRITE' },
-    message: `${question} Neeche Before → After dekhiye aur screen par Confirm ya Cancel dabaiye. Abhi kuch bhi change nahi hua hai.`,
+    message: `${question} Check Before → After below, then press Confirm or Cancel on the screen. Nothing has changed yet.`,
     preview: { rows: [{ label: 'Chair 2', before: 'In use', after: 'Off' }], question, risk: 'high', warning: 'Shop ki available chairs kam ho jayengi. (not a permanent delete)' },
   };
 
@@ -345,7 +345,7 @@ describe('mandatory confirmation UI (#372)', () => {
     expect(textOf(tree.root)).toContain('not a permanent delete');
     const confirm = () => byText(tree, 'button', 'Confirm');
     expect(confirm().props.disabled).toBe(true);
-    const ackBox = tree.root.find((n) => n.type === 'label' && textOf(n).includes('samajhta')).findByType('input');
+    const ackBox = tree.root.find((n) => n.type === 'label' && textOf(n).includes('I understand')).findByType('input');
     await act(async () => ackBox.props.onChange({ target: { checked: true } }));
     expect(confirm().props.disabled).toBe(false);
     route([{ ...applied, message: 'Chair 2 is now off.' }]);
@@ -355,8 +355,8 @@ describe('mandatory confirmation UI (#372)', () => {
   });
 
   it('a normal (not high-risk) change confirms without the extra box and sends no acknowledgement', async () => {
-    const tree = await openAndAsk({ ...preview, preview: { ...preview.preview, question: 'Kya aap sach mein ...?' } });
-    expect(tree.root.findAll((n) => n.type === 'label' && textOf(n).includes('samajhta'))).toHaveLength(0);
+    const tree = await openAndAsk({ ...preview, preview: { ...preview.preview, question: 'Do you really want to ...?' } });
+    expect(tree.root.findAll((n) => n.type === 'label' && textOf(n).includes('I understand'))).toHaveLength(0);
     route([applied]);
     await act(async () => byText(tree, 'button', 'Confirm').props.onClick());
     expect(JSON.parse(callsTo('assistant/confirmations')[0][1].body)).toEqual({ token: preview.confirmation.token, decision: 'confirm' });
@@ -364,9 +364,9 @@ describe('mandatory confirmation UI (#372)', () => {
 
   it('Cancel says nothing was changed', async () => {
     const tree = await openAndAsk(highRisk);
-    route([{ requestId: 'c', status: 'CANCELLED', action: highRisk.action, message: 'Cancelled, kuch bhi change nahi hua. (Nothing was changed.)', completedAt: highRisk.completedAt }]);
+    route([{ requestId: 'c', status: 'CANCELLED', action: highRisk.action, message: 'Cancelled. Nothing was changed.', completedAt: highRisk.completedAt }]);
     await act(async () => byText(tree, 'button', 'Cancel').props.onClick());
-    expect(textOf(tree.root)).toContain('Cancelled, kuch bhi change nahi hua.');
+    expect(textOf(tree.root)).toContain('Cancelled. Nothing was changed.');
   });
 
   it('if the server asks for the acknowledgement, the same preview stays usable', async () => {

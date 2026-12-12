@@ -338,7 +338,7 @@ export const SHOP_OPS_HANDLERS: HandlerMap = {
         return {
           status: 'NEEDS_INPUT',
           message:
-            'What is the customer’s name? For example "Walk-in add karo Amit".',
+            'What is the customer’s name? For example "Add walk-in Amit".',
         };
       // Barbers may add walk-ins but not manage services, so read only the shop's active service
       // names (what the public booking page shows) rather than the owner-only services list.

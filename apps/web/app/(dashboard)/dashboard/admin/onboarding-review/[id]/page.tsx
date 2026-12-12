@@ -293,12 +293,12 @@ export default function AdminOnboardingReviewPage() {
               <a
                 className={local.whatsAppButton}
                 href={`https://wa.me/${app.ownerPhone.replace(/\D/g, "")}?text=${encodeURIComponent(
-                  `Namaste! ${app.salonName} FastQue par approve ho gaya hai. Is link se apna password banaiye aur apna FastQue account chalu kijiye: ${shareLink}` +
+                  `Hello! ${app.salonName} has been approved on FastQue. Use this link to create your password and activate your FastQue account: ${shareLink}` +
                     (loginId
                       ? `
 
-Aapka Login ID: ${loginId}
-Login yahan kijiye: https://fastque.com/owner/login (Login ID + naya password)`
+Your Login ID: ${loginId}
+Sign in here: https://fastque.com/owner/login (Login ID + your new password)`
                       : ""),
                 )}`}
                 target="_blank"

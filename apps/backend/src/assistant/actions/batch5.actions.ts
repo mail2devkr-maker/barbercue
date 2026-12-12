@@ -67,7 +67,7 @@ export const BATCH5_HANDLERS: HandlerMap = {
         return {
           status: 'NEEDS_INPUT',
           message:
-            'What is the offer called? For example "Diwali offer banao 20% off 10 din ke liye".',
+            'What is the offer called? For example "Create Diwali offer 20% off for 10 days".',
         };
       if (!p.discountType || p.discountValue === null)
         return {
@@ -82,7 +82,7 @@ export const BATCH5_HANDLERS: HandlerMap = {
       if (!end)
         return {
           status: 'NEEDS_INPUT',
-          message: `Till when should ${title} run? Say "10 din ke liye" or "30 nov tak".`,
+          message: `Till when should ${title} run? Say "for 10 days" or "till 30 Nov".`,
         };
       const services = await c.deps.prisma.service.findMany({
         where: { salonId: c.salonId, isActive: true },
@@ -136,7 +136,7 @@ export const BATCH5_HANDLERS: HandlerMap = {
             after: 'Draft (customers do not see it yet)',
           },
         ],
-        'Customers see it only after you publish it ("offer live karo").',
+        'Customers see it only after you publish it ("Publish the offer").',
       );
     },
     async execute(c) {
@@ -180,7 +180,7 @@ export const BATCH5_HANDLERS: HandlerMap = {
       if (target.status === 'ACTIVE')
         return {
           status: 'NEEDS_INPUT',
-          message: `${target.title} is live. Pause it first ("${target.title} offer pause karo"), then change it. Nothing was changed.`,
+          message: `${target.title} is live. Pause it first ("Pause ${target.title} offer"), then change it. Nothing was changed.`,
         };
       const patch: Record<string, unknown> = {};
       const rowsOut: { label: string; before: string | null; after: string }[] =
@@ -213,7 +213,7 @@ export const BATCH5_HANDLERS: HandlerMap = {
       if (!rowsOut.length)
         return {
           status: 'NEEDS_INPUT',
-          message: `What should change in ${target.title}? A new discount ("25%") or end date ("30 nov tak").`,
+          message: `What should change in ${target.title}? A new discount ("25%") or end date ("till 30 Nov").`,
         };
       const check = updateOfferSchema.safeParse(patch);
       if (!check.success)
@@ -299,7 +299,7 @@ export const BATCH5_HANDLERS: HandlerMap = {
       if (!value) {
         return {
           status: 'NEEDS_INPUT',
-          message: `What should the ${FIELD_LABEL[field].toLowerCase()} be? Say it after a colon, for example "dukaan ka ${field === 'phone' ? 'phone' : field === 'email' ? 'email' : field === 'addressLine' ? 'address' : 'description'}: ...".`,
+          message: `What should the ${FIELD_LABEL[field].toLowerCase()} be? Say it after a colon, for example "Change shop ${field === 'phone' ? 'phone' : field === 'email' ? 'email' : field === 'addressLine' ? 'address' : 'description'}: ...".`,
         };
       }
       const check = updateSalonProfileSchema.safeParse({ [field]: value });
@@ -396,7 +396,7 @@ export const BATCH5_HANDLERS: HandlerMap = {
           message: `How many stars for ${visit.service.name} at ${visit.salon.name}?`,
           options: [5, 4, 3, 2, 1].map((n) => ({
             label: '★'.repeat(n),
-            text: `${visit.service.name} ko ${n} star review do`,
+            text: `Give ${visit.service.name} ${n} star review`,
           })),
         };
       }

@@ -337,7 +337,7 @@ describe('spoken replies and voice tools (#371)', () => {
     expect(textOf(tree.root)).toContain('Using: Google हिन्दी (hi-IN)');
     await act(async () => button(tree, 'Test speaker (Hindi)').props.onClick());
     for (let i = 0; i < 5; i += 1) await act(async () => { await Promise.resolve(); });
-    expect(spoken[0].text).toMatch(/Namaste/);
+    expect(spoken[0].text).toMatch(/नमस्ते/);
     await act(async () => { spoken[0].onstart(); spoken[0].onend(); });
     for (let i = 0; i < 5; i += 1) await act(async () => { await Promise.resolve(); });
     expect(textOf(tree.root)).toContain('Played with Google हिन्दी (hi-IN)');

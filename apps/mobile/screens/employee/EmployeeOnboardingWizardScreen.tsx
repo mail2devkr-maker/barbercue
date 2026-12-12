@@ -682,7 +682,7 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
                 />
                 <PremiumTextField value={pinLng} editable={!readOnly} keyboardType="numbers-and-punctuation" maxLength={20} placeholder="Longitude, e.g. 77.20902" accessibilityLabel="Longitude" onChangeText={setPinLng} />
                 <PremiumButton title={busy === 'pin' ? 'Saving…' : 'Save lat / long'} variant="secondary" disabled={readOnly || !!busy} onPress={() => void saveManualPin()} />
-                <Text style={styles.hint}>Google Maps mein shop par long-press karke numbers copy karein aur Latitude box mein paste karein.</Text>
+                <Text style={styles.hint}>Long-press the shop in Google Maps, copy the numbers and paste them in the Latitude box.</Text>
               </Field>
               <Text style={styles.preview}>{addressPreview(form) || 'The address preview appears here as you type.'}</Text>
             </>

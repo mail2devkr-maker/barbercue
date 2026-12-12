@@ -61,7 +61,7 @@ export const BATCH4_HANDLERS: HandlerMap = {
             : 'Nobody is waiting to be seated.',
           options: waiting.slice(0, 8).map((e) => ({
             label: label(e),
-            text: `token ${e.tokenNumber} assign karo`,
+            text: `Assign token ${e.tokenNumber}`,
           })),
         });
       }
@@ -90,7 +90,7 @@ export const BATCH4_HANDLERS: HandlerMap = {
             : 'No barber and chair are free together right now.',
           options: pairs.map(({ s, ch }) => ({
             label: `${s.displayName} · ${ch.label}`,
-            text: `token ${entry.tokenNumber} ${s.displayName} ${ch.label} assign karo`,
+            text: `Assign token ${entry.tokenNumber} to ${s.displayName} ${ch.label}`,
           })),
         });
       }
@@ -171,7 +171,7 @@ export const BATCH4_HANDLERS: HandlerMap = {
             : 'Nobody is assigned and waiting to start. Assign a barber and chair first.',
           options: ready.slice(0, 8).map((e) => ({
             label: label(e),
-            text: `token ${e.tokenNumber} start karo`,
+            text: `Start token ${e.tokenNumber}`,
           })),
         });
       }
@@ -219,7 +219,7 @@ export const BATCH4_HANDLERS: HandlerMap = {
         return {
           status: 'NEEDS_INPUT',
           message:
-            'Who is the appointment for? For example "Amit ke liye kal 5 baje haircut appointment book karo".',
+            'Who is the appointment for? For example "Book haircut appointment for Amit tomorrow 5 pm".',
         };
       const services = await c.deps.prisma.service.findMany({
         where: { salonId: c.salonId, isActive: true },
@@ -233,7 +233,7 @@ export const BATCH4_HANDLERS: HandlerMap = {
           message: `Which service for ${name}?`,
           options: (hits.length ? hits : services).slice(0, 8).map((s) => ({
             label: s.name,
-            text: `${name} ke liye ${s.name} appointment book karo ${time ?? ''}`.trim(),
+            text: `Book ${s.name} appointment for ${name} ${time ?? ''}`.trim(),
           })),
         });
       }

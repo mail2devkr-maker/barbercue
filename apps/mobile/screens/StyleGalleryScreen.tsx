@@ -68,11 +68,11 @@ export default function StyleGalleryScreen({ navigation }: Props) {
   if (chosen) {
     return (
       <Screen contentStyle={styles.screenContent}>
-        <SectionHeader eyebrow={L('AI Style Gallery', 'AI Style Gallery')} title={chosen.name} subtitle={chosen.note} />
+        <SectionHeader eyebrow={L('AI Style Gallery', 'AI स्टाइल गैलरी')} title={chosen.name} subtitle={chosen.note} />
         <View style={styles.pair}>
           <View style={styles.pairCol}>
             <Image source={{ uri: galleryImageUrl(chosen.id) }} style={styles.pairImg} />
-            <Text style={styles.caption}>{L('Example', 'Udaharan')}</Text>
+            <Text style={styles.caption}>{L('Example', 'उदाहरण')}</Text>
           </View>
           <View style={styles.pairCol}>
             {result ? (
@@ -80,9 +80,9 @@ export default function StyleGalleryScreen({ navigation }: Props) {
             ) : asset ? (
               <Image source={{ uri: asset.uri }} style={styles.pairImg} />
             ) : (
-              <View style={[styles.pairImg, styles.empty]}><Text style={styles.caption}>{L('Your photo', 'Aapki photo')}</Text></View>
+              <View style={[styles.pairImg, styles.empty]}><Text style={styles.caption}>{L('Your photo', 'आपकी फ़ोटो')}</Text></View>
             )}
-            <Text style={styles.caption}>{result ? L('You, with this look', 'Aap, is look mein') : L('Your photo', 'Aapki photo')}</Text>
+            <Text style={styles.caption}>{result ? L('You, with this look', 'आप, इस लुक में') : L('Your photo', 'आपकी फ़ोटो')}</Text>
           </View>
         </View>
 
@@ -90,7 +90,7 @@ export default function StyleGalleryScreen({ navigation }: Props) {
 
         <Button title={asset ? t.chooseDifferentPhotoAction : t.choosePhotoAction} variant="secondary" onPress={() => void choose()} style={styles.gap} />
         <Button
-          title={L('Put this look on me', 'Ye look mujh par lagao')}
+          title={L('Put this look on me', 'यह लुक मुझ पर लगाएँ')}
           onPress={() => void putOnMe()}
           loading={busy}
           disabled={!asset || !canMake}
@@ -104,13 +104,13 @@ export default function StyleGalleryScreen({ navigation }: Props) {
             style={styles.gap}
           />
         )}
-        <Button title={L('Back to all looks', 'Saare looks par wapas')} variant="outline" onPress={() => { setChosen(null); setResult(null); setError(null); }} style={styles.gap} />
+        <Button title={L('Back to all looks', 'सभी लुक्स पर वापस')} variant="outline" onPress={() => { setChosen(null); setResult(null); setError(null); }} style={styles.gap} />
 
         {allowance && (
           <Text style={styles.note}>
             {allowance.available
-              ? L(`Free today: ${allowance.freeLeftToday} of ${allowance.freePerDay} pictures`, `Aaj free: ${allowance.freeLeftToday} / ${allowance.freePerDay} pictures`)
-              : L('AI looks are busy right now. Please try again later.', 'AI looks abhi busy hain. Thodi der baad try karein.')}
+              ? L(`Free today: ${allowance.freeLeftToday} of ${allowance.freePerDay} pictures`, `आज मुफ़्त: ${allowance.freePerDay} में से ${allowance.freeLeftToday} तस्वीरें`)
+              : L('AI looks are busy right now. Please try again later.', 'AI लुक्स अभी व्यस्त हैं। कृपया थोड़ी देर बाद कोशिश करें।')}
           </Text>
         )}
         <Text style={styles.note}>{t.photoNotStoredNote}</Text>
@@ -128,14 +128,14 @@ export default function StyleGalleryScreen({ navigation }: Props) {
         ListHeaderComponent={
           <View>
             <SectionHeader
-              eyebrow={L('AI Style Gallery', 'AI Style Gallery')}
-              title={L('Pick a look to try on', 'Try karne ke liye look chuniye')}
-              subtitle={L('Tap a look, add your photo, and see it on you.', 'Look chuniye, apni photo daaliye, aur khud par dekhiye.')}
+              eyebrow={L('AI Style Gallery', 'AI स्टाइल गैलरी')}
+              title={L('Pick a look to try on', 'आज़माने के लिए लुक चुनें')}
+              subtitle={L('Tap a look, add your photo, and see it on you.', 'लुक चुनें, अपनी फ़ोटो जोड़ें और उसे खुद पर देखें।')}
             />
             <View style={styles.tabs}>
               {(['hair', 'beard'] as const).map((k) => (
                 <Pressable key={k} onPress={() => setKind(k)} style={[styles.tab, kind === k && styles.tabOn]} accessibilityRole="button" accessibilityState={{ selected: kind === k }}>
-                  <Text style={[styles.tabText, kind === k && styles.tabTextOn]}>{k === 'hair' ? L('Hair', 'Baal') : L('Beard', 'Daadhi')}</Text>
+                  <Text style={[styles.tabText, kind === k && styles.tabTextOn]}>{k === 'hair' ? L('Hair', 'बाल') : L('Beard', 'दाढ़ी')}</Text>
                 </Pressable>
               ))}
             </View>

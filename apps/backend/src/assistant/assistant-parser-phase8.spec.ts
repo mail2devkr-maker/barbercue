@@ -182,7 +182,7 @@ describe('help answer', () => {
     expect(t.message).toMatch(/chairs/);
     expect(t.message).toMatch(/queue/);
     expect(t.message).toMatch(/switched off/);
-    expect(t.message).toMatch(/Bookings kholo/);
+    expect(t.message).toMatch(/Open bookings/);
     const writeExamples = new Set(
       Object.values(ASSISTANT_ACTIONS)
         .filter((d) => d.kind === 'WRITE')
@@ -196,7 +196,7 @@ describe('help answer', () => {
   it('writes on: says previews need confirmation', () => {
     expect(
       helpTurn(capsFor([Role.SALON_OWNER], true), 'shop', true, true).message,
-    ).toMatch(/Namaste.*confirmation on screen/);
+    ).toMatch(/Hello.*confirmation on screen/);
   });
   it('a customer on the customer screen gets customer topics, no shop pages', () => {
     const t = helpTurn(
@@ -206,7 +206,7 @@ describe('help answer', () => {
       false,
     );
     expect(t.message).toMatch(/your bookings/);
-    expect(t.message).not.toMatch(/kholo/);
+    expect(t.message).not.toMatch(/Open bookings/);
   });
 });
 
@@ -215,7 +215,7 @@ describe('not understood', () => {
   it('names what it heard and suggests the topic of the sentence', () => {
     const t = notUnderstoodTurn(owner, 'shop', 'chairs ka kuch batao yaar');
     expect(t.message).toContain('I heard "chairs ka kuch batao yaar"');
-    expect(t.options?.map((o) => o.text)).toContain('Chairs dikhao');
+    expect(t.options?.map((o) => o.text)).toContain('Show chairs');
     expect(t.options?.[(t.options?.length ?? 0) - 1]?.text).toBe('What can you do?');
   });
   it('different sentences do not all get the same chips', () => {
