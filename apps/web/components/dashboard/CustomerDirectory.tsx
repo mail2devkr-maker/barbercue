@@ -8,6 +8,7 @@ import { Button } from "../ui/Button";
 import { useCursorList } from "../../lib/use-cursor-list";
 import { useAssistantRefresh } from "../../lib/assistant-events";
 import {
+  DIRECTORY_RELATIONS,
   DIRECTORY_SEGMENTS,
   DIRECTORY_SORTS,
   EMPTY_DIRECTORY_FILTER,
@@ -114,6 +115,20 @@ export function CustomerDirectory({ salonId, onRouteMissing }: { salonId: string
             {minVisitsError && <span id="customer-min-visits-error" className={styles.rowMeta} role="alert">{minVisitsError}</span>}
           </div>
         </div>
+        <div className={filterStyles.chips} role="group" aria-label="Existing or new customers">
+          {DIRECTORY_RELATIONS.map((o) => (
+            <button
+              key={o.value || "everyone"}
+              type="button"
+              className={filterStyles.chip}
+              aria-pressed={draft.relation === o.value}
+              title={o.help}
+              onClick={() => setDraft((d) => ({ ...d, relation: o.value }))}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
         <div className={filterStyles.chips} role="group" aria-label="Filter by customer type">
           {DIRECTORY_SEGMENTS.map((s) => (
             <button
@@ -165,6 +180,7 @@ export function CustomerDirectory({ salonId, onRouteMissing }: { salonId: string
                     <span className={styles.rowTitle}>{contactLine(c)}</span>
                   )}
                   <div className={styles.rowMeta}>
+                    {c.isExisting && "Existing customer · "}
                     {visitsText(c.completedVisitCount)} · {repeatText(c.repeatVisitCount)} · {c.cancelledCount} cancelled · {c.noShowCount} no-show
                   </div>
                   <div className={styles.rowMeta} title={spendNote(c, c.currency)}>
