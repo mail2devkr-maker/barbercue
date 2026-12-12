@@ -588,6 +588,9 @@ export interface UiStrings {
   setupIncompleteMissingChair: string;
   setupIncompleteMissingStaff: string;
   couldNotGoLive: string;
+  awaitingPublishTitle: string;
+  awaitingPublishHint: string;
+  awaitingPublishRefresh: string;
   shopIsLiveTitle: string;
   shopIsLiveHint: string;
   continueToDashboardAction: string;
@@ -1426,6 +1429,9 @@ const enUi: UiStrings = {
   setupIncompleteMissingChair: 'Add at least one chair',
   setupIncompleteMissingStaff: 'Add at least one staff member',
   couldNotGoLive: 'Could not open your shop. Please try again.',
+  awaitingPublishTitle: 'Waiting for FastQue to publish your shop',
+  awaitingPublishHint: 'The FastQue team set up this shop with you and does a final check before customers can see it. Make sure it has a service, a chair, a barber and 3 shop photos. It opens automatically once FastQue publishes it.',
+  awaitingPublishRefresh: 'Check again',
   shopIsLiveTitle: "You're live!",
   shopIsLiveHint: 'Customers can now find and book your shop on FastQue.',
   continueToDashboardAction: 'Continue to dashboard',
@@ -2207,6 +2213,9 @@ const hiUi: UiStrings = {
   setupIncompleteMissingChair: 'कम से कम एक कुर्सी जोड़ें',
   setupIncompleteMissingStaff: 'कम से कम एक स्टाफ सदस्य जोड़ें',
   couldNotGoLive: 'आपकी दुकान लाइव नहीं हो सकी। कृपया फिर से प्रयास करें।',
+  awaitingPublishTitle: 'FastQue की मंज़ूरी का इंतज़ार है',
+  awaitingPublishHint: 'यह दुकान FastQue टीम ने आपके साथ सेट की है और ग्राहकों को दिखाने से पहले वे एक आखिरी जाँच करते हैं। ध्यान रखें कि दुकान में एक सेवा, एक कुर्सी, एक बार्बर और 3 फोटो हों। FastQue के पब्लिश करते ही दुकान अपने आप खुल जाएगी।',
+  awaitingPublishRefresh: 'फिर से देखें',
   shopIsLiveTitle: 'आप लाइव हैं!',
   shopIsLiveHint: 'ग्राहक अब FastQue पर आपकी दुकान खोज और बुक कर सकते हैं।',
   continueToDashboardAction: 'डैशबोर्ड पर जारी रखें',

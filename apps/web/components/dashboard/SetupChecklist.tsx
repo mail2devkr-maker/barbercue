@@ -39,10 +39,13 @@ interface ChecklistStep {
 export function SetupChecklist({
   salonId,
   status,
+  awaitingPublish = false,
   onReadyChange,
 }: {
   salonId: string;
   status: SalonStatus;
+  /** FastQue onboarded this shop and has not published it yet, so the owner has no open button. */
+  awaitingPublish?: boolean;
   /**
    * Reports which of the three opening requirements are met. The settings page uses it to show,
    * item by item, what still blocks opening — this component already does the counts, so
@@ -145,7 +148,9 @@ export function SetupChecklist({
       label: "Open your shop",
       done: status === SalonStatus.ACTIVE,
       href: null,
-      why: readyToOpen
+      why: awaitingPublish
+        ? "FastQue opens your shop after its final check. You don't need to do this step."
+        : readyToOpen
         ? "Everything's ready — open your shop below to let customers find you."
         : "Finish the required steps above first, then open your shop below. Opening it now would show customers a shop that can't take them yet.",
     },
