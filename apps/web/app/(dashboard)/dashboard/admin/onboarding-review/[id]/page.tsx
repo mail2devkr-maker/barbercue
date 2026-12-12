@@ -22,6 +22,7 @@ import { OnboardingQueueQr } from "../../../../../../components/onboarding/Onboa
 import { Button, LinkButton } from "../../../../../../components/ui/Button";
 import styles from "../../admin.module.css";
 import local from "../onboarding-admin.module.css";
+import { ReviewPhotoUpload } from "../../../../../../components/admin/onboarding/ReviewPhotoUpload";
 import { EditTrigger, ReviewSectionEditor, type EditField } from "../../../../../../components/admin/onboarding/ReviewSectionEditor";
 import { CorrectFieldDialog, type CorrectFieldGroup } from "../../../../../../components/admin/onboarding/CorrectFieldDialog";
 
@@ -251,6 +252,7 @@ export default function AdminOnboardingReviewPage() {
   const consentEvidence = app.media.filter((m) => m.category === "CONSENT_EVIDENCE");
   const reviewable = REVIEWABLE.includes(app.status);
   const decide = app.canDecide;
+  const canAddPhotos = decide && (reviewable || afterApproval);
   const latestInvites = latestByChannel(app.invitations);
   const canResend = decide && ["APPROVED", "OWNER_INVITED", "AWAITING_OWNER_ACTIVATION"].includes(app.status);
 
@@ -511,6 +513,7 @@ Login ID: ${loginId}` : shareLink).then(() => setCopied(true)).catch(() => setCo
         <div className={local.column}>
           <section className={local.card}>
             <h2>Services and original menu ({app.services.length})</h2>
+            {canAddPhotos && <ReviewPhotoUpload applicationId={app.id} kind="menu" disabled={!!busy} onUploaded={load} />}
             <div className={local.menuCompare}>
               <div className={local.menuImage}>
                 {menus.length ? (
@@ -577,6 +580,7 @@ Login ID: ${loginId}` : shareLink).then(() => setCopied(true)).catch(() => setCo
 
           <section className={local.card}>
             <h2>Onboarding photos ({photos.length})</h2>
+            {canAddPhotos && <ReviewPhotoUpload applicationId={app.id} kind="shop" disabled={!!busy} onUploaded={load} />}
             {photos.length === 0 && <p className={styles.empty}>{app.photoExceptionReason ? `Photo requirement waived: ${app.photoExceptionReason}` : "No photos uploaded."}</p>}
             <div className={local.thumbs}>
               {photos.map((m) => (

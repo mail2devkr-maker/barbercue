@@ -792,6 +792,17 @@ export class AdminOnboardingService {
     );
   }
 
+  /** A reviewer may add a missing photo exactly while the application can be corrected. */
+  async lockForPhotoUpload(
+    tx: Prisma.TransactionClient,
+    user: AuthenticatedUser,
+    id: string,
+  ) {
+    const app = await this.lockForDecision(tx, user, id);
+    this.assertCorrectable(app);
+    return app;
+  }
+
   async lockForDecision(
     tx: Prisma.TransactionClient,
     user: AuthenticatedUser,
