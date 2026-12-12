@@ -20,6 +20,8 @@ on:
       - 'apps/mobile/**'
       - 'packages/shared/**'
       - 'scripts/ci/**'
+      # The Neon guard and other ops scripts; without this the required checks never start.
+      - 'scripts/ops/**'
       - 'docs/owner-operations/**'
       - 'docs/contracts/**'
       - 'package.json'
