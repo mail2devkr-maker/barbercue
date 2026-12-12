@@ -164,12 +164,15 @@ export function cleanupPlan(databaseNames, liveName) {
   return guard.slice(1);
 }
 
-/** host / endpoint / database / user from a postgres URL (no password returned). */
+/**
+ * host / endpoint / database / user from a postgres URL (no password returned). The backend reads through Neon's
+ * connection pooler ("ep-x-pooler"), which is the same compute as "ep-x", so both give the endpoint id "ep-x".
+ */
 export function describeDbUrl(url) {
   const m = /^postgres(?:ql)?:\/\/([^:@/]*)(?::[^@/]*)?@([^/:?]+)(?::\d+)?\/([^?]*)/.exec(String(url || ""));
   if (!m) return null;
   const host = m[2];
-  return { user: decodeURIComponent(m[1]), host, endpoint: host.split(".")[0], database: decodeURIComponent(m[3]) };
+  return { user: decodeURIComponent(m[1]), host, endpoint: host.split(".")[0].replace(/-pooler$/, ""), database: decodeURIComponent(m[3]) };
 }
 
 /** Prisma-ready DIRECT URL with sslmode=require (Neon connection_uri may carry other params). */
