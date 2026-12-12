@@ -52,6 +52,7 @@ function filterKey(
         actorId,
         q: query.q?.trim().toLocaleLowerCase('en-US') ?? null,
         segment: query.segment ?? null,
+        relation: query.relation,
         sort: query.sort,
         minVisits: query.minVisits,
       }),

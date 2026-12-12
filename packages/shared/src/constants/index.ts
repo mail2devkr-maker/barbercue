@@ -535,6 +535,7 @@ export const DASHBOARD_PATHS = {
   customers: 'customers',
   customerHistory: 'history',
   customerDirectory: 'directory',
+  knownCustomers: 'known-customers',
   customerServices: 'services',
   // Read-only provider-free queries against the salon's deterministic Owner Overview data.
   assistant: 'assistant',

@@ -1110,6 +1110,8 @@ export interface OwnerCustomerDirectoryItemDto {
   repeatVisitCount: number;
   /** Segment is based on completed bookings plus deduplicated standalone authenticated queue visits. */
   segment: CustomerSegment | null;
+  /** True when this customer's number is on the shop's own list of customers it had before FastQue. */
+  isExisting: boolean;
 }
 
 export interface OwnerCustomerDirectoryPageDto {

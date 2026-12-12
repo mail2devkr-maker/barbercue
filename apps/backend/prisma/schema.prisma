@@ -1339,6 +1339,7 @@ model Salon {
   reviewProfiles              SalonReviewProfile?
   offers                      Offer[]
   contactConsents              ContactConsentRecord[]
+  knownCustomers               SalonKnownCustomer[]
   bookings                    Booking[]
   bookingAttributionCampaigns BookingAttributionCampaign[]
   queueEntries                QueueEntry[]
@@ -3626,6 +3627,20 @@ model ContactSuppression {
 // A customer's saved salons (heart on the discovery cards). One row per (customer, salon); the
 // unique key prevents duplicates, and both lookups — "my favorites" and "is this salon a favorite" —
 // are index-backed.
+/// Issue DropBox #11: a shop's own list of customers it had before FastQue. Read only for that shop.
+model SalonKnownCustomer {
+  id        String   @id @default(uuid())
+  salonId   String
+  salon     Salon    @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  // E.164, as normalizeContactPhone returns it.
+  phone     String   @db.VarChar(16)
+  name      String?  @db.VarChar(60)
+  createdAt DateTime @default(now())
+
+  @@unique([salonId, phone])
+  @@map("salon_known_customers")
+}
+
 model CustomerFavorite {
   id        String   @id @default(uuid())
   userId    String

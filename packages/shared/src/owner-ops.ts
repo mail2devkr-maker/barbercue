@@ -678,6 +678,8 @@ export const ownerCustomerDirectoryQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(20),
   q: z.string().trim().min(1).max(120).optional(),
   segment: z.enum(['new', 'repeat', 'frequent']).optional(),
+  /** 'existing' = on the shop's own customer list, 'new' = not on it (known-customers.ts). */
+  relation: z.enum(['existing', 'new']).optional(),
   sort: z.enum(['lastVisit', 'totalSpent', 'visits']).default('lastVisit'),
   minVisits: z.coerce.number().int().min(0).max(50_000).default(0),
 });
