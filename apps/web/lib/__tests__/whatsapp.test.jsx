@@ -33,7 +33,7 @@ describe("whatsappLink", () => {
 describe("message text", () => {
   const b = { customerName: "Ravi", serviceName: "Haircut", when: "30 Nov, 5:00 PM" };
   it("has a message for each booking state and picks it from the status", () => {
-    expect(bookingWhatsAppText("confirmed", b)).toContain("confirm hai: Haircut, 30 Nov, 5:00 PM");
+    expect(bookingWhatsAppText("confirmed", b)).toContain("confirmed: Haircut, 30 Nov, 5:00 PM");
     expect(bookingWhatsAppText("reminder", b)).toMatch(/^Hello Ravi,/);
     expect(bookingWhatsAppText("cancelled", { ...b, customerName: " " })).toMatch(/^Hello, your booking/);
     expect(bookingWhatsAppText("completed", b)).toContain("review");
@@ -47,11 +47,11 @@ describe("message text", () => {
     expect(queueTurnWhatsAppText({ customerName: "Asha", tokenNumber: 12, position: 3 })).toBe(
       "Hello Asha, your turn is coming up (token #12). 2 people are ahead of you. Please come to the shop.",
     );
-    expect(queueTurnWhatsAppText({ tokenNumber: 4, position: 1 })).not.toContain("pehle");
+    expect(queueTurnWhatsAppText({ tokenNumber: 4, position: 1 })).not.toContain("ahead of you");
     expect(queueShareWhatsAppText({ salonName: "Style Hub", tokenNumber: 7, position: 2, waitMin: 10, waitMax: 20 })).toBe(
-      "Main Style Hub par FastQue Live Queue mein hoon: token #7, line mein number 2. Lagbhag 10–20 min ka wait hai.",
+      "I am in the FastQue Live Queue at Style Hub: token #7, number 2 in line. The wait is about 10–20 min.",
     );
-    expect(queueShareWhatsAppText({ tokenNumber: 7 })).toBe("Main FastQue Live Queue mein hoon: token #7.");
+    expect(queueShareWhatsAppText({ tokenNumber: 7 })).toBe("I am in the FastQue Live Queue: token #7.");
     expect(shopChatWhatsAppText("Style Hub")).toContain("Hello Style Hub");
   });
 });
