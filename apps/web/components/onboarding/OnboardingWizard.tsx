@@ -15,9 +15,9 @@ import {
   ONBOARDING_SALON_KIND_LABEL,
   ONBOARDING_SHOP_PHOTO_CATEGORIES,
   ONBOARDING_STATUS_LABELS,
+  isOnboardingDefaultService,
   onboardingIssueMessages,
   salonKindsText,
-  type MenuExtractionResultDto,
   type OnboardingApplicationDto,
   type OnboardingHoursDto,
   type OnboardingMediaCategory,
@@ -179,8 +179,6 @@ export function OnboardingWizard({ applicationId }: Props) {
     if (!(await save(true))) return;
     setError(null);
     const fix = fromCamera && category !== "CONSENT_EVIDENCE" ? await quickPosition() : null;
-    const before = new Set(app.media.map((m) => m.id));
-    let latest: OnboardingApplicationDto | null = null;
     for (const file of files) {
       if (file.size > ONBOARDING_MEDIA_LIMITS.maxBytes) {
         setError(`${file.name} is larger than 10 MB.`);
@@ -204,19 +202,11 @@ export function OnboardingWizard({ applicationId }: Props) {
           body,
         });
         accept(next, false);
-        latest = next;
-        setNotice(`${file.name} uploaded.`);
+        setNotice(category === "MENU" ? "Menu photo saved. FastQue reads the services from it in the background. You can continue." : `${file.name} uploaded.`);
       } catch (err) {
         setError(message(err, `Could not upload ${file.name}.`));
       } finally {
         setBusy(null);
-      }
-    }
-    // Co-founder report #13 (10 Dec 2026): menus were uploaded but "Read menu" was never tapped, so
-    // no services were read. A new menu photo is now read straight away; the button stays for retries.
-    if (category === "MENU" && latest) {
-      for (const m of latest.media) {
-        if (m.category === "MENU" && !before.has(m.id)) await extract(m.id);
       }
     }
   };
@@ -231,28 +221,6 @@ export function OnboardingWizard({ applicationId }: Props) {
       accept(next, false);
     } catch (err) {
       setError(message(err, "Could not remove the photo."));
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const extract = async (mediaId: string) => {
-    if (!(await save(true))) return;
-    setBusy(`extract-${mediaId}`);
-    setError(null);
-    try {
-      const result = await apiFetch<MenuExtractionResultDto>(
-        `${EMPLOYEE_ONBOARDING}/${app.id}/${EMPLOYEE_PATHS.media}/${mediaId}/${EMPLOYEE_PATHS.extract}`,
-        { method: "POST" },
-      );
-      const next = await apiFetch<OnboardingApplicationDto>(`${EMPLOYEE_ONBOARDING}/${app.id}`);
-      accept(next, false);
-      setRows(rowsFromServices(next.services));
-      setNotice(
-        `${result.added} services read from the menu${result.mergedDuplicates ? `, ${result.mergedDuplicates} already listed` : ""}. Check each highlighted row and tick "Confirmed".`,
-      );
-    } catch (err) {
-      setError(message(err, "The menu could not be read automatically. Enter the services manually."));
     } finally {
       setBusy(null);
     }
@@ -883,8 +851,8 @@ export function OnboardingWizard({ applicationId }: Props) {
         {step === 4 && (
           <div>
             <div className={styles.callout}>
-              Enter every service with its price and how long it takes. Never guess a duration: ask the owner. Rows read
-              from a menu photo stay unconfirmed until you check them and tick “Confirmed”.
+              Upload the menu photo and continue: FastQue reads the services in the background and
+              the review team adds them. No menu card? Add the services by hand with their price and time.
             </div>
             <div className={styles.photoGroups}>
               <div>
@@ -898,9 +866,6 @@ export function OnboardingWizard({ applicationId }: Props) {
                     <div key={m.id} className={styles.photoCard}>
                       <PrivateImage path={m.filePath} alt={`Menu page ${i + 1}`} />
                       <footer>
-                        <button type="button" className={base.smallButton} disabled={readOnly || !!busy} onClick={() => void extract(m.id)}>
-                          {busy === `extract-${m.id}` ? "Reading…" : "Read menu"}
-                        </button>
                         {!readOnly && (
                           <button type="button" className={base.smallButtonMuted} onClick={() => void removeMedia(m.id)}>
                             Remove
@@ -941,9 +906,17 @@ export function OnboardingWizard({ applicationId }: Props) {
                 </button>
               </div>
             )}
-            {rows.length === 0 && <p className={base.empty}>No services yet. Add them by hand, import an Excel / CSV file, or read a menu photo.</p>}
+            {rows.length === 0 && <p className={base.empty}>No services yet. Upload the menu photo, add them by hand, or import an Excel / CSV file.</p>}
             <div className={styles.serviceList}>
               {rows.map((row) => {
+                if (isOnboardingDefaultService(row)) {
+                  return (
+                    <div key={row.key} className={styles.callout} data-testid="default-service">
+                      <strong>{row.serviceName}</strong> · added automatically.{" "}
+                      {menuMedia.length ? "The real services replace it during review." : "Upload the menu photo above to continue."}
+                    </div>
+                  );
+                }
                 const unsure = (field: string) => (row.uncertainFields ?? []).includes(field) && !row.confirmedByEmployee;
                 return (
                   <div key={row.key} className={`${styles.serviceRow} ${row.confirmedByEmployee ? "" : styles.serviceUnconfirmed}`}>
@@ -1240,11 +1213,15 @@ function ReviewStep({
             {rows.map((r) => (
               <span key={r.key} style={{ display: "contents" }}>
                 <dt>{r.serviceName || "Unnamed"}</dt>
-                <dd>
-                  {r.priceType === "STARTS_FROM" ? "from " : ""}
-                  {formatInr(r.basePrice ?? null)} · {r.durationMinutes ? `${r.durationMinutes} min` : "duration missing"}
-                  {r.confirmedByEmployee ? "" : " · unconfirmed"}
-                </dd>
+                {isOnboardingDefaultService(r) ? (
+                  <dd>added during review</dd>
+                ) : (
+                  <dd>
+                    {r.priceType === "STARTS_FROM" ? "from " : ""}
+                    {formatInr(r.basePrice ?? null)} · {r.durationMinutes ? `${r.durationMinutes} min` : "duration missing"}
+                    {r.confirmedByEmployee ? "" : " · unconfirmed"}
+                  </dd>
+                )}
               </span>
             ))}
           </dl>

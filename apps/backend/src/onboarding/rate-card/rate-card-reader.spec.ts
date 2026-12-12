@@ -1,10 +1,12 @@
 import { Reflector } from '@nestjs/core';
 import { ApiError } from '@google/genai';
+import sharp from 'sharp';
 import { Role } from '@barbercue/shared';
 import { ROLES_KEY } from '../../auth/decorators/roles.decorator';
 import { RateCardController } from './rate-card.controller';
 import {
   GeminiRateCardReader,
+  IrishRateCardReader,
   RateCardReadError,
   UnconfiguredRateCardReader,
   describeRateCardError,
@@ -26,6 +28,30 @@ describe('rateCardReaderFromEnv', () => {
     expect(
       rateCardReaderFromEnv({ ONBOARDING_RATE_CARD_EXTRACTION_ENABLED: 'true', GEMINI_API_KEY: KEY, RATE_CARD_GEMINI_MODEL: 'gemini-3.6-flash' }).model,
     ).toBe('gemini-3.6-flash');
+  });
+});
+
+describe('IrishRateCardReader', () => {
+  const on = { ONBOARDING_MENU_EXTRACTION_ENABLED: 'true', LOCAL_VISION_MODEL_URL: 'http://127.0.0.1:8091' };
+  const answer = (body: unknown, status = 200) =>
+    jest.fn(async () => new Response(JSON.stringify(body), { status })) as unknown as typeof fetch;
+
+  it('is the default as soon as menu reading is on; the paid reader only when it is asked for', () => {
+    const irish = rateCardReaderFromEnv(on);
+    expect(irish).toBeInstanceOf(IrishRateCardReader);
+    expect(irish.selfHosted).toBe(true);
+    const paid = { ...on, ONBOARDING_RATE_CARD_EXTRACTION_ENABLED: 'true', GEMINI_API_KEY: KEY };
+    expect(rateCardReaderFromEnv(paid)).toBeInstanceOf(IrishRateCardReader);
+    expect(rateCardReaderFromEnv({ ...paid, ONBOARDING_RATE_CARD_PROVIDER: 'gemini' })).toBeInstanceOf(GeminiRateCardReader);
+  });
+
+  it('keeps waiting while the model is switched off, and gives up on a refused photo', async () => {
+    const image = await sharp({ create: { width: 40, height: 40, channels: 3, background: 'white' } }).jpeg().toBuffer();
+    const endpoint = { url: 'http://127.0.0.1:8091', token: null };
+    const down = jest.fn(async () => { throw new TypeError('fetch failed'); }) as unknown as typeof fetch;
+    await expect(new IrishRateCardReader(endpoint, down).read(image)).rejects.toMatchObject({ transient: true, offline: true });
+    await expect(new IrishRateCardReader(endpoint, answer({}, 502)).read(image)).rejects.toMatchObject({ transient: true, offline: true });
+    await expect(new IrishRateCardReader(endpoint, answer({}, 400)).read(image)).rejects.toMatchObject({ transient: false, offline: false });
   });
 });
 

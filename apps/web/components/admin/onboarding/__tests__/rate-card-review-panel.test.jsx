@@ -97,38 +97,50 @@ it("shows ranges, unclear prices and Estimated durations for review", async () =
   expect(sources[2]).toBe("Missing");
   expect(byTestId(tree, "needs-review")).toHaveLength(1);
   expect(text(tree)).toContain("Cold Coffee");
-  // Unclear price cannot be accepted until edited.
-  const accept = buttons(tree, "Accept");
-  expect(accept.map((b) => b.props.disabled)).toEqual([false, false, true]);
+  // Only the priced services are ready; the unclear one waits for a price.
+  expect(buttons(tree, "Add 2 services")).toHaveLength(1);
+  expect(text(tree)).toContain("Needs a price");
 });
 
-it("accepting sends a PATCH for that item only", async () => {
+it("skipping sends a PATCH for that item only", async () => {
   const tree = await render(overview());
-  apiFetch.mockResolvedValueOnce(item({ status: "ACCEPTED" }));
-  await act(async () => buttons(tree, "Accept")[0].props.onClick());
-  expect(apiFetch).toHaveBeenLastCalledWith(`${BASE}/rate-cards/items/i1`, { method: "PATCH", body: JSON.stringify({ status: "ACCEPTED" }) });
-  expect(text(tree)).toContain("Accepted");
+  apiFetch.mockResolvedValueOnce(item({ status: "REJECTED" }));
+  await act(async () => buttons(tree, "Skip")[0].props.onClick());
+  expect(apiFetch).toHaveBeenLastCalledWith(`${BASE}/rate-cards/items/i1`, { method: "PATCH", body: JSON.stringify({ status: "REJECTED" }) });
+  expect(text(tree)).toContain("Skipped");
+  expect(buttons(tree, "Add 1 service")).toHaveLength(1);
+  expect(buttons(tree, "Restore")).toHaveLength(1);
 });
 
 it("read-only viewers see drafts without any actions", async () => {
   const tree = await render(overview({ canEdit: false }));
-  expect(buttons(tree, "Accept")).toHaveLength(0);
+  expect(buttons(tree, "Skip")).toHaveLength(0);
   expect(buttons(tree, "Edit")).toHaveLength(0);
-  expect(buttons(tree, "Publish")).toHaveLength(0);
+  expect(buttons(tree, "Add ")).toHaveLength(0);
 });
 
-it("publishing waits for the salon (approval) and for accepted drafts", async () => {
-  let tree = await render(overview({ imports: [imp({ items: [item({ status: "ACCEPTED" })] })] }));
-  expect(buttons(tree, "Publish 1 accepted")[0].props.disabled).toBe(true);
-  expect(byTestId(tree, "publish-needs-salon")).toHaveLength(1);
-
-  tree = await render(overview({ salonId: "salon-1", imports: [imp({ items: [item({ status: "ACCEPTED" })] })] }));
-  const publish = buttons(tree, "Publish 1 accepted")[0];
-  expect(publish.props.disabled).toBe(false);
-  apiFetch.mockResolvedValueOnce({ published: 1, skippedExisting: [], overview: overview({ salonId: "salon-1", imports: [imp({ items: [item({ status: "PUBLISHED" })] })] }) });
-  await act(async () => publish.props.onClick());
-  expect(apiFetch).toHaveBeenLastCalledWith(`${BASE}/rate-cards/publish`, { method: "POST", body: "{}" });
-  expect(text(tree)).toContain("Published 1 service to the salon.");
+it("adds every ready service with one tap, before or after approval, and reloads the page", async () => {
+  const onAdded = jest.fn();
+  apiFetch.mockResolvedValueOnce(overview());
+  let tree;
+  await act(async () => {
+    tree = TestRenderer.create(<RateCardReviewPanel base={BASE} onAdded={onAdded} />);
+  });
+  await act(async () => {
+    await new Promise((r) => setTimeout(r, 0));
+  });
+  const add = buttons(tree, "Add 2 services")[0];
+  expect(add.props.disabled).toBe(false); // no salon yet: they go to the application
+  apiFetch.mockResolvedValueOnce({
+    published: 2,
+    skippedExisting: [],
+    overview: overview({ imports: [imp({ items: [item({ status: "PUBLISHED" }), item({ id: "i2", status: "PUBLISHED" })] })] }),
+  });
+  await act(async () => add.props.onClick());
+  expect(apiFetch).toHaveBeenLastCalledWith(`${BASE}/rate-cards/publish`, { method: "POST", body: JSON.stringify({ acceptPending: true }) });
+  expect(text(tree)).toContain("2 services added.");
+  expect(buttons(tree, "Add 0 services")[0].props.disabled).toBe(true);
+  expect(onAdded).toHaveBeenCalledTimes(1);
 });
 
 it("shows a clear status for failed, rejected and switched-off reads, with Read again", async () => {
@@ -163,7 +175,7 @@ it("polls while a rate card is still being read", async () => {
     expect(apiFetch).toHaveBeenCalledTimes(1);
     apiFetch.mockResolvedValue(overview());
     await act(async () => {
-      jest.advanceTimersByTime(5000);
+      jest.advanceTimersByTime(15000);
     });
     expect(apiFetch).toHaveBeenCalledTimes(2);
   } finally {

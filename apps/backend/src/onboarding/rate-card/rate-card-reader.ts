@@ -2,6 +2,11 @@ import { Logger } from '@nestjs/common';
 import { ApiError as GeminiApiError, GoogleGenAI } from '@google/genai';
 import { geminiTextModel } from '../../common/gemini-model';
 import {
+  localVisionEndpoint,
+  parseMenuRows,
+  readMenuRowsWithIrish,
+} from '../../common/local-vision';
+import {
   RATE_CARD_PROMPT,
   RATE_CARD_RESPONSE_SCHEMA,
 } from './rate-card-parser';
@@ -28,6 +33,8 @@ export interface RateCardReadResult {
 export interface RateCardReader {
   readonly configured: boolean;
   readonly model: string | null;
+  /** FastQue's own model: free, so photos are read as soon as they are uploaded, one at a time. */
+  readonly selfHosted?: boolean;
   read(image: Buffer, mimeType: string): Promise<RateCardReadResult>;
 }
 
@@ -37,6 +44,8 @@ export class RateCardReadError extends Error {
     message: string,
     /** True when retrying later may succeed (rate limit, timeout, 5xx). */
     readonly transient: boolean,
+    /** The reader is switched off or unreachable: keep waiting for it, however long it takes. */
+    readonly offline = false,
   ) {
     super(message);
   }
@@ -184,6 +193,80 @@ export class GeminiRateCardReader implements RateCardReader {
   }
 }
 
+/** A long menu takes a laptop CPU several minutes; nobody is waiting for this answer. */
+export const IRISH_RATE_CARD_TIMEOUT_MS = 30 * 60_000;
+
+/** Reads the menu with IRISH (see common/local-vision.ts) and answers in the rate-card format. */
+export class IrishRateCardReader implements RateCardReader {
+  readonly configured = true;
+  readonly model = 'irish-vision';
+  readonly selfHosted = true;
+  private readonly logger = new Logger(IrishRateCardReader.name);
+
+  constructor(
+    private readonly endpoint: { url: string; token: string | null },
+    private readonly fetcher?: typeof fetch,
+  ) {}
+
+  async read(image: Buffer): Promise<RateCardReadResult> {
+    let text: string;
+    try {
+      text = (
+        await readMenuRowsWithIrish(this.endpoint, image, {
+          fetcher: this.fetcher,
+          timeoutMs: IRISH_RATE_CARD_TIMEOUT_MS,
+        })
+      ).text;
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : 'unknown';
+      this.logger.warn(`Menu read failed: ${reason}`);
+      if (/timed out/.test(reason))
+        throw new RateCardReadError('Reading the menu took too long.', true);
+      const http = /HTTP (\d+)/.exec(reason);
+      if (http && Number(http[1]) < 500)
+        throw new RateCardReadError('The menu reader refused the photo.', false);
+      if (/no (text|body)/.test(reason))
+        throw new RateCardReadError('The menu reader gave no answer.', true);
+      throw new RateCardReadError(
+        'The menu reader is offline. The menu will be read when it is back.',
+        true,
+        true,
+      );
+    }
+    let rows: ReturnType<typeof parseMenuRows>;
+    try {
+      rows = parseMenuRows(text);
+    } catch {
+      throw new RateCardReadError('The menu could not be understood.', true);
+    }
+    return {
+      text: JSON.stringify({
+        isRateCard: rows.length > 0,
+        businessType: 'SALON',
+        rejectionReason: rows.length
+          ? null
+          : 'No services could be read from this photo.',
+        items: rows.map((r) => ({
+          service: r.name,
+          gender: r.gender,
+          isSalonOrSpaService: true,
+          priceKind:
+            r.price === null ? 'UNCLEAR' : r.startsFrom ? 'STARTING_AT' : 'FIXED',
+          priceText:
+            r.price === null ? null : `₹${r.price}${r.startsFrom ? ' onwards' : ''}`,
+          priceMin: r.price,
+          priceMax: null,
+          durationText: r.minutes === null ? null : `${r.minutes} min`,
+        })),
+      }),
+      model: this.model,
+      modelVersion: null,
+      inputTokens: null,
+      outputTokens: null,
+    };
+  }
+}
+
 export function rateCardModel(env: NodeJS.ProcessEnv = process.env): string {
   return env.RATE_CARD_GEMINI_MODEL?.trim() || geminiTextModel(env);
 }
@@ -191,6 +274,14 @@ export function rateCardModel(env: NodeJS.ProcessEnv = process.env): string {
 export function rateCardReaderFromEnv(
   env: NodeJS.ProcessEnv = process.env,
 ): RateCardReader {
+  // IRISH first: it is free and already switched on for menu reading during onboarding.
+  if (
+    env.ONBOARDING_MENU_EXTRACTION_ENABLED === 'true' &&
+    env.ONBOARDING_RATE_CARD_PROVIDER !== 'gemini'
+  ) {
+    const endpoint = localVisionEndpoint(env);
+    if (!('error' in endpoint)) return new IrishRateCardReader(endpoint);
+  }
   // Its own switch: the key exists for other features (video studio), and each read is billed.
   if (env.ONBOARDING_RATE_CARD_EXTRACTION_ENABLED !== 'true')
     return new UnconfiguredRateCardReader();

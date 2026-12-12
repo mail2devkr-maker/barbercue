@@ -305,6 +305,17 @@ export function onboardingServiceKey(name: string, gender: OnboardingGender | nu
   return `${base}|${gender ?? "ANY"}`.slice(0, 160);
 }
 
+/**
+ * Owner request (13 Dec 2026): every application starts with this one service, so the field employee only uploads the
+ * menu photo and moves on. The photo is read in the background; when a reviewer adds the services it found, this row is
+ * removed. It has no price or duration and never becomes a live service of the shop.
+ */
+export const ONBOARDING_DEFAULT_SERVICE_NAME = "Services from menu photo";
+const DEFAULT_SERVICE_KEY = onboardingServiceKey(ONBOARDING_DEFAULT_SERVICE_NAME, null);
+export function isOnboardingDefaultService(row: { serviceName: string }): boolean {
+  return onboardingServiceKey(row.serviceName, null) === DEFAULT_SERVICE_KEY;
+}
+
 export function normalizeSalonNameForMatch(name: string): string {
   return name
     .normalize("NFKC")
@@ -848,8 +859,10 @@ export function onboardingMissingFields(app: OnboardingCompletenessInput): Onboa
     missing.push({ field: "hours", step: 4, message: "Every open day needs an opening and closing time" });
   }
 
-  const active = app.services.filter((s) => s.isActive);
-  need(active.length > 0, "services", 5, "Add at least one active service");
+  // The default row stands in for the real list only while a menu photo is there to read it from.
+  const active = app.services.filter((s) => s.isActive && !isOnboardingDefaultService(s));
+  const hasMenuPhoto = app.media.some((m) => m.category === "MENU");
+  need(active.length > 0 || hasMenuPhoto, "services", 5, "Upload the menu photo, or add at least one service");
   const noPrice = active.filter((s) => s.basePrice === null || s.basePrice === undefined || s.basePrice === "");
   if (noPrice.length) {
     missing.push({ field: "services", step: 5, message: `Price missing for: ${noPrice.map((s) => s.serviceName).join(", ")}` });

@@ -2,16 +2,16 @@ import { z } from "zod";
 
 // Automatic salon rate-card extraction.
 //
-// When an employee submits an onboarding application, every photo uploaded in the MENU slot (the
-// application's brochure / rate-card location) is read in the background by Gemini on the server.
-// Salon and spa services become DRAFT services an admin reviews (edit, accept, reject) and then
-// publishes to the application's salon. Nothing is published automatically.
+// Every photo uploaded in the MENU slot of an onboarding application is read in the background by
+// FastQue's own model IRISH (or Gemini, when that is chosen), however long it takes. Salon and spa
+// services become DRAFT services. A reviewer checks them and adds them all with one tap: to the
+// application before approval, to the salon after it. Nothing is added automatically.
 //
 // Admin routes (base admin/onboarding-applications):
 //   GET   :id/rate-cards                           imports + draft services (all onboarding readers)
 //   POST  :id/rate-cards/:importId/retry           re-run a FAILED / UNAVAILABLE / REJECTED import
 //   PATCH :id/rate-cards/items/:itemId             edit / accept / reject one draft service
-//   POST  :id/rate-cards/publish                   publish ACCEPTED drafts to the salon
+//   POST  :id/rate-cards/publish                   add drafts to the application or the salon
 // Writes: PLATFORM_ADMIN and CO_FOUNDER, never on an application they submitted themselves.
 
 export const RATE_CARD_PATHS = {
@@ -81,7 +81,6 @@ export const RateCardErrorCode = {
   NOT_RETRYABLE: "RATE_CARD_NOT_RETRYABLE",
   ALREADY_PUBLISHED: "RATE_CARD_ALREADY_PUBLISHED",
   NOT_PUBLISHABLE: "RATE_CARD_NOT_PUBLISHABLE",
-  NO_SALON: "RATE_CARD_NO_SALON",
   FORBIDDEN: "RATE_CARD_FORBIDDEN",
 } as const;
 
@@ -167,7 +166,11 @@ export const rateCardDraftUpdateSchema = z
 export type RateCardDraftUpdateInput = z.infer<typeof rateCardDraftUpdateSchema>;
 
 export const rateCardPublishSchema = z
-  .object({ itemIds: z.array(z.string().uuid()).min(1).max(500).optional() })
+  .object({
+    itemIds: z.array(z.string().uuid()).min(1).max(500).optional(),
+    /** Also add drafts nobody has accepted one by one; skipped and unpriced ones are left out. */
+    acceptPending: z.boolean().optional(),
+  })
   .strict();
 export type RateCardPublishInput = z.infer<typeof rateCardPublishSchema>;
 

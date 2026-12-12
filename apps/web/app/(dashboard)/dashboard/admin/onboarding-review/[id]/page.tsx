@@ -565,7 +565,7 @@ Login ID: ${loginId}` : shareLink).then(() => setCopied(true)).catch(() => setCo
             </div>
           </section>
 
-          <RateCardReviewPanel base={`${ADMIN_ONBOARDING}/${app.id}`} />
+          <RateCardReviewPanel key={menus.length} base={`${ADMIN_ONBOARDING}/${app.id}`} onAdded={load} />
 
           {consentEvidence.length > 0 && (
             <section className={local.card}>

@@ -20,11 +20,13 @@ import { Button } from "../../ui/Button";
 import css from "./RateCardReviewPanel.module.css";
 
 /** Polls while a rate card is still being read in the background. */
-export const RATE_CARD_POLL_MS = 5000;
+export const RATE_CARD_POLL_MS = 15000;
 
 interface Props {
   /** API base for the application, e.g. admin/onboarding-applications/<id>. */
   base: string;
+  /** The application's services changed: the page reloads them and its version number. */
+  onAdded?: () => void | Promise<void>;
 }
 
 const STATUS_CLASS: Record<string, string> = {
@@ -37,10 +39,10 @@ const STATUS_CLASS: Record<string, string> = {
 };
 
 const ITEM_STATUS_LABEL: Record<RateCardDraftServiceDto["status"], string> = {
-  PENDING: "To review",
-  ACCEPTED: "Accepted",
-  REJECTED: "Rejected",
-  PUBLISHED: "Published",
+  PENDING: "Ready",
+  ACCEPTED: "Ready",
+  REJECTED: "Skipped",
+  PUBLISHED: "Added",
 };
 
 function errorText(err: unknown): string {
@@ -97,7 +99,7 @@ export function editPayload(edit: EditState): { body: RateCardDraftUpdateInput |
   };
 }
 
-export function RateCardReviewPanel({ base }: Props) {
+export function RateCardReviewPanel({ base, onAdded }: Props) {
   const [data, setData] = useState<RateCardOverviewDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -172,12 +174,13 @@ export function RateCardReviewPanel({ base }: Props) {
     setError(null);
     setNotice(null);
     try {
-      const result = await apiFetch<RateCardPublishResultDto>(`${url}/${RATE_CARD_PATHS.publish}`, { method: "POST", body: "{}" });
+      const result = await apiFetch<RateCardPublishResultDto>(`${url}/${RATE_CARD_PATHS.publish}`, { method: "POST", body: JSON.stringify({ acceptPending: true }) });
       setData(result.overview);
       setNotice(
-        `Published ${result.published} service${result.published === 1 ? "" : "s"} to the salon.` +
-          (result.skippedExisting.length ? ` Already on the menu, not added again: ${result.skippedExisting.join(", ")}.` : ""),
+        `${result.published} service${result.published === 1 ? "" : "s"} added.` +
+          (result.skippedExisting.length ? ` Already listed, not added again: ${result.skippedExisting.join(", ")}.` : ""),
       );
+      await onAdded?.();
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -187,34 +190,35 @@ export function RateCardReviewPanel({ base }: Props) {
 
   if (!data) {
     return (
-      <section className={css.panel} aria-label="Rate card drafts">
-        <h2>Rate card drafts</h2>
+      <section className={css.panel} aria-label="Services read from the menu">
+        <h2>Services read from the menu</h2>
         {error ? <p role="alert" className={css.bad}>{error}</p> : <p className={css.muted}>Loading…</p>}
       </section>
     );
   }
 
   const items = data.imports.flatMap((i) => i.items);
-  const accepted = items.filter((i) => i.status === "ACCEPTED");
-  const toReview = items.filter((i) => i.status === "PENDING");
+  const open = items.filter((i) => i.status === "ACCEPTED" || i.status === "PENDING");
+  const ready = open.filter((i) => i.publishable);
+  const added = items.filter((i) => i.status === "PUBLISHED");
 
   return (
-    <section className={css.panel} aria-label="Rate card drafts">
-      <h2>Rate card drafts ({items.length})</h2>
+    <section className={css.panel} aria-label="Services read from the menu">
+      <h2>Services read from the menu ({items.length})</h2>
       <p className={css.muted}>
-        Read automatically from the menu / rate-card photos when the application was submitted. These are drafts: nothing is
-        shown to customers until you publish it.
+        The menu photos are read in the background, which can take a while. Check the list, edit or skip what is wrong, then
+        add the rest with one tap. The default service is removed at the same time.
       </p>
       {!data.enabled && (
         <p className={css.warn} data-testid="rate-card-disabled">
-          Automatic rate-card reading is switched off on the server. Photos are kept; re-run them after it is switched on.
+          Automatic menu reading is switched off on the server. The photos are kept; read them again after it is switched on.
         </p>
       )}
       {error && <p role="alert" className={css.bad}>{error}</p>}
       {notice && <p role="status" className={css.ok}>{notice}</p>}
 
       {data.imports.length === 0 && (
-        <p className={css.muted} data-testid="rate-card-empty">No rate card has been read for this application yet.</p>
+        <p className={css.muted} data-testid="rate-card-empty">There is no menu photo to read yet.</p>
       )}
 
       {data.imports.map((imp) => (
@@ -303,7 +307,7 @@ export function RateCardReviewPanel({ base }: Props) {
                           {item.durationSource === "ESTIMATED" && item.durationBasis ? ` (${item.durationBasis})` : ""}
                         </small>
                       </td>
-                      <td>{ITEM_STATUS_LABEL[item.status]}</td>
+                      <td>{open.includes(item) && !item.publishable ? "Needs a price" : ITEM_STATUS_LABEL[item.status]}</td>
                       {data.canEdit && (
                         <td className={css.actions}>
                           {item.status !== "PUBLISHED" && (
@@ -318,25 +322,13 @@ export function RateCardReviewPanel({ base }: Props) {
                               >
                                 Edit
                               </button>
-                              {item.status !== "ACCEPTED" && (
-                                <button
-                                  type="button"
-                                  disabled={busy !== null || !item.publishable}
-                                  title={item.publishable ? undefined : "Enter the price and duration first"}
-                                  onClick={() => void patch(item, { status: "ACCEPTED" }, `accept-${item.id}`)}
-                                >
-                                  Accept
-                                </button>
-                              )}
-                              {item.status !== "REJECTED" && (
-                                <button
-                                  type="button"
-                                  disabled={busy !== null}
-                                  onClick={() => void patch(item, { status: "REJECTED" }, `reject-${item.id}`)}
-                                >
-                                  Reject
-                                </button>
-                              )}
+                              <button
+                                type="button"
+                                disabled={busy !== null}
+                                onClick={() => void patch(item, { status: item.status === "REJECTED" ? "PENDING" : "REJECTED" }, `skip-${item.id}`)}
+                              >
+                                {item.status === "REJECTED" ? "Restore" : "Skip"}
+                              </button>
                             </>
                           )}
                         </td>
@@ -353,18 +345,18 @@ export function RateCardReviewPanel({ base }: Props) {
       {items.length > 0 && (
         <div className={css.footer}>
           <span className={css.muted}>
-            {toReview.length} to review · {accepted.length} accepted · {items.filter((i) => i.status === "PUBLISHED").length} published
+            {ready.length} ready · {open.length - ready.length} need a price · {added.length} added
           </span>
           {data.canEdit && (
-            <Button disabled={busy !== null || !accepted.length || !data.salonId} onClick={() => void publish()}>
-              {busy === "publish" ? "Publishing…" : `Publish ${accepted.length} accepted`}
+            <Button disabled={busy !== null || !ready.length} onClick={() => void publish()}>
+              {busy === "publish" ? "Adding…" : `Add ${ready.length} service${ready.length === 1 ? "" : "s"}`}
             </Button>
           )}
         </div>
       )}
-      {data.canEdit && items.length > 0 && !data.salonId && (
-        <p className={css.muted} data-testid="publish-needs-salon">
-          Publishing opens after the application is approved, when the salon is created.
+      {data.canEdit && reading && (
+        <p className={css.muted} data-testid="still-reading">
+          You can leave this page. The services will be here when reading finishes, also after the shop is approved.
         </p>
       )}
     </section>

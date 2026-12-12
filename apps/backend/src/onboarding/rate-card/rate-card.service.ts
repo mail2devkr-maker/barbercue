@@ -2,16 +2,20 @@ import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { Prisma } from '@prisma/client';
 import {
+  ONBOARDING_REVIEWABLE,
   RATE_CARD_RETRYABLE,
   OnboardingErrorCode,
   RateCardErrorCode,
   Role,
+  isOnboardingDefaultService,
   normalizeServiceText,
+  onboardingServiceKey,
   rateCardPriceProblem,
   type AuthenticatedUser,
   type RateCardDraftServiceDto,
   type RateCardDraftUpdateInput,
   type RateCardImportDto,
+  type RateCardItemStatus,
   type RateCardOverviewDto,
   type RateCardPriceKind,
   type RateCardPublishInput,
@@ -32,12 +36,17 @@ import {
   RateCardParseError,
   parseRateCardJson,
   type ParsedRateCard,
+  type ParsedRateCardItem,
 } from './rate-card-parser';
 
 /** Transient failures (rate limit, 5xx, timeouts) are retried automatically this many times. */
 export const RATE_CARD_MAX_ATTEMPTS = 3;
 /** A run still RUNNING after this long is assumed lost (process restart) and re-queued. */
-const STALE_RUNNING_MS = 10 * 60_000;
+const STALE_RUNNING_MS = 45 * 60_000;
+/** How long to wait before asking again when the reader was switched off or unreachable. */
+const OFFLINE_RETRY_MS = 5 * 60_000;
+/** Used when neither the menu nor FastQue's defaults say how long a service takes. */
+const GENERAL_DURATION_MINUTES = 30;
 /** QUEUED rows older than this are picked up by the sweep (the immediate run normally wins). */
 const QUEUED_PICKUP_MS = 60_000;
 const SWEEP_BATCH = 5;
@@ -146,25 +155,48 @@ export function toImportDto(row: ImportWithItems): RateCardImportDto {
 export function serviceFromDraft(
   row: DraftRow,
   salonId: string,
+  name = publishedName(row),
 ): Prisma.ServiceUncheckedCreateInput {
-  const min = Number(row.priceMin);
-  const inr = (n: number) =>
-    `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
-  const note =
-    row.priceKind === 'RANGE' && row.priceMax !== null
-      ? `Price ${inr(min)} – ${inr(Number(row.priceMax))}, depending on the service.`
-      : row.priceKind === 'STARTING_AT'
-        ? `Price starts from ${inr(min)}.`
-        : null;
   return {
     salonId,
-    name: publishedName(row),
+    name,
     price: row.priceMin!,
     durationMinutes: row.durationMinutes!,
     category: row.category,
-    description: note,
+    description: priceNote(row),
     isActive: true,
   };
+}
+
+function priceNote(row: DraftRow): string | null {
+  const min = Number(row.priceMin);
+  const inr = (n: number) =>
+    `₹${n.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+  return row.priceKind === 'RANGE' && row.priceMax !== null
+    ? `Price ${inr(min)} – ${inr(Number(row.priceMax))}, depending on the service.`
+    : row.priceKind === 'STARTING_AT'
+      ? `Price starts from ${inr(min)}.`
+      : null;
+}
+
+/** Menus often list one service for men and for women; the name then says which one it is. */
+function namesFor(rows: DraftRow[]): Map<string, string> {
+  const genders = new Map<string, Set<string>>();
+  for (const row of rows) {
+    const key = normalizeServiceText(publishedName(row));
+    genders.set(key, (genders.get(key) ?? new Set()).add(row.gender ?? ''));
+  }
+  const label = { MEN: 'Men', WOMEN: 'Women', UNISEX: 'Unisex' } as const;
+  return new Map(
+    rows.map((row) => {
+      const name = publishedName(row);
+      const shared = genders.get(normalizeServiceText(name))!.size > 1;
+      return [
+        row.id,
+        shared && row.gender ? `${name} (${label[row.gender]})` : name,
+      ];
+    }),
+  );
 }
 
 function publishedName(row: Pick<DraftRow, 'serviceName' | 'variant'>): string {
@@ -174,10 +206,11 @@ function publishedName(row: Pick<DraftRow, 'serviceName' | 'variant'>): string {
 /**
  * Automatic rate-card extraction for onboarding applications.
  *
- *   submit  -> enqueue(): one RateCardImport per MENU photo, unique per (application, file hash)
+ *   upload / submit -> enqueue(): one RateCardImport per MENU photo, unique per (application, file hash)
  *           -> run() in the background (never blocks the HTTP request)
  *           -> DRAFT services (unique per import + item key)
- *   admin   -> overview / updateItem (edit, accept, reject) / retry / publish
+ *   admin   -> overview / updateItem (edit, accept, reject) / retry / publish (add the services:
+ *              to the application before approval, to the salon after it)
  *
  * Retries, resubmits and duplicate sweeps can never create a second import for the same photo or
  * a second draft for the same item: both are enforced by unique indexes, not only by code.
@@ -185,6 +218,8 @@ function publishedName(row: Pick<DraftRow, 'serviceName' | 'variant'>): string {
 @Injectable()
 export class RateCardService {
   private readonly logger = new Logger(RateCardService.name);
+  /** IRISH answers one photo at a time; a second request would only slow both down. */
+  private selfHostedBusy = false;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -193,6 +228,20 @@ export class RateCardService {
   ) {}
 
   // ---------- Queueing and the background run ----------
+
+  /** A menu photo was just uploaded: start now when reading is free, else wait for the submit. */
+  async enqueueOnUpload(applicationId: string): Promise<void> {
+    if (this.reader.selfHosted) await this.enqueue(applicationId);
+  }
+
+  /** The photo was removed from the application, so what was read from it goes too. */
+  async forgetMedia(
+    tx: Prisma.TransactionClient,
+    applicationId: string,
+    mediaId: string,
+  ): Promise<void> {
+    await tx.rateCardImport.deleteMany({ where: { applicationId, mediaId } });
+  }
 
   /**
    * Called after an employee submits or resubmits. Creates an import for every MENU photo that has
@@ -222,10 +271,12 @@ export class RateCardService {
           status: 'QUEUED',
           sha256: { in: unique.map((m) => m.sha256) },
         },
-        select: { id: true },
+        select: { id: true, queuedAt: true },
       });
-      for (const q of queued) this.runInBackground(q.id);
-      return queued.map((q) => q.id);
+      // A queue time in the future means "try again later" (the reader was offline).
+      const due = queued.filter((q) => q.queuedAt.getTime() <= Date.now());
+      for (const q of due) this.runInBackground(q.id);
+      return due.map((q) => q.id);
     } catch (err) {
       this.logger.error(
         `Could not queue rate-card reading for application ${applicationId}: ${err instanceof Error ? err.message : 'unknown'}`,
@@ -246,6 +297,17 @@ export class RateCardService {
 
   /** Reads one import. Safe to call twice: only the caller that claims QUEUED -> RUNNING proceeds. */
   async run(importId: string): Promise<void> {
+    if (!this.reader.selfHosted) return this.runClaimed(importId);
+    if (this.selfHostedBusy) return; // still QUEUED: the sweep takes it next
+    this.selfHostedBusy = true;
+    try {
+      await this.runClaimed(importId);
+    } finally {
+      this.selfHostedBusy = false;
+    }
+  }
+
+  private async runClaimed(importId: string): Promise<void> {
     const claimed = await this.prisma.rateCardImport.updateMany({
       where: { id: importId, status: 'QUEUED' },
       data: {
@@ -304,6 +366,18 @@ export class RateCardService {
           : new RateCardReadError('The rate card could not be read.', true);
       const usage = (err as { usage?: RateCardReadResult }).usage;
       // job.attempts already counts this run (incremented by the claim).
+      if (safe.offline) {
+        // Not a failed attempt: the menu waits for the reader, however long that takes.
+        await this.finish(importId, {
+          status: 'QUEUED',
+          statusMessage: safe.message,
+          mediaId: media.id,
+          attempts: job.attempts - 1,
+          queuedAt: new Date(Date.now() + OFFLINE_RETRY_MS),
+          finishedAt: null,
+        });
+        return;
+      }
       const retry = safe.transient && job.attempts < RATE_CARD_MAX_ATTEMPTS;
       await this.finish(importId, {
         status: retry ? 'QUEUED' : 'FAILED',
@@ -345,7 +419,7 @@ export class RateCardService {
       });
       return;
     }
-    const items = parsed.items;
+    const items = await this.fillDurations(job.applicationId, parsed.items);
     await this.prisma.$transaction(async (tx) => {
       // Still ours? (A stale-run sweep may have re-queued it; then the other run writes.)
       const still = await tx.rateCardImport.updateMany({
@@ -387,6 +461,38 @@ export class RateCardService {
         skipDuplicates: true,
       });
     });
+  }
+
+  /** Every service needs a duration to be bookable; the reviewer sees which ones were filled in. */
+  private async fillDurations(
+    applicationId: string,
+    items: ParsedRateCardItem[],
+  ): Promise<ParsedRateCardItem[]> {
+    if (items.every((i) => i.durationMinutes !== null)) return items;
+    const app = await this.prisma.salonOnboardingApplication.findUnique({
+      where: { id: applicationId },
+      select: { averageServiceMinutes: true },
+    });
+    const average = app?.averageServiceMinutes ?? null;
+    const minutes = average ?? GENERAL_DURATION_MINUTES;
+    const basis = average
+      ? "the shop's average service time"
+      : 'general default';
+    return items.map((item) =>
+      item.durationMinutes !== null
+        ? item
+        : {
+            ...item,
+            durationMinutes: minutes,
+            durationSource: 'ESTIMATED' as const,
+            durationBasis: basis,
+            needsReview: true,
+            reviewReasons: [
+              ...item.reviewReasons,
+              `${minutes} min is filled in. Check it.`,
+            ],
+          },
+    );
   }
 
   private usageData(
@@ -475,6 +581,9 @@ export class RateCardService {
       },
     });
     if (!app) throw onboardingNotFound();
+    const canEdit = canDecideOnboarding(user) && !isSubmitter(user.id, app);
+    // Menus uploaded before background reading existed are read when a reviewer opens them.
+    if (canEdit && this.reader.selfHosted) await this.enqueue(applicationId);
     const imports = await this.prisma.rateCardImport.findMany({
       where: { applicationId },
       include: { items: true, media: { select: { originalFilename: true } } },
@@ -482,7 +591,7 @@ export class RateCardService {
     });
     return {
       enabled: this.reader.configured,
-      canEdit: canDecideOnboarding(user) && !isSubmitter(user.id, app),
+      canEdit,
       salonId: app.salonId,
       imports: imports.map(toImportDto),
     };
@@ -627,9 +736,10 @@ export class RateCardService {
   }
 
   /**
-   * Publishes ACCEPTED drafts as live services of the application's salon. Needs the salon, which
-   * approval creates. Idempotent: published drafts carry the new service id and are never
-   * published again; a name the salon already offers is skipped, not duplicated.
+   * Adds drafts as services and removes the default service. Before approval they become confirmed
+   * services of the application (approval then creates them on the salon); after approval they
+   * become live services of the salon. Idempotent: added drafts are marked and never added again,
+   * and a name that is already there is skipped, not duplicated.
    */
   async publish(
     user: AuthenticatedUser,
@@ -638,65 +748,167 @@ export class RateCardService {
   ): Promise<RateCardPublishResultDto> {
     const result = await this.prisma.$transaction(async (tx) => {
       const app = await lockForRateCardEdit(tx, user, applicationId);
-      if (!app.salonId) {
+      if (!app.salonId && !ONBOARDING_REVIEWABLE.includes(app.status)) {
         throw rcError(
-          RateCardErrorCode.NO_SALON,
-          'Approve the application first. Publishing adds the services to the salon created at approval.',
+          RateCardErrorCode.NOT_PUBLISHABLE,
+          'Services can be added while the application is in review or after it is approved.',
           HttpStatus.CONFLICT,
         );
       }
-      const salonId = app.salonId;
-      const rows = await tx.rateCardDraftService.findMany({
-        where: {
-          applicationId,
-          status: 'ACCEPTED',
-          publishedServiceId: null,
-          ...(input.itemIds ? { id: { in: input.itemIds } } : {}),
-        },
-        orderBy: [{ importId: 'asc' }, { sortOrder: 'asc' }],
-      });
+      const statuses: RateCardItemStatus[] = input.acceptPending
+        ? ['ACCEPTED', 'PENDING']
+        : ['ACCEPTED'];
+      const rows = (
+        await tx.rateCardDraftService.findMany({
+          where: {
+            applicationId,
+            status: { in: statuses },
+            publishedServiceId: null,
+            ...(input.itemIds ? { id: { in: input.itemIds } } : {}),
+          },
+          orderBy: [{ importId: 'asc' }, { sortOrder: 'asc' }],
+        })
+      ).filter(isPublishable);
       if (!rows.length) {
         throw rcError(
           RateCardErrorCode.NOT_PUBLISHABLE,
-          'Accept at least one draft service first.',
+          'There is no service with a price and a duration to add yet.',
           HttpStatus.UNPROCESSABLE_ENTITY,
         );
       }
-      const existing = await tx.service.findMany({
-        where: { salonId },
-        select: { name: true },
-      });
-      const taken = new Set(existing.map((s) => normalizeServiceText(s.name)));
-      const skippedExisting: string[] = [];
-      let published = 0;
-      for (const row of rows) {
-        if (!isPublishable(row)) continue;
-        const key = normalizeServiceText(publishedName(row));
-        if (taken.has(key)) {
-          skippedExisting.push(publishedName(row));
-          continue;
-        }
-        taken.add(key);
-        const service = await tx.service.create({
-          data: serviceFromDraft(row, salonId),
-          select: { id: true },
+      const names = namesFor(rows);
+      const done = app.salonId
+        ? await this.addToSalon(tx, app.salonId, rows, names, statuses)
+        : await this.addToApplication(tx, applicationId, rows, names, statuses);
+      if (done.published || done.skippedExisting.length) {
+        const current = await tx.salonOnboardingService.findMany({
+          where: { applicationId },
+          select: { id: true, serviceName: true },
         });
-        const marked = await tx.rateCardDraftService.updateMany({
-          where: { id: row.id, status: 'ACCEPTED', publishedServiceId: null },
-          data: {
-            status: 'PUBLISHED',
-            publishedServiceId: service.id,
-            salonId,
-            publishedAt: new Date(),
-          },
-        });
-        if (!marked.count) throw new Error('Draft changed while publishing');
-        published += 1;
+        const defaults = current.filter(isOnboardingDefaultService);
+        if (defaults.length)
+          await tx.salonOnboardingService.deleteMany({
+            where: { id: { in: defaults.map((d) => d.id) } },
+          });
       }
-      return { published, skippedExisting };
+      const updated = await tx.salonOnboardingApplication.update({
+        where: { id: applicationId },
+        data: { version: { increment: 1 } },
+      });
+      await tx.salonOnboardingReview.create({
+        data: {
+          applicationId,
+          reviewerId: user.id,
+          decision: 'NOTE',
+          comments: `${done.published} service(s) added from the menu photo`,
+          details: {
+            added: done.published,
+            alreadyListed: done.skippedExisting.length,
+          },
+          applicationVersion: updated.version,
+        },
+      });
+      return done;
     });
     return { ...result, overview: await this.overview(user, applicationId) };
   }
+
+  private async addToSalon(
+    tx: Prisma.TransactionClient,
+    salonId: string,
+    rows: DraftRow[],
+    names: Map<string, string>,
+    statuses: RateCardItemStatus[],
+  ) {
+    const existing = await tx.service.findMany({
+      where: { salonId },
+      select: { name: true },
+    });
+    const taken = new Set(existing.map((s) => normalizeServiceText(s.name)));
+    const skippedExisting: string[] = [];
+    let published = 0;
+    for (const row of rows) {
+      const name = names.get(row.id)!;
+      const key = normalizeServiceText(name);
+      if (taken.has(key)) {
+        skippedExisting.push(name);
+        continue;
+      }
+      taken.add(key);
+      const service = await tx.service.create({
+        data: serviceFromDraft(row, salonId, name),
+        select: { id: true },
+      });
+      await markAdded(tx, row.id, statuses, {
+        publishedServiceId: service.id,
+        salonId,
+      });
+      published += 1;
+    }
+    return { published, skippedExisting };
+  }
+
+  private async addToApplication(
+    tx: Prisma.TransactionClient,
+    applicationId: string,
+    rows: DraftRow[],
+    names: Map<string, string>,
+    statuses: RateCardItemStatus[],
+  ) {
+    const existing = await tx.salonOnboardingService.findMany({
+      where: { applicationId },
+      select: { normalizedKey: true, sortOrder: true },
+    });
+    const taken = new Set(existing.map((s) => s.normalizedKey));
+    let sortOrder = existing.reduce((m, s) => Math.max(m, s.sortOrder), -1) + 1;
+    const skippedExisting: string[] = [];
+    let published = 0;
+    for (const row of rows) {
+      const name = names.get(row.id)!.slice(0, 120);
+      const key = onboardingServiceKey(name, row.gender);
+      if (taken.has(key)) {
+        skippedExisting.push(name);
+        continue;
+      }
+      taken.add(key);
+      const note = row.priceKind === 'RANGE' ? priceNote(row) : null;
+      await tx.salonOnboardingService.create({
+        data: {
+          applicationId,
+          serviceName: name,
+          normalizedKey: key,
+          category: row.category,
+          applicableGender: row.gender,
+          basePrice: row.priceMin,
+          // Approval adds "Price starts from" for STARTS_FROM rows itself.
+          priceType: row.priceKind === 'STARTING_AT' ? 'STARTS_FROM' : 'FIXED',
+          durationMinutes: row.durationMinutes,
+          description: note,
+          sourceType: 'AI_EXTRACTED',
+          uncertainFields: [],
+          // The reviewer checked the list; approval copies only confirmed services.
+          confirmedByEmployee: true,
+          sortOrder: sortOrder++,
+        },
+      });
+      await markAdded(tx, row.id, statuses, {});
+      published += 1;
+    }
+    return { published, skippedExisting };
+  }
+}
+
+async function markAdded(
+  tx: Prisma.TransactionClient,
+  id: string,
+  statuses: RateCardItemStatus[],
+  target: { publishedServiceId?: string; salonId?: string },
+): Promise<void> {
+  const marked = await tx.rateCardDraftService.updateMany({
+    where: { id, status: { in: statuses }, publishedServiceId: null },
+    data: { status: 'PUBLISHED', publishedAt: new Date(), ...target },
+  });
+  if (!marked.count) throw new Error('Draft changed while it was being added');
 }
 
 function isSubmitter(
@@ -728,6 +940,7 @@ export async function lockForRateCardEdit(
     where: { id: applicationId },
     select: {
       id: true,
+      status: true,
       salonId: true,
       createdByUserId: true,
       assignedEmployee: { select: { userId: true } },

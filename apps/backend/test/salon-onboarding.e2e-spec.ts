@@ -221,26 +221,27 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
       })
       .expect(201);
     const id = created.body.id as string;
-    await api('put', `employee/onboarding/${id}/services`, tok[employee])
-      .send({
-        services: [
-          {
-            serviceName: "Men's Haircut",
-            basePrice: 150,
-            durationMinutes: 30,
-            applicableGender: 'MEN',
-            confirmedByEmployee: true,
-          },
-          {
-            serviceName: 'Facial',
-            basePrice: 800,
-            priceType: 'STARTS_FROM',
-            durationMinutes: 45,
-            confirmedByEmployee: true,
-          },
-        ],
-      })
-      .expect(200);
+    if (overrides.services !== null)
+      await api('put', `employee/onboarding/${id}/services`, tok[employee])
+        .send({
+          services: [
+            {
+              serviceName: "Men's Haircut",
+              basePrice: 150,
+              durationMinutes: 30,
+              applicableGender: 'MEN',
+              confirmedByEmployee: true,
+            },
+            {
+              serviceName: 'Facial',
+              basePrice: 800,
+              priceType: 'STARTS_FROM',
+              durationMinutes: 45,
+              confirmedByEmployee: true,
+            },
+          ],
+        })
+        .expect(200);
     await api('post', `employee/onboarding/${id}/media`, tok[employee])
       .field('category', 'EXTERIOR')
       .attach('image', await image(10 + phoneCounter, 20, 30), 'front.jpg')
@@ -1495,6 +1496,53 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
         where: { userId: ids.owner, type: 'onboarding.published' },
       }),
     ).toBe(1);
+  });
+
+  // Owner request (13 Dec): upload the menu, move on; the services appear at review.
+  it('reads the menu in the background and swaps the default service for it at review', async () => {
+    const draft = await completeApplication('empC', { salonName: `Menu Salon ${run}`, services: null });
+    const id = draft.id as string;
+    expect(draft.services.map((s: Json) => s.serviceName)).toEqual(['Services from menu photo']);
+    const blocked = await api('post', `employee/onboarding/${id}/submit`, tok.empC).send({}).expect(422);
+    expect(blocked.body.error.details.missing.map((m: Json) => m.field)).toEqual(['services']);
+
+    await api('post', `employee/onboarding/${id}/media`, tok.empC)
+      .field('category', 'MENU')
+      .attach('image', await image(90, 10, 120), 'menu.jpg')
+      .expect(201);
+    await api('post', `employee/onboarding/${id}/submit`, tok.empC).send({}).expect(201);
+
+    // The reader finishes later: this is what RateCardService.run() saves.
+    let imports: Json[] = [];
+    for (let i = 0; i < 50 && !imports.length; i++) {
+      imports = await prisma.rateCardImport.findMany({ where: { applicationId: id, status: { in: ['UNAVAILABLE', 'SUCCEEDED'] } } });
+      if (!imports.length) await new Promise((r) => setTimeout(r, 100));
+    }
+    expect(imports).toHaveLength(1);
+    await prisma.rateCardImport.update({ where: { id: imports[0].id }, data: { status: 'SUCCEEDED' } });
+    const draftRow = (itemKey: string, serviceName: string, priceMin: number | null) => ({
+      importId: imports[0].id as string,
+      applicationId: id,
+      itemKey,
+      serviceName,
+      priceKind: priceMin === null ? ('UNCLEAR' as const) : ('FIXED' as const),
+      priceMin,
+      durationMinutes: 30,
+      durationSource: 'ESTIMATED' as const,
+    });
+    await prisma.rateCardDraftService.createMany({
+      data: [draftRow('a', 'Beard Trim', 100), draftRow('b', 'Hair Colour', 900), draftRow('c', 'Bridal Makeup', null)],
+    });
+
+    const cards = `admin/onboarding-applications/${id}/rate-cards`;
+    await api('post', `${cards}/publish`, tok.viewer).send({ acceptPending: true }).expect(403);
+    await api('post', `${cards}/publish`, tok.empC).send({ acceptPending: true }).expect(403);
+    const added = await api('post', `${cards}/publish`, tok.cofounder).send({ acceptPending: true }).expect(201);
+    expect(added.body.published).toBe(2);
+    const review = await api('get', `admin/onboarding-applications/${id}`, tok.cofounder).expect(200);
+    expect(review.body.services.map((s: Json) => s.serviceName)).toEqual(['Beard Trim', 'Hair Colour']);
+    expect(review.body.services.every((s: Json) => s.confirmedByEmployee)).toBe(true);
+    await api('post', `${cards}/publish`, tok.cofounder).send({ acceptPending: true }).expect(422);
   });
 
   // 25: analytics agree across employee and team views

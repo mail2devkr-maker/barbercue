@@ -10,7 +10,7 @@ import {
 } from './rate-card-reader';
 
 // ---------- A small in-memory Prisma: just what RateCardService uses, with the SAME unique keys
-// as migration 20261210020000_rate_card_imports, so idempotency is tested against the constraint.
+// as migration 20261213000000_rate_card_imports, so idempotency is tested against the constraint.
 
 type Row = Record<string, any>;
 
@@ -81,6 +81,11 @@ class Table {
     hit.forEach((r) => applyData(r, data));
     return { count: hit.length };
   };
+  deleteMany = async ({ where }: { where: Row }) => {
+    const before = this.rows.length;
+    this.rows = this.rows.filter((r) => !matches(r, where));
+    return { count: before - this.rows.length };
+  };
 }
 
 function makeDb() {
@@ -114,6 +119,8 @@ function makeDb() {
     priceMax: null,
   }));
   const services = new Table();
+  const appServices = new Table([['applicationId', 'normalizedKey']]);
+  const reviews = new Table();
   const withIncludes = (t: Table) => ({
     ...t,
     createMany: t.createMany,
@@ -131,6 +138,7 @@ function makeDb() {
   });
   const appTable = {
     ...apps,
+    update: apps.update,
     findUnique: async ({ where }: { where: Row }) => {
       const a = apps.rows.find((r) => r.id === where.id);
       return a ? { ...a, assignedEmployee: { userId: a.employeeUserId } } : null;
@@ -147,10 +155,12 @@ function makeDb() {
     rateCardImport: withIncludes(imports),
     rateCardDraftService: drafts,
     service: services,
+    salonOnboardingService: appServices,
+    salonOnboardingReview: reviews,
     $queryRaw: async (_s: TemplateStringsArray, id: string) => apps.rows.filter((a) => a.id === id).map((a) => ({ id: a.id })),
     $transaction: async (fn: (tx: unknown) => unknown) => fn(db),
   };
-  return { db, apps, media, imports, drafts, services };
+  return { db, apps, media, imports, drafts, services, appServices, reviews };
 }
 
 const storage = { get: jest.fn(async () => Buffer.from('jpeg-bytes')) };
@@ -185,7 +195,7 @@ const admin = (id = 'admin-1', roles: Role[] = [Role.PLATFORM_ADMIN]) => ({ id, 
 
 function setup(r: RateCardReader = reader([RATE_CARD])) {
   const ctx = makeDb();
-  const app = ctx.apps.insert({ salonId: null, createdByUserId: 'emp-user', employeeUserId: 'emp-user' });
+  const app = ctx.apps.insert({ status: 'UNDER_REVIEW', version: 1, salonId: null, createdByUserId: 'emp-user', employeeUserId: 'emp-user' });
   const photo = ctx.media.insert({
     applicationId: app.id,
     category: 'MENU',
@@ -324,6 +334,30 @@ describe('RateCardService: queueing and the background run', () => {
     expect(s.imports.rows[0].status).toBe('SUCCEEDED');
   });
 
+  it('waits for an offline reader without using up attempts', async () => {
+    const s = setup(reader([new RateCardReadError('The menu reader is offline.', true, true), RATE_CARD]));
+    const [id] = await s.service.enqueue(s.app.id);
+    await s.service.run(id);
+    expect(s.imports.rows[0]).toMatchObject({ status: 'QUEUED', attempts: 0 });
+    expect(s.imports.rows[0].queuedAt.getTime()).toBeGreaterThan(Date.now());
+    // Opening the page again does not hammer it; the sweep picks it up when it is due.
+    expect(await s.service.enqueue(s.app.id)).toEqual([]);
+    await s.service.sweep(new Date(Date.now() + 10 * 60_000));
+    expect(s.imports.rows[0]).toMatchObject({ status: 'SUCCEEDED', attempts: 1 });
+  });
+
+  it('FastQue\'s own model starts on upload and reads one photo at a time', async () => {
+    const paid = setup();
+    await paid.service.enqueueOnUpload(paid.app.id);
+    expect(paid.imports.rows).toHaveLength(0); // each paid read is billed: only after the submit
+    const s = setup(Object.assign(reader([RATE_CARD]), { selfHosted: true }));
+    await s.service.enqueueOnUpload(s.app.id);
+    s.media.insert({ applicationId: s.app.id, category: 'MENU', sha256: 'c'.repeat(64), storageKey: 'k4', mimeType: 'image/jpeg', deletedAt: null });
+    await s.service.enqueueOnUpload(s.app.id);
+    await Promise.all(s.imports.rows.map((r) => s.service.run(r.id)));
+    expect(s.imports.rows.map((r) => r.status)).toEqual(['SUCCEEDED', 'QUEUED']);
+  });
+
   it('never throws into the submit request', async () => {
     const s = setup();
     s.db.salonOnboardingMedia.findMany = async () => {
@@ -376,15 +410,14 @@ describe('RateCardService: admin review', () => {
     expect(view.imports[0].status).toBe('QUEUED');
   });
 
-  it('publishes only after approval, only accepted drafts, once, without duplicating salon services', async () => {
+  it('after approval adds accepted drafts to the salon, once, without duplicating salon services', async () => {
     const s = setup();
     await enqueueAndRun(s);
     const [haircut, spa] = s.drafts.rows;
     await s.service.updateItem(admin(), s.app.id, haircut.id, { status: 'ACCEPTED' });
     await s.service.updateItem(admin(), s.app.id, spa.id, { status: 'ACCEPTED' });
 
-    await expect(s.service.publish(admin(), s.app.id, {})).rejects.toMatchObject({ response: expect.objectContaining({ code: 'RATE_CARD_NO_SALON' }) });
-
+    s.app.status = 'OWNER_INVITED';
     s.app.salonId = 'salon-1';
     s.services.insert({ salonId: 'salon-1', name: 'haircut' }); // already on the menu (e.g. typed by the employee)
     const result = await s.service.publish(admin(), s.app.id, {});
@@ -400,6 +433,36 @@ describe('RateCardService: admin review', () => {
     await s.service.publish(admin(), s.app.id, {}).catch(() => undefined);
     expect(s.services.rows.filter((r) => r.name === 'Hair Spa (Long)')).toHaveLength(1);
     await expect(s.service.updateItem(admin(), s.app.id, spa.id, { priceMin: 900 })).rejects.toMatchObject({ status: 409 });
+  });
+
+  it('before approval adds every priced draft to the application and removes the default service', async () => {
+    const s = setup();
+    await enqueueAndRun(s);
+    s.appServices.insert({ applicationId: s.app.id, serviceName: 'Services from menu photo', normalizedKey: 'default', sortOrder: 0 });
+    const [haircut, spa, bridal] = s.drafts.rows;
+    const result = await s.service.publish(admin('co', [Role.CO_FOUNDER]), s.app.id, { acceptPending: true });
+    expect(result.published).toBe(2);
+    expect(s.appServices.rows.map((r) => [r.serviceName, Number(r.basePrice), r.durationMinutes, r.confirmedByEmployee])).toEqual([
+      ['Haircut', 200, 30, true],
+      ['Hair Spa (Long)', 800, spa.durationMinutes, true],
+    ]);
+    expect(s.appServices.rows[1].description).toMatch(/₹800 – ₹1,200/);
+    expect(s.services.rows).toHaveLength(0); // the salon does not exist yet
+    expect([haircut.status, spa.status, bridal.status]).toEqual(['PUBLISHED', 'PUBLISHED', 'PENDING']);
+    expect(s.app.version).toBe(2);
+    expect(s.reviews.rows[0]).toMatchObject({ reviewerId: 'co', decision: 'NOTE', comments: '2 service(s) added from the menu photo' });
+    // The unpriced one is added later, after the reviewer enters its price.
+    await s.service.updateItem(admin(), s.app.id, bridal.id, { priceKind: 'FIXED', priceMin: 15000, durationMinutes: 180 });
+    expect((await s.service.publish(admin(), s.app.id, { acceptPending: true })).published).toBe(1);
+    expect(s.appServices.rows).toHaveLength(3);
+  });
+
+  it('does not add services while the application is back with the employee', async () => {
+    const s = setup();
+    await enqueueAndRun(s);
+    s.app.status = 'CHANGES_REQUESTED';
+    await expect(s.service.publish(admin(), s.app.id, { acceptPending: true })).rejects.toMatchObject({ status: 409 });
+    expect(s.appServices.rows).toHaveLength(0);
   });
 
   it('nothing is published without an explicit publish', async () => {

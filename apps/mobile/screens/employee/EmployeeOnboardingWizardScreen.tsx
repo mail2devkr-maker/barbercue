@@ -16,9 +16,9 @@ import {
   ONBOARDING_SALON_KIND_LABEL,
   ONBOARDING_SHOP_PHOTO_CATEGORIES,
   ONBOARDING_STATUS_LABELS,
+  isOnboardingDefaultService,
   onboardingIssueMessages,
   salonKindsText,
-  type MenuExtractionResultDto,
   type OnboardingApplicationDto,
   type OnboardingHoursDto,
   type OnboardingMediaCategory,
@@ -229,8 +229,6 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
         fix = null;
       }
     }
-    const before = new Set(app.media.map((m) => m.id));
-    let latest: OnboardingApplicationDto | null = null;
     for (const asset of assets) {
       if (typeof asset.fileSize === 'number' && asset.fileSize > ONBOARDING_MEDIA_LIMITS.maxBytes) {
         setError(`${asset.fileName ?? 'This photo'} is larger than 10 MB.`);
@@ -247,21 +245,15 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
         }
       }
       try {
-        latest = await uploadImageAsset(asset, 'photo.jpg', (prepared) =>
+        const next = await uploadImageAsset(asset, 'photo.jpg', (prepared) =>
           apiUploadImage<OnboardingApplicationDto>(`${EMPLOYEE_ONBOARDING}/${app.id}/${EMPLOYEE_PATHS.media}`, prepared, parameters),
         );
-        accept(latest, false);
-        setNotice('Photo uploaded.');
+        accept(next, false);
+        setNotice(category === 'MENU' ? 'Menu photo saved. FastQue reads the services from it in the background. You can continue.' : 'Photo uploaded.');
       } catch (err) {
         setError(uploadMessage(err, 'Could not upload the photo.'));
       } finally {
         setBusy(null);
-      }
-    }
-    // Co-founder report #13 (10 Dec 2026): a new menu photo is read straight away; the button stays for retries.
-    if (category === 'MENU' && latest) {
-      for (const m of latest.media) {
-        if (m.category === 'MENU' && !before.has(m.id)) await extract(m.id);
       }
     }
   };
@@ -273,26 +265,6 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
       accept(next, false);
     } catch (err) {
       setError(message(err, 'Could not remove the photo.'));
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const extract = async (mediaId: string) => {
-    if (!(await save(true))) return;
-    setBusy(`extract-${mediaId}`);
-    setError(null);
-    try {
-      const result = await apiFetch<MenuExtractionResultDto>(
-        `${EMPLOYEE_ONBOARDING}/${app.id}/${EMPLOYEE_PATHS.media}/${mediaId}/${EMPLOYEE_PATHS.extract}`,
-        { method: 'POST' },
-      );
-      const next = await apiFetch<OnboardingApplicationDto>(`${EMPLOYEE_ONBOARDING}/${app.id}`);
-      accept(next, false);
-      setRows(rowsFromServices(next.services));
-      setNotice(`${result.added} services read from the menu${result.mergedDuplicates ? `, ${result.mergedDuplicates} already listed` : ''}. Check each highlighted row and tick "Confirmed".`);
-    } catch (err) {
-      setError(message(err, 'The menu could not be read automatically. Enter the services manually.'));
     } finally {
       setBusy(null);
     }
@@ -762,7 +734,7 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
           {step === 4 ? (
             <>
               <Text style={styles.hint}>
-                Enter every service with its price and how long it takes. Never guess a duration: ask the owner. Rows read from a menu photo or a file stay unconfirmed until you check them and tick &quot;Confirmed&quot;.
+                Upload the menu photo and continue: FastQue reads the services in the background and the review team adds them. No menu card? Add the services by hand with their price and time.
               </Text>
               <Text style={styles.sectionTitle}>Menu photos ({menuMedia.length})</Text>
               <PhotoButtons category="MENU" busy={busy} readOnly={readOnly} onPick={upload} />
@@ -770,7 +742,6 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
                 <View key={m.id} style={styles.photoCard}>
                   <PrivateImage media={m} alt={`Menu page ${i + 1}`} />
                   <View style={styles.rowWrap}>
-                    <PremiumButton title={busy === `extract-${m.id}` ? 'Reading…' : 'Read menu'} variant="secondary" disabled={readOnly || !!busy} onPress={() => void extract(m.id)} style={styles.flex} />
                     {!readOnly ? <PremiumButton title="Remove" variant="quiet" disabled={!!busy} onPress={() => void removeMedia(m.id)} style={styles.flex} /> : null}
                   </View>
                 </View>
@@ -789,8 +760,18 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
                   <Text style={styles.link}>Share template (columns: Service name, Category, Gender, Price, Price type, Discounted price, Duration, Description)</Text>
                 </Pressable>
               ) : null}
-              {rows.length === 0 ? <Text style={styles.hint}>No services yet. Add them by hand, import an Excel / CSV file, or read a menu photo.</Text> : null}
+              {rows.length === 0 ? <Text style={styles.hint}>No services yet. Upload the menu photo, add them by hand, or import an Excel / CSV file.</Text> : null}
               {rows.map((row) => {
+                if (isOnboardingDefaultService(row)) {
+                  return (
+                    <View key={row.key} style={styles.serviceRow}>
+                      <Text style={styles.sectionTitle}>{row.serviceName}</Text>
+                      <Text style={styles.hint}>
+                        Added automatically. {menuMedia.length ? 'The real services replace it during review.' : 'Upload the menu photo above to continue.'}
+                      </Text>
+                    </View>
+                  );
+                }
                 const unsure = (field: string) => (row.uncertainFields ?? []).includes(field) && !row.confirmedByEmployee;
                 return (
                   <View key={row.key} style={[styles.serviceRow, !row.confirmedByEmployee && styles.serviceUnconfirmed]}>
@@ -929,7 +910,7 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
                   return `${label.slice(0, 3)}: ${!h ? '—' : h.isClosed ? 'Closed' : h.opensAt && h.closesAt ? `${h.opensAt}–${h.closesAt}` : 'Not entered'}`;
                 }),
               ]} />
-              <Summary title={`Services (${rows.length})`} lines={rows.map((r) =>
+              <Summary title={`Services (${rows.length})`} lines={rows.map((r) => isOnboardingDefaultService(r) ? `${r.serviceName}: added during review` :
                 `${r.serviceName || 'Unnamed'}: ${r.priceType === 'STARTS_FROM' ? 'from ' : ''}${formatInr(r.basePrice ?? null)} · ${r.durationMinutes ? `${r.durationMinutes} min` : 'duration missing'}${r.confirmedByEmployee ? '' : ' · unconfirmed'}`)} />
               <Summary title={`Photos (${app.media.length})`} lines={[]} />
             </>

@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { isOnboardingDefaultService } from '@barbercue/shared';
 import { PrismaService } from '../prisma/prisma.service';
 
 export type MenuTrainingStage = 'SUBMITTED' | 'APPROVED';
@@ -36,7 +37,7 @@ export class MenuTrainingService {
           orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }],
         }),
       ]);
-      const finalRows = services.map((s) => ({
+      const finalRows = services.filter((s) => !isOnboardingDefaultService(s)).map((s) => ({
         name: s.serviceName,
         category: s.category,
         gender: s.applicableGender,
