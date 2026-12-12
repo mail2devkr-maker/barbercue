@@ -697,6 +697,8 @@ export interface RegisterSalonResultDto {
   name: string;
   status: SalonStatus;
   isClosedForToday?: boolean;
+  /** Set only while FastQue still has to publish a shop its field team onboarded: the owner cannot open it yet. */
+  awaitingFastQuePublish?: true;
 }
 
 /**
@@ -737,6 +739,8 @@ export interface SalonWorkplaceDto {
   status: SalonStatus;
   isClosedForToday?: boolean;
   isOwner: boolean;
+  /** Set only while FastQue still has to publish a shop its field team onboarded: the owner cannot open it yet. */
+  awaitingFastQuePublish?: true;
 }
 
 export interface PaginatedResult<T> {

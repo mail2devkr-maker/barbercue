@@ -1360,6 +1360,9 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
       ownerToken,
     ).send({ status: 'ACTIVE' });
     expect(ownerPatch.status).toBe(409);
+    // Issue DropBox #12: the owner's own screens are told why, so they never offer a button that fails.
+    const mine = await api('get', `salons/mine/${ids.salon}`, ownerToken).expect(200);
+    expect(mine.body).toMatchObject({ status: 'PENDING', awaitingFastQuePublish: true });
     // Co-founders may publish (owner decision, 10 Dec 2026); the readiness gate still applies.
     await api(
       'post',
@@ -1444,6 +1447,9 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
       );
     expect(published.body.status).toBe('ACTIVE');
     expect(published.body.publishAuthorizedAt).not.toBeNull();
+    const opened = await api('get', `salons/mine/${ids.salon}`, ownerToken).expect(200);
+    expect(opened.body.status).toBe('ACTIVE');
+    expect(opened.body).not.toHaveProperty('awaitingFastQuePublish');
     // Suspending a live salon stays with platform admins only.
     await api(
       'post',
