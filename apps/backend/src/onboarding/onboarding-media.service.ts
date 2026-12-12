@@ -6,14 +6,18 @@ import {
   ONBOARDING_MEDIA_LIMITS,
   OnboardingErrorCode,
   onboardingServiceKey,
+  type AdminOnboardingApplicationDto,
+  type AuthenticatedUser,
   type MenuExtractionResultDto,
   type OnboardingApplicationDto,
   type OnboardingMediaCategory,
+  type OnboardingReviewUploadCategory,
 } from '@barbercue/shared';
 import { AppException } from '../common/exceptions/app.exception';
 import { PrismaService } from '../prisma/prisma.service';
 import { PrivateObjectStorageService } from '../storage/private-object-storage.service';
 import { detectImageMimeType } from '../storage/image-signature';
+import { AdminOnboardingService } from './admin-onboarding.service';
 import { OnboardingService, onboardingNotFound } from './onboarding.service';
 import { toServiceDto } from './onboarding.mapper';
 import {
@@ -26,6 +30,13 @@ import {
 const MAX_INPUT_PIXELS = 50_000_000;
 /** Archival copies keep enough resolution to read a menu, without storing 50 MP originals. */
 const ARCHIVE_MAX_EDGE = 3000;
+
+interface CaptureMeta {
+  capturedAt?: string;
+  captureLatitude?: number;
+  captureLongitude?: number;
+  captureAccuracy?: number;
+}
 
 export interface StoredFile {
   body: Buffer;
@@ -53,6 +64,7 @@ export class OnboardingMediaService {
     private readonly prisma: PrismaService,
     private readonly storage: PrivateObjectStorageService,
     private readonly onboarding: OnboardingService,
+    private readonly admin: AdminOnboardingService,
     @Inject(MENU_EXTRACTOR) private readonly extractor: MenuExtractor,
   ) {}
 
@@ -61,14 +73,72 @@ export class OnboardingMediaService {
     applicationId: string,
     file: Express.Multer.File | undefined,
     category: OnboardingMediaCategory,
-    capture: {
-      capturedAt?: string;
-      captureLatitude?: number;
-      captureLongitude?: number;
-      captureAccuracy?: number;
-    } = {},
+    capture: CaptureMeta = {},
   ): Promise<OnboardingApplicationDto> {
     const profile = await this.onboarding.requireProfile(userId);
+    await this.store(userId, applicationId, file, category, capture, (tx) =>
+      this.onboarding.lockEditable(tx, profile, applicationId),
+    );
+    return this.onboarding.get(userId, applicationId);
+  }
+
+  /**
+   * Issue DropBox #15: a reviewer adds a missing shop photo or menu card. Same checks and private storage as the
+   * employee upload; allowed only to people who may decide this application, while it can still be corrected. It is
+   * written to the review trail and the audit log, and approves or publishes nothing by itself.
+   */
+  async uploadForReview(
+    user: AuthenticatedUser,
+    applicationId: string,
+    file: Express.Multer.File | undefined,
+    category: OnboardingReviewUploadCategory,
+  ): Promise<AdminOnboardingApplicationDto> {
+    await this.store(
+      user.id,
+      applicationId,
+      file,
+      category,
+      {},
+      (tx) => this.admin.lockForPhotoUpload(tx, user, applicationId),
+      async (tx, app, mediaId) => {
+        await tx.salonOnboardingReview.create({
+          data: {
+            applicationId,
+            reviewerId: user.id,
+            decision: 'NOTE',
+            comments: `${category === 'MENU' ? 'Menu card' : 'Shop photo'} added during review`,
+            details: { mediaId, category },
+            applicationVersion: app.version + 1,
+          },
+        });
+        await tx.auditLog.create({
+          data: {
+            actorUserId: user.id,
+            action: 'ONBOARDING_PHOTO_ADDED',
+            entityType: 'SalonOnboardingApplication',
+            entityId: applicationId,
+            metadata: { mediaId, category },
+          },
+        });
+      },
+    );
+    return this.admin.get(user, applicationId);
+  }
+
+  /** Checks, re-encodes and stores one photo. `lock` decides who may write to the application. */
+  private async store<T>(
+    userId: string,
+    applicationId: string,
+    file: Express.Multer.File | undefined,
+    category: OnboardingMediaCategory,
+    capture: CaptureMeta,
+    lock: (tx: Prisma.TransactionClient) => Promise<T>,
+    record?: (
+      tx: Prisma.TransactionClient,
+      app: T,
+      mediaId: string,
+    ) => Promise<void>,
+  ): Promise<void> {
     if (!file || !file.buffer?.length) {
       throw mediaError(
         OnboardingErrorCode.MEDIA_INVALID,
@@ -100,7 +170,7 @@ export class OnboardingMediaService {
     // Validate ownership/editability before touching storage, so a rejected request never
     // leaves an orphaned file behind.
     await this.prisma.$transaction(async (tx) => {
-      await this.onboarding.lockEditable(tx, profile, applicationId);
+      await lock(tx);
       const existing = await tx.salonOnboardingMedia.findMany({
         where: { applicationId, deletedAt: null },
         select: { sha256: true },
@@ -125,8 +195,8 @@ export class OnboardingMediaService {
     await this.storage.put(storageKey, archived.body, archived.mime);
     try {
       await this.prisma.$transaction(async (tx) => {
-        await this.onboarding.lockEditable(tx, profile, applicationId);
-        await tx.salonOnboardingMedia.create({
+        const app = await lock(tx);
+        const media = await tx.salonOnboardingMedia.create({
           data: {
             applicationId,
             storageKey,
@@ -151,13 +221,13 @@ export class OnboardingMediaService {
           where: { id: applicationId },
           data: { version: { increment: 1 } },
         });
+        await record?.(tx, app, media.id);
       });
     } catch (err) {
       // Failure recovery: the DB write failed after the file was stored, so remove the file.
       await this.storage.delete(storageKey);
       throw err;
     }
-    return this.onboarding.get(userId, applicationId);
   }
 
   async remove(

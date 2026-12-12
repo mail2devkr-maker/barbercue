@@ -728,6 +728,25 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
       .expect(200);
     review.body.version = restored.body.version;
 
+    // Issue DropBox #15: a reviewer adds a missing menu card or shop photo; nobody else can, and
+    // consent evidence can never come from the reviewer.
+    const mediaPath = `admin/onboarding-applications/${ids.main}/media`;
+    const reviewPhoto = await image(33, 44, 55);
+    for (const who of [tok.viewer, tok.empA, tok.empB]) {
+      await api('post', mediaPath, who).field('category', 'INTERIOR').attach('image', reviewPhoto, 'in.jpg').expect(403);
+    }
+    await api('post', mediaPath, tok.admin).field('category', 'CONSENT_EVIDENCE').attach('image', reviewPhoto, 'in.jpg').expect(400);
+    await api('post', mediaPath, tok.admin).field('category', 'INTERIOR').attach('image', Buffer.from('<svg/>'), { filename: 'x.jpg', contentType: 'image/jpeg' }).expect(415);
+    const photoAdded = await api('post', mediaPath, tok.admin).field('category', 'INTERIOR').attach('image', reviewPhoto, 'in.jpg').expect(201);
+    expect(photoAdded.body.status).toBe('UNDER_REVIEW');
+    expect(photoAdded.body.version).toBe(restored.body.version + 1);
+    expect(photoAdded.body.media).toHaveLength(restored.body.media.length + 1);
+    await api('post', mediaPath, tok.admin).field('category', 'MENU').attach('image', reviewPhoto, 'again.jpg').expect(409);
+    expect(
+      await prisma.auditLog.count({ where: { action: 'ONBOARDING_PHOTO_ADDED', entityId: ids.main, actorUserId: ids.admin } }),
+    ).toBe(1);
+    review.body.version = photoAdded.body.version;
+
     await api('post', `admin/onboarding-applications/${ids.main}/request-changes`, tok.admin)
       .send({ items: [], applicationVersion: review.body.version })
       .expect(400);

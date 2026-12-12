@@ -93,6 +93,13 @@ export const ONBOARDING_SHOP_PHOTO_CATEGORIES: readonly OnboardingMediaCategory[
   "WAITING_AREA",
 ];
 
+/**
+ * Issue DropBox #15: what a reviewer may add to an application when a photo is missing. Owner consent evidence and barber
+ * portraits are left out on purpose: only the person who was at the shop can provide those.
+ */
+export const ONBOARDING_REVIEW_UPLOAD_CATEGORIES = ["EXTERIOR", "INTERIOR", "STATIONS", "RECEPTION", "LOGO", "OTHER", "MENU"] as const;
+export type OnboardingReviewUploadCategory = (typeof ONBOARDING_REVIEW_UPLOAD_CATEGORIES)[number];
+
 /** Photo capture slots in the order the field wizard shows them. */
 export const ONBOARDING_PHOTO_SLOTS: ReadonlyArray<{ category: OnboardingMediaCategory; label: string; hint: string }> = [
   { category: "EXTERIOR", label: "Shop exterior", hint: "Whole shop front from across the street" },
@@ -551,6 +558,8 @@ export const onboardingMediaUploadMetaSchema = z.object({
   captureLongitude: z.coerce.number().min(-180).max(180).optional(),
   captureAccuracy: z.coerce.number().min(0).max(100000).optional(),
 });
+
+export const onboardingReviewUploadSchema = z.object({ category: z.enum(ONBOARDING_REVIEW_UPLOAD_CATEGORIES) }).strict();
 
 export const onboardingListQuerySchema = z.object({
   bucket: z.nativeEnum(OnboardingBucket).optional(),

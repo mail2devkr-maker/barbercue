@@ -9,11 +9,17 @@ import {
   Post,
   Query,
   StreamableFile,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { Throttle } from '@nestjs/throttler';
+import { memoryStorage } from 'multer';
 import { z } from 'zod';
 import {
   ADMIN_PATHS,
   EMPLOYEE_PATHS,
+  ONBOARDING_MEDIA_LIMITS,
   Role,
   adminOnboardingListQuerySchema,
   onboardingApproveSchema,
@@ -24,6 +30,7 @@ import {
   onboardingPhotoExceptionSchema,
   onboardingRejectSchema,
   onboardingRequestChangesSchema,
+  onboardingReviewUploadSchema,
   onboardingSuspendSchema,
   type AdminOnboardingListQuery,
   type AuthenticatedUser,
@@ -121,6 +128,30 @@ export class AdminOnboardingController {
       type: file.mimeType,
       disposition: 'inline',
     });
+  }
+
+  /** Issue DropBox #15: add a missing shop photo or menu card during review. */
+  @Post(`:id/${EMPLOYEE_PATHS.media}`)
+  @Roles(Role.PLATFORM_ADMIN, Role.CO_FOUNDER)
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @UseInterceptors(
+    FileInterceptor('image', {
+      storage: memoryStorage(),
+      limits: {
+        fileSize: ONBOARDING_MEDIA_LIMITS.maxBytes,
+        files: 1,
+        fields: 1,
+      },
+    }),
+  )
+  uploadPhoto(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Body(new ZodValidationPipe(onboardingReviewUploadSchema))
+    body: z.infer<typeof onboardingReviewUploadSchema>,
+  ) {
+    return this.media.uploadForReview(user, id, file, body.category);
   }
 
   @Get(':id/publish-readiness')
