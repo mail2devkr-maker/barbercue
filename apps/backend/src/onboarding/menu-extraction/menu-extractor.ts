@@ -1,11 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { GoogleGenAI } from '@google/genai';
 import {
-  MENU_ROWS_PROMPT,
-  MENU_ROWS_SCHEMA,
   localVisionEndpoint,
   parseMenuRows,
-  readImageAsJson,
+  readMenuRowsWithIrish,
 } from '../../common/local-vision';
 import { geminiTextModel } from '../../common/gemini-model';
 import {
@@ -189,10 +187,9 @@ export class LocalVisionMenuExtractor implements MenuExtractor {
   async extract(image: Buffer): Promise<ExtractedMenuItem[]> {
     let text = '';
     try {
-      text = await readImageAsJson(this.endpoint, MENU_ROWS_PROMPT, image, {
-        schema: MENU_ROWS_SCHEMA,
-        fetcher: this.fetcher,
-      });
+      const read = await readMenuRowsWithIrish(this.endpoint, image, { fetcher: this.fetcher });
+      text = read.text;
+      this.logger.log(`Menu read ${read.cropped ? 'from the menu card only' : 'from the whole photo'}`);
     } catch (err) {
       this.logger.warn(
         `Menu extraction request failed: ${err instanceof Error ? err.message : 'unknown'}`,

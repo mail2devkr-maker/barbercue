@@ -6,7 +6,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { SalonAccessService } from '../common/salon-access/salon-access.service';
 import { AppException } from '../common/exceptions/app.exception';
 import { ensureServiceTaxonomy } from './service-taxonomy';
-import { MENU_ROWS_PROMPT, MENU_ROWS_SCHEMA, localVisionEndpoint, parseMenuRows, readImageAsJson } from '../common/local-vision';
+import { localVisionEndpoint, parseMenuRows, readMenuRowsWithIrish } from '../common/local-vision';
 import { geminiTextModel } from '../common/gemini-model';
 
 export interface CatalogCandidate {
@@ -274,7 +274,7 @@ export class ServiceCatalogImportService {
       }
       if (irish) {
         let text = '';
-        try { text = await readImageAsJson(irish, MENU_ROWS_PROMPT, file.buffer, { schema: MENU_ROWS_SCHEMA }); }
+        try { text = (await readMenuRowsWithIrish(irish, file.buffer)).text; }
         catch { failure('CATALOG_OCR_FAILED', 'Could not read this photo. Please retry or enter services manually.', HttpStatus.BAD_GATEWAY); }
         try {
           services = fromAi({ services: parseMenuRows(text).map((r) => ({
