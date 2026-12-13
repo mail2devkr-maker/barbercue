@@ -20,6 +20,12 @@ import {
   MENU_EXTRACTOR,
   menuExtractorFromEnv,
 } from './menu-extraction/menu-extractor';
+import { RateCardController } from './rate-card/rate-card.controller';
+import { RateCardService } from './rate-card/rate-card.service';
+import {
+  RATE_CARD_READER,
+  rateCardReaderFromEnv,
+} from './rate-card/rate-card-reader';
 
 /** Employee-to-admin salon onboarding (see packages/shared/src/onboarding.ts for the route map). */
 @Module({
@@ -28,6 +34,7 @@ import {
     EmployeeOnboardingController,
     AdminOnboardingController,
     OwnerActivationController,
+    RateCardController,
   ],
   providers: [
     OnboardingService,
@@ -41,6 +48,8 @@ import {
     OnboardingOwnerActivationService,
     MenuTrainingService,
     { provide: MENU_EXTRACTOR, useFactory: menuExtractorFromEnv },
+    { provide: RATE_CARD_READER, useFactory: () => rateCardReaderFromEnv() },
+    RateCardService,
   ],
   exports: [OnboardingAnalyticsService],
 })

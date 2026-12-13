@@ -11,6 +11,8 @@ import {
   normalizeIndianMobile,
   onboardingBucketFor,
   onboardingClosesNextDay,
+  ONBOARDING_DEFAULT_SERVICE_NAME,
+  isOnboardingDefaultService,
   onboardingServiceKey,
   type CreateOnboardingInput,
   type OnboardingApplicationDto,
@@ -33,6 +35,7 @@ import {
 import { assertOnboardingTransition } from './onboarding-transitions';
 import { OnboardingNotifierService } from './onboarding-notifier.service';
 import { OnboardingDuplicatesService } from './onboarding-duplicates.service';
+import { RateCardService } from './rate-card/rate-card.service';
 import { newPublicQueueToken } from '../public-queue/public-queue-token.service';
 
 type Db = PrismaService | Prisma.TransactionClient;
@@ -149,6 +152,7 @@ export class OnboardingService {
     private readonly prisma: PrismaService,
     private readonly notifier: OnboardingNotifierService,
     private readonly duplicates: OnboardingDuplicatesService,
+    private readonly rateCards: RateCardService,
     @Optional() private readonly training?: MenuTrainingService,
   ) {}
 
@@ -300,6 +304,9 @@ export class OnboardingService {
       select: { id: true },
     });
     if (hours) await replaceHours(tx, created.id, hours);
+    await tx.salonOnboardingService.create({
+      data: defaultServiceRow(created.id),
+    });
     await writeStatusHistory(
       tx,
       created.id,
@@ -421,7 +428,10 @@ export class OnboardingService {
           })
         ).map((m) => m.id),
       );
-      const rows = mergeServiceRows(input.services);
+      // Services typed in by hand replace the default one; an emptied list gets it back.
+      const rows = mergeServiceRows(
+        input.services.filter((s) => !isOnboardingDefaultService(s)),
+      );
       await tx.salonOnboardingService.deleteMany({
         where: { applicationId: id },
       });
@@ -456,6 +466,8 @@ export class OnboardingService {
             sortOrder: index,
           })),
         });
+      } else {
+        await tx.salonOnboardingService.create({ data: defaultServiceRow(id) });
       }
       await tx.salonOnboardingApplication.update({
         where: { id },
@@ -530,6 +542,9 @@ export class OnboardingService {
       resubmitted: result.next === 'RESUBMITTED',
     });
     await this.training?.snapshot(id, 'SUBMITTED');
+    // Read the MENU photos (rate card / brochure) in the background as admin-review drafts. Never
+    // blocks or fails the submit; the same photo is never imported twice (unique per file hash).
+    void this.rateCards.enqueue(id);
     return this.get(userId, id);
   }
 
@@ -676,6 +691,18 @@ export class OnboardingService {
       missingCount: completenessOf(r).length,
     };
   }
+}
+
+/** The stand-in every application has until the services are read from the menu photo. */
+function defaultServiceRow(
+  applicationId: string,
+): Prisma.SalonOnboardingServiceUncheckedCreateInput {
+  return {
+    applicationId,
+    serviceName: ONBOARDING_DEFAULT_SERVICE_NAME,
+    normalizedKey: onboardingServiceKey(ONBOARDING_DEFAULT_SERVICE_NAME, null),
+    confirmedByEmployee: true,
+  };
 }
 
 type ParsedServiceRow = ReplaceOnboardingServicesInput['services'][number];

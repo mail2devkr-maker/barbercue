@@ -16,6 +16,7 @@ import {
   OnboardingErrorCode,
   OtpPurpose,
   currencyForCountry,
+  isOnboardingDefaultService,
   type AuthenticatedUser,
   type OnboardingApprovalResultDto,
   type OnboardingApproveInput,
@@ -417,6 +418,8 @@ export class OnboardingApprovalService {
     const servicesNeedingOwnerInput: string[] = [];
     const serviceRows: Prisma.ServiceCreateManyInput[] = [];
     for (const s of services) {
+      // Only stands in for the menu photo: its services are added from the review page.
+      if (isOnboardingDefaultService(s)) continue;
       if (
         !s.confirmedByEmployee ||
         s.basePrice === null ||

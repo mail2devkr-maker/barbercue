@@ -20,6 +20,7 @@ import { detectImageMimeType } from '../storage/image-signature';
 import { AdminOnboardingService } from './admin-onboarding.service';
 import { OnboardingService, onboardingNotFound } from './onboarding.service';
 import { toServiceDto } from './onboarding.mapper';
+import { RateCardService } from './rate-card/rate-card.service';
 import {
   MENU_EXTRACTOR,
   MenuExtractorUnavailableError,
@@ -66,6 +67,7 @@ export class OnboardingMediaService {
     private readonly onboarding: OnboardingService,
     private readonly admin: AdminOnboardingService,
     @Inject(MENU_EXTRACTOR) private readonly extractor: MenuExtractor,
+    private readonly rateCards: RateCardService,
   ) {}
 
   async upload(
@@ -228,6 +230,8 @@ export class OnboardingMediaService {
       await this.storage.delete(storageKey);
       throw err;
     }
+    // Read in the background: the employee moves on and the reviewer finds the services waiting.
+    if (category === 'MENU') void this.rateCards.enqueueOnUpload(applicationId);
   }
 
   async remove(
@@ -252,6 +256,7 @@ export class OnboardingMediaService {
         where: { applicationId, sourceMediaId: mediaId },
         data: { sourceMediaId: null },
       });
+      await this.rateCards.forgetMedia(tx, applicationId, mediaId);
       await tx.salonOnboardingApplication.update({
         where: { id: applicationId },
         data: { version: { increment: 1 } },

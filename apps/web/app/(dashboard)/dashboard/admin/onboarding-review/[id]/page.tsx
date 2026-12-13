@@ -25,6 +25,7 @@ import local from "../onboarding-admin.module.css";
 import { ReviewPhotoUpload } from "../../../../../../components/admin/onboarding/ReviewPhotoUpload";
 import { EditTrigger, ReviewSectionEditor, type EditField } from "../../../../../../components/admin/onboarding/ReviewSectionEditor";
 import { CorrectFieldDialog, type CorrectFieldGroup } from "../../../../../../components/admin/onboarding/CorrectFieldDialog";
+import { RateCardReviewPanel } from "../../../../../../components/admin/onboarding/RateCardReviewPanel";
 
 type Dialog = null | "approve" | "changes" | "reject" | "correct" | "suspend";
 type Json = Record<string, unknown>;
@@ -563,6 +564,8 @@ Login ID: ${loginId}` : shareLink).then(() => setCopied(true)).catch(() => setCo
               </table>
             </div>
           </section>
+
+          <RateCardReviewPanel key={menus.length} base={`${ADMIN_ONBOARDING}/${app.id}`} onAdded={load} />
 
           {consentEvidence.length > 0 && (
             <section className={local.card}>
