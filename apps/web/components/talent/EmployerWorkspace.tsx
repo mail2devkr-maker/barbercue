@@ -10,6 +10,7 @@ import { date, fromPaise, list, payRange, talentError, talentSend, toPaise, useT
 import { Check, Empty, ErrorNote, Field, Pager, ProCard, ProfileBody, Skeletons, Tabs } from "./TalentUi";
 import { Assisted, Board, HiringLists, InviteButton } from "./EmployerHiring";
 import { EmployerInstant } from "./Instant";
+import { AnalyticsView, Badges, EmployerPlans, EmployerTrust, FieldInvites } from "./Trust";
 import { ProFilters } from "./TalentPublicPages";
 import s from "./talent.module.css";
 
@@ -25,8 +26,8 @@ export function SalonHireStaff({ salonId }: { salonId: string }) {
   return <div className={s.page}>{error ? <ErrorNote error={error} /> : e ? <EmployerWorkspace employerId={e.id} /> : <Skeletons />}</div>;
 }
 
-type Tab = "overview" | "post" | "vacancies" | "find" | "applications" | "shortlisted" | "board" | "interviews" | "offers" | "hires" | "assisted" | "instant";
-const TABS: { id: Tab; key: TalentCopyKey }[] = [{ id: "overview", key: "overview" }, { id: "post", key: "postJob" }, { id: "vacancies", key: "myVacancies" }, { id: "find", key: "findPros" }, { id: "applications", key: "applications" }, { id: "shortlisted", key: "shortlisted" }, { id: "board", key: "board" }, { id: "interviews", key: "interviews" }, { id: "offers", key: "offers" }, { id: "hires", key: "hires" }, { id: "assisted", key: "assisted" }, { id: "instant", key: "instantHiring" }];
+type Tab = "overview" | "post" | "vacancies" | "find" | "applications" | "shortlisted" | "board" | "interviews" | "offers" | "hires" | "assisted" | "instant" | "trust" | "plans" | "analytics";
+const TABS: { id: Tab; key: TalentCopyKey }[] = [{ id: "overview", key: "overview" }, { id: "post", key: "postJob" }, { id: "vacancies", key: "myVacancies" }, { id: "find", key: "findPros" }, { id: "applications", key: "applications" }, { id: "shortlisted", key: "shortlisted" }, { id: "board", key: "board" }, { id: "interviews", key: "interviews" }, { id: "offers", key: "offers" }, { id: "hires", key: "hires" }, { id: "assisted", key: "assisted" }, { id: "instant", key: "instantHiring" }, { id: "trust", key: "trustTab" }, { id: "plans", key: "plansTab" }, { id: "analytics", key: "analyticsTab" }];
 
 export function EmployerWorkspace({ employerId }: { employerId: string }) {
   const { t, lang } = useTalentCopy();
@@ -42,6 +43,7 @@ export function EmployerWorkspace({ employerId }: { employerId: string }) {
   return (
     <>
       <div className={s.split}><div><h1 className={s.h1}>{t("hireStaff")}</h1><p className={s.sub}>{e.displayName} · {e.city}</p></div><span className={`${s.chip} ${e.status === "APPROVED" ? s.ok : s.hot}`}>{word(e.status, hi)}</span></div>
+      <Badges list={e.badges} />
       {e.status !== "APPROVED" && <p className={s.msg}>{e.status === "PENDING" ? (hi ? "FastQue आपके व्यवसाय की समीक्षा करेगा। तब तक आप ड्राफ़्ट बना सकते हैं।" : "FastQue will review your business. You can prepare drafts meanwhile.") : e.reviewNote}</p>}
       <Tabs label={t("hireStaff")} tabs={TABS.map((x) => ({ id: x.id, label: t(x.key) }))} value={tab} onChange={(x) => go(x)} />
       {tab === "overview" && <Overview e={e} go={go} />}
@@ -56,6 +58,9 @@ export function EmployerWorkspace({ employerId }: { employerId: string }) {
       {tab === "hires" && <HiringLists e={e} show="placements" />}
       {tab === "assisted" && <Assisted e={e} />}
       {tab === "instant" && <EmployerInstant e={e} />}
+      {tab === "trust" && <EmployerTrust e={e} />}
+      {tab === "plans" && <EmployerPlans e={e} />}
+      {tab === "analytics" && <AnalyticsView path={`employers/${e.id}/analytics`} />}
     </>
   );
 }
@@ -231,6 +236,7 @@ export function EmployersHome({ signedIn }: { signedIn: boolean }) {
   return (
     <>
       <div><h1 className={s.h1}>{t("empTitle")}</h1><p className={s.sub}>{t("benefit1")} {t("benefit2")}</p></div>
+      {signedIn && <FieldInvites kind="EMPLOYER" />}
       <p className={s.msg}>{hi ? "FastQue पार्टनर सैलून? अपने डैशबोर्ड में “Hire Staff” खोलें; दोबारा रजिस्टर न करें।" : "FastQue partner salon? Open “Hire Staff” in your salon dashboard. You do not need to register again."} <Link href="/dashboard/salons">Dashboard</Link></p>
       {data && data.length > 0 && <div className={s.grid}>{data.map((e) => <Link key={e.id} className={s.card} href={`/talent/employers/${e.id}`}><h3>{e.displayName}</h3><p className={s.meta}>{word(e.type, hi)} · {e.city} · {word(e.status, hi)}</p></Link>)}</div>}
       {!signedIn ? <div><Link className={`${s.btn} ${s.primary}`} href="/login?next=/talent/employers">{t("signIn")}</Link></div> : (

@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import type { TalentFileDto, TalentPublicProfile, TalentVacancyCard } from "@barbercue/shared";
 import { apiFetchBlob } from "../../lib/api";
 import { date, experience, payRange, publicFileUrl, rupees, setTalentLang, talentError, talentSend, useTalentCopy, word } from "../../lib/talent";
+import { checkLabel } from "./Trust";
 import s from "./talent.module.css";
 
 export function TalentPage({ children, narrow }: { children: ReactNode; narrow?: boolean }) {
@@ -111,6 +112,7 @@ export function JobCard({ job }: { job: TalentVacancyCard }) {
       </p>
       <span className={s.pay}>{payRange(job, hi)}</span>
       <div className={s.chips}>
+        {job.featured && <span className={`${s.chip} ${s.hot}`}>★ {t("featuredLabel")}</span>}
         {job.urgent && <span className={`${s.chip} ${s.hot}`}>{t("urgent")}</span>}
         {job.employer.verified && <span className={`${s.chip} ${s.ok}`}>✓ {t("verified")}</span>}
         <span className={s.chip}>{word(job.jobType, hi)}</span>
@@ -203,6 +205,7 @@ export function ProfileBody({ p, open, compact }: { p: TalentPublicProfile; open
       </div>
       <div className={s.chips}>
         {p.phoneVerified && <span className={`${s.chip} ${s.ok}`}>{t("phoneVerified")}</span>}
+        {p.badges.map((b) => <span key={b} className={`${s.chip} ${s.ok}`}>✓ {checkLabel(b, hi)}</span>)}
         {p.availability.map((a) => <span key={a} className={s.chip}>{word(a, hi)}</span>)}
         {p.languages.map((l) => <span key={l} className={s.chip}>{l}</span>)}
       </div>

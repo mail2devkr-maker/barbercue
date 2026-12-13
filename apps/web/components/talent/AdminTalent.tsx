@@ -7,11 +7,12 @@ import { rupees, talentError, talentSend, useTalentLoad, word } from "../../lib/
 import { Empty, ErrorNote, Field, Pager, Skeletons, Tabs } from "./TalentUi";
 import { AdminAssisted, AdminInterviews, AdminPlacements } from "./AdminHiring";
 import { AdminInstant } from "./Instant";
+import { AdminAppeals, AdminChecks, AdminData, AdminFees, AdminField, AdminReviews, AnalyticsView } from "./Trust";
 import s from "./talent.module.css";
 
-type Tab = "overview" | "employers" | "vacancies" | "professionals" | "reports" | "assisted" | "interviews" | "placements" | "instant";
-const TABS: { id: Tab; label: string }[] = [{ id: "overview", label: "Overview" }, { id: "employers", label: "Employers" }, { id: "vacancies", label: "Vacancies" }, { id: "professionals", label: "Professionals" }, { id: "reports", label: "Reports" }, { id: "assisted", label: "Assisted hiring" }, { id: "interviews", label: "Interviews" }, { id: "placements", label: "Placements" }, { id: "instant", label: "Shifts and disputes" }];
-type ListTab = Exclude<Tab, "overview" | "assisted" | "interviews" | "placements" | "instant">;
+type Tab = "overview" | "employers" | "vacancies" | "professionals" | "reports" | "assisted" | "interviews" | "placements" | "instant" | "checks" | "reviews" | "appeals" | "fees" | "field" | "analytics" | "data";
+const TABS: { id: Tab; label: string }[] = [{ id: "overview", label: "Overview" }, { id: "employers", label: "Employers" }, { id: "vacancies", label: "Vacancies" }, { id: "professionals", label: "Professionals" }, { id: "reports", label: "Reports" }, { id: "assisted", label: "Assisted hiring" }, { id: "interviews", label: "Interviews" }, { id: "placements", label: "Placements" }, { id: "instant", label: "Shifts and disputes" }, { id: "checks", label: "Verification" }, { id: "reviews", label: "Reviews" }, { id: "appeals", label: "Appeals" }, { id: "fees", label: "Plans and invoices" }, { id: "field", label: "Field performance" }, { id: "analytics", label: "Analytics" }, { id: "data", label: "Exports and audit" }];
+type ListTab = Exclude<Tab, "overview" | "assisted" | "interviews" | "placements" | "instant" | "checks" | "reviews" | "appeals" | "fees" | "field" | "analytics" | "data">;
 const STATUS: Record<ListTab, string[]> = { employers: ["PENDING", "APPROVED", "REJECTED", "SUSPENDED"], vacancies: ["PENDING_REVIEW", "ACTIVE", "DRAFT", "PAUSED", "CLOSED", "REJECTED"], professionals: ["ACTIVE", "SUSPENDED"], reports: ["OPEN", "ACTIONED", "DISMISSED"] };
 interface Row { id: string; status: string; createdAt: string; displayName?: string; type?: string; city?: string; contactName?: string; contactPhone?: string; addressLine?: string; registrationNumber?: string | null; reviewNote?: string | null; title?: string; description?: string; salaryMinPaise?: number; employer?: { displayName: string; status: string }; flags?: TalentAdFlag[]; fullName?: string; category?: string; visibility?: string; statusReason?: string | null; targetType?: string; targetId?: string; reason?: string; details?: string | null; resolutionNote?: string | null }
 interface Overview { flags: TalentFlags; professionals: number; employers: number; pendingEmployers: number; liveVacancies: number; vacanciesWaiting: number; applications: number; openReports: number }
@@ -30,12 +31,13 @@ export function AdminTalent() {
   // HR and sales admins reach this page only for assisted hiring; the other lists are closed to them.
   const canRead = !!user && [Role.PLATFORM_ADMIN, Role.CO_FOUNDER, Role.PLATFORM_VIEWER].some((r) => user.roles.includes(r));
   const [tab, setTab] = useState<Tab>(canRead ? "overview" : "assisted");
-  const tabs = canRead ? TABS : TABS.filter((x) => x.id === "assisted");
+  // HR and sales admins see the desks a Talent staff role can open; the server checks the role itself.
+  const tabs = canRead ? TABS : TABS.filter((x) => ["assisted", "checks", "reviews", "appeals", "fees", "field"].includes(x.id));
   return (
     <div className={s.page} style={{ maxWidth: 1280 }}>
       <div><h1 className={s.h1}>FastQue Talent</h1><p className={s.sub}>Every decision needs a reason and is kept in an append-only audit trail.{canWrite ? "" : " You have read-only access."}</p></div>
       <Tabs label="FastQue Talent" tabs={tabs} value={tab} onChange={setTab} />
-      {tab === "instant" ? <AdminInstant canWrite={canWrite} /> : tab === "assisted" ? <AdminAssisted /> : tab === "interviews" ? <AdminInterviews /> : tab === "placements" ? <AdminPlacements canWrite={canWrite} /> : tab === "overview" ? <Summary /> : <List key={tab} tab={tab} canWrite={canWrite} />}
+      {tab === "checks" ? <AdminChecks /> : tab === "reviews" ? <AdminReviews /> : tab === "appeals" ? <AdminAppeals /> : tab === "fees" ? <AdminFees isAdmin={canWrite} /> : tab === "field" ? <AdminField /> : tab === "analytics" ? <AnalyticsView path="admin/trust/analytics" admin /> : tab === "data" ? <AdminData canExport={canWrite || !!user?.roles.includes(Role.CO_FOUNDER)} /> : tab === "instant" ? <AdminInstant canWrite={canWrite} /> : tab === "assisted" ? <AdminAssisted /> : tab === "interviews" ? <AdminInterviews /> : tab === "placements" ? <AdminPlacements canWrite={canWrite} /> : tab === "overview" ? <Summary /> : <List key={tab} tab={tab} canWrite={canWrite} />}
     </div>
   );
 }

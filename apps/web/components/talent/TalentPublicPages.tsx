@@ -10,6 +10,7 @@ import { useAuth } from "../../lib/auth-context";
 import { ApiError } from "../../lib/api";
 import { date, experience, payRange, talentError, talentSend, toPaise, useTalentCopy, useTalentLoad, word } from "../../lib/talent";
 import { Check, Empty, ErrorNote, Field, JobCard, Pager, ProCard, ProfileBody, ReportButton, Skeletons, TalentPage } from "./TalentUi";
+import { Badges, PublicReviews } from "./Trust";
 import s from "./talent.module.css";
 
 /** Asks the browser for the position only when the person taps the button; it is never stored. */
@@ -56,6 +57,7 @@ export function Landing() {
       </section>
       {error ? <ErrorNote error={error} retry={reload} /> : !data ? <Skeletons /> : (
         <>
+          {data.featured.length > 0 && <section><h2 className={s.h2}>{t("featuredJobs")}</h2><div className={s.grid}>{data.featured.map((j) => <JobCard key={j.id} job={j} />)}</div></section>}
           {data.urgent.length > 0 && <section><h2 className={s.h2}>{t("urgentJobs")}</h2><div className={s.grid}>{data.urgent.map((j) => <JobCard key={j.id} job={j} />)}</div></section>}
           <section>
             <h2 className={s.h2}>{t("recentJobs")}</h2>
@@ -189,6 +191,8 @@ export function JobDetail({ id }: { id: string }) {
           {job.transport && <span className={s.chip}>{t("transport")}</span>}
         </div>
       </div>
+      <Badges list={job.employer.badges} />
+      <PublicReviews path={`public/employers/${job.employer.id}/reviews`} />
       <section className={s.card}>
         <p className={s.meta}>{t("guaranteed")}</p>
         <span className={s.pay} style={{ fontSize: "1.4rem" }}>{payRange(job, hi)}</span>
@@ -270,7 +274,7 @@ export function PublicProfile({ slug }: { slug: string }) {
   return (
     <TalentPage narrow>
       {error ? <ErrorNote error={error} /> : !data ? <Skeletons n={2} /> : (
-        <><ProfileBody p={data} open /><div className={`${s.row} ${s.noPrint}`}><button type="button" className={s.btn} onClick={() => void shareLink(data.fullName)}>{t("share")}</button>{status === "authenticated" && <ReportButton targetType="PROFESSIONAL" targetId={data.id} />}</div></>
+        <><ProfileBody p={data} open /><PublicReviews path={`public/professionals/${data.id}/reviews`} /><div className={`${s.row} ${s.noPrint}`}><button type="button" className={s.btn} onClick={() => void shareLink(data.fullName)}>{t("share")}</button>{status === "authenticated" && <ReportButton targetType="PROFESSIONAL" targetId={data.id} />}</div></>
       )}
     </TalentPage>
   );

@@ -12,6 +12,7 @@ import { safeNextPath } from "../../lib/safe-next-path";
 import { date, experience, fromPaise, list, rupees, talentError, talentSend, talentUpload, toPaise, useTalentCopy, useTalentLoad, word } from "../../lib/talent";
 import { Check, Empty, ErrorNote, Field, JobCard, PrivateMedia, SkillChip, Skeletons, Tabs, TalentPage } from "./TalentUi";
 import { InstantMe } from "./Instant";
+import { FieldInvites, MyTrust } from "./Trust";
 import { MyHiring } from "./MyHiring";
 import s from "./talent.module.css";
 
@@ -60,6 +61,8 @@ function RegisterSteps({ profile }: { profile: TalentProfileDto | null }) {
   const router = useRouter();
   const next = safeNextPath(useSearchParams().get("next"));
   const [d, setD] = useState<Draft>(profile ? fromProfile(profile) : EMPTY);
+  // Details a field executive entered, once the person accepted them. They still check every field.
+  const prefill = (x: Record<string, unknown>) => setD((o) => ({ ...o, fullName: String(x.fullName ?? o.fullName), city: String(x.city ?? o.city), category: String(x.category ?? o.category), years: x.experienceMonths ? String(Math.round(Number(x.experienceMonths) / 1.2) / 10) : o.years, specializations: Array.isArray(x.skills) ? x.skills.join(", ") : o.specializations }));
   const [step, setStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -86,6 +89,7 @@ function RegisterSteps({ profile }: { profile: TalentProfileDto | null }) {
   return (
     <TalentPage narrow>
       <div><h1 className={s.h1}>{profile ? t("edit") : t("regTitle")}</h1><p className={s.sub} role="status">{t("step")} {step + 1} {t("of")} {steps.length} · {t(steps[step].title)}</p></div>
+      {!profile && <FieldInvites kind="PROFESSIONAL" onPrefill={prefill} />}
       <div className={s.progress} aria-hidden="true"><i style={{ width: `${((step + 1) / steps.length) * 100}%` }} /></div>
       <form className={s.card} onSubmit={(e) => {
         e.preventDefault();
@@ -106,8 +110,8 @@ function RegisterSteps({ profile }: { profile: TalentProfileDto | null }) {
   );
 }
 
-type Tab = "home" | "applications" | "hiring" | "instant" | "savedJobs" | "portfolio" | "history" | "privacy";
-const TABS: { id: Tab; key: TalentCopyKey }[] = [{ id: "home", key: "overview" }, { id: "applications", key: "applications" }, { id: "hiring", key: "hiringTab" }, { id: "instant", key: "instantTab" }, { id: "savedJobs", key: "savedJobs" }, { id: "portfolio", key: "portfolio" }, { id: "history", key: "history" }, { id: "privacy", key: "privacy" }];
+type Tab = "home" | "applications" | "hiring" | "instant" | "trust" | "savedJobs" | "portfolio" | "history" | "privacy";
+const TABS: { id: Tab; key: TalentCopyKey }[] = [{ id: "home", key: "overview" }, { id: "applications", key: "applications" }, { id: "hiring", key: "hiringTab" }, { id: "instant", key: "instantTab" }, { id: "trust", key: "trustTab" }, { id: "savedJobs", key: "savedJobs" }, { id: "portfolio", key: "portfolio" }, { id: "history", key: "history" }, { id: "privacy", key: "privacy" }];
 
 export function MyTalent() {
   const { t } = useTalentCopy();
@@ -143,6 +147,7 @@ export function MyTalent() {
       {tab === "applications" && <Applications />}
       {tab === "hiring" && <MyHiring />}
       {tab === "instant" && <InstantMe />}
+      {tab === "trust" && <MyTrust p={p} />}
       {tab === "savedJobs" && <Saved />}
       {tab === "portfolio" && <Portfolio p={p} act={act} />}
       {tab === "history" && <History p={p} act={act} />}
