@@ -8,7 +8,7 @@ import {
   type TalentFieldInvite, type TalentFieldSubmissionDto, type TalentInvoiceDto, type TalentProfileDto, type TalentRatingSummary, type TalentReviewable, type TalentReviewDto,
 } from "@barbercue/shared";
 import { apiFetchBlob } from "../../lib/api";
-import { date, rupees, talentError, talentSend, toPaise, useTalentCopy, useTalentLoad, word } from "../../lib/talent";
+import { date, experience as experienceText, rupees, talentError, talentSend, toPaise, useTalentCopy, useTalentLoad, word } from "../../lib/talent";
 import { Ask, dateTime } from "./EmployerHiring";
 import { Empty, ErrorNote, Field, Pager, Skeletons } from "./TalentUi";
 import s from "./talent.module.css";
@@ -161,8 +161,13 @@ export function MyTrust({ p }: { p: TalentProfileDto }) {
 }
 
 /** Shown above registration: details a FastQue executive entered, waiting for this person's own yes or no. */
+const FIELD_LABEL: Record<string, [string, string]> = {
+  fullName: ["Name", "नाम"], displayName: ["Business", "व्यवसाय"], contactName: ["Contact person", "संपर्क व्यक्ति"], city: ["City", "शहर"], category: ["Profession", "पेशा"],
+  experienceMonths: ["Experience", "अनुभव"], skills: ["Skills", "कौशल"], addressLine: ["Address", "पता"], type: ["Type", "प्रकार"], need: ["Staff needed", "ज़रूरी स्टाफ"], note: ["Note", "नोट"],
+};
 export function FieldInvites({ kind, onPrefill }: { kind: "PROFESSIONAL" | "EMPLOYER"; onPrefill?: (p: Record<string, unknown>) => void }) {
-  const { t } = useTalentCopy();
+  const { t, lang, prof } = useTalentCopy();
+  const hi = lang === "hi";
   const router = useRouter();
   const { data, reload } = useTalentLoad<TalentFieldInvite[]>("me/field-invites");
   const [consent, setConsent] = useState(false);
@@ -174,7 +179,7 @@ export function FieldInvites({ kind, onPrefill }: { kind: "PROFESSIONAL" | "EMPL
       <section key={i.id} className={s.card} aria-live="polite">
         <h2 className={s.h2}>{t("fieldInvite")}</h2>
         <p className={s.meta}>{i.executiveName} · {date(i.createdAt)}</p>
-        <dl className={s.dl}>{Object.entries(i.payload).filter(([, v]) => v !== null && v !== "" && !(Array.isArray(v) && !v.length)).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{Array.isArray(v) ? v.join(", ") : String(v)}</dd></div>)}</dl>
+        <dl className={s.dl}>{Object.entries(i.payload).filter(([k, v]) => FIELD_LABEL[k] && v !== null && v !== "" && !(Array.isArray(v) && !v.length)).map(([k, v]) => <div key={k}><dt>{FIELD_LABEL[k][hi ? 1 : 0]}</dt><dd>{k === "category" ? prof(String(v)) : k === "experienceMonths" ? experienceText(Number(v), hi) : k === "type" ? word(String(v), hi) : Array.isArray(v) ? v.join(", ") : String(v)}</dd></div>)}</dl>
         <label className={s.check}><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> <span>{kind === "EMPLOYER" ? t("fieldConsentBiz") : t("fieldConsent")}</span></label>
         {msg && <p className={`${s.msg} ${s.bad}`} role="alert">{msg}</p>}
         <div className={s.row}>
@@ -445,7 +450,7 @@ export function FieldDesk() {
     ? { kind, phone: f.phone, fullName: f.name, city: f.city, category: f.category || "barber", experienceMonths: Math.round(Number(f.years || 0) * 12), skills: (f.skills ?? "").split(",").map((x) => x.trim()).filter(Boolean), note: f.note || null }
     : { kind, phone: f.phone, displayName: f.name, contactName: f.contact, city: f.city, addressLine: f.address, type: f.type || "SALON", need: f.need || null, note: f.note || null };
   return (
-    <>
+    <div className={s.light}>
       <p className={styles_note}>People and salon owners receive a notice and confirm on their own phone, after signing in with the same mobile number. Nothing is published until they do. Your results count when profiles are verified and people are hired.</p>
       <form className={s.card} onSubmit={(e) => { e.preventDefault(); setMsg(null); talentSend<TalentFieldSubmissionDto>("field/submissions", body()).then((r) => { setMsg({ ok: r.status !== "DUPLICATE", text: r.status === "DUPLICATE" ? `Not sent: ${r.duplicateReason}` : "Sent for their confirmation." }); setF({}); reload(); }).catch((x) => setMsg({ ok: false, text: talentError(x) })); }}>
         <div className={s.row}>{(["PROFESSIONAL", "EMPLOYER"] as const).map((k) => <button key={k} type="button" className={`${s.chip} ${kind === k ? s.ok : ""}`} aria-pressed={kind === k} onClick={() => setKind(k)}>{k === "PROFESSIONAL" ? "Professional" : "Salon or business"}</button>)}</div>
@@ -470,7 +475,7 @@ export function FieldDesk() {
         <div className={s.tableWrap}><table className={s.table}><thead><tr><th>Name</th><th>Type</th><th>Mobile</th><th>City</th><th>Status</th><th>Verified</th><th>Hired</th><th>Sent</th></tr></thead>
           <tbody>{data.map((x) => <tr key={x.id}><td>{x.name}</td><td>{x.kind === "PROFESSIONAL" ? "Professional" : "Business"}</td><td>{x.phoneMasked}</td><td>{x.city}</td><td>{word(x.status)}{x.duplicateReason ? `: ${x.duplicateReason}` : ""}</td><td>{x.resultVerified ? "✓" : ""}</td><td>{x.resultPlaced ? "✓" : ""}</td><td>{date(x.createdAt)}</td></tr>)}</tbody></table></div>
       )}
-    </>
+    </div>
   );
 }
 const styles_note = s.msg;

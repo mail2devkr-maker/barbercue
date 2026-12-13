@@ -32,6 +32,9 @@ a.chip, button.chip { min-height: 40px; display: inline-flex; align-items: cente
 .hot { border-color: var(--bc-accent); color: var(--bc-accent); background: transparent; }
 .row { display: flex; flex-wrap: wrap; gap: var(--bc-space-2); align-items: center; }
 .row[hidden] { display: none; }
+/* A light panel for Talent forms shown inside dark workspaces that do not set the FastQue tokens. */
+.light { --bc-ink: #1c1a17; --bc-muted: #6b6357; --bc-border: #e7e0d3; --bc-surface: #fffdf9; --bc-surface-tint: #f8f1e6; --bc-success: #2e7d32; --bc-accent: #b0413e; --t-card: #fff; background: #fffdf9; color: #1c1a17; border-radius: var(--bc-radius-md); padding: var(--bc-space-4); display: flex; flex-direction: column; gap: var(--bc-space-4); }
+.light input:not([type="checkbox"]), .light select, .light textarea { width: 100%; min-height: 46px; padding: 10px 12px; border: 1px solid #8a8174; border-radius: var(--bc-radius-sm); background: #fff; color: #1c1a17; font: inherit; }
 .split { display: flex; gap: var(--bc-space-3); justify-content: space-between; align-items: flex-start; flex-wrap: wrap; }
 .btn { min-height: 44px; padding: 8px 18px; border-radius: 999px; border: 1px solid var(--bc-border); background: var(--t-card); color: var(--bc-ink); font-weight: 600; font-size: var(--bc-text-sm); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .btn:disabled { opacity: 0.55; cursor: not-allowed; }

@@ -3,7 +3,7 @@
  * LOCAL DEMO DATA for FastQue Talent. Refuses any database that is not talent_dev on this computer.
  *   node scripts/talent-demo-seed.cjs          create the demo accounts (safe to run again)
  *   node scripts/talent-demo-seed.cjs --code   print the demo admin's current 6-digit sign-in code
- * Accounts (password below): owner-a / owner-b / stylist-a / stylist-b / admin @talent-demo.test
+ * Accounts (password below): owner-a / owner-b / stylist-a / stylist-b / admin / field @talent-demo.test
  * stylist-a works at owner-a's salon, stylist-b at owner-b's. Nothing here is real.
  */
 const url = new URL(process.env.DATABASE_URL ?? 'postgresql://x/x');
@@ -58,5 +58,7 @@ function encrypt(text) {
     if (!(await prisma.userRole.count({ where: { userId: stylist.id, salonId: salon.id } }))) await prisma.userRole.create({ data: { userId: stylist.id, role: 'SALON_STAFF', salonId: salon.id } });
     console.log(`Salon ${k.toUpperCase()}: /dashboard/salons/${salon.id}/hire-staff`);
   }
+  const field = await user('field', '08', 'FIELD_EXECUTIVE');
+  await prisma.employeeProfile.upsert({ where: { userId: field.id }, update: {}, create: { userId: field.id, employeeCode: 'TALENT-DEMO-01', fullName: 'Demo Field Executive', territory: 'Noida' } });
   console.log(`Demo accounts ready (admin ${admin.email}). Password is DEMO_PASSWORD in this file.`);
 })().finally(() => prisma.$disconnect());
