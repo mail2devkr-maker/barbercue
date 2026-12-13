@@ -15,7 +15,6 @@ import {
   workspaceNavigationLabel,
 } from "../../lib/workspace-route";
 import { BrandLockup } from "../ui/BrandLockup";
-import { NotificationBell } from "./NotificationBell";
 import { ThemeSwitcher } from "../theme/ThemeSwitcher";
 import { CloseIcon, LocationIcon, MenuIcon } from "../landing/icons";
 import styles from "../landing/landing.module.css";
@@ -230,7 +229,6 @@ export function SiteHeader() {
               <ShopSwitcher />
               <FavoritesLink />
               {isHome && <Link href="#landing-location" className={styles.headerSignIn}>Location</Link>}
-              {authenticatedUser && <NotificationBell />}
               <ThemeSwitcher />
               <Link href={workspaceHref} className={styles.headerSignIn}>
                 {workspaceLabel}
