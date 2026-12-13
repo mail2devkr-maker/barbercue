@@ -343,15 +343,18 @@ export class TalentManagedService {
 
   // ---------- Assisted requests: FastQue staff ----------
   /** PLATFORM_ADMIN, or an internal admin who was given a Talent staff role (checked in the database). */
-  async staff(
-    user: AuthenticatedUser,
-  ): Promise<{ all: boolean; role: TalentStaffRole | 'ADMIN' }> {
+  async staff(user: AuthenticatedUser): Promise<{
+    all: boolean;
+    role: 'RECRUITMENT_ADMIN' | 'RECRUITER' | 'ADMIN';
+  }> {
     if (user.roles.includes(Role.PLATFORM_ADMIN))
       return { all: true, role: 'ADMIN' };
     const row = await this.prisma.talentStaff.findUnique({
       where: { userId: user.id },
     });
-    if (!row) throw forbidden('You need a Talent recruiter role.');
+    // Verification, support and finance roles are separate jobs: they do not open assisted hiring.
+    if (!row || (row.role !== 'RECRUITMENT_ADMIN' && row.role !== 'RECRUITER'))
+      throw forbidden('You need a Talent recruiter role.');
     return { all: row.role === 'RECRUITMENT_ADMIN', role: row.role };
   }
 

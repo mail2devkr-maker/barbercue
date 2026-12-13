@@ -260,9 +260,25 @@ export function liveVacancy(): Prisma.TalentVacancyWhereInput {
   };
 }
 
+const ACTIVE_CHECKS = {
+  where: { status: 'VERIFIED' as const },
+  select: { type: true, expiresAt: true },
+};
 export const EMPLOYER_INCLUDE = {
   salon: { select: { verification: { select: { status: true } } } },
+  checks: ACTIVE_CHECKS,
 } as const;
+/** Checks that are verified and still in date, as type names. */
+export function badgesOf(checks: { type: string; expiresAt: Date | null }[]) {
+  const now = new Date();
+  return [
+    ...new Set(
+      checks
+        .filter((c) => !c.expiresAt || c.expiresAt > now)
+        .map((c) => c.type),
+    ),
+  ].sort();
+}
 export const VACANCY_INCLUDE = {
   employer: { include: EMPLOYER_INCLUDE },
 } as const;
@@ -274,6 +290,7 @@ export const PRO_INCLUDE = {
   skills: { orderBy: { name: 'asc' } },
   files: { orderBy: { createdAt: 'desc' } },
   history: { orderBy: { fromMonth: 'desc' } },
+  checks: ACTIVE_CHECKS,
 } as const satisfies Prisma.TalentProfessionalInclude;
 export type ProRow = Prisma.TalentProfessionalGetPayload<{
   include: typeof PRO_INCLUDE;
@@ -289,8 +306,11 @@ export function employerCard(e: VacancyRow['employer']): TalentEmployerCard {
     type: e.type,
     city: e.city,
     // Only a completed FastQue salon verification earns the badge; approval to post is not one.
-    verified: e.salon?.verification?.status === 'APPROVED',
+    verified:
+      e.salon?.verification?.status === 'APPROVED' ||
+      badgesOf(e.checks).some((b) => b === 'OWNERSHIP' || b === 'REGISTRATION'),
     salonId: e.salonId,
+    badges: badgesOf(e.checks),
   };
 }
 
@@ -321,6 +341,7 @@ export function vacancyCard(
     status: expired ? 'EXPIRED' : v.status,
     employer: employerCard(v.employer),
     distanceKm: km === null ? null : Math.round(km * 10) / 10,
+    featured: !!v.featuredUntil && v.featuredUntil > new Date(),
   };
 }
 
@@ -376,6 +397,7 @@ export function publicProfile(
     availability: p.availability as TalentPublicProfile['availability'],
     bio: p.bio,
     phoneVerified: !!p.user.phoneVerifiedAt,
+    badges: badgesOf(p.checks),
     skills: p.skills.map((s) => ({ name: s.name, verified: !!s.verifiedAt })),
     certificates: p.files
       .filter((f) => f.kind === 'CERTIFICATE' && f.caption)

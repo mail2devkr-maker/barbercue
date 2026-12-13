@@ -43,6 +43,49 @@ export class TalentAdminService {
     private readonly core: TalentCoreService,
   ) {}
 
+  requireMember(userId: string, employerId: string) {
+    return this.core.requireEmployer(userId, employerId);
+  }
+
+  /** The same decision for up to 50 items, each checked and audited on its own. */
+  async bulk(
+    adminId: string,
+    entity: string,
+    ids: string[],
+    status: string,
+    note: string,
+  ) {
+    const results: { id: string; ok: boolean; error?: string }[] = [];
+    for (const id of ids) {
+      try {
+        if (entity === 'employers')
+          await this.reviewEmployer(
+            adminId,
+            id,
+            status as TalentEmployerStatus,
+            note,
+          );
+        else if (entity === 'vacancies')
+          await this.reviewVacancy(
+            adminId,
+            id,
+            status as TalentVacancyStatus,
+            note,
+          );
+        else
+          throw invalidState('Bulk decisions are for employers and vacancies.');
+        results.push({ id, ok: true });
+      } catch (e) {
+        results.push({
+          id,
+          ok: false,
+          error: e instanceof Error ? e.message : 'failed',
+        });
+      }
+    }
+    return { done: results.filter((r) => r.ok).length, results };
+  }
+
   async overview() {
     const [
       professionals,
@@ -292,7 +335,7 @@ export class TalentAdminService {
   async report(
     userId: string,
     input: {
-      targetType: 'VACANCY' | 'EMPLOYER' | 'PROFESSIONAL';
+      targetType: 'VACANCY' | 'EMPLOYER' | 'PROFESSIONAL' | 'REVIEW';
       targetId: string;
       reason: string;
       details?: string | null;
@@ -304,8 +347,18 @@ export class TalentAdminService {
         ? await this.prisma.talentVacancy.count({ where })
         : input.targetType === 'EMPLOYER'
           ? await this.prisma.talentEmployer.count({ where })
-          : await this.prisma.talentProfessional.count({ where });
+          : input.targetType === 'REVIEW'
+            ? await this.prisma.talentReview.count({
+                where: { ...where, status: 'PUBLISHED' },
+              })
+            : await this.prisma.talentProfessional.count({ where });
     if (!exists) throw notFound();
+    // A reported review goes to the moderation queue; it stays visible until a person decides.
+    if (input.targetType === 'REVIEW')
+      await this.prisma.talentReview.update({
+        where: { id: input.targetId },
+        data: { flaggedAt: new Date() },
+      });
     try {
       await this.prisma.talentReport.create({
         data: { ...input, reporterUserId: userId },

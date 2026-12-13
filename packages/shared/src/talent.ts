@@ -232,11 +232,12 @@ export const talentProSearchSchema = z.object({
 export type TalentProSearch = z.infer<typeof talentProSearchSchema>;
 export const talentApplySchema = z.object({ note: opt(800), sharePhone: z.boolean().default(false), confirmCurrentEmployer: z.boolean().default(false) });
 export const talentStageSchema = z.object({ stage: z.enum(TALENT_STAGES), reason: opt(500) });
-export const talentReportSchema = z.object({ targetType: z.enum(['VACANCY', 'EMPLOYER', 'PROFESSIONAL']), targetId: z.string().uuid(), reason: z.enum(TALENT_REPORT_REASONS), details: opt(1000) });
+export const talentReportSchema = z.object({ targetType: z.enum(['VACANCY', 'EMPLOYER', 'PROFESSIONAL', 'REVIEW']), targetId: z.string().uuid(), reason: z.enum(TALENT_REPORT_REASONS), details: opt(1000) });
 
 // ---------- DTOs ----------
 export interface TalentPage<T> { items: T[]; total: number; page: number; pageSize: number }
-export interface TalentEmployerCard { id: string; displayName: string; type: string; city: string; verified: boolean; salonId: string | null }
+/** `badges` lists only checks FastQue completed and that have not expired. */
+export interface TalentEmployerCard { id: string; displayName: string; type: string; city: string; verified: boolean; salonId: string | null; badges: string[] }
 export interface TalentEmployerDto extends TalentEmployerCard {
   legalName: string | null; contactName: string; contactPhone: string; contactEmail: string | null; locality: string | null; addressLine: string;
   about: string | null; registrationNumber: string | null; status: TalentEmployerStatus; reviewNote: string | null; role: string;
@@ -244,7 +245,7 @@ export interface TalentEmployerDto extends TalentEmployerCard {
 export interface TalentVacancyCard {
   id: string; title: string; profession: string; jobType: TalentJobType; city: string; locality: string | null; salaryMinPaise: number; salaryMaxPaise: number | null;
   payPeriod: string; commissionText: string | null; accommodation: boolean; food: boolean; immediateJoining: boolean; urgent: boolean; experienceMinMonths: number;
-  openings: number; postedAt: string | null; applyBy: string; status: TalentVacancyStatus; employer: TalentEmployerCard; distanceKm: number | null;
+  openings: number; postedAt: string | null; applyBy: string; status: TalentVacancyStatus; employer: TalentEmployerCard; distanceKm: number | null; featured: boolean;
 }
 export interface TalentVacancyDto extends TalentVacancyCard {
   incentiveText: string | null; skills: string[]; description: string; responsibilities: string | null; workingHours: string; workingDays: string; weeklyLeave: string | null;
@@ -265,7 +266,7 @@ export interface TalentProfileDto {
 /** What others may see. No phone, email, date of birth, address, references or certificate files. */
 export interface TalentPublicProfile {
   id: string; slug: string; fullName: string; city: string; category: string; specializations: string[]; experienceMonths: number; languages: string[];
-  availability: TalentAvailability[]; bio: string | null; phoneVerified: boolean; skills: { name: string; verified: boolean }[]; certificates: string[];
+  availability: TalentAvailability[]; bio: string | null; phoneVerified: boolean; badges: string[]; skills: { name: string; verified: boolean }[]; certificates: string[];
   expectedSalaryPaise: number | null; hourlyRatePaise: number | null; dailyRatePaise: number | null; history: TalentHistoryDto[]; files: TalentFileDto[]; photoPath: string | null;
 }
 export interface TalentApplicationDto {
@@ -277,7 +278,7 @@ export interface TalentCandidateDto {
   phone: string | null; professional: TalentPublicProfile;
 }
 export interface TalentLandingDto {
-  flags: TalentFlags; recent: TalentVacancyCard[]; urgent: TalentVacancyCard[]; featuredProfessionals: TalentPublicProfile[];
+  flags: TalentFlags; recent: TalentVacancyCard[]; featured: TalentVacancyCard[]; urgent: TalentVacancyCard[]; featuredProfessionals: TalentPublicProfile[];
   professions: { slug: string; count: number }[]; cities: { name: string; count: number }[]; openJobs: number;
 }
 

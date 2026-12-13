@@ -21,6 +21,7 @@ import {
   type TalentVacancyInput,
 } from '@barbercue/shared';
 import { PrismaService } from '../prisma/prisma.service';
+import { TalentFeesService } from './talent-fees.service';
 import { TalentProfessionalsService } from './talent-professionals.service';
 import {
   fail,
@@ -51,6 +52,7 @@ export class TalentJobsService {
     private readonly prisma: PrismaService,
     private readonly core: TalentCoreService,
     private readonly pros: TalentProfessionalsService,
+    private readonly fees: TalentFeesService,
   ) {}
 
   requireApproved(userId: string, employerId: string) {
@@ -66,6 +68,7 @@ export class TalentJobsService {
       return {
         flags,
         recent: none,
+        featured: none,
         urgent: none,
         professions: none,
         cities: none,
@@ -76,7 +79,7 @@ export class TalentJobsService {
       };
     }
     const order = [{ postedAt: 'desc' as const }, { id: 'asc' as const }];
-    const [recent, urgent, professions, cities, openJobs, featured] =
+    const [recent, urgent, professions, cities, openJobs, featured, topJobs] =
       await Promise.all([
         this.prisma.talentVacancy.findMany({
           where: live,
@@ -102,12 +105,19 @@ export class TalentJobsService {
         }),
         this.prisma.talentVacancy.count({ where: live }),
         flags.publicProfiles ? this.pros.featured() : Promise.resolve(none),
+        this.prisma.talentVacancy.findMany({
+          where: { ...live, featuredUntil: { gt: new Date() } },
+          include: VACANCY_INCLUDE,
+          orderBy: order,
+          take: 4,
+        }),
       ]);
     const top = <T extends { count: number }>(rows: T[]) =>
       rows.sort((a, b) => b.count - a.count).slice(0, 8);
     return {
       flags,
       recent: recent.map((v) => vacancyCard(v)),
+      featured: topJobs.map((v) => vacancyCard(v)),
       urgent: urgent.map((v) => vacancyCard(v)),
       featuredProfessionals: featured,
       professions: top(
@@ -159,7 +169,20 @@ export class TalentJobsService {
     if (q.hours) and.push({ workingHours: like(q.hours) });
     if (q.verified === 'true')
       and.push({
-        employer: { salon: { verification: { status: 'APPROVED' } } },
+        employer: {
+          OR: [
+            { salon: { verification: { status: 'APPROVED' } } },
+            {
+              checks: {
+                some: {
+                  status: 'VERIFIED',
+                  type: { in: ['OWNERSHIP', 'REGISTRATION'] },
+                  OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+                },
+              },
+            },
+          ],
+        },
       });
     if (q.postedDays)
       and.push({
@@ -634,6 +657,8 @@ export class TalentJobsService {
       await this.core.requireApproved(userId, employerId);
       if (v.applyBy < todayIst())
         throw invalidState('Choose a later “apply by” date first.');
+      // Posting limits apply only when FastQue has switched plans on.
+      if (!v.postedAt) await this.fees.checkPosting(employerId, v.applyBy);
       flags = this.screen({
         ...v,
         skills: v.skills,

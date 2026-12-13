@@ -20,6 +20,17 @@ import {
   TalentMyInstantController,
 } from './talent-instant.controllers';
 import { TalentInstantService } from './talent-instant.service';
+import { TalentFeesService } from './talent-fees.service';
+import { TalentFieldService } from './talent-field.service';
+import { TalentInsightsService } from './talent-insights.service';
+import {
+  TalentEmployerTrustController,
+  TalentFieldController,
+  TalentMyTrustController,
+  TalentPublicTrustController,
+  TalentTrustAdminController,
+} from './talent-trust.controllers';
+import { TalentTrustService } from './talent-trust.service';
 import { TalentJobsService } from './talent-jobs.service';
 import { TalentProfessionalsService } from './talent-professionals.service';
 import {
@@ -34,10 +45,15 @@ import {
   imports: [NotificationDeliveryModule, StorageModule],
   controllers: [
     // Admin and public before the generic routes.
+    TalentTrustAdminController,
     TalentInstantAdminController,
     TalentHiringAdminController,
     TalentAdminController,
+    TalentPublicTrustController,
     TalentPublicController,
+    TalentFieldController,
+    TalentEmployerTrustController,
+    TalentMyTrustController,
     TalentEmployerController,
     TalentEmployerHiringController,
     TalentEmployerInstantController,
@@ -58,6 +74,10 @@ import {
     TalentBookingCore,
     TalentInstantService,
     TalentAttendanceService,
+    TalentTrustService,
+    TalentFieldService,
+    TalentFeesService,
+    TalentInsightsService,
   ],
 })
 export class TalentModule {}
