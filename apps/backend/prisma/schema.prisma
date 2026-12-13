@@ -9670,6 +9670,7 @@ model TalentProfessional {
   consents     TalentConsent[]
   invitations  TalentInvitation[]
   instant      TalentInstantProfile?
+  checks       TalentVerification[]
   timeOff      TalentTimeOff[]
   bookings     TalentShiftBooking[]
 
@@ -9782,6 +9783,8 @@ model TalentEmployer {
   blockedBy       TalentEmployerBlock[]
   managedRequests TalentManagedRequest[]
   shifts          TalentShift[]
+  checks          TalentVerification[]
+  invoices        TalentInvoice[]
 
   @@index([status, createdAt])
   @@map("talent_employers")
@@ -9849,6 +9852,8 @@ model TalentVacancy {
   flags               Json                @default("[]")
   reviewNote          String?             @db.VarChar(1000)
   postedAt            DateTime?
+  // Paid or waived featuring only; shown with a "Featured" label.
+  featuredUntil       DateTime?
   createdByUserId     String
   createdAt           DateTime            @default(now())
   updatedAt           DateTime            @updatedAt
@@ -9992,6 +9997,9 @@ enum TalentRequestStatus {
 enum TalentStaffRole {
   RECRUITMENT_ADMIN
   RECRUITER
+  VERIFICATION_OFFICER
+  SUPPORT
+  FINANCE
 }
 
 /// Employer-private. Never returned by a candidate route.
@@ -10426,4 +10434,182 @@ model TalentDispute {
   @@index([status, createdAt])
   @@index([bookingId])
   @@map("talent_disputes")
+}
+
+// FastQue Talent phase 4: verification, reviews, appeals, field registration, plans and fees.
+
+enum TalentCheckStatus {
+  REQUESTED
+  VERIFIED
+  REJECTED
+  REVOKED
+}
+
+enum TalentReviewStatus {
+  SUBMITTED
+  PUBLISHED
+  HIDDEN
+}
+
+enum TalentFieldStatus {
+  PENDING_CONSENT
+  CONFIRMED
+  DECLINED
+  DUPLICATE
+  EXPIRED
+}
+
+enum TalentInvoiceStatus {
+  DRAFT
+  ISSUED
+  PARTIALLY_PAID
+  PAID
+  WAIVED
+  VOID
+}
+
+/// One check of one fact. A badge shows only while a check is VERIFIED and not expired.
+model TalentVerification {
+  id             String              @id @default(uuid())
+  professionalId String?
+  professional   TalentProfessional? @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  employerId     String?
+  employer       TalentEmployer?     @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  type           String              @db.VarChar(24)
+  skill          String?             @db.VarChar(60)
+  // Private evidence: one of the professional's own files, never a public one.
+  fileId         String?
+  note           String?             @db.VarChar(800)
+  status         TalentCheckStatus   @default(REQUESTED)
+  requestedById  String
+  verifierId     String?
+  reason         String?             @db.VarChar(800)
+  verifiedAt     DateTime?
+  expiresAt      DateTime?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  @@index([status, createdAt])
+  @@index([professionalId, status])
+  @@index([employerId, status])
+  @@map("talent_verifications")
+}
+
+model TalentReview {
+  id             String             @id @default(uuid())
+  engagement     String             @db.VarChar(6)
+  engagementId   String
+  authorParty    TalentParty
+  authorUserId   String
+  professionalId String
+  employerId     String
+  ratings        Json
+  overall        Int
+  comment        String?            @db.VarChar(1000)
+  status         TalentReviewStatus @default(SUBMITTED)
+  publishAt      DateTime
+  response       String?            @db.VarChar(600)
+  respondedAt    DateTime?
+  moderationNote String?            @db.VarChar(600)
+  flaggedAt      DateTime?
+  createdAt      DateTime           @default(now())
+
+  @@unique([engagement, engagementId, authorParty])
+  @@index([professionalId, authorParty, status])
+  @@index([employerId, authorParty, status])
+  @@index([status, publishAt])
+  @@map("talent_reviews")
+}
+
+model TalentAppeal {
+  id          String   @id @default(uuid())
+  subjectType String   @db.VarChar(14)
+  subjectId   String
+  userId      String
+  reason      String   @db.VarChar(1200)
+  status      String   @default("OPEN") @db.VarChar(10)
+  decisionNote String? @db.VarChar(1000)
+  decidedById String?
+  decidedAt   DateTime?
+  createdAt   DateTime @default(now())
+
+  @@index([status, createdAt])
+  @@index([userId])
+  @@map("talent_appeals")
+}
+
+/// Details collected by a field executive. Nothing becomes a profile until the person confirms it themself.
+model TalentFieldSubmission {
+  id                String            @id @default(uuid())
+  kind              String            @db.VarChar(12)
+  employeeProfileId String
+  leadId            String?
+  phone             String            @db.VarChar(16)
+  name              String            @db.VarChar(120)
+  city              String            @db.VarChar(80)
+  payload           Json
+  status            TalentFieldStatus @default(PENDING_CONSENT)
+  duplicateReason   String?           @db.VarChar(200)
+  resultId          String?
+  confirmedUserId   String?
+  expiresAt         DateTime
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  @@index([phone, status])
+  @@index([employeeProfileId, createdAt])
+  @@index([status, expiresAt])
+  @@map("talent_field_submissions")
+}
+
+model TalentConfig {
+  key         String   @id @db.VarChar(40)
+  value       Json
+  updatedById String
+  updatedAt   DateTime @updatedAt
+
+  @@map("talent_config")
+}
+
+/// FastQue's own fees to an employer. Recorded and settled offline; no gateway.
+model TalentInvoice {
+  id            String              @id @default(uuid())
+  number        String              @unique @default(dbgenerated("('FQT-' || lpad(nextval('talent_invoice_number_seq'::regclass)::text, 6, '0'))")) @db.VarChar(20)
+  employerId    String
+  employer      TalentEmployer      @relation(fields: [employerId], references: [id], onDelete: Restrict)
+  source        String              @db.VarChar(14)
+  sourceId      String?
+  lines         Json
+  subtotalPaise Int
+  discountPaise Int                 @default(0)
+  totalPaise    Int
+  status        TalentInvoiceStatus @default(DRAFT)
+  reason        String?             @db.VarChar(500)
+  issuedAt      DateTime?
+  dueAt         DateTime?
+  createdById   String
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  payments TalentInvoicePayment[]
+
+  @@unique([source, sourceId])
+  @@index([employerId, status])
+  @@index([status, createdAt])
+  @@map("talent_invoices")
+}
+
+model TalentInvoicePayment {
+  id           String        @id @default(uuid())
+  invoiceId    String
+  invoice      TalentInvoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  amountPaise  Int
+  method       String        @db.VarChar(16)
+  reference    String?       @db.VarChar(80)
+  receivedOn   DateTime      @db.Date
+  recordedById String
+  createdAt    DateTime      @default(now())
+
+  @@index([invoiceId])
+  @@map("talent_invoice_payments")
 }

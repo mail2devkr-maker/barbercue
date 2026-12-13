@@ -1526,6 +1526,10 @@ export const NOTIFICATION_TYPES = [
   "talent.attendance",
   "talent.payment",
   "talent.dispute",
+  "talent.verification",
+  "talent.review",
+  "talent.field",
+  "talent.invoice",
   // FastQue Home (docs/home/) - customer, professional and provider events.
   "home.booking.update",
   "home.professional.update",
