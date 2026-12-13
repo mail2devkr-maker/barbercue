@@ -55,6 +55,7 @@ describe('SalonsService', () => {
     service: { aggregate: jest.Mock; findMany: jest.Mock; groupBy: jest.Mock };
     queueEntry: { count: jest.Mock; groupBy: jest.Mock };
     offer: { findMany: jest.Mock };
+    salonOnboardingApplication: { findMany: jest.Mock };
     locality: { findUnique: jest.Mock };
     userRole: { upsert: jest.Mock; findMany: jest.Mock };
     user: { findUniqueOrThrow: jest.Mock };
@@ -100,6 +101,9 @@ describe('SalonsService', () => {
         groupBy: jest.fn().mockResolvedValue([]),
       },
       offer: { findMany: jest.fn().mockResolvedValue([]) },
+      salonOnboardingApplication: {
+        findMany: jest.fn().mockResolvedValue([]),
+      },
       locality: { findUnique: jest.fn() },
       userRole: {
         upsert: jest.fn(),
@@ -168,8 +172,14 @@ describe('SalonsService', () => {
       expect(result).toEqual({ liveWaitingCount: 5 });
       expect(prisma.salon.count).not.toHaveBeenCalled();
       expect(prisma.queueEntry.count).toHaveBeenCalledWith({
-        where: { status: { in: ['WAITING', 'CALLED', 'IN_SERVICE'] } },
+        where: {
+          joinedAt: { gte: expect.any(Date) },
+          salon: { status: 'ACTIVE' },
+          status: { in: ['WAITING', 'CALLED', 'IN_SERVICE'] },
+        },
       });
+      const since = prisma.queueEntry.count.mock.calls[0][0].where.joinedAt.gte as Date;
+      expect(Date.now() - since.getTime()).toBeGreaterThanOrEqual(12 * 60 * 60 * 1000 - 1000);
     });
 
     it('returns a real zero queue count on an empty platform, never a fabricated placeholder', async () => {
@@ -1881,6 +1891,18 @@ describe('SalonsService', () => {
       const result = await service.getOwnedSalon('user-1', 's1');
       expect(salonAccess.assertAccess).toHaveBeenCalledWith('user-1', 's1');
       expect(result.publicId).toBe('BC-SHOP-000001');
+    });
+
+    it('says when FastQue still has to publish a PENDING shop, and never asks for an open one', async () => {
+      const row = { id: 's1', publicId: 'BC-SHOP-000001', slug: 'a', name: 'A' };
+      prisma.salon.findUnique.mockResolvedValue({ ...row, status: 'PENDING' });
+      expect(await service.getOwnedSalon('user-1', 's1')).not.toHaveProperty('awaitingFastQuePublish');
+      prisma.salonOnboardingApplication.findMany.mockResolvedValue([{ salonId: 's1' }]);
+      expect((await service.getOwnedSalon('user-1', 's1')).awaitingFastQuePublish).toBe(true);
+      prisma.salonOnboardingApplication.findMany.mockClear();
+      prisma.salon.findUnique.mockResolvedValue({ ...row, status: 'ACTIVE' });
+      expect(await service.getOwnedSalon('user-1', 's1')).not.toHaveProperty('awaitingFastQuePublish');
+      expect(prisma.salonOnboardingApplication.findMany).not.toHaveBeenCalled();
     });
 
     it('throws SALON_NOT_FOUND when access is granted but the salon no longer exists', async () => {

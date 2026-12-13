@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { createHash, randomBytes } from 'crypto';
 import {
@@ -13,6 +13,10 @@ import { AppException } from '../../common/exceptions/app.exception';
 
 const ACCESS_TOKEN_TTL_SECONDS = 15 * 60; // 15 minutes, per ARCHITECTURE.md §4
 const REFRESH_TOKEN_TTL_DAYS = 30;
+// A rotated token presented again within this window is treated as a benign client race (two tabs
+// refreshing at once, a mobile retry after a dropped response) and is only rejected. Presented
+// again AFTER it, the token was copied: the whole device family is revoked.
+export const REFRESH_REUSE_GRACE_MS = 30_000;
 const GLOBAL_ADMIN_ROLES = new Set<Role>([
   Role.PLATFORM_ADMIN,
   Role.CO_FOUNDER,
@@ -65,6 +69,8 @@ function hashToken(rawToken: string): string {
  */
 @Injectable()
 export class TokenService {
+  private readonly logger = new Logger(TokenService.name);
+
   constructor(
     private readonly jwt: JwtService,
     private readonly prisma: PrismaService,
@@ -103,6 +109,7 @@ export class TokenService {
     roles: Role[],
     audience: SessionAudience,
     deviceInfo?: string,
+    familyId?: string,
   ): Promise<AuthTokens> {
     const rawRefreshToken = randomBytes(64).toString('hex');
     const expiresAt = new Date(
@@ -116,6 +123,8 @@ export class TokenService {
         audience,
         deviceInfo: deviceInfo ?? null,
         expiresAt,
+        // Only rotation passes a family; a login starts a new one (NULL = this row is the root).
+        ...(familyId ? { familyId } : {}),
       },
     });
 
@@ -150,7 +159,7 @@ export class TokenService {
 
     const claim = await this.prisma.refreshToken.updateMany({
       where: { tokenHash, revokedAt: null, expiresAt: { gt: now } },
-      data: { revokedAt: now },
+      data: { revokedAt: now, rotatedAt: now },
     });
 
     if (claim.count === 0) {
@@ -176,6 +185,30 @@ export class TokenService {
       }
       // Not missing, not expired, and updateMany still matched nothing -> already revoked,
       // whether by a legitimate rotation, an explicit logout, or a concurrent winner above.
+      // Reuse detection: a token that was consumed by ROTATION (not logout) coming back after the
+      // grace window means two parties hold it. Revoke every live token of that device family so
+      // whichever side is the thief loses the session; the real user simply signs in again.
+      if (
+        existing.rotatedAt &&
+        now.getTime() - existing.rotatedAt.getTime() > REFRESH_REUSE_GRACE_MS
+      ) {
+        const familyId = existing.familyId ?? existing.id;
+        const revoked = await this.prisma.refreshToken.updateMany({
+          where: {
+            OR: [{ id: familyId }, { familyId }],
+            revokedAt: null,
+          },
+          data: { revokedAt: now },
+        });
+        this.logger.warn(
+          `Refresh token reuse detected; revoked ${revoked.count} live token(s) in family ${familyId.slice(0, 8)} for user ${existing.userId.slice(0, 8)}`,
+        );
+        throw new AppException(
+          AuthErrorCode.REFRESH_TOKEN_INVALID,
+          'This session was ended for your security. Please log in again.',
+          HttpStatus.UNAUTHORIZED,
+        );
+      }
       throw new AppException(
         AuthErrorCode.REFRESH_TOKEN_INVALID,
         'This refresh token has already been used.',
@@ -243,6 +276,7 @@ export class TokenService {
       scopedRoles,
       audience,
       deviceInfo ?? claimed.deviceInfo ?? undefined,
+      claimed.familyId ?? claimed.id,
     );
   }
 

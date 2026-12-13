@@ -313,6 +313,8 @@ type SalonWithListRelations = Prisma.SalonGetPayload<{
   include: typeof listInclude;
 }>;
 
+const LIVE_STATS_WINDOW_MS = 12 * 60 * 60 * 1000;
+
 @Injectable()
 export class SalonsService {
   constructor(
@@ -324,9 +326,14 @@ export class SalonsService {
 
   // Public live stats deliberately exclude the platform-wide shop total. Shop count is an
   // admin-only metric; public/customer surfaces only receive current queue activity.
+  // Owner (9 Dec): only today's activity at live shops counts. Entries left open from earlier
+  // days (or at test/pending shops) used to keep "2 people in live queues" on the homepage forever.
   async getLiveStats(): Promise<LiveStatsDto> {
+    const since = new Date(Date.now() - LIVE_STATS_WINDOW_MS);
     const liveWaitingCount = await this.prisma.queueEntry.count({
       where: {
+        joinedAt: { gte: since },
+        salon: { status: 'ACTIVE' },
         status: {
           in: [
             QueueEntryStatus.WAITING,
@@ -1274,7 +1281,31 @@ export class SalonsService {
       });
     }
 
-    return [...bySalon.values()].sort((a, b) => a.name.localeCompare(b.name));
+    const workplaces = [...bySalon.values()];
+    const awaiting = await this.awaitingPublish(workplaces);
+    for (const w of workplaces) {
+      if (awaiting.has(w.id)) w.awaitingFastQuePublish = true;
+    }
+    return workplaces.sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  /**
+   * Issue DropBox #12: which of these shops the owner cannot open yet because FastQue has not published them. Display
+   * only: SalonActivationService.assertOnboardingPublishAuthorized is what enforces it, with this same condition.
+   */
+  private async awaitingPublish(
+    salons: Array<{ id: string; status: string }>,
+  ): Promise<Set<string>> {
+    const pending = salons.filter((s) => s.status === 'PENDING');
+    if (!pending.length) return new Set();
+    const rows = await this.prisma.salonOnboardingApplication.findMany({
+      where: {
+        salonId: { in: pending.map((s) => s.id) },
+        publishAuthorizedAt: null,
+      },
+      select: { salonId: true },
+    });
+    return new Set(rows.map((r) => r.salonId as string));
   }
 
   /**
@@ -1316,6 +1347,9 @@ export class SalonsService {
       name: salon.name,
       status: salon.status,
       isClosedForToday: salon.isClosedForToday,
+      ...((await this.awaitingPublish([salon])).has(salon.id)
+        ? { awaitingFastQuePublish: true as const }
+        : {}),
     };
   }
 

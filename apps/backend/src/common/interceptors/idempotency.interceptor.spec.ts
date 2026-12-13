@@ -139,7 +139,7 @@ describe('IdempotencyInterceptor', () => {
     const request = makeRequest();
     const requestHash = createHash('sha256')
       .update(
-        `${request.method}:${request.originalUrl}:${JSON.stringify(request.body)}`,
+        `anonymous:${request.method}:${request.originalUrl}:${JSON.stringify(request.body)}`,
       )
       .digest('hex');
     prisma.idempotencyKey.findUnique.mockResolvedValue({
@@ -182,7 +182,7 @@ describe('IdempotencyInterceptor', () => {
     const request = makeRequest();
     const requestHash = createHash('sha256')
       .update(
-        `${request.method}:${request.originalUrl}:${JSON.stringify(request.body)}`,
+        `anonymous:${request.method}:${request.originalUrl}:${JSON.stringify(request.body)}`,
       )
       .digest('hex');
     prisma.idempotencyKey.findUnique.mockResolvedValue({
@@ -199,5 +199,47 @@ describe('IdempotencyInterceptor', () => {
     ).rejects.toMatchObject({
       code: BookingErrorCode.REQUEST_IN_PROGRESS,
     });
+  });
+});
+
+describe('IdempotencyInterceptor optional mode and caller scoping', () => {
+  it('lets a request without a key through when the route is @Idempotent({ optional: true })', async () => {
+    const reflector = { getAllAndOverride: () => ({ optional: true }) } as unknown as Reflector;
+    const prisma = makePrismaMock();
+    const interceptor = new IdempotencyInterceptor(reflector, prisma as never);
+    const request = { ...makeRequest(), header: () => undefined };
+    const out = await new Promise((resolve, reject) =>
+      interceptor.intercept(makeContext(request), makeHandler(of({ ok: true }))).subscribe({ next: resolve, error: reject }),
+    );
+    expect(out).toEqual({ ok: true });
+    expect(prisma.idempotencyKey.create).not.toHaveBeenCalled();
+  });
+
+  it('still requires the key on a default @Idempotent() route', async () => {
+    const reflector = { getAllAndOverride: () => ({ optional: false }) } as unknown as Reflector;
+    const interceptor = new IdempotencyInterceptor(reflector, makePrismaMock() as never);
+    const request = { ...makeRequest(), header: () => undefined };
+    await expect(
+      new Promise((resolve, reject) =>
+        interceptor.intercept(makeContext(request), makeHandler(of({}))).subscribe({ next: resolve, error: reject }),
+      ),
+    ).rejects.toMatchObject({ code: BookingErrorCode.IDEMPOTENCY_KEY_REQUIRED });
+  });
+
+  it("never replays another user's cached response for the same key and body", async () => {
+    const reflector = { getAllAndOverride: () => ({ optional: true }) } as unknown as Reflector;
+    const prisma = makePrismaMock();
+    prisma.idempotencyKey.create.mockRejectedValue(p2002());
+    const victimHash = createHash('sha256')
+      .update(`victim:POST:/api/v1/bookings:${JSON.stringify({ salonId: 's1' })}`)
+      .digest('hex');
+    prisma.idempotencyKey.findUnique.mockResolvedValue({ key: 'key-1', requestHash: victimHash, responseSnapshot: { secret: 1 } });
+    const interceptor = new IdempotencyInterceptor(reflector, prisma as never);
+    const request = { ...makeRequest(), user: { id: 'attacker' } };
+    await expect(
+      new Promise((resolve, reject) =>
+        interceptor.intercept(makeContext(request), makeHandler(of({}))).subscribe({ next: resolve, error: reject }),
+      ),
+    ).rejects.toMatchObject({ code: BookingErrorCode.IDEMPOTENCY_KEY_REUSED });
   });
 });

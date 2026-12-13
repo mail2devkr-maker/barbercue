@@ -287,3 +287,26 @@ it("shows the governance resolution and does not offer immediate deletion to an 
   expect(renderedText()).toContain("Request received");
   expect(renderedText()).not.toContain("Permanently delete my account");
 });
+
+it("shows Log out at the top right and logs out of this device", async () => {
+  const logout = jest.fn();
+  userMock.mockReturnValue({
+    user: { roles: [Role.CUSTOMER] },
+    logout,
+    refreshMe: jest.fn(),
+  });
+  setupApi({ request: null, resolution: "CUSTOMER_DIRECT_DELETE", relatedShopCount: 0 });
+
+  await act(async () => {
+    tree = TestRenderer.create(createElement(AccountScreen));
+  });
+
+  const button = tree.root.findAll(
+    (n: any) => n.props.testID === "account-logout" && typeof n.props.onPress === "function",
+  )[0];
+  expect(button).toBeTruthy();
+  await act(async () => {
+    button.props.onPress();
+  });
+  expect(logout).toHaveBeenCalledTimes(1);
+});

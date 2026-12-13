@@ -15,3 +15,24 @@ export function assertOnboardingActivationEnabled(): void {
     HttpStatus.SERVICE_UNAVAILABLE,
   );
 }
+
+/**
+ * Owner activation by SMS code is a separate switch: approval and email invitations are already
+ * live, so the SMS code (and the public /owner/activate endpoints) stay off until
+ * OWNER_SMS_ACTIVATION_ENABLED is exactly "true" as well.
+ */
+export function ownerSmsActivationEnabled(): boolean {
+  return (
+    process.env.ONBOARDING_ACTIVATION_ENABLED === 'true' &&
+    process.env.OWNER_SMS_ACTIVATION_ENABLED === 'true'
+  );
+}
+
+export function assertOwnerSmsActivationEnabled(): void {
+  if (ownerSmsActivationEnabled()) return;
+  throw new AppException(
+    OnboardingErrorCode.ACTIVATION_DISABLED,
+    'Owner activation by SMS is not switched on yet. Use the invitation link instead.',
+    HttpStatus.SERVICE_UNAVAILABLE,
+  );
+}

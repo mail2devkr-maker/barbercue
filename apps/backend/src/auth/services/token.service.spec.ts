@@ -153,7 +153,7 @@ describe('TokenService', () => {
           revokedAt: null,
           expiresAt: { gt: expect.any(Date) },
         },
-        data: { revokedAt: expect.any(Date) },
+        data: { revokedAt: expect.any(Date), rotatedAt: expect.any(Date) },
       });
       expect(result.accessToken).toBe('signed.jwt.token');
       expect(typeof result.refreshToken).toBe('string');
@@ -486,6 +486,100 @@ describe('TokenService', () => {
 
       // Still only the one pair from the legitimate first rotation.
       expect(prisma.refreshToken.create).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('rotateRefreshToken — reuse detection (token families)', () => {
+    it('a token rotated from a login-issued root carries the root id as its family', async () => {
+      prisma.refreshToken.updateMany.mockResolvedValue({ count: 1 });
+      prisma.refreshToken.findFirst.mockResolvedValue(makeRow({ id: 'root', familyId: null }));
+
+      await service.rotateRefreshToken('raw-token');
+
+      expect(prisma.refreshToken.create.mock.calls[0][0].data.familyId).toBe('root');
+    });
+
+    it('a token rotated mid-chain keeps the original family id', async () => {
+      prisma.refreshToken.updateMany.mockResolvedValue({ count: 1 });
+      prisma.refreshToken.findFirst.mockResolvedValue(makeRow({ id: 'child', familyId: 'root' }));
+
+      await service.rotateRefreshToken('raw-token');
+
+      expect(prisma.refreshToken.create.mock.calls[0][0].data.familyId).toBe('root');
+    });
+
+    it('login-issued tokens start a new family (no familyId written)', async () => {
+      await service.issueTokenPair('u1', [Role.CUSTOMER], SessionAudience.CUSTOMER);
+      expect(prisma.refreshToken.create.mock.calls[0][0].data).not.toHaveProperty('familyId');
+    });
+
+    it('replaying a ROTATED token after the grace window revokes the whole family', async () => {
+      prisma.refreshToken.updateMany
+        .mockResolvedValueOnce({ count: 0 }) // the claim fails: already rotated
+        .mockResolvedValueOnce({ count: 2 }); // family revoke
+      prisma.refreshToken.findFirst.mockResolvedValueOnce(
+        makeRow({
+          id: 'child',
+          familyId: 'root',
+          revokedAt: new Date(Date.now() - 5 * 60_000),
+          rotatedAt: new Date(Date.now() - 5 * 60_000),
+        }),
+      );
+
+      await expect(service.rotateRefreshToken('raw-token')).rejects.toMatchObject({
+        code: AuthErrorCode.REFRESH_TOKEN_INVALID,
+        message: 'This session was ended for your security. Please log in again.',
+      } as Partial<AppException>);
+
+      expect(prisma.refreshToken.updateMany).toHaveBeenNthCalledWith(2, {
+        where: { OR: [{ id: 'root' }, { familyId: 'root' }], revokedAt: null },
+        data: { revokedAt: expect.any(Date) },
+      });
+      expect(prisma.refreshToken.create).not.toHaveBeenCalled();
+    });
+
+    it('a legacy root (no familyId) uses its own id as the family', async () => {
+      prisma.refreshToken.updateMany
+        .mockResolvedValueOnce({ count: 0 })
+        .mockResolvedValueOnce({ count: 1 });
+      prisma.refreshToken.findFirst.mockResolvedValueOnce(
+        makeRow({
+          id: 'root',
+          familyId: null,
+          revokedAt: new Date(Date.now() - 60 * 60_000),
+          rotatedAt: new Date(Date.now() - 60 * 60_000),
+        }),
+      );
+
+      await expect(service.rotateRefreshToken('raw-token')).rejects.toBeInstanceOf(AppException);
+      expect(prisma.refreshToken.updateMany).toHaveBeenNthCalledWith(2, {
+        where: { OR: [{ id: 'root' }, { familyId: 'root' }], revokedAt: null },
+        data: { revokedAt: expect.any(Date) },
+      });
+    });
+
+    it('a rotated token replayed INSIDE the grace window (client race) is only rejected', async () => {
+      prisma.refreshToken.updateMany.mockResolvedValueOnce({ count: 0 });
+      prisma.refreshToken.findFirst.mockResolvedValueOnce(
+        makeRow({ revokedAt: new Date(), rotatedAt: new Date(Date.now() - 2_000) }),
+      );
+
+      await expect(service.rotateRefreshToken('raw-token')).rejects.toMatchObject({
+        message: 'This refresh token has already been used.',
+      } as Partial<AppException>);
+      expect(prisma.refreshToken.updateMany).toHaveBeenCalledTimes(1);
+    });
+
+    it('a logged-out token (revoked, never rotated) is rejected without touching the family', async () => {
+      prisma.refreshToken.updateMany.mockResolvedValueOnce({ count: 0 });
+      prisma.refreshToken.findFirst.mockResolvedValueOnce(
+        makeRow({ revokedAt: new Date(Date.now() - 60 * 60_000), rotatedAt: null }),
+      );
+
+      await expect(service.rotateRefreshToken('raw-token')).rejects.toMatchObject({
+        message: 'This refresh token has already been used.',
+      } as Partial<AppException>);
+      expect(prisma.refreshToken.updateMany).toHaveBeenCalledTimes(1);
     });
   });
 

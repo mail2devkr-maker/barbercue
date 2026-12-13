@@ -23,6 +23,7 @@ import {
 import { AdminFiltersProvider, useAdminFilters } from "./admin-filters";
 import shell from "./admin-shell.module.css";
 import { ActionAssistant } from "../../assistant/ActionAssistant";
+import { useDelegatedAccess } from "../../../lib/delegated-access";
 
 const ROLE_LABEL: Partial<Record<Role, string>> = {
   [Role.PLATFORM_ADMIN]: "Platform admin",
@@ -60,7 +61,8 @@ function ShellInner({ children }: { children: ReactNode }) {
   const menuRef = useRef<HTMLDivElement>(null);
 
   const roles = user?.roles ?? [];
-  const items = adminNavFor(roles);
+  const delegated = useDelegatedAccess(user);
+  const items = adminNavFor(roles, delegated ?? []);
   const active = activeAdminItem(items, pathname, search);
   const groups = adminNavGroupsFor(items);
   const group = selectedAdminGroup(groups, pickedGroup, active);

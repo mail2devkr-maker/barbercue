@@ -4,6 +4,8 @@ import {
   isCustomerBookingUpcoming,
   presetRange,
   type BookingDetailDto,
+  type CustomerReviewDto,
+  type PaginatedResult,
   type SalonSummary,
 } from '@barbercue/shared';
 
@@ -29,6 +31,16 @@ export function pickNextBooking(items: BookingDetailDto[], now: Date = new Date(
 }
 
 /** Params for the SalonProfile screen from any salon list entry. */
+/**
+ * GET reviews/mine answers one page ({ items, nextCursor }) since the dashboard 2.0 backend (#416);
+ * the app expected a bare array, so "Couldn't load your reviews" showed for every customer. Accept
+ * both shapes so an older or newer server never breaks the screen.
+ */
+export function reviewItems(body: CustomerReviewDto[] | PaginatedResult<CustomerReviewDto> | null | undefined): CustomerReviewDto[] {
+  if (Array.isArray(body)) return body;
+  return Array.isArray(body?.items) ? body.items : [];
+}
+
 export function salonProfileParams(salon: Pick<SalonSummary, 'countryCode' | 'citySlug' | 'slug'>) {
   return { countryCode: salon.countryCode, citySlug: salon.citySlug, salonSlug: salon.slug };
 }

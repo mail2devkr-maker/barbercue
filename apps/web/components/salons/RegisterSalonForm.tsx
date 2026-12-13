@@ -545,8 +545,8 @@ export function RegisterSalonForm() {
           />
         </div>
         <p style={hintStyle}>
-          Google Maps mein shop par long-press karke numbers copy karein aur yahan paste karein, ya neeche
-          &ldquo;Use my current location&rdquo; dabayein.
+          Long-press your shop in Google Maps, copy the numbers and paste them here, or tap
+          &ldquo;Use my current location&rdquo; below.
         </p>
       </div>
 

@@ -23,3 +23,15 @@ export function isCustomerBookingActionable(
 ): boolean {
   return isCustomerBookingUpcoming(booking, now);
 }
+
+/**
+ * A served booking moves to COMPLETED when the shop finishes it in the live queue, so a booking
+ * still CONFIRMED/PENDING_PAYMENT after its slot ended was never marked done (missed, queue entry
+ * expired, or served off the app). Customers must not see that as a still-valid "Confirmed".
+ */
+export function isCustomerBookingPastUnfinished(
+  booking: { status: string; slotEnd: string | Date },
+  now: Date = new Date(),
+): boolean {
+  return CUSTOMER_ACTIONABLE_STATUSES.has(booking.status) && !isBookingSlotInFuture(booking.slotEnd, now);
+}

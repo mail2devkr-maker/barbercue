@@ -443,7 +443,7 @@ export default function EmployeeFieldWorkPage() {
                 {dashboard.recentLeads.map((lead) => (
                   <div key={lead.id} className={styles.compactRow}>
                     <div><strong>{lead.shopName}</strong><small>{lead.city ?? lead.locality ?? "Location not recorded"}</small></div>
-                    <span className={styles.status}>{pretty(lead.status)}</span>
+                    <span className={styles.status}>{lead.statusLabel}</span>
                   </div>
                 ))}
               </div>
@@ -499,6 +499,11 @@ export default function EmployeeFieldWorkPage() {
                         <td>
                           {lead.status === CrmLeadStatus.ONBOARDED ? (
                             <span className={styles.statusSuccess}>Onboarded</span>
+                          ) : lead.onboarding && lead.onboarding.status !== "DRAFT" ? (
+                            <>
+                              <span className={styles.status}>{lead.statusLabel}</span>
+                              <small>Onboarding ID {lead.onboarding.reference}</small>
+                            </>
                           ) : (
                             <select
                               value={lead.status}

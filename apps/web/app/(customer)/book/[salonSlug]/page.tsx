@@ -69,7 +69,7 @@ export default async function BookPage({
         <p className={styles.eyebrow}>Booking</p>
         <h1>Book at {salon.name}</h1>
         <p className={styles.address}>{salon.addressLine}</p>
-        <AskOnWhatsApp compact phone={salon.phone} text={`Namaste ${salon.name}, booking se pehle ek sawaal hai: `} />
+        <AskOnWhatsApp compact phone={salon.phone} text={`Hello ${salon.name}, I have a question before booking: `} />
       </div>
 
       {salon.bookingsPaused && <p role="alert" className={styles.address}><strong>{BOOKINGS_PAUSED_MESSAGE}</strong></p>}

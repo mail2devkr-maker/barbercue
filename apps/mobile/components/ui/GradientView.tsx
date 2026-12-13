@@ -35,6 +35,11 @@ const SIGNED_OUT_HERO_GRADIENT_DATA_URI =
 const AUTH_HOME_HERO_GRADIENT_DATA_URI =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAIACAYAAACo4b0GAAAAWklEQVR4nO3UIQ7AMAwEwY11NKT/f2yVyrCgptUeCIhkYs157X1xUs8LBFjjn3IcVyebTqwMnot3CTVBEsdxdbLpxMrgufgqoWSDlRlLKNkgG9l0YmX47bm4AULZBr22TXyVAAAAAElFTkSuQmCC';
 
+// 512 x 2 px PNG for the customer dashboard "Pick up where you left off" banner
+// (#3a0f6e 0% -> #7a1fa8 55% -> #d1086f 100%). The 24-strip fallback showed visible vertical bands there.
+const BACK_BANNER_GRADIENT_DATA_URI =
+  'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgAAAAACCAYAAAAuL2TYAAACaklEQVR42u3W1VobYRSFYQ6LBoIMhAD30VI36kbdnRoEh2ABgkuCQyDBCXV3d7cr2mXWP7OZP7mEzsF7uJ/9rLMvYqkln3TLLAWSbHBQdrywnBWyFVDEVrJitkqXUAKrJaW0JkwZrQ2xLqFcsC5ab62QbLBWSjaCU5IDVZSTKGxi1Wwzq4EtklraapRUB9skLtoepp52hNiZ1CAkC7ugUbIb3GwPa4Jc1ky5KcJe1gL7JK2wX9JGB3SKcFBpD3NI6ZAcVjrDHFG6hFThKHSzY8zDjjMvnNClqXrgpKSXTkn66HSYfjqjswlnbQNhztkGJedhiOWxYcpLFy7ACLvIfHBJMgqXdXbVGF0J46f8EAX2gMQB40KGUJgxISmCSUkxTLESXeY0lEpmoEwyS+WSOajQZamCVBnCmTUvqYIgVKsyg1SzcK+rhVmqM3At/HdlCPUwTQ0GjQs7dG67apKaDJrtE6wFxqk1fVFbeoC1g586dDY/ddrGoIuNUreBx+YjT5qPvGyEegx604ahT5WqGqJ+g4HUQRhkAzSkLBpW+mGE9ZFPM5qi6oUx1kN+TQC8FEj20jjz0IRmErphSpWk6qJpzQx0wqzBXGIHBFk7zWuuQhtcs+pa6brmBrTATV1CM93S3IYmuMPcdFcV76Z70Aj3WQM90DxUWerhkeaxxcWeQB08jROexdWy51ADLzQvY6vZK6iC15o3sU4hxklvoRLead7HVLAPquhy+mjwKbqMfYZS+qKKEr5GlbBvUEzfDX5EFrGfUEi/DH5HOoQlDvoDBfRXE2EGgBkAZgCYAWAGgBkAZgD8fwHwDwl9bs/vF3JhAAAAAElFTkSuQmCC';
+
 function normalized(color: string): string {
   return color.replace(/\s+/g, '').toLowerCase();
 }
@@ -47,6 +52,10 @@ function continuousGradientUri(
 
   if (direction === 'horizontal' && norm.length === 3 && norm[0] === '#f20a83' && norm[1] === '#ff3e57' && norm[2] === '#ff7a45') {
     return BRAND_GRADIENT_DATA_URI;
+  }
+
+  if (direction === 'horizontal' && norm.length === 3 && norm[0] === '#3a0f6e' && norm[1] === '#7a1fa8' && norm[2] === '#d1086f') {
+    return BACK_BANNER_GRADIENT_DATA_URI;
   }
 
   if (direction === 'vertical' && norm.length === 2 && norm[0] === 'transparent') {

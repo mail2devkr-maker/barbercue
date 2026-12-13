@@ -1,5 +1,5 @@
 import { Language } from '@barbercue/shared';
-import { greetingText, lastViewedLabel, nextBookingPath, pickNextBooking, salonProfileParams, starsText } from '../customer-dashboard';
+import { greetingText, lastViewedLabel, nextBookingPath, pickNextBooking, reviewItems, salonProfileParams, starsText } from '../customer-dashboard';
 
 const now = new Date('2026-11-17T10:00:00.000Z');
 const ago = (ms: number) => new Date(now.getTime() - ms).toISOString();
@@ -57,5 +57,12 @@ describe('mobile customer dashboard helpers', () => {
     expect(greetingText(3, Language.EN)).toBe('Good evening');
     expect(greetingText(8, Language.HI)).toBe('सुप्रभात');
     expect(greetingText(21, Language.HI)).toBe('शुभ संध्या');
+  });
+
+  it('reads my reviews from one page ({ items, nextCursor }) or a plain array', () => {
+    const r = { id: 'r1' } as never;
+    expect(reviewItems({ items: [r], nextCursor: null })).toEqual([r]);
+    expect(reviewItems([r])).toEqual([r]);
+    expect(reviewItems(null)).toEqual([]);
   });
 });

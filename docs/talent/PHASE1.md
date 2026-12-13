@@ -33,7 +33,7 @@ erDiagram
   salons ||--o| talent_employers : "hires through"
   talent_vacancies ||--o{ talent_applications : receives
 ```
-Also `talent_reports` and the append-only `talent_audit_events`. Migration `20261202090000_fastque_talent_phase1` only
+Also `talent_reports` and the append-only `talent_audit_events`. Migration `20261214090000_fastque_talent_phase1` only
 creates types, tables, indexes, one function and one trigger; no existing table is altered.
 
 ## Workflows

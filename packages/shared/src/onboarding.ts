@@ -93,6 +93,13 @@ export const ONBOARDING_SHOP_PHOTO_CATEGORIES: readonly OnboardingMediaCategory[
   "WAITING_AREA",
 ];
 
+/**
+ * Issue DropBox #15: what a reviewer may add to an application when a photo is missing. Owner consent evidence and barber
+ * portraits are left out on purpose: only the person who was at the shop can provide those.
+ */
+export const ONBOARDING_REVIEW_UPLOAD_CATEGORIES = ["EXTERIOR", "INTERIOR", "STATIONS", "RECEPTION", "LOGO", "OTHER", "MENU"] as const;
+export type OnboardingReviewUploadCategory = (typeof ONBOARDING_REVIEW_UPLOAD_CATEGORIES)[number];
+
 /** Photo capture slots in the order the field wizard shows them. */
 export const ONBOARDING_PHOTO_SLOTS: ReadonlyArray<{ category: OnboardingMediaCategory; label: string; hint: string }> = [
   { category: "EXTERIOR", label: "Shop exterior", hint: "Whole shop front from across the street" },
@@ -235,6 +242,32 @@ export const ONBOARDING_STATUS_LABELS: Record<OnboardingStatus, string> = {
 export const ONBOARDING_EMPLOYEE_EDITABLE: readonly OnboardingStatus[] = ["DRAFT", "CHANGES_REQUESTED"];
 /** Statuses an admin may approve / reject / request changes from. */
 export const ONBOARDING_REVIEWABLE: readonly OnboardingStatus[] = ["SUBMITTED", "UNDER_REVIEW", "RESUBMITTED"];
+/**
+ * Owner (9 Dec): after approval an admin can still correct the shop until the owner activates it.
+ * Only these statuses (salon created, owner not yet active) allow post-approval corrections.
+ */
+export const ONBOARDING_POST_APPROVAL_EDITABLE: readonly OnboardingStatus[] = [
+  "APPROVED",
+  "OWNER_INVITED",
+  "AWAITING_OWNER_ACTIVATION",
+];
+/**
+ * Application fields an admin may still correct after approval; each is copied onto the created
+ * salon. Owner identity (name, mobile, email) and the city are deliberately excluded: they belong
+ * to the owner's login account and the salon's link and currency.
+ */
+export const ONBOARDING_POST_APPROVAL_FIELDS: readonly string[] = [
+  "salonName",
+  "genderCategory",
+  "description",
+  "shopNumber",
+  "buildingName",
+  "streetAddress",
+  "landmark",
+  "locality",
+  "postalCode",
+  "coordinates",
+];
 /** Statuses where the admin-approved salon exists (approval happened). */
 export const ONBOARDING_APPROVED_STATUSES: readonly OnboardingStatus[] = [
   "APPROVED",
@@ -270,6 +303,17 @@ export function onboardingServiceKey(name: string, gender: OnboardingGender | nu
     .trim()
     .replace(/\s+/g, " ");
   return `${base}|${gender ?? "ANY"}`.slice(0, 160);
+}
+
+/**
+ * Owner request (13 Dec 2026): every application starts with this one service, so the field employee only uploads the
+ * menu photo and moves on. The photo is read in the background; when a reviewer adds the services it found, this row is
+ * removed. It has no price or duration and never becomes a live service of the shop.
+ */
+export const ONBOARDING_DEFAULT_SERVICE_NAME = "Services from menu photo";
+const DEFAULT_SERVICE_KEY = onboardingServiceKey(ONBOARDING_DEFAULT_SERVICE_NAME, null);
+export function isOnboardingDefaultService(row: { serviceName: string }): boolean {
+  return onboardingServiceKey(row.serviceName, null) === DEFAULT_SERVICE_KEY;
 }
 
 export function normalizeSalonNameForMatch(name: string): string {
@@ -411,6 +455,8 @@ export const onboardingDraftSchema = z
     activeChairCount: optCount(1000),
     maleStaffCount: optCount(5000),
     femaleStaffCount: optCount(5000),
+    /** Staff names from the visit (no phone numbers); staff rows are created on approval. */
+    staffNames: z.array(z.string().trim().min(1).max(60)).max(50).optional(),
     walkInsAccepted: z.boolean().nullable().optional(),
     bookingsAccepted: z.boolean().nullable().optional(),
     liveQueueSupported: z.boolean().nullable().optional(),
@@ -524,6 +570,8 @@ export const onboardingMediaUploadMetaSchema = z.object({
   captureAccuracy: z.coerce.number().min(0).max(100000).optional(),
 });
 
+export const onboardingReviewUploadSchema = z.object({ category: z.enum(ONBOARDING_REVIEW_UPLOAD_CATEGORIES) }).strict();
+
 export const onboardingListQuerySchema = z.object({
   bucket: z.nativeEnum(OnboardingBucket).optional(),
 });
@@ -576,6 +624,38 @@ export const onboardingApproveSchema = z
   .strict();
 export type OnboardingApproveInput = z.infer<typeof onboardingApproveSchema>;
 
+// ---------- Owner activation by SMS code (public, no session) ----------
+
+const activationPhone = z
+  .string()
+  .transform((value, ctx) => {
+    const phone = normalizeIndianMobile(value);
+    if (!phone) ctx.addIssue({ code: z.ZodIssueCode.custom, message: "Enter a valid 10-digit Indian mobile number" });
+    return phone ?? "";
+  });
+// Same rule as the other staff/owner passwords (bcrypt ignores bytes past 72).
+const activationPassword = z
+  .string()
+  .min(8, "password must be at least 8 characters")
+  .max(72, "password must be at most 72 characters");
+
+export const ownerActivationRequestSchema = z.object({ phone: activationPhone }).strict();
+export type OwnerActivationRequestInput = z.infer<typeof ownerActivationRequestSchema>;
+
+export const ownerActivationCompleteSchema = z
+  .object({
+    phone: activationPhone,
+    code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code from the SMS"),
+    newPassword: activationPassword,
+    confirmPassword: activationPassword,
+  })
+  .strict()
+  .refine((value) => value.newPassword === value.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  });
+export type OwnerActivationCompleteInput = z.infer<typeof ownerActivationCompleteSchema>;
+
 export const onboardingNotesSchema = z.object({ internalNotes: z.string().trim().max(4000) }).strict();
 export const onboardingAssignReviewerSchema = z.object({ reviewerId: z.string().uuid().nullable() }).strict();
 export const onboardingPhotoExceptionSchema = z
@@ -583,12 +663,30 @@ export const onboardingPhotoExceptionSchema = z
   .strict();
 export const onboardingCorrectionSchema = z
   .object({
-    changes: onboardingDraftSchema.innerType().omit({ expectedVersion: true, hours: true }).partial(),
+    changes: onboardingDraftSchema.innerType().omit({ expectedVersion: true }).partial(),
     reason: z.string().trim().min(3, "Say why this correction is needed").max(1000),
     applicationVersion: z.number().int().min(1),
   })
   .strict();
 export type OnboardingCorrectionInput = z.infer<typeof onboardingCorrectionSchema>;
+
+/** Admin edits one service row during review (owner request 3 Dec 2026), recorded in the review trail. */
+export const onboardingServiceCorrectionSchema = z
+  .object({
+    changes: z
+      .object({
+        serviceName: z.string().trim().min(1, "Service name is required").max(120),
+        basePrice: money.nullable(),
+        durationMinutes: z.number().int().min(1).max(600).nullable(),
+        isActive: z.boolean(),
+      })
+      .partial()
+      .strict(),
+    reason: z.string().trim().min(3, "Say why this correction is needed").max(1000),
+    applicationVersion: z.number().int().min(1),
+  })
+  .strict();
+export type OnboardingServiceCorrectionInput = z.infer<typeof onboardingServiceCorrectionSchema>;
 export const onboardingSuspendSchema = z.object({ reason: z.string().trim().min(5).max(1000) }).strict();
 
 // ---------- Missing-information check (shared by server submit and the wizard review step) ----------
@@ -675,6 +773,7 @@ export const ONBOARDING_FIELD_LABELS: Record<string, string> = {
   activeChairCount: "Active chairs",
   maleStaffCount: "Male staff",
   femaleStaffCount: "Female staff",
+  staffNames: "Staff names",
   appointmentIntervalMinutes: "Appointment interval (min)",
   averageServiceMinutes: "Average service time (min)",
   specialTimings: "Special timings",
@@ -760,8 +859,10 @@ export function onboardingMissingFields(app: OnboardingCompletenessInput): Onboa
     missing.push({ field: "hours", step: 4, message: "Every open day needs an opening and closing time" });
   }
 
-  const active = app.services.filter((s) => s.isActive);
-  need(active.length > 0, "services", 5, "Add at least one active service");
+  // The default row stands in for the real list only while a menu photo is there to read it from.
+  const active = app.services.filter((s) => s.isActive && !isOnboardingDefaultService(s));
+  const hasMenuPhoto = app.media.some((m) => m.category === "MENU");
+  need(active.length > 0 || hasMenuPhoto, "services", 5, "Upload the menu photo, or add at least one service");
   const noPrice = active.filter((s) => s.basePrice === null || s.basePrice === undefined || s.basePrice === "");
   if (noPrice.length) {
     missing.push({ field: "services", step: 5, message: `Price missing for: ${noPrice.map((s) => s.serviceName).join(", ")}` });
@@ -889,6 +990,8 @@ export interface OnboardingApplicationDto {
   leadId: string;
   salonId: string | null;
   salonPublicId: string | null;
+  /** The shop's customer queue QR link, reserved at first submit; null for drafts and rejections. */
+  publicQueueUrl: string | null;
   assignedEmployee: { id: string; fullName: string; employeeCode: string };
   territory: string | null;
   reviewer: { id: string; name: string } | null;
@@ -935,6 +1038,7 @@ export interface OnboardingApplicationDto {
   activeChairCount: number | null;
   maleStaffCount: number | null;
   femaleStaffCount: number | null;
+  staffNames: string[];
   walkInsAccepted: boolean | null;
   bookingsAccepted: boolean | null;
   liveQueueSupported: boolean | null;
@@ -1041,7 +1145,8 @@ export interface OnboardingDuplicateDto {
 
 export interface OnboardingPublishReadinessDto {
   ready: boolean;
-  checks: Array<{ key: string; label: string; ok: boolean; detail?: string }>;
+  /** `optional` checks are shown for information only and never block publishing. */
+  checks: Array<{ key: string; label: string; ok: boolean; detail?: string; optional?: boolean }>;
 }
 
 export interface OnboardingApprovalResultDto {
@@ -1052,6 +1157,13 @@ export interface OnboardingApprovalResultDto {
   invitation: OnboardingInvitationDto | null;
   /** Dev only: the invite link captured by the console email sender. Never present in production. */
   devInviteUrl?: string;
+  /**
+   * The single-use owner invitation link, returned only to the admin who just approved or
+   * resent (never stored, never listed). Shared to the owner's mobile via WhatsApp / copy.
+   */
+  inviteShareUrl?: string;
+  /** What the owner signs in with: their email, or the Shop ID when there is no email. */
+  ownerLoginId?: string;
   servicesNeedingOwnerInput: string[];
   hoursNeedingOwnerInput: number[];
   alreadyApproved: boolean;

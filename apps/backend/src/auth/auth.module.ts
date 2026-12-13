@@ -6,6 +6,7 @@ import { AdminTotpBootstrapController } from './admin-totp-bootstrap.controller'
 import { AuthService } from './auth.service';
 import { PasswordService } from './services/password.service';
 import { TokenService } from './services/token.service';
+import { LoginThrottleService } from './services/login-throttle.service';
 import { OtpService } from './services/otp.service';
 import { TotpService } from './services/totp.service';
 import { CryptoService } from './services/crypto.service';
@@ -38,6 +39,7 @@ import { NotificationsModule } from '../notifications/notifications.module';
     AuthService,
     PasswordService,
     TokenService,
+    LoginThrottleService,
     OtpService,
     TotpService,
     CryptoService,

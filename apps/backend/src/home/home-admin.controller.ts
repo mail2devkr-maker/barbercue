@@ -14,6 +14,7 @@ import {
 import type { Response } from 'express';
 import { z } from 'zod';
 import {
+  AuthErrorCode,
   Role,
   homeCampaignSchema,
   homeFeeRuleSchema,
@@ -27,6 +28,7 @@ import {
   type AuthenticatedUser,
 } from '@barbercue/shared';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { AppException } from '../common/exceptions/app.exception';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { PrismaService } from '../prisma/prisma.service';
 import { HomeAdminService } from './home-admin.service';
@@ -257,8 +259,10 @@ export class HomeAdminController {
   tracking(@CurrentUser() u: AuthenticatedUser, @Param('code') c: string) {
     return this.visits.tracking(code(c), { userId: u.id, admin: true });
   }
+  // Owner decision (10 Dec 2026): co-founders may run the non-money booking actions; refunds and
+  // payment voids stay with platform admins (checked below).
   @Post('bookings/:code/:action')
-  @Roles(Role.PLATFORM_ADMIN)
+  @Roles(...SENSITIVE)
   @HttpCode(HttpStatus.OK)
   async act(
     @CurrentUser() u: AuthenticatedUser,
@@ -268,6 +272,16 @@ export class HomeAdminController {
   ): Promise<unknown> {
     const b = code(c);
     const viewer = { userId: u.id, admin: true };
+    if (
+      (action === 'refund' || action === 'void-payment') &&
+      !u.roles.includes(Role.PLATFORM_ADMIN)
+    ) {
+      throw new AppException(
+        AuthErrorCode.FORBIDDEN_ROLE,
+        'Refunds and payment voids are for platform administrators only.',
+        HttpStatus.FORBIDDEN,
+      );
+    }
     switch (action) {
       case 'invite': {
         const d = homeParse(
@@ -438,8 +452,9 @@ export class HomeAdminController {
   @Get('quality') quality() {
     return this.admin.quality();
   }
+  // Owner decision (10 Dec 2026): co-founders may keep or hide reported reviews.
   @Post('reviews/:id')
-  @Roles(Role.PLATFORM_ADMIN)
+  @Roles(...SENSITIVE)
   moderate(
     @CurrentUser() u: AuthenticatedUser,
     @Param('id', ParseUUIDPipe) id: string,

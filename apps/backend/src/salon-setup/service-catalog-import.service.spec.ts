@@ -241,13 +241,22 @@ describe('ServiceCatalogImportService', () => {
     const previous = process.env.GEMINI_API_KEY;
     try {
       delete process.env.GEMINI_API_KEY;
+      delete process.env.CATALOG_OCR_PROVIDER;
       await expect(subject.capabilities('actor', 'salon')).resolves.toEqual({
-        pdfPhotoOcrAvailable: false,
+        pdfPhotoOcrAvailable: false, photoProvider: null, pdfAvailable: false,
       });
       process.env.GEMINI_API_KEY = 'synthetic-key-not-real';
       await expect(subject.capabilities('actor', 'salon')).resolves.toEqual({
-        pdfPhotoOcrAvailable: true,
+        pdfPhotoOcrAvailable: true, photoProvider: 'gemini', pdfAvailable: true,
       });
+      // FastQue's own vision model (IRISH) reads photos; PDFs still need Gemini.
+      process.env.CATALOG_OCR_PROVIDER = 'local';
+      process.env.LOCAL_VISION_MODEL_URL = 'http://127.0.0.1:8091';
+      await expect(subject.capabilities('actor', 'salon')).resolves.toEqual({
+        pdfPhotoOcrAvailable: true, photoProvider: 'irish', pdfAvailable: true,
+      });
+      delete process.env.CATALOG_OCR_PROVIDER;
+      delete process.env.LOCAL_VISION_MODEL_URL;
       expect(access.assertOwnerOrAdminAccess).toHaveBeenCalledWith('actor', 'salon');
       expect(prisma.$transaction).not.toHaveBeenCalled();
     } finally {

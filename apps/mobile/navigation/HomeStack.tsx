@@ -2,6 +2,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import HomeScreen from '../screens/HomeScreen';
 import CustomerDashboardScreen from '../screens/CustomerDashboardScreen';
 import StyleAdvisorScreen from '../screens/StyleAdvisorScreen';
+import StyleGalleryScreen from '../screens/StyleGalleryScreen';
 import { useStackOptions } from './screenOptions';
 import { HomeHeaderButton } from './HomeHeaderButton';
 import { useLanguage } from '../lib/language-context';
@@ -24,6 +25,11 @@ export default function HomeStack() {
         name="StyleAdvisor"
         component={StyleAdvisorScreen}
         options={{ ...stackOptions, title: t.aiStyleAdvisor, headerRight: () => <HomeHeaderButton /> }}
+      />
+      <Stack.Screen
+        name="StyleGallery"
+        component={StyleGalleryScreen}
+        options={{ ...stackOptions, title: 'AI Style Gallery', headerRight: () => <HomeHeaderButton /> }}
       />
     </Stack.Navigator>
   );

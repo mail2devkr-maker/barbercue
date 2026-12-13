@@ -43,6 +43,16 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { AppException } from '../common/exceptions/app.exception';
 import { resolveSalonTimeZone } from '../common/timezone/timezone';
+
+/** Owner rule (1 Dec 2026): active bookings one customer may hold at one salon on one salon-local day. */
+export const MAX_BOOKINGS_PER_SALON_PER_DAY = 2;
+
+/** The limit in force. BOOKING_MAX_PER_SALON_PER_DAY exists only so end-to-end suites that create
+ * many fixture bookings for one test customer can raise it; production does not set it. */
+export function maxBookingsPerSalonPerDay(env: NodeJS.ProcessEnv = process.env): number {
+  const raw = Number(env.BOOKING_MAX_PER_SALON_PER_DAY);
+  return Number.isInteger(raw) && raw > 0 ? raw : MAX_BOOKINGS_PER_SALON_PER_DAY;
+}
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PushDispatchService } from '../push-notifications/push-dispatch.service';
@@ -56,6 +66,7 @@ import { ReservationService } from './reservation.service';
 import { CancellationPolicyService } from './cancellation-policy.service';
 import { computeArrivalGuidance } from './arrival-guidance';
 import { resolveEffectiveBookingServices } from './effective-booking-services';
+import { attachNextStyleLook } from '../style-advisor/style-looks.service';
 import {
   OffersService,
   type LockedOfferApplication,
@@ -102,6 +113,13 @@ const bookingDetailInclude = {
       // every client formats slotStart/slotEnd in the salon's own zone instead of the device's.
       timezone: true,
       city: { select: { slug: true, countryCode: true } },
+      // Owner (6 Dec): the My bookings card shows the shop's own cover photo. Cover first
+      // (PhotoType declares COVER before GALLERY), same rule as salon search/profile.
+      photos: {
+        orderBy: [{ type: 'asc' as const }, { sortOrder: 'asc' as const }],
+        take: 1,
+        select: { url: true },
+      },
     },
   },
   service: { select: { name: true, durationMinutes: true, price: true } },
@@ -365,7 +383,7 @@ export class BookingsService {
       await tx.$executeRaw(
         Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${input.salonId}))`,
       );
-      await this.assertNoCustomerOverlap(tx, customerId, slotStart, slotEnd);
+      await this.assertCustomerBookingRules(tx, customerId, input.salonId, slotStart, slotEnd);
 
       // External-source attribution is optional evidence, never an authentication credential.
       // The token is high entropy and only its SHA-256 digest is stored. FOR SHARE serializes
@@ -563,6 +581,10 @@ export class BookingsService {
 
       return created.id;
     }, TRANSACTION_OPTIONS);
+
+    // AI Style Gallery: the look the customer picked "for my next visit" goes with this booking.
+    // Never fails the booking (attachNextStyleLook swallows its own errors).
+    await attachNextStyleLook(this.prisma, customerId, { bookingId });
 
     // Only after the transaction has actually committed — never on a rolled-back create (e.g.
     // SLOT_FULL), since that never reaches this line.
@@ -1293,14 +1315,19 @@ export class BookingsService {
   }
 
   /**
-   * Owner rule (30 Nov 2026, security review H3): a customer may hold any number of bookings, but
-   * never two active ones whose times overlap, at any salon. Runs inside the booking transaction,
-   * after the salon lock; the per-customer advisory lock serialises two simultaneous requests from
-   * the same customer at different salons, which the salon lock alone would not.
+   * Owner rules (security review H3, updated 1 Dec 2026):
+   *  1. a customer never holds two active bookings whose times overlap, at any salon;
+   *  2. a customer holds at most MAX_BOOKINGS_PER_SALON_PER_DAY active bookings at one salon on one
+   *     salon-local calendar day.
+   * "Active" = CONFIRMED or PENDING_PAYMENT. Runs inside the booking transaction, after the salon
+   * lock; the per-customer advisory lock serialises two simultaneous requests from the same customer
+   * (including at different salons), which the salon lock alone would not. A reschedule excludes the
+   * booking being moved.
    */
-  private async assertNoCustomerOverlap(
+  private async assertCustomerBookingRules(
     tx: Prisma.TransactionClient,
     customerId: string,
+    salonId: string,
     slotStart: Date,
     slotEnd: Date,
     excludeBookingId?: string,
@@ -1308,16 +1335,43 @@ export class BookingsService {
     await tx.$executeRaw(
       Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${`booking-customer:${customerId}`}))`,
     );
-    const clash = await tx.$queryRaw<Array<{ id: string }>>(Prisma.sql`
-      SELECT "id" FROM "bookings"
-      WHERE "customerId" = ${customerId}
-        AND "status"::text IN (${BookingStatus.CONFIRMED}, ${BookingStatus.PENDING_PAYMENT})
-        AND "slotStart" < ${slotEnd}
-        AND "slotEnd" > ${slotStart}
-        AND "id" <> ${excludeBookingId ?? ''}
-      LIMIT 1
+    // Booking times are stored as UTC wall time (timestamp without zone). The salon's day is taken in
+    // its own IANA zone; an unset or unknown zone falls back to Asia/Kolkata like the rest of the app.
+    const rows = await tx.$queryRaw<Array<{ overlap: boolean; sameDay: number }>>(Prisma.sql`
+      WITH zone AS (
+        SELECT CASE WHEN EXISTS (SELECT 1 FROM pg_timezone_names WHERE name = s."timezone")
+                    THEN s."timezone" ELSE 'Asia/Kolkata' END AS z
+        FROM "salons" s WHERE s."id" = ${salonId}
+      )
+      SELECT
+        EXISTS (
+          SELECT 1 FROM "bookings" b
+          WHERE b."customerId" = ${customerId}
+            AND b."status"::text IN (${BookingStatus.CONFIRMED}, ${BookingStatus.PENDING_PAYMENT})
+            AND b."slotStart" < ${slotEnd}
+            AND b."slotEnd" > ${slotStart}
+            AND b."id" <> ${excludeBookingId ?? ''}
+        ) AS "overlap",
+        (
+          SELECT count(*)::int FROM "bookings" b, zone
+          WHERE b."customerId" = ${customerId}
+            AND b."salonId" = ${salonId}
+            AND b."status"::text IN (${BookingStatus.CONFIRMED}, ${BookingStatus.PENDING_PAYMENT})
+            AND b."id" <> ${excludeBookingId ?? ''}
+            AND ((b."slotStart" AT TIME ZONE 'UTC') AT TIME ZONE zone.z)::date
+              = ((${slotStart.toISOString()}::timestamptz) AT TIME ZONE zone.z)::date
+        ) AS "sameDay"
     `);
-    if (clash.length > 0) {
+    const result = rows[0];
+    const maxPerDay = maxBookingsPerSalonPerDay();
+    if (result && result.sameDay >= maxPerDay) {
+      throw new AppException(
+        BookingErrorCode.CUSTOMER_DAILY_BOOKING_LIMIT,
+        `You can book up to ${maxPerDay} appointments at this salon on one day. Choose another day or cancel one first.`,
+        HttpStatus.CONFLICT,
+      );
+    }
+    if (result?.overlap) {
       throw new AppException(
         BookingErrorCode.CUSTOMER_BOOKING_OVERLAP,
         'You already have a booking at this time. Choose a different time or cancel the other booking first.',
@@ -1396,7 +1450,7 @@ export class BookingsService {
         Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${booking.salonId}))`,
       );
       if (booking.customerId) {
-        await this.assertNoCustomerOverlap(tx, booking.customerId, newSlotStart, newSlotEnd, bookingId);
+        await this.assertCustomerBookingRules(tx, booking.customerId, booking.salonId, newSlotStart, newSlotEnd, bookingId);
       }
 
       const slotCapacity = await this.availability.getSlotCapacityForServices(
@@ -1541,6 +1595,7 @@ export class BookingsService {
           ? Number(booking.cancellationChargeAmount)
           : null,
       selectedStyleName: booking.selectedStyleName,
+      styleLookId: booking.styleLookId ?? null,
       creditsRedeemedAmount:
         booking.creditsRedeemedAmount !== null
           ? Number(booking.creditsRedeemedAmount)
@@ -1552,6 +1607,7 @@ export class BookingsService {
       // Salon-scoped: a booking's amounts are denominated in its salon's currency.
       currency: booking.salon.currency,
       salonName: booking.salon.name,
+      salonCoverPhotoUrl: booking.salon.photos?.[0]?.url ?? null,
       shopPhone:
         booking.salon.showPhoneToCustomers === false
           ? null

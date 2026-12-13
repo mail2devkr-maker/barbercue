@@ -5,6 +5,7 @@ import { CrmErrorCode, Role } from "@barbercue/shared";
 import type { AdminCrmAnalyticsDto, AdminCrmFollowUpDto, AdminCrmLeadDto, AdminCrmVisitDto } from "@barbercue/shared";
 import { ApiError, apiFetch } from "../../../../../../lib/api";
 import { useAuth } from "../../../../../../lib/auth-context";
+import { useDelegatedAccess } from "../../../../../../lib/delegated-access";
 import { LinkButton } from "../../../../../../components/ui/Button";
 import { useCursorList } from "../../../../../../lib/use-cursor-list";
 import {
@@ -81,7 +82,9 @@ function totalsCards(data: AdminCrmAnalyticsDto): Metric[] {
 
 export default function AnalyticsView() {
   const { user } = useAuth();
-  const isPlatformAdmin = !!user && user.roles.includes(Role.PLATFORM_ADMIN);
+  // Owner decision (10 Dec 2026): named co-founders (delegated crmAnalytics) may open this too.
+  const delegated = useDelegatedAccess(user);
+  const isPlatformAdmin = !!user && (user.roles.includes(Role.PLATFORM_ADMIN) || !!delegated?.includes("crmAnalytics"));
 
   const initial = useMemo(() => presetDays("30d", new Date()), []);
   const [preset, setPreset] = useState<RangePresetId | "custom">("30d");
@@ -482,7 +485,7 @@ function LeadsTable({ rows }: { rows: AdminCrmLeadDto[] }) {
             <td>{who(lead.employee)}</td>
             <td>{lead.contactName ?? "—"}<small>{lead.phone ?? lead.email ?? "No contact"}</small></td>
             <td>{[lead.locality, lead.city].filter(Boolean).join(", ") || "—"}</td>
-            <td><span className={styles.status}>{pretty(lead.status)}</span></td>
+            <td><span className={styles.status}>{lead.statusLabel}</span>{lead.onboarding && <small>Onboarding ID {lead.onboarding.reference}</small>}</td>
             <td>{lead.onboardedSalon ? <><strong>{lead.onboardedSalon.publicId}</strong><small>{lead.onboardedSalon.name}</small></> : "—"}</td>
             <td>{localText(lead.createdAt)}</td>
           </tr>

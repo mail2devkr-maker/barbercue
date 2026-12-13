@@ -60,7 +60,9 @@ const SALON_TYPE_OPTIONS = [
 export default function OwnerOnboardingScreen({ salonId }: { salonId: string }) {
   const sectionStyles = useSectionStyles();
   const styles = useThemedStyles(makeStyles);
-  const { reload } = useSalon();
+  const { reload, workplaces } = useSalon();
+  // Issue DropBox #12: a shop FastQue onboarded is opened by FastQue, so "Go live" could only ever fail here.
+  const awaitingPublish = !!workplaces.find((w) => w.id === salonId)?.awaitingFastQuePublish;
   const { t } = useLanguage();
   const [services, setServices] = useState<ServiceDto[]>([]);
   const [salonType, setSalonType] = useState<SalonType>(SalonType.UNISEX);
@@ -336,12 +338,22 @@ export default function OwnerOnboardingScreen({ salonId }: { salonId: string }) 
               {!missingRequirements.hasActiveStaff && <Text style={styles.missingItem}>{t.setupIncompleteMissingStaff}</Text>}
             </Card>
           )}
-          <Button
-            title={goingLive ? t.goingLiveEllipsis : t.goLiveAction}
-            onPress={() => void goLive()}
-            loading={goingLive}
-            style={styles.goLiveButton}
-          />
+          {awaitingPublish ? (
+            <>
+              <Card style={sectionStyles.card}>
+                <Text style={styles.missingTitle}>{t.awaitingPublishTitle}</Text>
+                <Text style={styles.missingItem}>{t.awaitingPublishHint}</Text>
+              </Card>
+              <Button title={t.awaitingPublishRefresh} variant="outline" onPress={reload} style={styles.goLiveButton} />
+            </>
+          ) : (
+            <Button
+              title={goingLive ? t.goingLiveEllipsis : t.goLiveAction}
+              onPress={() => void goLive()}
+              loading={goingLive}
+              style={styles.goLiveButton}
+            />
+          )}
         </View>
       )}
 

@@ -25,6 +25,7 @@ import {
 import { Button } from "../ui/Button";
 import { ShopBookingActions } from "../owner/ShopBookingActions";
 import { OwnerQueueVisits } from "./OwnerQueueVisits";
+import { SalonLookThumb } from "../style-advisor/LookImage";
 import styles from "./bookings.module.css";
 import { claimOwnerAlert } from "../../lib/owner-alert-dedupe";
 
@@ -137,6 +138,14 @@ function BookingCard({ booking, isNew, onOutcome }: { booking: OwnerBookingDetai
             <div className={styles.detailItem}>
               <dt>Style</dt>
               <dd>{booking.selectedStyleName}</dd>
+            </div>
+          )}
+          {booking.styleLookId && (
+            <div className={styles.detailItem}>
+              <dt>Wanted look</dt>
+              <dd>
+                <SalonLookThumb salonId={booking.salonId} lookId={booking.styleLookId} />
+              </dd>
             </div>
           )}
           <div className={styles.detailItem}>

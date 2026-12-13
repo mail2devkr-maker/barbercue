@@ -1,5 +1,7 @@
 import {
+  ONBOARDING_DEFAULT_SERVICE_NAME,
   createOnboardingSchema,
+  isOnboardingDefaultService,
   normalizeIndianMobile,
   onboardingBucketFor,
   onboardingClosesNextDay,
@@ -99,6 +101,17 @@ describe('onboardingMissingFields', () => {
     expect(
       onboardingMissingFields({ ...complete, media: [], photoExceptionReason: 'Shop under renovation' }),
     ).toEqual([]);
+  });
+
+  it('lets a menu photo stand in for the services, never the default service alone', () => {
+    const only = { serviceName: ONBOARDING_DEFAULT_SERVICE_NAME, isActive: true, basePrice: null, durationMinutes: null, confirmedByEmployee: true };
+    expect(isOnboardingDefaultService({ serviceName: ' services FROM menu photo ' })).toBe(true);
+    expect(isOnboardingDefaultService({ serviceName: 'Haircut' })).toBe(false);
+    const fields = (media: { category: 'EXTERIOR' | 'MENU' }[], services: (typeof only)[]) =>
+      onboardingMissingFields({ ...complete, media, services }).map((m) => m.field);
+    expect(fields([{ category: 'EXTERIOR' }], [only])).toEqual(['services']);
+    expect(fields([{ category: 'EXTERIOR' }, { category: 'MENU' }], [only])).toEqual([]);
+    expect(fields([{ category: 'EXTERIOR' }, { category: 'MENU' }], [])).toEqual([]);
   });
 
   it('ignores inactive services', () => {

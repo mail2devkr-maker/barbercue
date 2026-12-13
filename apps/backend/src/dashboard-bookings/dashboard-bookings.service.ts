@@ -356,6 +356,7 @@ export class DashboardBookingsService {
           ? Number(booking.cancellationChargeAmount)
           : null,
       selectedStyleName: booking.selectedStyleName,
+      styleLookId: booking.styleLookId ?? null,
       creditsRedeemedAmount:
         booking.creditsRedeemedAmount !== null
           ? Number(booking.creditsRedeemedAmount)

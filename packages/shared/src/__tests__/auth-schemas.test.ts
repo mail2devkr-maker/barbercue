@@ -60,6 +60,12 @@ describe('staffLoginSchema', () => {
     expect(staffLoginSchema.safeParse({ email: 'not-an-email', password: 'longenough' }).success).toBe(false);
   });
 
+  it('accepts a Shop ID as the login (owners without an email)', () => {
+    expect(staffLoginSchema.safeParse({ email: 'BC-SHOP-000067', password: 'longenough' }).success).toBe(true);
+    expect(staffLoginSchema.safeParse({ email: 'bc-shop-000067', password: 'longenough' }).success).toBe(true);
+    expect(staffLoginSchema.safeParse({ email: 'BC-SHOP-67', password: 'longenough' }).success).toBe(false);
+  });
+
   it('accepts a valid email/password pair', () => {
     expect(staffLoginSchema.safeParse({ email: 'owner@salon.com', password: 'longenough' }).success).toBe(true);
   });

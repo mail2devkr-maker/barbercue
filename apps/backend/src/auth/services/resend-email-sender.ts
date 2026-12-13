@@ -87,6 +87,8 @@ export class ResendEmailSender implements EmailSender {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ from, to, subject, html }),
+        // Never let a slow email provider hang the request that triggered the email.
+        signal: AbortSignal.timeout(10_000),
       });
     } catch (err) {
       this.logger.error(

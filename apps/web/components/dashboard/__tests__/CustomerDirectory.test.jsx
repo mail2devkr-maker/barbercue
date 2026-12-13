@@ -237,7 +237,7 @@ describe("CustomerDirectory", () => {
   it("says so when no customer matches, and offers to clear the filters", async () => {
     install((path) => (query(path).has("segment") ? page([]) : page([row(1)])));
     const r = await mount();
-    await act(async () => { button(r, "New").props.onClick(); });
+    await act(async () => { button(r, "^New$").props.onClick(); });
     await wait(500);
     await flush();
     expect(text(r)).toContain("No customer matches these filters");

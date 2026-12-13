@@ -1,3 +1,4 @@
+import { SearchResponseCache, searchCacheKey } from './search-response-cache';
 import {
   Body,
   Controller,
@@ -33,13 +34,16 @@ import { SalonsService } from './salons.service';
 // registered globally; @Public() is this codebase's established per-route opt-out).
 @Controller(DISCOVERY_PATHS.salons)
 export class SalonsController {
+  private readonly searchCache = new SearchResponseCache<Awaited<ReturnType<SalonsService['search']>>>();
+
   constructor(private readonly salonsService: SalonsService) {}
 
   @Public()
   @Get()
   @UsePipes(new ZodValidationPipe(salonSearchQuerySchema))
   search(@Query() query: SalonSearchQueryInput) {
-    return this.salonsService.search(query);
+    // Public, user-independent response: identical queries share one result for a few seconds.
+    return this.searchCache.get(searchCacheKey(query as Record<string, unknown>), () => this.salonsService.search(query));
   }
 
   // @Res({passthrough: true}) + setRefreshCookie: registerSalon mints a fresh STAFF-audience

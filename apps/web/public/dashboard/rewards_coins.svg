@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 200" role="img" aria-label="Gold coins">
+  <defs>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#a8650a"/><stop offset=".45" stop-color="#f6c453"/><stop offset="1" stop-color="#8a4f05"/>
+    </linearGradient>
+    <radialGradient id="face" cx=".38" cy=".32" r=".8">
+      <stop offset="0" stop-color="#fff3b8"/><stop offset=".45" stop-color="#ffd25e"/><stop offset="1" stop-color="#d18a10"/>
+    </radialGradient>
+    <radialGradient id="glow" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#ff2e93" stop-opacity=".35"/><stop offset="1" stop-color="#ff2e93" stop-opacity="0"/>
+    </radialGradient>
+    <g id="coin">
+      <rect x="-46" y="0" width="92" height="14" fill="url(#rim)"/>
+      <ellipse cx="0" cy="14" rx="46" ry="14" fill="url(#rim)"/>
+      <ellipse cx="0" cy="0" rx="46" ry="14" fill="url(#face)" stroke="#b87410" stroke-width="1.5"/>
+      <ellipse cx="0" cy="0" rx="36" ry="10" fill="none" stroke="#c98a12" stroke-width="2" opacity=".7"/>
+    </g>
+  </defs>
+  <ellipse cx="120" cy="110" rx="115" ry="88" fill="url(#glow)"/>
+  <ellipse cx="104" cy="186" rx="80" ry="10" fill="#000" opacity=".35"/>
+  <use href="#coin" x="100" y="158"/>
+  <use href="#coin" x="100" y="142"/>
+  <use href="#coin" x="100" y="126"/>
+  <use href="#coin" x="100" y="110"/>
+  <use href="#coin" x="100" y="94"/>
+  <use href="#coin" x="168" y="168"/>
+  <use href="#coin" x="168" y="152"/>
+  <g transform="translate(160 70) rotate(-18)">
+    <circle r="40" fill="url(#rim)"/>
+    <circle r="34" fill="url(#face)" stroke="#b87410" stroke-width="1.5"/>
+    <text x="0" y="15" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="42" font-weight="900" fill="#9a5a06">₹</text>
+  </g>
+  <path d="M58 40 l4 11 11 4 -11 4 -4 11 -4 -11 -11 -4 11 -4z" fill="#fff6d1"/>
+  <path d="M214 112 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3z" fill="#ffe28a"/>
+  <path d="M120 20 l2 6 6 2 -6 2 -2 6 -2 -6 -6 -2 6 -2z" fill="#ffd0e6"/>
+</svg>

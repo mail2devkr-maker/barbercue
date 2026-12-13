@@ -7,6 +7,7 @@ import {
   Get,
   Header,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -57,6 +58,10 @@ import { AdminVerificationService } from './admin-verification.service';
 import { AdminSalonManagementService } from './admin-salon-management.service';
 import { SalonActivationService } from '../salon-setup/salon-activation.service';
 import { AdminEmployeeManagementService } from './admin-employee-management.service';
+import { AdminOwnerPasswordLinkService } from './admin-owner-password-link.service';
+import { AdminShopDeletionService } from './admin-shop-deletion.service';
+import { Throttle } from '@nestjs/throttler';
+
 import { AdminCrmService } from './admin-crm.service';
 import { AdminAccessManagementService } from './admin-access-management.service';
 import { SalonLocationService } from '../salon-setup/salon-location.service';
@@ -76,6 +81,14 @@ import {
   type ExportCategory,
 } from './analytics/admin-data-export.service';
 import type { Response } from 'express';
+import { AllowDelegated, delegatedAccessFor } from '../auth/delegated-access';
+
+const shopDeletionRequestSchema = z.object({ reason: z.string().trim().min(3).max(500) }).strict();
+const totpBodySchema = z.object({ totpCode: z.string().regex(/^\d{6}$/, 'Enter the 6-digit authenticator code') }).strict();
+
+const ownerPasswordLinkSchema = z
+  .object({ totpCode: z.string().regex(/^\d{6}$/, 'Enter the 6-digit authenticator code') })
+  .strict();
 
 /** Authentication is global; authorization is admin-role only. Monitoring routes are read-only;
  * the verification routes (Phase 18) and shop deletion are this controller's mutating surfaces —
@@ -120,6 +133,8 @@ export class AdminController {
     private readonly liveQueue?: AdminLiveQueueService,
     private readonly allBookings?: AdminBookingsService,
     private readonly onboarding?: AdminOnboardingService,
+    private readonly ownerPasswordLinks?: AdminOwnerPasswordLinkService,
+    private readonly shopDeletions?: AdminShopDeletionService,
   ) {}
 
   @Get(ADMIN_PATHS.overview)
@@ -453,6 +468,7 @@ export class AdminController {
   // restricted to PLATFORM_ADMIN. Legacy bounded array routes above retain their existing RBAC.
   @Get(`${ADMIN_PATHS.crm}/analytics`)
   @Roles(Role.PLATFORM_ADMIN)
+  @AllowDelegated('crmAnalytics')
   @Header('Cache-Control', 'private, no-store')
   crmAnalytics(
     @Query(new ZodValidationPipe(adminCrmAnalyticsQuerySchema))
@@ -463,6 +479,7 @@ export class AdminController {
 
   @Get(`${ADMIN_PATHS.crm}/${ADMIN_PATHS.leads}/page`)
   @Roles(Role.PLATFORM_ADMIN)
+  @AllowDelegated('crmAnalytics')
   @Header('Cache-Control', 'private, no-store')
   crmLeadsPage(
     @CurrentUser() user: AuthenticatedUser,
@@ -474,6 +491,7 @@ export class AdminController {
 
   @Get(`${ADMIN_PATHS.crm}/${ADMIN_PATHS.visits}/page`)
   @Roles(Role.PLATFORM_ADMIN)
+  @AllowDelegated('crmAnalytics')
   @Header('Cache-Control', 'private, no-store')
   crmVisitsPage(
     @CurrentUser() user: AuthenticatedUser,
@@ -485,6 +503,7 @@ export class AdminController {
 
   @Get(`${ADMIN_PATHS.crm}/${ADMIN_PATHS.followUps}/page`)
   @Roles(Role.PLATFORM_ADMIN)
+  @AllowDelegated('crmAnalytics')
   @Header('Cache-Control', 'private, no-store')
   crmFollowUpsPage(
     @CurrentUser() user: AuthenticatedUser,
@@ -494,7 +513,9 @@ export class AdminController {
     return this.crm.pageFollowUps(user.id, query);
   }
 
+  // Owner decision (10 Dec 2026): co-founders may review shop location proposals too.
   @Get(ADMIN_PATHS.locationVerifications)
+  @Roles(Role.PLATFORM_ADMIN, Role.CO_FOUNDER)
   listLocationProposals(
     @CurrentUser() user: AuthenticatedUser,
     @Query('cursor') cursor?: string,
@@ -506,6 +527,7 @@ export class AdminController {
   @Post(
     `${ADMIN_PATHS.locationVerifications}/:proposalId/${ADMIN_PATHS.decision}`,
   )
+  @Roles(Role.PLATFORM_ADMIN, Role.CO_FOUNDER)
   decideLocationProposal(
     @CurrentUser() user: AuthenticatedUser,
     @Param('proposalId') proposalId: string,
@@ -513,6 +535,14 @@ export class AdminController {
     body: DecideSalonLocationProposalInput,
   ) {
     return this.location.decide(user.id, proposalId, body);
+  }
+
+  /** The delegated powers the caller holds (owner decision, 10 Dec 2026) — drives the web menu only. */
+  @Get('delegated-access')
+  @Roles(Role.PLATFORM_ADMIN, Role.CO_FOUNDER)
+  @Header('Cache-Control', 'private, no-store')
+  delegatedAccess(@CurrentUser() user: AuthenticatedUser) {
+    return { keys: delegatedAccessFor(user) };
   }
 
   @Get(ADMIN_PATHS.access)
@@ -557,5 +587,68 @@ export class AdminController {
     body: UpdateSalonStatusInput,
   ) {
     return this.activation.updateStatusAsAdmin(user.id, id, body);
+  }
+
+  /** Issue DropBox #7: single-use owner reset link (platform admin + fresh authenticator code). */
+  @Post(`${ADMIN_PATHS.shops}/:id/owner-password-link`)
+  @Roles(Role.PLATFORM_ADMIN, Role.CO_FOUNDER)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  issueOwnerPasswordLink(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(ownerPasswordLinkSchema)) body: { totpCode: string },
+  ) {
+    if (!this.ownerPasswordLinks) throw new Error('AdminOwnerPasswordLinkService is not wired');
+    return this.ownerPasswordLinks.issue(user.id, id, body.totpCode);
+  }
+
+  private deletions(): AdminShopDeletionService {
+    if (!this.shopDeletions) throw new Error('AdminShopDeletionService is not wired');
+    return this.shopDeletions;
+  }
+
+  /** Shop deletion workflow, step 1: a co-founder or platform admin requests deletion. */
+  @Post(`${ADMIN_PATHS.shops}/:id/deletion-request`)
+  @Roles(Role.PLATFORM_ADMIN, Role.CO_FOUNDER)
+  requestShopDeletion(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(shopDeletionRequestSchema)) body: { reason: string },
+  ) {
+    return this.deletions().request(user.id, id, body.reason);
+  }
+
+  @Get('shop-deletions')
+  @Roles(Role.PLATFORM_ADMIN)
+  listShopDeletions() {
+    return this.deletions().list();
+  }
+
+  @Post('shop-deletions/:id/confirm')
+  @Roles(Role.PLATFORM_ADMIN)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  confirmShopDeletion(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(totpBodySchema)) body: { totpCode: string },
+  ) {
+    return this.deletions().confirm(user.id, id, body.totpCode);
+  }
+
+  @Post('shop-deletions/:id/cancel')
+  @Roles(Role.PLATFORM_ADMIN)
+  cancelShopDeletion(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.deletions().cancel(user.id, id);
+  }
+
+  @Post('shop-deletions/:id/restore')
+  @Roles(Role.PLATFORM_ADMIN)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  restoreShop(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(totpBodySchema)) body: { totpCode: string },
+  ) {
+    return this.deletions().restore(user.id, id, body.totpCode);
   }
 }

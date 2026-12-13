@@ -7,7 +7,7 @@
   people nearby, live shifts, bookings grouped as waiting, upcoming, active, payment, disputes, completed, cancelled.
 - `/talent/attend`: the professional enters or scans the employer's one-time code. `/talent/instant-hiring` explains both sides.
 - Admin "Shifts and disputes": urgent unfilled shifts, all bookings by status, dispute decisions.
-- Migration `20261202110000_fastque_talent_phase3`: new tables, one function and one trigger. No existing table is altered.
+- Migration `20261214110000_fastque_talent_phase3`: new tables, one function and one trigger. No existing table is altered.
 
 ## Booking states
 APPLIED → SELECTED (employer) → ACCEPTED (professional) → ARRIVAL_PENDING (1 h before) → CHECKED_IN (code) →

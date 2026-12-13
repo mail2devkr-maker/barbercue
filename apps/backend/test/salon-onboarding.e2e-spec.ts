@@ -18,6 +18,7 @@ import {
   EMAIL_SENDER,
   type EmailSender,
 } from '../src/auth/services/email-sender';
+import { OTP_SENDER, type OtpSender } from '../src/auth/services/otp-sender';
 import {
   MENU_EXTRACTOR,
   type ExtractedMenuItem,
@@ -78,6 +79,23 @@ class FakeMailer implements EmailSender {
   }
 }
 
+class FakeSms implements OtpSender {
+  failNext = 0;
+  sent: Array<{ phone: string; code: string }> = [];
+  sendOtp(phone: string, code: string): Promise<void> {
+    if (this.failNext > 0) {
+      this.failNext -= 1;
+      return Promise.reject(new Error('Simulated SMS outage'));
+    }
+    this.sent.push({ phone, code });
+    return Promise.resolve();
+  }
+  lastCode(phone: string): string {
+    const matching = this.sent.filter((s) => s.phone === phone);
+    return matching[matching.length - 1].code;
+  }
+}
+
 class FakeExtractor implements MenuExtractor {
   readonly provider = 'fake';
   readonly isConfigured = true;
@@ -91,6 +109,7 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
   const run = randomUUID().slice(0, 8);
   const mailer = new FakeMailer();
   const extractor = new FakeExtractor();
+  const sms = new FakeSms();
   const privateDir = mkdtempSync(join(tmpdir(), 'fq-onb-private-'));
   const publicDir = mkdtempSync(join(tmpdir(), 'fq-onb-public-'));
   const savedEnv = { ...process.env };
@@ -104,6 +123,12 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
   const citySlug = `onbcity-${run}`;
   const cityName = `Onboarding City ${run}`;
 
+  /** OtpService allows one SMS per number every 45 s; move earlier sends out of that window. */
+  const skipSmsCooldown = () =>
+    prisma.otpRequest.updateMany({
+      where: { createdAt: { gt: new Date(Date.now() - 60_000) } },
+      data: { createdAt: new Date(Date.now() - 60_000) },
+    });
   const http = () => request(app.getHttpServer());
   const api = (
     method: 'get' | 'post' | 'patch' | 'put' | 'delete',
@@ -167,7 +192,9 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
         ownerName: 'Synthetic Owner',
         ownerPhone,
         ownerEmail:
-          overrides.ownerEmail ?? `owner-${run}-${phoneCounter}@example.test`,
+          'ownerEmail' in overrides
+            ? overrides.ownerEmail
+            : `owner-${run}-${phoneCounter}@example.test`,
         genderCategory: 'UNISEX',
         salonKind: 'UNISEX_SALON',
         streetAddress: 'UGF22 LGF20 Express Garden Market',
@@ -178,6 +205,7 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
         country: 'India',
         employeeCount: 10,
         chairCount: 9,
+        staffNames: ['Raju', ' Imran ', 'Raju'],
         consentContact: true,
         consentListing: true,
         consentAccuracy: true,
@@ -193,26 +221,27 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
       })
       .expect(201);
     const id = created.body.id as string;
-    await api('put', `employee/onboarding/${id}/services`, tok[employee])
-      .send({
-        services: [
-          {
-            serviceName: "Men's Haircut",
-            basePrice: 150,
-            durationMinutes: 30,
-            applicableGender: 'MEN',
-            confirmedByEmployee: true,
-          },
-          {
-            serviceName: 'Facial',
-            basePrice: 800,
-            priceType: 'STARTS_FROM',
-            durationMinutes: 45,
-            confirmedByEmployee: true,
-          },
-        ],
-      })
-      .expect(200);
+    if (overrides.services !== null)
+      await api('put', `employee/onboarding/${id}/services`, tok[employee])
+        .send({
+          services: [
+            {
+              serviceName: "Men's Haircut",
+              basePrice: 150,
+              durationMinutes: 30,
+              applicableGender: 'MEN',
+              confirmedByEmployee: true,
+            },
+            {
+              serviceName: 'Facial',
+              basePrice: 800,
+              priceType: 'STARTS_FROM',
+              durationMinutes: 45,
+              confirmedByEmployee: true,
+            },
+          ],
+        })
+        .expect(200);
     await api('post', `employee/onboarding/${id}/media`, tok[employee])
       .field('category', 'EXTERIOR')
       .attach('image', await image(10 + phoneCounter, 20, 30), 'front.jpg')
@@ -228,9 +257,19 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
   beforeAll(async () => {
     process.env.PRIVATE_STORAGE_DIR = privateDir;
     process.env.ONBOARDING_ACTIVATION_ENABLED = 'true';
+    process.env.OWNER_SMS_ACTIVATION_ENABLED = 'true';
     process.env.LOCAL_STORAGE_DIR = publicDir;
     process.env.LOCAL_STORAGE_PUBLIC_BASE_URL = 'https://uploads.example.test';
     delete process.env.STORAGE_DRIVER;
+    // SMS activation codes go through the real OtpService with an in-memory sender. That sender is
+    // only enabled under NODE_ENV=test, and the full-suite CI step runs with NODE_ENV=development.
+    process.env.NODE_ENV = 'test';
+    process.env.OTP_TEST_SENDER_ENABLED = 'true';
+    process.env.OTP_HASH_SECRET = randomUUID() + randomUUID();
+    process.env.OTP_ALLOWED_COUNTRY_CALLING_CODES = '91';
+    process.env.OTP_MAX_DAILY_GLOBAL_SENDS = '1000';
+    process.env.OTP_MAX_ROLLING_24H_GLOBAL_SENDS = '1000';
+    process.env.OTP_MAX_DAILY_PER_COUNTRY_SENDS = '1000';
     const module = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(ThrottlerStorage)
       .useValue({
@@ -246,6 +285,8 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
       .useValue(mailer)
       .overrideProvider(MENU_EXTRACTOR)
       .useValue(extractor)
+      .overrideProvider(OTP_SENDER)
+      .useValue(sms)
       .compile();
     app = module.createNestApplication<INestApplication<App>>();
     app.setGlobalPrefix('api/v1');
@@ -307,6 +348,8 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     expect(res.body.reference).toMatch(/^FQ-ONB-\d{4}-\d{6}$/);
     expect(res.body.postalCode).toBeNull();
     expect(res.body.genderCategory).toBeNull();
+    // Drafts get no customer queue QR; it is reserved at first submit.
+    expect(res.body.publicQueueUrl).toBeNull();
     ids.draft = res.body.id;
     const lead = await prisma.employeeCrmLead.findUnique({
       where: { id: res.body.leadId },
@@ -569,6 +612,23 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
       .send({})
       .expect(201);
     expect(sub.body.status).toBe('SUBMITTED');
+    // The queue QR exists from submit, before review or approval, and opens "coming soon".
+    ids.qrToken = (
+      await prisma.salonOnboardingApplication.findUniqueOrThrow({
+        where: { id: ids.main },
+      })
+    ).publicQueueToken as string;
+    expect(ids.qrToken).toMatch(/^[0-9a-f]{48}$/);
+    expect(sub.body.publicQueueUrl).toMatch(new RegExp(`/q/${ids.qrToken}$`));
+    const comingSoon = await api('get', `public-queue/${ids.qrToken}`).expect(
+      200,
+    );
+    expect(comingSoon.body).toMatchObject({
+      comingSoon: true,
+      queueAvailable: false,
+      services: [],
+      waitingCount: 0,
+    });
     await api('patch', `employee/onboarding/${ids.main}`, tok.empA)
       .send({ chairCount: 3 })
       .expect(409);
@@ -597,9 +657,11 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
       `admin/onboarding-applications/${ids.main}/start-review`,
       tok.viewer,
     ).expect(403);
-    const kpis = await api('get', 'admin/onboarding-applications/kpis', tok.admin).expect(
-      200,
-    );
+    const kpis = await api(
+      'get',
+      'admin/onboarding-applications/kpis',
+      tok.admin,
+    ).expect(200);
     expect(kpis.body.pendingReview).toBeGreaterThan(0);
 
     const dupe = await completeApplication('empB', {
@@ -630,6 +692,62 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
       tok.admin,
     ).expect(201);
     expect(review.body.status).toBe('UNDER_REVIEW');
+
+    // Owner request (3 Dec 2026): section "Edit" saves several fields at once, and a service row
+    // can be edited during review; both land in the review trail.
+    // Owner request (10 Dec 2026): opening hours can be corrected during review.
+    const hoursEdited = await api('patch', `admin/onboarding-applications/${ids.main}/corrections`, tok.admin)
+      .send({
+        changes: { hours: [0, 1, 2, 3, 4, 5, 6].map((d) => ({ dayOfWeek: d, isClosed: false, opensAt: '09:00', closesAt: '21:00' })) },
+        reason: 'Owner confirmed timings',
+        applicationVersion: review.body.version,
+      })
+      .expect(200);
+    expect(hoursEdited.body.hours).toHaveLength(7);
+    expect(hoursEdited.body.hours.every((h: Json) => h.opensAt === '09:00' && h.closesAt === '21:00')).toBe(true);
+    const edited = await api('patch', `admin/onboarding-applications/${ids.main}/corrections`, tok.admin)
+      .send({ changes: { brandName: `Edited Brand ${run}`, landmark: `Edited Landmark ${run}` }, reason: 'Owner confirmed on call', applicationVersion: hoursEdited.body.version })
+      .expect(200);
+    expect(edited.body).toMatchObject({ brandName: `Edited Brand ${run}`, landmark: `Edited Landmark ${run}` });
+    const svc = edited.body.services[0];
+    await api('patch', `admin/onboarding-applications/${ids.main}/services/${svc.id}`, tok.viewer)
+      .send({ changes: { basePrice: 99 }, reason: 'viewer try', applicationVersion: edited.body.version })
+      .expect(403);
+    const svcEdited = await api('patch', `admin/onboarding-applications/${ids.main}/services/${svc.id}`, tok.admin)
+      .send({ changes: { basePrice: 175, durationMinutes: 25 }, reason: 'Menu photo says 175', applicationVersion: edited.body.version })
+      .expect(200);
+    const updatedRow = svcEdited.body.services.find((x: Json) => x.id === svc.id);
+    expect(Number(updatedRow.basePrice)).toBe(175);
+    expect(updatedRow.durationMinutes).toBe(25);
+    expect(svcEdited.body.version).toBe(edited.body.version + 1);
+    expect(
+      await prisma.salonOnboardingReview.count({ where: { applicationId: ids.main, decision: 'CORRECTION' } }),
+    ).toBeGreaterThanOrEqual(2);
+    // Put the service back so the later approval/publish/analytics steps see the original menu.
+    const restored = await api('patch', `admin/onboarding-applications/${ids.main}/services/${svc.id}`, tok.admin)
+      .send({ changes: { basePrice: svc.basePrice === null ? null : Number(svc.basePrice), durationMinutes: svc.durationMinutes }, reason: 'Restore after test edit', applicationVersion: svcEdited.body.version })
+      .expect(200);
+    review.body.version = restored.body.version;
+
+    // Issue DropBox #15: a reviewer adds a missing menu card or shop photo; nobody else can, and
+    // consent evidence can never come from the reviewer.
+    const mediaPath = `admin/onboarding-applications/${ids.main}/media`;
+    const reviewPhoto = await image(33, 44, 55);
+    for (const who of [tok.viewer, tok.empA, tok.empB]) {
+      await api('post', mediaPath, who).field('category', 'INTERIOR').attach('image', reviewPhoto, 'in.jpg').expect(403);
+    }
+    await api('post', mediaPath, tok.admin).field('category', 'CONSENT_EVIDENCE').attach('image', reviewPhoto, 'in.jpg').expect(400);
+    await api('post', mediaPath, tok.admin).field('category', 'INTERIOR').attach('image', Buffer.from('<svg/>'), { filename: 'x.jpg', contentType: 'image/jpeg' }).expect(415);
+    const photoAdded = await api('post', mediaPath, tok.admin).field('category', 'INTERIOR').attach('image', reviewPhoto, 'in.jpg').expect(201);
+    expect(photoAdded.body.status).toBe('UNDER_REVIEW');
+    expect(photoAdded.body.version).toBe(restored.body.version + 1);
+    expect(photoAdded.body.media).toHaveLength(restored.body.media.length + 1);
+    await api('post', mediaPath, tok.admin).field('category', 'MENU').attach('image', reviewPhoto, 'again.jpg').expect(409);
+    expect(
+      await prisma.auditLog.count({ where: { action: 'ONBOARDING_PHOTO_ADDED', entityId: ids.main, actorUserId: ids.admin } }),
+    ).toBe(1);
+    review.body.version = photoAdded.body.version;
+
     await api('post', `admin/onboarding-applications/${ids.main}/request-changes`, tok.admin)
       .send({ items: [], applicationVersion: review.body.version })
       .expect(400);
@@ -672,14 +790,31 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
       .expect(201);
     expect(resub.body.status).toBe('RESUBMITTED');
     expect(resub.body.changeRequest).toBeNull();
+    // Resubmitting keeps the QR already printed.
+    expect(resub.body.publicQueueUrl).toBe(sub.body.publicQueueUrl);
+    expect(
+      (
+        await prisma.salonOnboardingApplication.findUniqueOrThrow({
+          where: { id: ids.main },
+        })
+      ).publicQueueToken,
+    ).toBe(ids.qrToken);
   });
 
   // 23: employees cannot approve, and nobody approves their own application
   it('blocks employees and self-review from deciding', async () => {
-    await api('post', `admin/onboarding-applications/${ids.main}/approve`, tok.empA)
+    await api(
+      'post',
+      `admin/onboarding-applications/${ids.main}/approve`,
+      tok.empA,
+    )
       .send({ applicationVersion: 1 })
       .expect(403);
-    await api('post', `admin/onboarding-applications/${ids.main}/reject`, tok.empA)
+    await api(
+      'post',
+      `admin/onboarding-applications/${ids.main}/reject`,
+      tok.empA,
+    )
       .send({ reason: 'nope nope', applicationVersion: 1 })
       .expect(403);
     // A user who holds both roles still cannot decide their own application.
@@ -723,6 +858,11 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
         expect(res.body.error.code).toBe('ONBOARDING_ACTIVATION_DISABLED');
       }
       expect(await prisma.salon.count()).toBe(before);
+      // The public SMS activation endpoints share the same switch, so no SMS can go out while it is off.
+      const off = await api('post', 'auth/owner/activation/request')
+        .send({ phone: '9000000001' })
+        .expect(503);
+      expect(off.body.error.code).toBe('ONBOARDING_ACTIVATION_DISABLED');
       const after = await api(
         'get',
         `admin/onboarding-applications/${ids.main}`,
@@ -740,10 +880,15 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
       `admin/onboarding-applications/${ids.main}`,
       tok.admin,
     ).expect(200);
-    await api('post', `admin/onboarding-applications/${ids.main}/approve`, tok.admin)
+    await api(
+      'post',
+      `admin/onboarding-applications/${ids.main}/approve`,
+      tok.admin,
+    )
       .send({ applicationVersion: current.body.version - 1 })
       .expect(409);
     mailer.failNext = 1;
+    sms.failNext = 1;
     const approved = await api(
       'post',
       `admin/onboarding-applications/${ids.main}/approve`,
@@ -756,7 +901,15 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
       .expect(201);
     expect(approved.body.alreadyApproved).toBe(false);
     expect(approved.body.application.status).toBe('OWNER_INVITED');
+    // Owner (9 Dec): the approving admin also gets the link to send to the owner's mobile.
+    expect(approved.body.inviteShareUrl).toEqual(expect.stringContaining('token='));
     expect(approved.body.invitation).toMatchObject({
+      channel: 'EMAIL',
+      status: 'FAILED',
+      attempts: 1,
+    });
+    expect(approved.body.application.invitations[1]).toMatchObject({
+      channel: 'SMS',
       status: 'FAILED',
       attempts: 1,
     });
@@ -767,10 +920,27 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
       include: { services: true, operatingHours: true, chairs: true },
     });
     expect(salon.status).toBe('PENDING');
+    // Approval reuses the QR reserved at submit; the PENDING shop still shows "coming soon".
+    expect(salon.publicQueueToken).toBe(ids.qrToken);
+    expect(approved.body.application.publicQueueUrl).toMatch(
+      new RegExp(`/q/${ids.qrToken}$`),
+    );
+    const pendingInfo = await api('get', `public-queue/${ids.qrToken}`).expect(
+      200,
+    );
+    expect(pendingInfo.body).toMatchObject({ comingSoon: true, services: [] });
     expect(salon.showPhoneToCustomers).toBe(false);
     expect(salon.services).toHaveLength(2);
     expect(salon.operatingHours).toHaveLength(7);
     expect(salon.chairs).toHaveLength(9);
+    // Staff named on the visit become roster rows without logins (co-founder report #14).
+    const staff = await prisma.salonStaff.findMany({
+      where: { salonId: salon.id },
+      include: { user: true },
+      orderBy: { displayName: 'asc' },
+    });
+    expect(staff.map((s) => s.displayName)).toEqual(['Imran', 'Raju']);
+    expect(staff.every((s) => !s.user.phone && !s.user.email && !s.user.passwordHash)).toBe(true);
     const owner = await prisma.user.findUniqueOrThrow({
       where: { id: ids.owner },
     });
@@ -810,18 +980,26 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     const search = await api('get', `salons?city=${citySlug}`).expect(200);
     expect(JSON.stringify(search.body)).not.toContain(ids.salon);
 
+    await skipSmsCooldown();
     const retry = await api(
       'post',
       `admin/onboarding-applications/${ids.main}/invitation/resend`,
       tok.admin,
     ).expect(201);
     expect(retry.body.application.status).toBe('AWAITING_OWNER_ACTIVATION');
-    expect(retry.body.invitation.status).toBe('SENT');
+    expect(retry.body.invitation).toMatchObject({
+      channel: 'EMAIL',
+      status: 'SENT',
+    });
+    expect(retry.body.application.invitations[1]).toMatchObject({
+      channel: 'SMS',
+      status: 'SENT',
+    });
     expect(
       retry.body.application.invitations.filter(
         (i: Json) => i.status === 'REVOKED',
       ),
-    ).toHaveLength(1);
+    ).toHaveLength(2);
     const tokenRow = await prisma.passwordResetToken.findFirstOrThrow({
       where: { userId: ids.owner, usedAt: null },
     });
@@ -831,6 +1009,28 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     expect(tokenRow.tokenHash).toMatch(/^[0-9a-f]{64}$/);
   });
 
+  // Owner (9 Dec): after approval, until the owner activates, the admin can still correct the shop.
+  it('corrects an approved shop before owner activation and keeps owner identity locked', async () => {
+    const before = (await api('get', `admin/onboarding-applications/${ids.main}`, tok.admin)).body;
+    expect(['APPROVED', 'OWNER_INVITED', 'AWAITING_OWNER_ACTIVATION']).toContain(before.status);
+    const renamed = `Renamed After Approval ${run}`;
+    const ok = await api('patch', `admin/onboarding-applications/${ids.main}/corrections`, tok.admin)
+      .send({ changes: { salonName: renamed, landmark: 'Near the clock tower' }, reason: 'Owner asked for the correct name', applicationVersion: before.version })
+      .expect(200);
+    expect(ok.body.salonName).toBe(renamed);
+    const salon = await prisma.salon.findUniqueOrThrow({ where: { id: ids.salon } });
+    expect(salon.name).toBe(renamed);
+    expect(salon.landmark).toBe('Near the clock tower');
+    await api('patch', `admin/onboarding-applications/${ids.main}/corrections`, tok.admin)
+      .send({ changes: { ownerPhone: '+919811111111' }, reason: 'Trying to change owner mobile', applicationVersion: ok.body.version })
+      .expect(409);
+    // Restore the shared fixture so later publication tests see the original name and landmark.
+    await api('patch', `admin/onboarding-applications/${ids.main}/corrections`, tok.admin)
+      .send({ changes: { salonName: before.salonName, landmark: before.landmark }, reason: 'Restore test fixture', applicationVersion: ok.body.version })
+      .expect(200);
+    expect((await prisma.salon.findUniqueOrThrow({ where: { id: ids.salon } })).name).toBe(before.salonName);
+  });
+
   it('creates exactly one salon under concurrent duplicate approvals', async () => {
     const other = await completeApplication('empA', {
       salonName: `Concurrent ${run}`,
@@ -838,13 +1038,22 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     await api('post', `employee/onboarding/${other.id}/submit`, tok.empA)
       .send({})
       .expect(201);
-    const v = (await api('get', `admin/onboarding-applications/${other.id}`, tok.admin)).body
-      .version;
+    const v = (
+      await api('get', `admin/onboarding-applications/${other.id}`, tok.admin)
+    ).body.version;
     const results = await Promise.all([
-      api('post', `admin/onboarding-applications/${other.id}/approve`, tok.admin).send({
+      api(
+        'post',
+        `admin/onboarding-applications/${other.id}/approve`,
+        tok.admin,
+      ).send({
         applicationVersion: v,
       }),
-      api('post', `admin/onboarding-applications/${other.id}/approve`, tok.cofounder).send({
+      api(
+        'post',
+        `admin/onboarding-applications/${other.id}/approve`,
+        tok.cofounder,
+      ).send({
         applicationVersion: v,
       }),
     ]);
@@ -874,6 +1083,7 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     expect(expired.status).toBe(400);
     expect(expired.body.error.code).toBe('RESET_TOKEN_EXPIRED');
 
+    await skipSmsCooldown();
     await api(
       'post',
       `admin/onboarding-applications/${ids.main}/invitation/resend`,
@@ -886,6 +1096,15 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
       confirmPassword: 'Owner-Pass-12345!',
     });
     expect([200, 201, 204]).toContain(ok.status);
+    // Owner (9 Dec): activation tells the owner the Login ID (the email here).
+    expect(ok.body.loginId).toBe(ownerEmail);
+    // An owner can also sign in with the Shop ID; a wrong password still fails.
+    const shop = await prisma.salon.findUniqueOrThrow({ where: { id: ids.salon }, select: { publicId: true } });
+    const byShopId = await api('post', 'auth/staff/login').send({ email: shop.publicId.toLowerCase(), password: 'Owner-Pass-12345!' });
+    expect([200, 201]).toContain(byShopId.status);
+    expect(byShopId.body.user.id).toBe(ids.owner);
+    await api('post', 'auth/staff/login').send({ email: shop.publicId, password: 'Wrong-Pass-12345!' }).expect(401);
+    await api('post', 'auth/staff/login').send({ email: 'BC-SHOP-999999', password: 'Owner-Pass-12345!' }).expect(401);
     const replay = await api('post', 'auth/reset-password').send({
       token: fresh,
       newPassword: 'Another-Pass-12345!',
@@ -898,6 +1117,14 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     });
     expect(owner.passwordHash).not.toBeNull();
     expect(owner.emailVerifiedAt).not.toBeNull();
+    // The SMS code from the same invitation stops working once the email link is used.
+    const late = await api('post', 'auth/owner/activation/complete').send({
+      phone: owner.phone,
+      code: sms.lastCode(owner.phone as string),
+      newPassword: 'Another-Pass-12345!',
+      confirmPassword: 'Another-Pass-12345!',
+    });
+    expect(late.status).toBe(400);
     const detail = await api(
       'get',
       `admin/onboarding-applications/${ids.main}`,
@@ -905,11 +1132,144 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     ).expect(200);
     expect(detail.body.status).toBe('READY_TO_PUBLISH');
     expect(detail.body.invitations[0]).toMatchObject({ status: 'ACCEPTED' });
+    // Owner activation does not mint a second QR: the dashboard returns the submit-time one.
+    const ownerToken = app
+      .get(TokenService)
+      .signAccessToken(ids.owner, [Role.SALON_OWNER], SessionAudience.STAFF);
+    const ownerQr = await api(
+      'get',
+      `dashboard/salons/${ids.salon}/queue-qr`,
+      ownerToken,
+    ).expect(200);
+    expect(ownerQr.body.publicQueueToken).toBe(ids.qrToken);
     expect(
       await prisma.notification.count({
         where: { userId: ids.admin, type: 'onboarding.owner_activated' },
       }),
     ).toBeGreaterThan(0);
+  });
+
+  // Owner activation by SMS code: a mobile-only owner, no email anywhere.
+  it('activates a mobile-only owner with the SMS code and a new password', async () => {
+    const ownerPhone = phone();
+    const e164 = `+91${ownerPhone}`;
+    const smsApp = await completeApplication('empA', {
+      salonName: `SMS Owner ${run}`,
+      ownerPhone,
+      ownerEmail: null,
+    });
+    await api('post', `employee/onboarding/${smsApp.id}/submit`, tok.empA)
+      .send({})
+      .expect(201);
+    const v = (
+      await api('get', `admin/onboarding-applications/${smsApp.id}`, tok.admin)
+    ).body.version;
+    const approved = await api(
+      'post',
+      `admin/onboarding-applications/${smsApp.id}/approve`,
+      tok.admin,
+    )
+      .send({ applicationVersion: v })
+      .expect(201);
+    expect(approved.body.application.status).toBe('AWAITING_OWNER_ACTIVATION');
+    // A mobile-only owner gets the SMS code and the set-password link, which the admin shares to the
+    // owner's mobile (no email, so the link stays PENDING and is never "sent").
+    const invites = approved.body.application.invitations as Array<{
+      channel: string;
+      status: string;
+    }>;
+    expect(invites).toHaveLength(2);
+    expect(invites.find((i) => i.channel === 'SMS')).toMatchObject({
+      status: 'SENT',
+    });
+    expect(invites.find((i) => i.channel === 'EMAIL')).toMatchObject({
+      status: 'PENDING',
+    });
+    expect(approved.body.inviteShareUrl).toEqual(expect.any(String));
+    expect(approved.body.devInviteUrl).toBeUndefined();
+    const code = sms.lastCode(e164);
+    const challenge = await prisma.otpRequest.findFirstOrThrow({
+      where: { phone: e164, purpose: 'OWNER_ACTIVATION', verifiedAt: null },
+    });
+    // The approval code lives as long as the invitation, not the 5-minute login window.
+    expect(challenge.expiresAt.getTime() - Date.now()).toBeGreaterThan(
+      60 * 60_000,
+    );
+    expect(challenge.codeHash).not.toContain(code);
+
+    // Unknown and customer numbers get the same answer, and no SMS goes out.
+    const before = sms.sent.length;
+    await api('post', 'auth/owner/activation/request')
+      .send({ phone: '9000000001' })
+      .expect(200);
+    expect(sms.sent.length).toBe(before);
+
+    const body = {
+      phone: ownerPhone,
+      newPassword: 'Sms-Owner-12345!',
+      confirmPassword: 'Sms-Owner-12345!',
+    };
+    const wrong = await api('post', 'auth/owner/activation/complete').send({
+      ...body,
+      code: code === '000000' ? '111111' : '000000',
+    });
+    expect(wrong.status).toBe(400);
+    expect(wrong.body.error.code).toBe('OTP_INVALID');
+    const mismatch = await api('post', 'auth/owner/activation/complete').send({
+      ...body,
+      code,
+      confirmPassword: 'Different-12345!',
+    });
+    expect(mismatch.status).toBe(400);
+
+    const ok = await api('post', 'auth/owner/activation/complete')
+      .send({ ...body, code })
+      .expect(200);
+    expect(ok.body).toEqual({ success: true, hasEmail: false });
+    const owner = await prisma.user.findUniqueOrThrow({
+      where: { phone: e164 },
+    });
+    expect(owner.passwordHash).not.toBeNull();
+    expect(owner.phoneVerifiedAt).not.toBeNull();
+    expect(owner.emailVerifiedAt).toBeNull();
+    const detail = await api(
+      'get',
+      `admin/onboarding-applications/${smsApp.id}`,
+      tok.admin,
+    ).expect(200);
+    expect(detail.body.status).toBe('READY_TO_PUBLISH');
+    expect(detail.body.invitations[0]).toMatchObject({ status: 'ACCEPTED' });
+    expect(
+      await prisma.notification.count({
+        where: {
+          userId: ids.empA,
+          type: 'onboarding.owner_activated',
+          deepLink: `employee/onboarding/${smsApp.id}`,
+        },
+      }),
+    ).toBe(1);
+
+    // Single use, and an activated owner can't be sent another activation code.
+    const replay = await api('post', 'auth/owner/activation/complete').send({
+      ...body,
+      code,
+    });
+    expect(replay.status).toBe(400);
+    const afterCount = sms.sent.length;
+    await api('post', 'auth/owner/activation/request')
+      .send({ phone: ownerPhone })
+      .expect(200);
+    expect(sms.sent.length).toBe(afterCount);
+
+    // The verified number now signs in through the existing owner SMS login.
+    await skipSmsCooldown();
+    await api('post', 'auth/owner/otp/request')
+      .send({ phone: e164 })
+      .expect(201);
+    const login = await api('post', 'auth/owner/otp/verify')
+      .send({ phone: e164, code: sms.lastCode(e164) })
+      .expect(201);
+    expect(login.body.user.roles).toContain('SALON_OWNER');
   });
 
   // 15: an existing owner is linked, not duplicated
@@ -931,8 +1291,9 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     await api('post', `employee/onboarding/${branch.id}/submit`, tok.empA)
       .send({})
       .expect(201);
-    const v = (await api('get', `admin/onboarding-applications/${branch.id}`, tok.admin))
-      .body.version;
+    const v = (
+      await api('get', `admin/onboarding-applications/${branch.id}`, tok.admin)
+    ).body.version;
     const before = mailer.invites.length;
     const res = await api(
       'post',
@@ -954,15 +1315,21 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
 
   // 14: rejection
   it('rejects with a recorded reason and tells the employee', async () => {
-    const v = (await api('get', `admin/onboarding-applications/${ids.dupe}`, tok.admin)).body
-      .version;
+    const v = (
+      await api('get', `admin/onboarding-applications/${ids.dupe}`, tok.admin)
+    ).body.version;
     await api('post', `employee/onboarding/${ids.dupe}/submit`, tok.empB)
       .send({})
       .expect(201);
-    const fresh = (await api('get', `admin/onboarding-applications/${ids.dupe}`, tok.admin))
-      .body.version;
+    const fresh = (
+      await api('get', `admin/onboarding-applications/${ids.dupe}`, tok.admin)
+    ).body.version;
     expect(fresh).toBe(v);
-    await api('post', `admin/onboarding-applications/${ids.dupe}/reject`, tok.admin)
+    await api(
+      'post',
+      `admin/onboarding-applications/${ids.dupe}/reject`,
+      tok.admin,
+    )
       .send({ reason: 'x', applicationVersion: fresh })
       .expect(400);
     const rej = await api(
@@ -978,13 +1345,26 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     expect(rej.body).toMatchObject({
       status: 'REJECTED',
       rejectionReason: 'Duplicate of an existing branch application',
+      publicQueueUrl: null,
     });
+    // A rejected application's QR shows the generic "no longer available" page.
+    const rejectedToken = (
+      await prisma.salonOnboardingApplication.findUniqueOrThrow({
+        where: { id: ids.dupe },
+      })
+    ).publicQueueToken as string;
+    expect(rejectedToken).toBeTruthy();
+    await api('get', `public-queue/${rejectedToken}`).expect(404);
     expect(
       await prisma.notification.count({
         where: { userId: ids.empB, type: 'onboarding.rejected' },
       }),
     ).toBe(1);
-    await api('post', `admin/onboarding-applications/${ids.dupe}/approve`, tok.admin)
+    await api(
+      'post',
+      `admin/onboarding-applications/${ids.dupe}/approve`,
+      tok.admin,
+    )
       .send({ applicationVersion: fresh })
       .expect(409);
   });
@@ -1000,11 +1380,15 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
       ownerToken,
     ).send({ status: 'ACTIVE' });
     expect(ownerPatch.status).toBe(409);
+    // Issue DropBox #12: the owner's own screens are told why, so they never offer a button that fails.
+    const mine = await api('get', `salons/mine/${ids.salon}`, ownerToken).expect(200);
+    expect(mine.body).toMatchObject({ status: 'PENDING', awaitingFastQuePublish: true });
+    // Co-founders may publish (owner decision, 10 Dec 2026); the readiness gate still applies.
     await api(
       'post',
       `admin/onboarding-applications/${ids.main}/publish`,
       tok.cofounder,
-    ).expect(403);
+    ).expect(409);
     await api(
       'post',
       `admin/onboarding-applications/${ids.main}/publish`,
@@ -1018,7 +1402,9 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     const failing = notReady.body.error.details.checks
       .filter((c: Json) => !c.ok)
       .map((c: Json) => c.key);
-    expect(failing).toEqual(expect.arrayContaining(['capacity', 'photos']));
+    // Staff named on the visit already give the salon barbers, so only the photos are missing.
+    expect(failing).toEqual(expect.arrayContaining(['photos']));
+    expect(failing).not.toContain('capacity');
 
     // Owner-side setup the dashboard normally does: a barber, plus photos approved for display.
     await prisma.salonStaff.create({
@@ -1038,7 +1424,7 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     const promoted = await api(
       'post',
       `admin/onboarding-applications/${ids.main}/photos/publish`,
-      tok.admin,
+      tok.cofounder,
     )
       .send({ mediaIds: detail.body.media.map((m: Json) => m.id) })
       .expect(201);
@@ -1054,17 +1440,26 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
         },
       });
     }
+    // Owner decision (10 Dec 2026): an unverified owner mobile/email no longer blocks publishing.
+    await prisma.user.update({
+      where: { id: ids.owner },
+      data: { emailVerifiedAt: null, phoneVerifiedAt: null },
+    });
     const ready = await api(
       'get',
       `admin/onboarding-applications/${ids.main}/publish-readiness`,
       tok.admin,
     ).expect(200);
     expect(ready.body.ready).toBe(true);
+    const verified = ready.body.checks.find((c: Json) => c.key === 'ownerVerified');
+    expect(verified).toMatchObject({ ok: false, optional: true });
 
+    // A co-founder can publish end to end (owner decision, 10 Dec 2026): opening the salon must
+    // not fall back to the platform-admin-only lifecycle check.
     const published = await api(
       'post',
       `admin/onboarding-applications/${ids.main}/publish`,
-      tok.admin,
+      tok.cofounder,
     );
     if (published.status !== 201)
       throw new Error(
@@ -1072,6 +1467,17 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
       );
     expect(published.body.status).toBe('ACTIVE');
     expect(published.body.publishAuthorizedAt).not.toBeNull();
+    const opened = await api('get', `salons/mine/${ids.salon}`, ownerToken).expect(200);
+    expect(opened.body.status).toBe('ACTIVE');
+    expect(opened.body).not.toHaveProperty('awaitingFastQuePublish');
+    // Suspending a live salon stays with platform admins only.
+    await api(
+      'post',
+      `admin/onboarding-applications/${ids.main}/suspend`,
+      tok.cofounder,
+    )
+      .send({ reason: 'co-founder may not suspend' })
+      .expect(403);
     expect(
       (await prisma.salon.findUniqueOrThrow({ where: { id: ids.salon } }))
         .status,
@@ -1092,6 +1498,53 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     ).toBe(1);
   });
 
+  // Owner request (13 Dec): upload the menu, move on; the services appear at review.
+  it('reads the menu in the background and swaps the default service for it at review', async () => {
+    const draft = await completeApplication('empC', { salonName: `Menu Salon ${run}`, services: null });
+    const id = draft.id as string;
+    expect(draft.services.map((s: Json) => s.serviceName)).toEqual(['Services from menu photo']);
+    const blocked = await api('post', `employee/onboarding/${id}/submit`, tok.empC).send({}).expect(422);
+    expect(blocked.body.error.details.missing.map((m: Json) => m.field)).toEqual(['services']);
+
+    await api('post', `employee/onboarding/${id}/media`, tok.empC)
+      .field('category', 'MENU')
+      .attach('image', await image(90, 10, 120), 'menu.jpg')
+      .expect(201);
+    await api('post', `employee/onboarding/${id}/submit`, tok.empC).send({}).expect(201);
+
+    // The reader finishes later: this is what RateCardService.run() saves.
+    let imports: Json[] = [];
+    for (let i = 0; i < 50 && !imports.length; i++) {
+      imports = await prisma.rateCardImport.findMany({ where: { applicationId: id, status: { in: ['UNAVAILABLE', 'SUCCEEDED'] } } });
+      if (!imports.length) await new Promise((r) => setTimeout(r, 100));
+    }
+    expect(imports).toHaveLength(1);
+    await prisma.rateCardImport.update({ where: { id: imports[0].id }, data: { status: 'SUCCEEDED' } });
+    const draftRow = (itemKey: string, serviceName: string, priceMin: number | null) => ({
+      importId: imports[0].id as string,
+      applicationId: id,
+      itemKey,
+      serviceName,
+      priceKind: priceMin === null ? ('UNCLEAR' as const) : ('FIXED' as const),
+      priceMin,
+      durationMinutes: 30,
+      durationSource: 'ESTIMATED' as const,
+    });
+    await prisma.rateCardDraftService.createMany({
+      data: [draftRow('a', 'Beard Trim', 100), draftRow('b', 'Hair Colour', 900), draftRow('c', 'Bridal Makeup', null)],
+    });
+
+    const cards = `admin/onboarding-applications/${id}/rate-cards`;
+    await api('post', `${cards}/publish`, tok.viewer).send({ acceptPending: true }).expect(403);
+    await api('post', `${cards}/publish`, tok.empC).send({ acceptPending: true }).expect(403);
+    const added = await api('post', `${cards}/publish`, tok.cofounder).send({ acceptPending: true }).expect(201);
+    expect(added.body.published).toBe(2);
+    const review = await api('get', `admin/onboarding-applications/${id}`, tok.cofounder).expect(200);
+    expect(review.body.services.map((s: Json) => s.serviceName)).toEqual(['Beard Trim', 'Hair Colour']);
+    expect(review.body.services.every((s: Json) => s.confirmedByEmployee)).toBe(true);
+    await api('post', `${cards}/publish`, tok.cofounder).send({ acceptPending: true }).expect(422);
+  });
+
   // 25: analytics agree across employee and team views
   it('reports consistent employee and team analytics', async () => {
     const mine = await api(
@@ -1109,8 +1562,8 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     );
     expect(rowA).toMatchObject(mine.body);
     expect(mine.body).toMatchObject({
-      approved: 3,
-      ownerActivated: 2,
+      approved: 4,
+      ownerActivated: 3,
       publiclyActive: 1,
       rejected: 0,
     });
@@ -1139,6 +1592,10 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     ).expect(200);
     expect(counts.body.activated).toBe(1);
     expect(counts.body.drafts).toBe(2);
-    await api('get', 'admin/onboarding-applications/analytics', tok.empA).expect(403);
+    await api(
+      'get',
+      'admin/onboarding-applications/analytics',
+      tok.empA,
+    ).expect(403);
   });
 });

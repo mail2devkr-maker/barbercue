@@ -32,6 +32,7 @@ import { roundBounds } from "../../../lib/map-cluster";
 import { withViewerDistance } from "../../../lib/viewer-distance";
 import type { MapBounds } from "../../../components/customer-dashboard/SalonMap";
 import { trackMetaPixel } from "../../../lib/meta-pixel";
+import { HeroMotion } from "../../../components/customer-dashboard/HeroMotion";
 import styles from "./search.module.css";
 
 // Map View is opt-in (customer dashboard). Leaflet and its CSS load only when the map is shown.
@@ -434,6 +435,8 @@ export default function SearchClient({
   return (
     <main className={`${styles.page} ${embedded ? styles.embedded : ""}`}>
       <section className={styles.intro} aria-labelledby="search-heading" data-keep-colors>
+        {/* Same hero clip as the customer dashboard; the dashboard's embedded Discover already has it. */}
+        {!embedded && <HeroMotion className={styles.introMedia} />}
         <div className={styles.heroCopy}>
           <h1 id="search-heading">
             Look Good. <span className={styles.heroAccent}>Book Fast.</span>

@@ -53,8 +53,12 @@ function rawFetch(path: string, options: RequestInit): Promise<Response> {
   return fetch(`${API_BASE_URL}/${path}`, { ...options, headers, credentials: "include" });
 }
 
-/** Single-flight: concurrent 401s trigger one refresh call, not one per failed request. */
-async function tryRefresh(): Promise<boolean> {
+/**
+ * Single-flight: concurrent 401s trigger one refresh call, not one per failed request.
+ * Exported so the AuthProvider can restore a session with refresh -> me (2 calls) instead of
+ * a doomed me (401) -> refresh -> me (3 sequential calls).
+ */
+export async function tryRefresh(): Promise<boolean> {
   refreshInFlight ??= (async () => {
     try {
       const res = await rawFetch(REFRESH_PATH, { method: "POST", body: "{}" });

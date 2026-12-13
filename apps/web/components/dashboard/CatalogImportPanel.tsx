@@ -62,6 +62,8 @@ export function CatalogImportPanel(props: {
   const [messages, setMessages] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [ocrAvailable, setOcrAvailable] = useState<boolean | null>(null);
+  // "irish" = photos are read by FastQue's own AI server; "gemini" = Google Gemini.
+  const [photoProvider, setPhotoProvider] = useState<"irish" | "gemini" | null>(null);
   const [useDeviceOcr, setUseDeviceOcr] = useState(true);
   const [ocrProgress, setOcrProgress] = useState("");
   const [recognizedText, setRecognizedText] = useState("");
@@ -71,8 +73,12 @@ export function CatalogImportPanel(props: {
   useEffect(() => {
     let active = true;
     setOcrAvailable(null);
-    void apiFetch<{ pdfPhotoOcrAvailable: boolean }>(basePath + "/import-capabilities")
-      .then((result) => { if (active) setOcrAvailable(result.pdfPhotoOcrAvailable); })
+    void apiFetch<{ pdfPhotoOcrAvailable: boolean; photoProvider?: "irish" | "gemini" | null }>(basePath + "/import-capabilities")
+      .then((result) => {
+        if (!active) return;
+        setOcrAvailable(result.pdfPhotoOcrAvailable);
+        setPhotoProvider(result.photoProvider ?? (result.pdfPhotoOcrAvailable ? "gemini" : null));
+      })
       .catch(() => { /* Older backend versions may not have the status endpoint. */ });
     return () => { active = false; };
   }, [basePath]);
@@ -115,10 +121,14 @@ export function CatalogImportPanel(props: {
       setError("Cloud OCR is not configured. Enable private on-device extraction to read PDF/photos.");
       return;
     }
-    if (needsExternalProcessing && !useDeviceOcr && !window.confirm(
-      "PDF and photo catalogs are sent to Google Gemini for AI extraction. " +
-      "An external provider will process these files, and provider charges may apply. " +
-      "Do you agree to send the selected PDF/photo catalogs?"
+    const irishPhotosOnly = photoProvider === "irish" && !files.some((file) => /\.pdf$/i.test(file.name));
+    if (needsExternalProcessing && !useDeviceOcr && !window.confirm(irishPhotosOnly
+      ? "Photo catalogs are read by FastQue AI (IRISH), FastQue's own AI server. " +
+        "No outside AI company receives them and there is no charge. " +
+        "Do you agree to send the selected photos?"
+      : "PDF and photo catalogs are sent to Google Gemini for AI extraction. " +
+        "An external provider will process these files, and provider charges may apply. " +
+        "Do you agree to send the selected PDF/photo catalogs?"
     )) return;
 
     setWorking(true);

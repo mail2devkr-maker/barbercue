@@ -37,15 +37,18 @@ describe("onboarding client helpers", () => {
   });
 
   it("starts every weekday empty and only saves days the employee filled", () => {
+    // Owner request (10 Dec 2026): every unanswered day starts open 09:00-21:00.
     const hours = initialHours([]);
     expect(hours).toHaveLength(7);
-    expect(hours.every((h) => h.opensAt === null && !h.isClosed)).toBe(true);
-    hours[0] = { ...hours[0], opensAt: "09:00", closesAt: "21:00" };
+    expect(hours.every((h) => h.opensAt === "09:00" && h.closesAt === "21:00" && !h.isClosed)).toBe(true);
+    hours[0] = { ...hours[0], opensAt: "10:00", closesAt: "20:00" };
     hours[6] = { ...hours[6], isClosed: true };
-    expect(hoursForSave(hours)).toEqual([
-      { dayOfWeek: 1, isClosed: false, opensAt: "09:00", closesAt: "21:00" },
-      { dayOfWeek: 0, isClosed: true, opensAt: null, closesAt: null },
-    ]);
+    const saved = hoursForSave(hours);
+    expect(saved).toHaveLength(7);
+    expect(saved[0]).toEqual({ dayOfWeek: 1, isClosed: false, opensAt: "10:00", closesAt: "20:00" });
+    expect(saved[6]).toEqual({ dayOfWeek: 0, isClosed: true, opensAt: null, closesAt: null });
+    // An already-answered day is kept as it was.
+    expect(initialHours([{ dayOfWeek: 1, isClosed: false, opensAt: "07:00", closesAt: "22:00", closesNextDay: false }])[0].opensAt).toBe("07:00");
   });
 
   it("drops empty service rows and keeps missing durations as null", () => {

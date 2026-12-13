@@ -397,7 +397,7 @@ export default function DashboardSettingsPage({
           entry below) is reachable any time the owner comes back to finish it. */}
       {salon && <PaymentQrSection salonId={salonId} />}
       {salon && (
-        <SetupChecklist salonId={salonId} status={salon.status} onReadyChange={setReadiness} />
+        <SetupChecklist salonId={salonId} status={salon.status} awaitingPublish={salon.awaitingFastQuePublish} onReadyChange={setReadiness} />
       )}
       {salon && (
         <section className={styles.dividerSection}>
@@ -425,8 +425,8 @@ export default function DashboardSettingsPage({
             <>
               <p style={{ color: "var(--bc-warn)", fontSize: 14, marginBottom: 12 }}>
                 Your shop is <strong>{STATUS_LABEL[salon.status].toLowerCase()}</strong> — customers
-                can&apos;t find it in search, and its queue QR shows as unavailable, until you open
-                it.
+                can&apos;t find it in search, and its queue QR shows as unavailable, until{" "}
+                {salon.awaitingFastQuePublish ? "FastQue publishes it." : "you open it."}
               </p>
               {/* The server is what actually enforces this (SALON_SETUP_INCOMPLETE); showing it
                   here just means the owner learns what's missing before clicking, not after. */}
@@ -442,7 +442,14 @@ export default function DashboardSettingsPage({
                   </ul>
                 </div>
               )}
-              {readiness && isReady(readiness) ? (
+              {salon.awaitingFastQuePublish ? (
+                <div className={`${styles.banner} ${styles.bannerNotice}`} role="status">
+                  <strong>Waiting for FastQue to publish your shop.</strong> The FastQue team set up this
+                  shop with you and does a final check before customers can see it. Make sure it has a
+                  service, a chair, a barber and 3 shop photos. It opens automatically once FastQue
+                  publishes it.
+                </div>
+              ) : readiness && isReady(readiness) ? (
                 <Button type="button" variant="secondary" onClick={() => void changeStatus(SalonStatus.ACTIVE)} disabled={updatingStatus}>
                   {updatingStatus ? "Opening…" : "Open my shop"}
                 </Button>

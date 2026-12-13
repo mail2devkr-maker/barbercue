@@ -588,6 +588,9 @@ export interface UiStrings {
   setupIncompleteMissingChair: string;
   setupIncompleteMissingStaff: string;
   couldNotGoLive: string;
+  awaitingPublishTitle: string;
+  awaitingPublishHint: string;
+  awaitingPublishRefresh: string;
   shopIsLiveTitle: string;
   shopIsLiveHint: string;
   continueToDashboardAction: string;
@@ -686,6 +689,7 @@ export interface UiStrings {
   prepaymentRequiredPrefix: string;
   cancellationChargePrefix: string;
   bookingIdPrefix: string;
+  bookingPastNotCompleted: string;
   couldNotLoadBooking: string;
   couldNotShare: string;
   couldNotLoadCancellationPolicy: string;
@@ -957,6 +961,8 @@ export interface UiStrings {
   passwordLabel: string;
   forgotPasswordQuestion: string;
   enterValidEmailPassword: string;
+  /** Owner sign-in (9 Dec): owners without an email sign in with the Shop ID. */
+  emailOrShopId: string;
   couldNotSignIn: string;
   enterValidEmail: string;
   recoveryUnavailableNotice: string;
@@ -1423,6 +1429,9 @@ const enUi: UiStrings = {
   setupIncompleteMissingChair: 'Add at least one chair',
   setupIncompleteMissingStaff: 'Add at least one staff member',
   couldNotGoLive: 'Could not open your shop. Please try again.',
+  awaitingPublishTitle: 'Waiting for FastQue to publish your shop',
+  awaitingPublishHint: 'The FastQue team set up this shop with you and does a final check before customers can see it. Make sure it has a service, a chair, a barber and 3 shop photos. It opens automatically once FastQue publishes it.',
+  awaitingPublishRefresh: 'Check again',
   shopIsLiveTitle: "You're live!",
   shopIsLiveHint: 'Customers can now find and book your shop on FastQue.',
   continueToDashboardAction: 'Continue to dashboard',
@@ -1515,6 +1524,7 @@ const enUi: UiStrings = {
   prepaymentRequiredPrefix: 'Prepayment required: ',
   cancellationChargePrefix: 'Cancellation charge: ',
   bookingIdPrefix: 'Booking ID: ',
+  bookingPastNotCompleted: 'Time passed – not marked completed',
   couldNotLoadBooking: 'Could not load this booking.',
   couldNotShare: 'Could not open the share sheet.',
   couldNotLoadCancellationPolicy: 'Could not load the cancellation policy.',
@@ -1761,6 +1771,7 @@ const enUi: UiStrings = {
   passwordLabel: 'Password',
   forgotPasswordQuestion: 'Forgot password?',
   enterValidEmailPassword: 'Enter a valid email and password.',
+  emailOrShopId: 'Email or Shop ID',
   couldNotSignIn: 'Could not sign in. Please try again.',
   enterValidEmail: 'Enter a valid email address.',
   recoveryUnavailableNotice: 'Password recovery is temporarily unavailable. Please try again shortly.',
@@ -2202,6 +2213,9 @@ const hiUi: UiStrings = {
   setupIncompleteMissingChair: 'कम से कम एक कुर्सी जोड़ें',
   setupIncompleteMissingStaff: 'कम से कम एक स्टाफ सदस्य जोड़ें',
   couldNotGoLive: 'आपकी दुकान लाइव नहीं हो सकी। कृपया फिर से प्रयास करें।',
+  awaitingPublishTitle: 'FastQue की मंज़ूरी का इंतज़ार है',
+  awaitingPublishHint: 'यह दुकान FastQue टीम ने आपके साथ सेट की है और ग्राहकों को दिखाने से पहले वे एक आखिरी जाँच करते हैं। ध्यान रखें कि दुकान में एक सेवा, एक कुर्सी, एक बार्बर और 3 फोटो हों। FastQue के पब्लिश करते ही दुकान अपने आप खुल जाएगी।',
+  awaitingPublishRefresh: 'फिर से देखें',
   shopIsLiveTitle: 'आप लाइव हैं!',
   shopIsLiveHint: 'ग्राहक अब FastQue पर आपकी दुकान खोज और बुक कर सकते हैं।',
   continueToDashboardAction: 'डैशबोर्ड पर जारी रखें',
@@ -2294,6 +2308,7 @@ const hiUi: UiStrings = {
   prepaymentRequiredPrefix: 'अग्रिम भुगतान आवश्यक: ',
   cancellationChargePrefix: 'रद्दीकरण शुल्क: ',
   bookingIdPrefix: 'बुकिंग आईडी: ',
+  bookingPastNotCompleted: 'समय निकल गया – पूरा दर्ज नहीं हुआ',
   couldNotLoadBooking: 'यह बुकिंग लोड नहीं हो सकी।',
   couldNotShare: 'शेयर शीट नहीं खुल सकी।',
   couldNotLoadCancellationPolicy: 'रद्दीकरण नीति लोड नहीं हो सकी।',
@@ -2540,6 +2555,7 @@ const hiUi: UiStrings = {
   passwordLabel: 'पासवर्ड',
   forgotPasswordQuestion: 'पासवर्ड भूल गए?',
   enterValidEmailPassword: 'एक मान्य ईमेल और पासवर्ड दर्ज करें।',
+  emailOrShopId: 'ईमेल या शॉप ID',
   couldNotSignIn: 'साइन इन नहीं हो सका। कृपया फिर कोशिश करें।',
   enterValidEmail: 'एक मान्य ईमेल पता दर्ज करें।',
   recoveryUnavailableNotice: 'पासवर्ड पुनर्प्राप्ति अस्थायी रूप से उपलब्ध नहीं है। कृपया थोड़ी देर बाद फिर कोशिश करें।',

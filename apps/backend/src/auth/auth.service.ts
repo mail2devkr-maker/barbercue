@@ -23,11 +23,16 @@ import {
   Language,
   type MeResponse,
   type PasswordAudience,
+  SHOP_ID_LOGIN_PATTERN,
 } from '@barbercue/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { AppException } from '../common/exceptions/app.exception';
 import { PasswordService } from './services/password.service';
 import { TokenService } from './services/token.service';
+import {
+  LoginThrottleService,
+  type LoginKey,
+} from './services/login-throttle.service';
 import { OtpService } from './services/otp.service';
 import { TotpService } from './services/totp.service';
 import { CryptoService } from './services/crypto.service';
@@ -142,7 +147,30 @@ export class AuthService {
     // Optional so existing construction sites keep working; used only to tell admins and the
     // field employee that an onboarded salon's owner has activated their account.
     @Optional() private readonly notifications?: NotificationsService,
+    // Per-account password lockout. Always provided by AuthModule; optional only so the many
+    // positional `new AuthService(...)` test constructions keep compiling.
+    @Optional() private readonly loginThrottle?: LoginThrottleService,
   ) {}
+
+  private async withLoginLockout<T>(
+    key: LoginKey,
+    attempt: () => Promise<T>,
+    countsAsFailure: (error: unknown) => boolean,
+  ): Promise<T> {
+    await this.loginThrottle?.assertNotLocked(key);
+    try {
+      const result = await attempt();
+      await this.loginThrottle?.clear(key);
+      return result;
+    } catch (error) {
+      if (countsAsFailure(error)) await this.loginThrottle?.recordFailure(key);
+      throw error;
+    }
+  }
+
+  private static isCodedError(error: unknown, ...codes: string[]): boolean {
+    return error instanceof AppException && codes.includes(error.code);
+  }
 
   // ---------- Customer: phone OTP ----------
 
@@ -948,6 +976,11 @@ export class AuthService {
         existingRoles.length > 0 &&
         existingRoles.every((role) => role === Role.CUSTOMER) &&
         Boolean(existing.passwordHash);
+      // The resume branch below answers "is this the password?" — same lockout as staff login.
+      const lockKey: LoginKey = { kind: 'email', value: normalizedEmail };
+      if (isUnfinishedOnboardingAccount) {
+        await this.loginThrottle?.assertNotLocked(lockKey);
+      }
       const passwordMatches =
         isUnfinishedOnboardingAccount && existing.passwordHash
           ? await this.passwordService.compare(password, existing.passwordHash)
@@ -956,7 +989,11 @@ export class AuthService {
       // A prospective owner can safely resume after closing the browser/app before creating the
       // salon. Do not create a duplicate account and do not grant a role here: POST /salons remains
       // the only boundary that creates a salon-scoped SALON_OWNER role.
+      if (isUnfinishedOnboardingAccount && !passwordMatches) {
+        await this.loginThrottle?.recordFailure(lockKey);
+      }
       if (isUnfinishedOnboardingAccount && passwordMatches) {
+        await this.loginThrottle?.clear(lockKey);
         const sessionRoles = this.tokenService.scopeRolesToAudience(
           existingRoles,
           SessionAudience.CUSTOMER,
@@ -1042,7 +1079,19 @@ export class AuthService {
 
   // ---------- FastQue employee: employee code + password ----------
 
-  async employeeLogin(
+  employeeLogin(
+    employeeCode: string,
+    password: string,
+    deviceInfo?: string,
+  ): Promise<{ user: MeResponse; tokens: AuthTokens }> {
+    return this.withLoginLockout(
+      { kind: 'employee', value: employeeCode },
+      () => this.employeeLoginOnce(employeeCode, password, deviceInfo),
+      (e) => AuthService.isCodedError(e, AuthErrorCode.INVALID_CREDENTIALS),
+    );
+  }
+
+  private async employeeLoginOnce(
     employeeCode: string,
     password: string,
     deviceInfo?: string,
@@ -1107,7 +1156,7 @@ export class AuthService {
 
   // ---------- Staff / Owner: email + password ----------
 
-  async staffLogin(
+  staffLogin(
     email: string,
     password: string,
     deviceInfo?: string,
@@ -1116,14 +1165,49 @@ export class AuthService {
     tokens: AuthTokens;
     twoFactorRequired: boolean;
   }> {
-    const user = await this.prisma.user.findUnique({
-      where: { email },
-      include: { roles: true },
-    });
-    const roles = user?.roles.map((r) => r.role) ?? [];
-    const isStaffOrOwner = roles.some(
-      (r) => r === Role.SALON_STAFF || r === Role.SALON_OWNER,
+    return this.withLoginLockout(
+      {
+        kind: 'email',
+        value: SHOP_ID_LOGIN_PATTERN.test(email) ? email.toUpperCase() : email,
+      },
+      () => this.staffLoginOnce(email, password, deviceInfo),
+      (e) => AuthService.isCodedError(e, AuthErrorCode.INVALID_CREDENTIALS),
     );
+  }
+
+  private async staffLoginOnce(
+    email: string,
+    password: string,
+    deviceInfo?: string,
+  ): Promise<{
+    user: MeResponse;
+    tokens: AuthTokens;
+    twoFactorRequired: boolean;
+  }> {
+    // Owner (9 Dec): an owner without an email signs in with the Shop ID (e.g. BC-SHOP-000067).
+    // It resolves only to that shop's owner (never staff); failures look like a wrong email.
+    const byShopId = SHOP_ID_LOGIN_PATTERN.test(email);
+    const shop = byShopId
+      ? await this.prisma.salon.findUnique({
+          where: { publicId: email.toUpperCase() },
+          select: { ownerUserId: true },
+        })
+      : null;
+    const user = byShopId
+      ? shop
+        ? await this.prisma.user.findUnique({
+            where: { id: shop.ownerUserId },
+            include: { roles: true },
+          })
+        : null
+      : await this.prisma.user.findUnique({
+          where: { email },
+          include: { roles: true },
+        });
+    const roles = user?.roles.map((r) => r.role) ?? [];
+    const isStaffOrOwner = byShopId
+      ? roles.includes(Role.SALON_OWNER)
+      : roles.some((r) => r === Role.SALON_STAFF || r === Role.SALON_OWNER);
 
     // Constant-shape failure path: compare against a hash even when the user doesn't exist (or
     // isn't staff/owner), so response timing doesn't leak which emails are registered.
@@ -1557,7 +1641,27 @@ export class AuthService {
 
   // ---------- Platform admin: email + password + mandatory TOTP ----------
 
-  async adminLogin(
+  adminLogin(
+    email: string,
+    password: string,
+    totpCode: string | undefined,
+    deviceInfo?: string,
+  ): Promise<{ user: MeResponse; tokens: AuthTokens }> {
+    // A wrong authenticator code counts too: it is only reachable with the right password, and
+    // without this a stolen admin password would allow unlimited TOTP guessing.
+    return this.withLoginLockout(
+      { kind: 'email', value: email },
+      () => this.adminLoginOnce(email, password, totpCode, deviceInfo),
+      (e) =>
+        AuthService.isCodedError(
+          e,
+          AuthErrorCode.INVALID_CREDENTIALS,
+          AuthErrorCode.TOTP_INVALID,
+        ),
+    );
+  }
+
+  private async adminLoginOnce(
     email: string,
     password: string,
     totpCode: string | undefined,
@@ -2234,7 +2338,10 @@ export class AuthService {
       : { devResetUrl: resetUrl };
   }
 
-  async resetPassword(rawToken: string, newPassword: string): Promise<void> {
+  async resetPassword(
+    rawToken: string,
+    newPassword: string,
+  ): Promise<{ loginId?: string }> {
     const tokenHash = hashResetToken(rawToken);
     const resetToken = await this.prisma.passwordResetToken.findUnique({
       where: { tokenHash },
@@ -2288,7 +2395,22 @@ export class AuthService {
         resetToken.userId,
       );
     });
-    if (accepted) await this.notifyOwnerActivated(accepted);
+    const resetUser = await this.prisma.user.findUnique({
+      where: { id: resetToken.userId },
+      select: { email: true },
+    });
+    if (resetUser?.email) {
+      await this.loginThrottle?.clear({ kind: 'email', value: resetUser.email });
+    }
+    if (!accepted) return {};
+    await this.notifyOwnerActivated(accepted);
+    // Owner invitation: tell the owner what to sign in with (email, else the Shop ID).
+    if (resetUser?.email) return { loginId: resetUser.email };
+    const app = await this.prisma.salonOnboardingApplication.findUnique({
+      where: { id: accepted.applicationId },
+      select: { salon: { select: { publicId: true } } },
+    });
+    return app?.salon?.publicId ? { loginId: app.salon.publicId } : {};
   }
 
   private async notifyOwnerActivated(accepted: {

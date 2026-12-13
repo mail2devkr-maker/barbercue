@@ -1,17 +1,23 @@
 import { useRealInsets } from './TopBrandBar';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 import { font, fontSize, radius, space } from '../lib/theme';
 import { useThemedStyles, type ThemeTokens } from '../lib/theme-mode';
+import { Icon3D, type Icon3DTone } from './dashboard/Icon3D';
 
 export interface AppMenuItem {
   key: string;
   label: string;
   onPress: () => void;
+  /** Optional 3D icon: a 3D art image or a glyph/emoji on a raised, glossy tile. */
+  icon?: { glyph?: string; art?: ImageSourcePropType; tone?: Icon3DTone };
 }
 
 export interface AppMenuSection {
   title: string;
   items: AppMenuItem[];
+  /** With a collapsible sheet: whether this section starts expanded (default: only the first). */
+  defaultOpen?: boolean;
 }
 
 /**
@@ -24,13 +30,25 @@ export function AppMenuSheet({
   onClose,
   title,
   sections,
+  collapsible = false,
 }: {
   visible: boolean;
   onClose: () => void;
   title: string;
   sections: AppMenuSection[];
+  /** Section headings become tap-to-expand toggles (customer menu, owner request 6 Dec). */
+  collapsible?: boolean;
 }) {
   const styles = useThemedStyles(makeStyles);
+  // Only toggled sections are stored; anything untouched (also after a language switch renames the
+  // titles) falls back to its default: `defaultOpen`, else open only for the first section.
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const isOpen = (title: string) => {
+    if (!collapsible) return true;
+    if (title in open) return open[title];
+    const index = sections.findIndex((sec) => sec.title === title);
+    return sections[index]?.defaultOpen ?? index === 0;
+  };
   const insets = useRealInsets();
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
@@ -48,8 +66,21 @@ export function AppMenuSheet({
               .filter((s) => s.items.length > 0)
               .map((section) => (
                 <View key={section.title} style={styles.section}>
-                  <Text style={styles.sectionTitle}>{section.title}</Text>
-                  {section.items.map((item) => (
+                  {collapsible ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded: isOpen(section.title) }}
+                      onPress={() => setOpen((prev) => ({ ...prev, [section.title]: !isOpen(section.title) }))}
+                      style={styles.sectionToggle}
+                    >
+                      <Text style={[styles.sectionTitle, styles.sectionTitleToggle]}>{section.title}</Text>
+                      <Text style={styles.sectionCount}>{section.items.length}</Text>
+                      <Text style={styles.toggleChevron}>{isOpen(section.title) ? '▾' : '▸'}</Text>
+                    </Pressable>
+                  ) : (
+                    <Text style={styles.sectionTitle}>{section.title}</Text>
+                  )}
+                  {isOpen(section.title) && section.items.map((item) => (
                     <Pressable
                       key={item.key}
                       accessibilityRole="button"
@@ -59,6 +90,7 @@ export function AppMenuSheet({
                         item.onPress();
                       }}
                     >
+                      {item.icon && <Icon3D {...item.icon} size={32} style={styles.itemIcon} />}
                       <Text style={styles.itemText}>{item.label}</Text>
                       <Text style={styles.chevron}>›</Text>
                     </Pressable>
@@ -86,5 +118,10 @@ const makeStyles = ({ fastQue }: ThemeTokens) =>
     item: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: space[3], paddingHorizontal: space[2], borderRadius: radius.md, minHeight: 48 },
     itemPressed: { backgroundColor: fastQue.card },
     itemText: { fontFamily: font.bodySemiBold, fontSize: fontSize.base, color: fastQue.text, flex: 1 },
+    sectionToggle: { flexDirection: 'row', alignItems: 'center', paddingVertical: space[2], paddingHorizontal: space[2], borderRadius: radius.md, backgroundColor: fastQue.card, minHeight: 44 },
+    sectionTitleToggle: { flex: 1, marginBottom: 0, paddingHorizontal: 0 },
+    sectionCount: { fontFamily: font.bodySemiBold, fontSize: fontSize.xs, color: fastQue.textMuted, marginRight: space[2] },
+    toggleChevron: { fontSize: fontSize.base, color: fastQue.pink },
+    itemIcon: { marginRight: space[3] },
     chevron: { fontSize: fontSize.lg, color: fastQue.textMuted, marginLeft: space[2] },
   });

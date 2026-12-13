@@ -41,6 +41,7 @@ interface DirectoryRow {
   refundedPaise: bigint | number | string;
   netSpentPaise: bigint | number | string;
   segment: 'new' | 'repeat' | 'frequent' | null;
+  isExisting: boolean;
 }
 
 interface CustomerServiceRow {
@@ -184,7 +185,21 @@ function directoryMetrics(salonId: string): Prisma.Sql {
           WHEN COALESCE(b."completedBookings", 0) + COALESCE(q."completedQueueVisits", 0) >= 2 THEN 'repeat'
           WHEN COALESCE(b."completedBookings", 0) + COALESCE(q."completedQueueVisits", 0) = 1 THEN 'new'
           ELSE NULL
-        END AS "segment"
+        END AS "segment",
+        -- On this shop's own list of customers it had before FastQue, by account phone or by the phone
+        -- this customer gave this shop in the queue (people who signed in with an email have no account phone).
+        EXISTS (
+          SELECT 1 FROM "salon_known_customers" k
+          WHERE k."salonId" = ${salonId}
+            AND (
+              k."phone" = u."phone"
+              OR EXISTS (
+                SELECT 1 FROM "queue_entries" kq
+                WHERE kq."salonId" = ${salonId} AND kq."customerId" = u."id"
+                  AND kq."bookingId" IS NULL AND kq."contactPhone" = k."phone"
+              )
+            )
+        ) AS "isExisting"
       FROM "users" u
       LEFT JOIN booking_activity b ON b."customerId" = u."id"
       LEFT JOIN queue_activity q ON q."customerId" = u."id"
@@ -321,6 +336,9 @@ export class CustomerDirectoryQueryService {
     const segmentClause = query.segment
       ? Prisma.sql`AND m."segment" = ${query.segment}`
       : Prisma.empty;
+    const relationClause = query.relation
+      ? Prisma.sql`AND m."isExisting" = ${query.relation === 'existing'}`
+      : Prisma.empty;
     const minimumVisitsClause = Prisma.sql`AND ${countCompletedExpression()} >= ${query.minVisits}`;
     const searchClause = directorySearchClause(salonId, query);
     const afterClause = directoryCursorClause(cursor, query.sort);
@@ -334,6 +352,7 @@ export class CustomerDirectoryQueryService {
         WHERE TRUE
           ${searchClause}
           ${segmentClause}
+          ${relationClause}
           ${minimumVisitsClause}
           ${afterClause}
         ${orderBy}
@@ -380,6 +399,7 @@ export class CustomerDirectoryQueryService {
         recordedRefunds: amountFromPaise(row.refundedPaise),
         totalSpent: amountFromPaise(row.netSpentPaise),
         segment: row.segment,
+        isExisting: row.isExisting === true,
       };
     });
     const last = page[page.length - 1];

@@ -94,6 +94,10 @@ test("names and URLs", () => {
   assert.deepEqual(describeDbUrl("postgresql://neondb_owner:secret@ep-silent-meadow-b3orxmoc.c-4.ap-southeast-1.aws.neon.tech/fastque_live_20261115?sslmode=require"), {
     user: "neondb_owner", host: "ep-silent-meadow-b3orxmoc.c-4.ap-southeast-1.aws.neon.tech", endpoint: "ep-silent-meadow-b3orxmoc", database: "fastque_live_20261115",
   });
+  // 3 Dec 2026: DATABASE_URL moved to the pooler while DIRECT_DATABASE_URL stayed direct, and the guard refused to run.
+  const pooled = describeDbUrl("postgresql://u:p@ep-a-pooler.c-3.neon.tech/db?sslmode=require&pgbouncer=true");
+  assert.equal(pooled.endpoint, describeDbUrl("postgresql://u:p@ep-a.c-3.neon.tech/db?sslmode=require").endpoint);
+  assert.notEqual(pooled.endpoint, describeDbUrl("postgresql://u:p@ep-b.c-3.neon.tech/db").endpoint);
   assert.equal(prismaUrl("postgresql://u:p@ep-a.c-3.neon.tech/db?sslmode=require&channel_binding=require"), "postgresql://u:p@ep-a.c-3.neon.tech/db?sslmode=require");
   assert.throws(() => prismaUrl("postgresql://u:p@ep-a-pooler.c-3.neon.tech/db"));
 });

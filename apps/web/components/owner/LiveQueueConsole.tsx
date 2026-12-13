@@ -28,6 +28,7 @@ import ui from "./owner.module.css";
 import { claimOwnerAlert } from "../../lib/owner-alert-dedupe";
 import { setVisibleInterval } from "../../lib/visible-interval";
 import { queueTurnWhatsAppText, whatsappLink } from "../../lib/whatsapp";
+import { SalonLookThumb } from "../style-advisor/LookImage";
 
 type View = "waiting" | "in-service" | "completed" | "no-show" | "history";
 const VIEWS: ReadonlyArray<View> = ["waiting", "in-service", "completed", "no-show", "history"];
@@ -836,6 +837,7 @@ function EntryCard({
             </div>
           )}
           {entry.preferredStaffName && entry.status !== "IN_SERVICE" && entry.status !== "COMPLETED" && <div className={ui.entryMeta}>Wants {entry.preferredStaffName}</div>}
+          {entry.styleLookId && <SalonLookThumb salonId={entry.salonId} lookId={entry.styleLookId} />}
           {!entry.assignedStaffName && entry.bookingId && <div className={ui.entryMeta}>Online booking check-in</div>}
         </div>
         <div style={{ textAlign: "right", display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-end" }}>

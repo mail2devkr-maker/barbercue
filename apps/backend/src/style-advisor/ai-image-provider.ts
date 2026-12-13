@@ -9,8 +9,20 @@ import { HairstylePreviewDto } from '@barbercue/shared';
  * style-advisor.module.ts — nothing about the controller/service or the request/response
  * contract changes.
  */
+/** One look to draw on the customer's photo. `kind` says whether only the hair or the beard changes. */
+export interface StyleTarget {
+  id: string;
+  name: string;
+  kind: 'hair' | 'beard';
+}
+
 export interface AiImageProvider {
-  generate(image: Buffer, mimeType: string): Promise<HairstylePreviewDto[]>;
+  /** No `styles`: the AI Style Advisor's own picks. With `styles`: exactly those looks. */
+  generate(
+    image: Buffer,
+    mimeType: string,
+    styles?: readonly StyleTarget[],
+  ): Promise<HairstylePreviewDto[]>;
 }
 
 export const AI_IMAGE_PROVIDER = Symbol('AI_IMAGE_PROVIDER');

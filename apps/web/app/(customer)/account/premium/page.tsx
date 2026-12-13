@@ -2,16 +2,16 @@
 
 import { useEffect, useState } from "react";
 import { PREMIUM_PATHS } from "@barbercue/shared";
-import type { AiCreditBalanceDto, CustomerPremiumPlanDto, PremiumEntitlementDto } from "@barbercue/shared";
+import type { AiCreditBalanceDto, CustomerPremiumPlanDto, PremiumEntitlementDto, PremiumPaymentClaimDto, PremiumUpiDto } from "@barbercue/shared";
 import { apiFetch, ApiError } from "../../../../lib/api";
 import { Card } from "../../../../components/ui/Card";
-import { LinkButton } from "../../../../components/ui/Button";
+import { Button, LinkButton } from "../../../../components/ui/Button";
+import { UpiBuyPanel } from "../../../../components/premium/UpiBuyPanel";
 import styles from "./premium.module.css";
 
-// New page — Premium subscription plans + current entitlement/credit status. No real payment
-// provider exists yet (see ARCHITECTURE.md), so the "purchase" action is honestly represented as
-// coming soon rather than a button that pretends to charge the customer or silently grants
-// Premium on click. Plan data comes entirely from GET premium/plans (single authoritative source
+// Premium subscription plans + current entitlement/credit status. Buying (9 Dec): pay FastQue's
+// UPI ID, then enter the UTR; the payment is logged and Premium starts after FastQue confirms it.
+// Nothing on this page grants Premium by itself. Plan data comes entirely from GET premium/plans (single authoritative source
 // — CustomerPremiumPlan table), never hard-coded here.
 export default function PremiumPlansPage() {
   const [plans, setPlans] = useState<CustomerPremiumPlanDto[]>([]);
@@ -19,6 +19,9 @@ export default function PremiumPlansPage() {
   const [credits, setCredits] = useState<AiCreditBalanceDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [upi, setUpi] = useState<PremiumUpiDto | null>(null);
+  const [claims, setClaims] = useState<PremiumPaymentClaimDto[]>([]);
+  const [buying, setBuying] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -39,10 +42,23 @@ export default function PremiumPlansPage() {
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
+    // Buying by UPI is optional: a failure here only hides the Buy buttons.
+    Promise.all([
+      apiFetch<PremiumUpiDto>(`${PREMIUM_PATHS.premium}/${PREMIUM_PATHS.upi}`),
+      apiFetch<PremiumPaymentClaimDto[]>(`${PREMIUM_PATHS.premium}/${PREMIUM_PATHS.payments}`),
+    ])
+      .then(([u, c]) => {
+        if (cancelled) return;
+        setUpi(u);
+        setClaims(c);
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
   }, []);
+
+  const pending = claims.find((c) => c.status === "PENDING") ?? null;
 
   return (
     <div className={styles.page}>
@@ -77,6 +93,19 @@ export default function PremiumPlansPage() {
         </Card>
       )}
 
+      {pending && (
+        <Card className={styles.statusCard}>
+          <div>
+            <p className={styles.statusEyebrow} role="status">PAYMENT RECEIVED, CHECKING</p>
+            <p className={styles.statusPlan}>{pending.planName} · ₹{pending.amountInr}</p>
+            <p className={styles.statusMeta}>UTR {pending.utr}. Premium starts as soon as we confirm it, usually within a few hours.</p>
+          </div>
+        </Card>
+      )}
+      {claims.some((c) => c.status === "REJECTED") && !pending && (
+        <p className={styles.errorText} role="alert">We could not match an earlier payment. If money left your account, contact FastQue support with the UTR.</p>
+      )}
+
       <div className={styles.sectionHeader}>
         <h2>Choose what fits</h2>
         <p>Plan availability and prices below come directly from FastQue.</p>
@@ -108,6 +137,24 @@ export default function PremiumPlansPage() {
               <div className={styles.planAction}>
                 {entitlement?.planId === plan.id ? (
                   <span className={styles.currentPlanNote}>Your current plan</span>
+                ) : pending ? (
+                  <span className={styles.comingSoonNote}>We are checking your payment</span>
+                ) : upi?.upiId ? (
+                  buying === plan.id ? (
+                    <UpiBuyPanel
+                      plan={plan}
+                      upi={upi}
+                      onClose={() => setBuying(null)}
+                      onClaimed={(c) => {
+                        setClaims([c, ...claims]);
+                        setBuying(null);
+                      }}
+                    />
+                  ) : (
+                    <Button type="button" variant={plan.isPopular ? "primary" : "secondary"} fullWidth onClick={() => setBuying(plan.id)}>
+                      Buy {plan.name} · ₹{plan.priceInr}
+                    </Button>
+                  )
                 ) : (
                   <span className={styles.comingSoonNote}>Online payment is coming soon</span>
                 )}

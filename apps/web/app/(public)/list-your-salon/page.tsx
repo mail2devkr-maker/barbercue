@@ -34,11 +34,7 @@ export default function ListYourSalonPage() {
           Customers in Gurugram, Faridabad, Noida, Greater Noida, Ghaziabad and across Delhi NCR use FastQue to find a
           salon, see its services and prices, and book a time or join the live queue from their phone.
         </p>
-        <p className={styles.lead} lang="hi">
-          अपनी दुकान FastQue पर जोड़िए। ग्राहक आपकी सर्विस, रेट और टाइमिंग देखकर पहले से बुकिंग कर सकते हैं या
-          फ़ोन से लाइव लाइन में लग सकते हैं — दुकान पर भीड़ और इंतज़ार कम।
-        </p>
-        <AskFastQueOnWhatsApp topic="apni shop FastQue par jodne" />
+        <AskFastQueOnWhatsApp topic="listing my shop on FastQue" />
         <nav className={styles.links} aria-label="Register">
           <Link href="/owner/register">Register your shop</Link>
           <Link href="/contact-us">Talk to us</Link>
@@ -65,10 +61,6 @@ export default function ListYourSalonPage() {
           <li>Add your services with prices, and your staff and chairs.</li>
           <li>Turn on bookings or the live queue, whichever suits your shop.</li>
         </ol>
-        <p lang="hi">
-          शुरू करने के लिए: owner account बनाइए → दुकान का नाम, पता और टाइमिंग डालिए → सर्विस और रेट जोड़िए → बुकिंग या
-          लाइव लाइन चालू कीजिए। मदद चाहिए तो हमसे बात कीजिए।
-        </p>
         <nav className={styles.links} aria-label="Next steps">
           <Link href="/owner/register">Register your shop</Link>
           <Link href="/salon-management-software">See the owner tools</Link>

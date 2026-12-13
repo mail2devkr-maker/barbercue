@@ -76,7 +76,10 @@ describe('discovery URL rules', () => {
     const state = readDiscoveryState(p('minRating=4&openNow=true&favorites=1'));
     expect(state).toMatchObject({ minRating: 4, openNow: true, favoritesOnly: true });
     expect(activeFilterCount(state)).toBe(3);
-    expect(readDiscoveryState(p('minRating=2.2')).minRating).toBeNull();
+    // Any API-valid rating (1-5) is kept, for the rating line's custom box; out-of-range is dropped.
+    expect(readDiscoveryState(p('minRating=4.2')).minRating).toBe(4.2);
+    expect(readDiscoveryState(p('minRating=6')).minRating).toBeNull();
+    expect(readDiscoveryState(p('minRating=0.5')).minRating).toBeNull();
     expect(searchApiQuery(p('minRating=4&openNow=true&favorites=1'), ['a', 'b'])).toBe('minRating=4&openNow=true&ids=a%2Cb');
     expect(searchApiQuery(p('minRating=4'), ['a'])).toBe('minRating=4');
   });
@@ -97,6 +100,41 @@ describe('filter controls', () => {
     act(() => max.props.onChange({ target: { value: '500' } }));
     act(() => max.props.onPointerUp());
     expect(onChange).toHaveBeenLastCalledWith({ priceMin: null, priceMax: '500' });
+  });
+
+  it('custom boxes accept values beyond each scale (price above ₹2000, exact rating)', () => {
+    const onChange = jest.fn();
+    let tree;
+    act(() => { tree = TestRenderer.create(<FiltersPanel state={state('')} onChange={onChange} onClearAll={jest.fn()} activeCount={0} />); });
+    const input = (label) => tree.root.find((n) => n.type === 'input' && n.props['aria-label'] === label);
+    const applyIn = (legend) =>
+      tree.root.findAll((n) => n.type === 'fieldset').find((f) => textOf(f).startsWith(legend))
+        .find((n) => n.type === 'button' && textOf(n) === 'Apply');
+    act(() => input('Custom minimum price').props.onChange({ target: { value: '2500' } }));
+    act(() => input('Custom maximum price').props.onChange({ target: { value: '6,000' } }));
+    act(() => applyIn('Price').props.onClick());
+    expect(onChange).toHaveBeenLastCalledWith({ priceMin: '2500', priceMax: '6000' });
+
+    act(() => input('Custom minimum price').props.onChange({ target: { value: '900' } }));
+    act(() => input('Custom maximum price').props.onChange({ target: { value: '300' } }));
+    const calls = onChange.mock.calls.length;
+    act(() => applyIn('Price').props.onClick());
+    expect(onChange.mock.calls.length).toBe(calls);
+    expect(textOf(tree.root)).toContain('Min can’t be more than max');
+
+    act(() => input('Custom minimum rating').props.onChange({ target: { value: '4.2' } }));
+    act(() => applyIn('Rating').props.onClick());
+    expect(onChange).toHaveBeenLastCalledWith({ minRating: '4.2' });
+  });
+
+  it('the rating line commits the chosen minimum on release', () => {
+    const onChange = jest.fn();
+    let tree;
+    act(() => { tree = TestRenderer.create(<FiltersPanel state={state('')} onChange={onChange} onClearAll={jest.fn()} activeCount={0} />); });
+    const line = tree.root.find((n) => n.type === 'input' && n.props['aria-label'] === 'Minimum rating');
+    act(() => line.props.onChange({ target: { value: '7' } })); // position 7 = 4★
+    act(() => tree.root.find((n) => n.type === 'input' && n.props['aria-label'] === 'Minimum rating').props.onPointerUp());
+    expect(onChange).toHaveBeenLastCalledWith({ minRating: '4' });
   });
 
   it('salon type and popular services report their changes', () => {

@@ -13,15 +13,29 @@ import { OnboardingPublishService } from './onboarding-publish.service';
 import { OnboardingAnalyticsService } from './onboarding-analytics.service';
 import { OnboardingNotifierService } from './onboarding-notifier.service';
 import { OnboardingDuplicatesService } from './onboarding-duplicates.service';
+import { OnboardingOwnerActivationService } from './onboarding-owner-activation.service';
+import { OwnerActivationController } from './owner-activation.controller';
+import { MenuTrainingService } from './menu-training.service';
 import {
   MENU_EXTRACTOR,
   menuExtractorFromEnv,
 } from './menu-extraction/menu-extractor';
+import { RateCardController } from './rate-card/rate-card.controller';
+import { RateCardService } from './rate-card/rate-card.service';
+import {
+  RATE_CARD_READER,
+  rateCardReaderFromEnv,
+} from './rate-card/rate-card-reader';
 
 /** Employee-to-admin salon onboarding (see packages/shared/src/onboarding.ts for the route map). */
 @Module({
   imports: [AuthModule, StorageModule, NotificationsModule, SalonSetupModule],
-  controllers: [EmployeeOnboardingController, AdminOnboardingController],
+  controllers: [
+    EmployeeOnboardingController,
+    AdminOnboardingController,
+    OwnerActivationController,
+    RateCardController,
+  ],
   providers: [
     OnboardingService,
     OnboardingMediaService,
@@ -31,7 +45,11 @@ import {
     OnboardingAnalyticsService,
     OnboardingNotifierService,
     OnboardingDuplicatesService,
+    OnboardingOwnerActivationService,
+    MenuTrainingService,
     { provide: MENU_EXTRACTOR, useFactory: menuExtractorFromEnv },
+    { provide: RATE_CARD_READER, useFactory: () => rateCardReaderFromEnv() },
+    RateCardService,
   ],
   exports: [OnboardingAnalyticsService],
 })

@@ -192,8 +192,10 @@ export default function SalonsDashboardHomePage() {
 
                   {s.isOwner && s.status !== SalonStatus.ACTIVE && (
                     <p className={`${styles.banner} ${styles.bannerWarning}`} style={{ margin: "8px 0 0" }}>
-                      Customers can&apos;t find this shop or join its queue yet. Open it from Settings
-                      when you&apos;re ready.
+                      Customers can&apos;t find this shop or join its queue yet.{" "}
+                      {s.awaitingFastQuePublish
+                        ? "It opens once FastQue publishes it."
+                        : "Open it from Settings when you're ready."}
                     </p>
                   )}
 

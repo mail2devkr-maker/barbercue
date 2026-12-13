@@ -49,6 +49,21 @@ describe('GeminiAiImageProvider', () => {
     });
   });
 
+  it('AI Style Gallery: makes exactly the asked look, one call, with a beard-only prompt for beards', async () => {
+    generateContentMock.mockResolvedValue(imagePart('YmVhcmQ='));
+    const provider = new GeminiAiImageProvider('test-key');
+    const results = await provider.generate(Buffer.from('p'), 'image/jpeg', [
+      { id: 'french-beard', name: 'French Beard', kind: 'beard' },
+    ]);
+    expect(generateContentMock).toHaveBeenCalledTimes(1);
+    expect(results).toEqual([
+      expect.objectContaining({ styleId: 'french-beard', styleName: 'French Beard' }),
+    ]);
+    const prompt = generateContentMock.mock.calls[0][0].contents[0].parts[0].text;
+    expect(prompt).toContain('"French Beard" beard / moustache style');
+    expect(prompt).toContain('Change only the facial hair');
+  });
+
   it('never logs or embeds the source image bytes in the outgoing request text', async () => {
     generateContentMock.mockResolvedValue(imagePart('b3V0cHV0'));
     const provider = new GeminiAiImageProvider('test-key');

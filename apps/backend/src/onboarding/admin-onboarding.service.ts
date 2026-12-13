@@ -1,6 +1,13 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { Prisma, Role, type OnboardingStatus } from '@prisma/client';
 import {
+  Prisma,
+  Role,
+  SalonType,
+  type OnboardingStatus,
+} from '@prisma/client';
+import {
+  ONBOARDING_POST_APPROVAL_EDITABLE,
+  ONBOARDING_POST_APPROVAL_FIELDS,
   ONBOARDING_REVIEWABLE,
   OnboardingErrorCode,
   type AdminOnboardingApplicationDto,
@@ -9,6 +16,8 @@ import {
   type AdminOnboardingListQuery,
   type AuthenticatedUser,
   type OnboardingCorrectionInput,
+  type OnboardingServiceCorrectionInput,
+  onboardingServiceKey,
   type OnboardingDuplicateDto,
   type OnboardingRejectInput,
   type OnboardingRequestChangesInput,
@@ -26,6 +35,7 @@ import {
   OnboardingService,
   draftToData,
   onboardingNotFound,
+  replaceHours,
   writeStatusHistory,
 } from './onboarding.service';
 import { assertOnboardingTransition } from './onboarding-transitions';
@@ -67,6 +77,12 @@ const IST_OFFSET_MS = 330 * 60_000;
 function istDayStart(date: string): Date {
   return new Date(new Date(`${date}T00:00:00.000Z`).getTime() - IST_OFFSET_MS);
 }
+
+const POST_APPROVAL_SALON_TYPE = {
+  MEN: SalonType.GENTS,
+  WOMEN: SalonType.LADIES,
+  UNISEX: SalonType.UNISEX,
+} as const;
 
 @Injectable()
 export class AdminOnboardingService {
@@ -417,16 +433,25 @@ export class AdminOnboardingService {
     await this.prisma.$transaction(async (tx) => {
       const app = await this.lockForDecision(tx, user, id);
       this.assertVersion(app.version, input.applicationVersion);
-      if (!ONBOARDING_REVIEWABLE.includes(app.status)) {
-        throw new AppException(
-          OnboardingErrorCode.INVALID_TRANSITION,
-          'Only applications awaiting review can be corrected.',
-          HttpStatus.CONFLICT,
+      const afterApproval = this.assertCorrectable(app);
+      if (afterApproval) {
+        const blocked = Object.keys(input.changes).filter(
+          (k) =>
+            (input.changes as Record<string, unknown>)[k] !== undefined &&
+            !ONBOARDING_POST_APPROVAL_FIELDS.includes(k),
         );
+        if (blocked.length) {
+          throw new AppException(
+            OnboardingErrorCode.INVALID_TRANSITION,
+            `After approval only the shop name, category, description and address can be corrected (not: ${blocked.join(', ')}).`,
+            HttpStatus.CONFLICT,
+          );
+        }
       }
-      const data = draftToData(input.changes);
+      const { hours, ...fieldChanges } = input.changes;
+      const data = draftToData(fieldChanges);
       const before = app as unknown as Record<string, unknown>;
-      const diff = Object.entries(data)
+      const diff: Array<{ field: string; from: unknown; to: unknown }> = Object.entries(data)
         .filter(
           ([k, v]) =>
             k !== 'version' &&
@@ -437,11 +462,56 @@ export class AdminOnboardingService {
           from: before[field] ?? null,
           to: to ?? null,
         }));
+      if (hours !== undefined) {
+        // Owner request (10 Dec 2026): opening hours can be corrected during review (the
+        // after-approval guard above already rejects them once the salon exists).
+        const previous = await tx.salonOnboardingHours.findMany({
+          where: { applicationId: id },
+          orderBy: { dayOfWeek: 'asc' },
+        });
+        await replaceHours(tx, id, hours);
+        diff.push({
+          field: 'hours',
+          from: previous.map((h) => ({
+            dayOfWeek: h.dayOfWeek,
+            isClosed: h.isClosed,
+            opensAt: h.opensAt,
+            closesAt: h.closesAt,
+          })),
+          to: hours,
+        });
+      }
       if (!diff.length) return;
-      await tx.salonOnboardingApplication.update({
+      const updated = await tx.salonOnboardingApplication.update({
         where: { id },
         data: { ...data, version: { increment: 1 } },
       });
+      if (afterApproval && app.salonId) {
+        // The approved salon was copied from the application; keep it in step.
+        const addressLine = [
+          updated.shopNumber,
+          updated.buildingName,
+          updated.streetAddress,
+        ]
+          .filter(Boolean)
+          .join(', ');
+        await tx.salon.update({
+          where: { id: app.salonId },
+          data: {
+            name: updated.salonName,
+            localityText: updated.locality,
+            landmark: updated.landmark,
+            addressLine,
+            postalCode: updated.postalCode,
+            lat: updated.latitude,
+            lng: updated.longitude,
+            description: updated.description,
+            salonType: updated.genderCategory
+              ? POST_APPROVAL_SALON_TYPE[updated.genderCategory]
+              : SalonType.UNISEX,
+          },
+        });
+      }
       await tx.salonOnboardingReview.create({
         data: {
           applicationId: id,
@@ -458,7 +528,108 @@ export class AdminOnboardingService {
           action: 'ONBOARDING_FIELDS_CORRECTED',
           entityType: 'SalonOnboardingApplication',
           entityId: id,
-          metadata: { fields: diff.map((d) => d.field), reason: input.reason },
+          metadata: {
+            fields: diff.map((d) => d.field),
+            reason: input.reason,
+            afterApproval,
+            ...(afterApproval ? { salonId: app.salonId } : {}),
+          },
+        },
+      });
+    });
+    return this.get(user, id);
+  }
+
+  /** Admin edit of one service row during review; recorded in the review trail like field corrections. */
+  async correctService(
+    user: AuthenticatedUser,
+    id: string,
+    serviceId: string,
+    input: OnboardingServiceCorrectionInput,
+  ): Promise<AdminOnboardingApplicationDto> {
+    await this.prisma.$transaction(async (tx) => {
+      const app = await this.lockForDecision(tx, user, id);
+      this.assertVersion(app.version, input.applicationVersion);
+      const afterApproval = this.assertCorrectable(app);
+      const row = await tx.salonOnboardingService.findFirst({
+        where: { id: serviceId, applicationId: id },
+      });
+      if (!row) {
+        throw new AppException(
+          OnboardingErrorCode.NOT_FOUND,
+          'Service not found on this application.',
+          HttpStatus.NOT_FOUND,
+        );
+      }
+      const before: Record<string, unknown> = {
+        serviceName: row.serviceName,
+        basePrice: row.basePrice === null ? null : Number(row.basePrice),
+        durationMinutes: row.durationMinutes,
+        isActive: row.isActive,
+      };
+      const diff = Object.entries(input.changes)
+        .filter(([k, v]) => v !== undefined && JSON.stringify(before[k] ?? null) !== JSON.stringify(v ?? null))
+        .map(([field, to]) => ({ field: `service:${row.serviceName}:${field}`, from: before[field] ?? null, to: to ?? null }));
+      if (!diff.length) return;
+      const data: Prisma.SalonOnboardingServiceUpdateInput = {};
+      if (input.changes.serviceName !== undefined) {
+        data.serviceName = input.changes.serviceName;
+        data.normalizedKey = onboardingServiceKey(input.changes.serviceName, row.applicableGender as never);
+      }
+      if (input.changes.basePrice !== undefined) data.basePrice = input.changes.basePrice;
+      if (input.changes.durationMinutes !== undefined) data.durationMinutes = input.changes.durationMinutes;
+      if (input.changes.isActive !== undefined) data.isActive = input.changes.isActive;
+      await tx.salonOnboardingService.update({ where: { id: serviceId }, data });
+      if (afterApproval && app.salonId) {
+        // Approval created salon services by name; update the matching one. A service that was
+        // left for the owner (no price or duration) has no salon row yet and is skipped.
+        const live = await tx.service.findFirst({
+          where: { salonId: app.salonId, name: row.serviceName },
+          select: { id: true },
+        });
+        if (live) {
+          await tx.service.update({
+            where: { id: live.id },
+            data: {
+              ...(input.changes.serviceName !== undefined
+                ? { name: input.changes.serviceName }
+                : {}),
+              ...(input.changes.basePrice !== undefined &&
+              input.changes.basePrice !== null
+                ? { price: input.changes.basePrice }
+                : {}),
+              ...(input.changes.durationMinutes !== undefined &&
+              input.changes.durationMinutes !== null
+                ? { durationMinutes: input.changes.durationMinutes }
+                : {}),
+              ...(input.changes.isActive !== undefined
+                ? { isActive: input.changes.isActive }
+                : {}),
+            },
+          });
+        }
+      }
+      await tx.salonOnboardingApplication.update({
+        where: { id },
+        data: { version: { increment: 1 } },
+      });
+      await tx.salonOnboardingReview.create({
+        data: {
+          applicationId: id,
+          reviewerId: user.id,
+          decision: 'CORRECTION',
+          comments: input.reason,
+          details: diff as unknown as Prisma.InputJsonValue,
+          applicationVersion: app.version + 1,
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorUserId: user.id,
+          action: 'ONBOARDING_SERVICE_CORRECTED',
+          entityType: 'SalonOnboardingApplication',
+          entityId: id,
+          metadata: { serviceId, fields: diff.map((d) => d.field), reason: input.reason, afterApproval },
         },
       });
     });
@@ -603,6 +774,35 @@ export class AdminOnboardingService {
   // ---------- Guards ----------
 
   /** Row lock + decision-role + "never your own application" checks shared by every action. */
+  /**
+   * Corrections are allowed while the application awaits review, and (owner, 9 Dec) after
+   * approval until the owner activates the shop. Returns true for a post-approval correction.
+   */
+  private assertCorrectable(app: {
+    status: OnboardingStatus;
+    salonId: string | null;
+  }): boolean {
+    if (ONBOARDING_REVIEWABLE.includes(app.status)) return false;
+    if (ONBOARDING_POST_APPROVAL_EDITABLE.includes(app.status) && app.salonId)
+      return true;
+    throw new AppException(
+      OnboardingErrorCode.INVALID_TRANSITION,
+      'Only applications awaiting review, or approved shops the owner has not activated yet, can be corrected.',
+      HttpStatus.CONFLICT,
+    );
+  }
+
+  /** A reviewer may add a missing photo exactly while the application can be corrected. */
+  async lockForPhotoUpload(
+    tx: Prisma.TransactionClient,
+    user: AuthenticatedUser,
+    id: string,
+  ) {
+    const app = await this.lockForDecision(tx, user, id);
+    this.assertCorrectable(app);
+    return app;
+  }
+
   async lockForDecision(
     tx: Prisma.TransactionClient,
     user: AuthenticatedUser,

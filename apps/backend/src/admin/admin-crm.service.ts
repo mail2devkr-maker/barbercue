@@ -5,6 +5,7 @@ import {
   CrmErrorCode,
   CrmFollowUpStatus,
   CrmLeadStatus,
+  crmLeadStatusView,
   type AdminCrmAnalyticsDto,
   type AdminCrmAnalyticsQuery,
   type AdminCrmFollowUpPageQuery,
@@ -56,16 +57,28 @@ export class AdminCrmService {
       dueFollowUpRows,
     ] = await Promise.all([
       this.prisma.employeeCrmLead.count(),
-      this.prisma.employeeCrmLead.count({ where: { status: CrmLeadStatus.ONBOARDED } }),
-      this.prisma.employeeCrmVisit.count({ where: { visitedAt: { gte: thirtyDaysAgo } } }),
-      this.prisma.employeeCrmFollowUp.count({ where: { status: CrmFollowUpStatus.OPEN } }),
+      this.prisma.employeeCrmLead.count({
+        where: { status: CrmLeadStatus.ONBOARDED },
+      }),
+      this.prisma.employeeCrmVisit.count({
+        where: { visitedAt: { gte: thirtyDaysAgo } },
+      }),
+      this.prisma.employeeCrmFollowUp.count({
+        where: { status: CrmFollowUpStatus.OPEN },
+      }),
       this.prisma.employeeCrmFollowUp.count({
         where: { status: CrmFollowUpStatus.OPEN, dueAt: { lt: now } },
       }),
       Promise.all(
-        employees.map(async (employee): Promise<AdminCrmEmployeePerformanceDto> => {
-          const [employeeLeads, employeeOnboarded, employeeVisits, employeeOpen, employeeOverdue] =
-            await Promise.all([
+        employees.map(
+          async (employee): Promise<AdminCrmEmployeePerformanceDto> => {
+            const [
+              employeeLeads,
+              employeeOnboarded,
+              employeeVisits,
+              employeeOpen,
+              employeeOverdue,
+            ] = await Promise.all([
               this.prisma.employeeCrmLead.count({
                 where: { employeeProfileId: employee.id },
               }),
@@ -95,26 +108,27 @@ export class AdminCrmService {
                 },
               }),
             ]);
-          return {
-            employee: {
-              id: employee.id,
-              employeeCode: employee.employeeCode,
-              fullName: employee.fullName,
-              territory: employee.territory,
-              joinedAt: employee.joinedAt.toISOString(),
-              status: employee.user.status,
-            },
-            leads: employeeLeads,
-            onboarded: employeeOnboarded,
-            visitsLast30Days: employeeVisits,
-            openFollowUps: employeeOpen,
-            overdueFollowUps: employeeOverdue,
-            conversionRatePercent:
-              employeeLeads > 0
-                ? Math.round((employeeOnboarded / employeeLeads) * 1000) / 10
-                : 0,
-          };
-        }),
+            return {
+              employee: {
+                id: employee.id,
+                employeeCode: employee.employeeCode,
+                fullName: employee.fullName,
+                territory: employee.territory,
+                joinedAt: employee.joinedAt.toISOString(),
+                status: employee.user.status,
+              },
+              leads: employeeLeads,
+              onboarded: employeeOnboarded,
+              visitsLast30Days: employeeVisits,
+              openFollowUps: employeeOpen,
+              overdueFollowUps: employeeOverdue,
+              conversionRatePercent:
+                employeeLeads > 0
+                  ? Math.round((employeeOnboarded / employeeLeads) * 1000) / 10
+                  : 0,
+            };
+          },
+        ),
       ),
       this.prisma.employeeCrmLead.findMany({
         orderBy: { updatedAt: 'desc' },
@@ -122,18 +136,27 @@ export class AdminCrmService {
         include: {
           employeeProfile: true,
           onboardedSalon: { select: { id: true, publicId: true, name: true } },
+          onboardingApplication: {
+            select: { id: true, reference: true, status: true },
+          },
         },
       }),
       this.prisma.employeeCrmVisit.findMany({
         orderBy: { visitedAt: 'desc' },
         take: OVERVIEW_ACTIVITY_LIMIT,
-        include: { employeeProfile: true, lead: { select: { shopName: true } } },
+        include: {
+          employeeProfile: true,
+          lead: { select: { shopName: true } },
+        },
       }),
       this.prisma.employeeCrmFollowUp.findMany({
         where: { status: CrmFollowUpStatus.OPEN },
         orderBy: { dueAt: 'asc' },
         take: OVERVIEW_ACTIVITY_LIMIT,
-        include: { employeeProfile: true, lead: { select: { shopName: true } } },
+        include: {
+          employeeProfile: true,
+          lead: { select: { shopName: true } },
+        },
       }),
     ]);
 
@@ -146,7 +169,8 @@ export class AdminCrmService {
         openFollowUps,
         overdueFollowUps,
       },
-      conversionRatePercent: leads > 0 ? Math.round((onboarded / leads) * 1000) / 10 : 0,
+      conversionRatePercent:
+        leads > 0 ? Math.round((onboarded / leads) * 1000) / 10 : 0,
       performance,
       recentLeads: recentLeadRows.map((row) => this.leadDto(row)),
       recentVisits: recentVisitRows.map((row) => this.visitDto(row)),
@@ -154,7 +178,10 @@ export class AdminCrmService {
     };
   }
 
-  async listLeads(employeeProfileId?: string, status?: string): Promise<AdminCrmLeadDto[]> {
+  async listLeads(
+    employeeProfileId?: string,
+    status?: string,
+  ): Promise<AdminCrmLeadDto[]> {
     const normalizedStatus =
       status && Object.values(CrmLeadStatus).includes(status as CrmLeadStatus)
         ? (status as CrmLeadStatus)
@@ -169,6 +196,9 @@ export class AdminCrmService {
       include: {
         employeeProfile: true,
         onboardedSalon: { select: { id: true, publicId: true, name: true } },
+        onboardingApplication: {
+          select: { id: true, reference: true, status: true },
+        },
       },
     });
     return rows.map((row) => this.leadDto(row));
@@ -189,7 +219,8 @@ export class AdminCrmService {
     status?: string,
   ): Promise<AdminCrmFollowUpDto[]> {
     const normalizedStatus =
-      status && Object.values(CrmFollowUpStatus).includes(status as CrmFollowUpStatus)
+      status &&
+      Object.values(CrmFollowUpStatus).includes(status as CrmFollowUpStatus)
         ? (status as CrmFollowUpStatus)
         : undefined;
     const rows = await this.prisma.employeeCrmFollowUp.findMany({
@@ -256,6 +287,9 @@ export class AdminCrmService {
       include: {
         employeeProfile: true,
         onboardedSalon: { select: { id: true, publicId: true, name: true } },
+        onboardingApplication: {
+          select: { id: true, reference: true, status: true },
+        },
       },
     });
     const hasMore = rows.length > query.limit;
@@ -810,7 +844,10 @@ export class AdminCrmService {
     fullName: string;
     territory: string | null;
     joinedAt: Date;
-  }): Pick<EmployeeProfileDto, 'id' | 'employeeCode' | 'fullName' | 'territory'> {
+  }): Pick<
+    EmployeeProfileDto,
+    'id' | 'employeeCode' | 'fullName' | 'territory'
+  > {
     return {
       id: profile.id,
       employeeCode: profile.employeeCode,
@@ -843,6 +880,11 @@ export class AdminCrmService {
       joinedAt: Date;
     };
     onboardedSalon: { id: string; publicId: string; name: string } | null;
+    onboardingApplication: {
+      id: string;
+      reference: string;
+      status: string;
+    } | null;
   }): AdminCrmLeadDto {
     return {
       id: row.id,
@@ -859,6 +901,11 @@ export class AdminCrmService {
       lostReason: row.lostReason,
       onboardedAt: row.onboardedAt?.toISOString() ?? null,
       onboardedSalon: row.onboardedSalon,
+      onboarding: row.onboardingApplication,
+      statusLabel: crmLeadStatusView(
+        row.status,
+        row.onboardingApplication?.status,
+      ).label,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
       employee: this.employeeSummary(row.employeeProfile),

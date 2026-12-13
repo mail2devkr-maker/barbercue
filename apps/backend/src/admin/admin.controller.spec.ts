@@ -108,8 +108,15 @@ describe('AdminController authorization', () => {
       Role.PLATFORM_ADMIN,
       Role.CO_FOUNDER,
     ]);
-    expect(routeRoles('listLocationProposals')).toBeUndefined();
-    expect(routeRoles('decideLocationProposal')).toBeUndefined();
+    // Owner decision (10 Dec 2026): co-founders review shop location proposals too.
+    expect(routeRoles('listLocationProposals')).toEqual([
+      Role.PLATFORM_ADMIN,
+      Role.CO_FOUNDER,
+    ]);
+    expect(routeRoles('decideLocationProposal')).toEqual([
+      Role.PLATFORM_ADMIN,
+      Role.CO_FOUNDER,
+    ]);
   });
 
   it('masks broad monitoring PII for viewer, HR, and sales while preserving it for platform operations', async () => {

@@ -353,15 +353,20 @@ export class SalonLocationService {
     }
   }
 
+  // Owner decision (10 Dec 2026): a global co-founder may also review location proposals.
   private async assertGlobalPlatformAdmin(userId: string): Promise<void> {
     const role = await this.prisma.userRole.findFirst({
-      where: { userId, role: Role.PLATFORM_ADMIN, salonId: null },
+      where: {
+        userId,
+        role: { in: [Role.PLATFORM_ADMIN, Role.CO_FOUNDER] },
+        salonId: null,
+      },
       select: { id: true, user: { select: { status: true } } },
     });
     if (!role || role.user.status !== 'ACTIVE') {
       throw new AppException(
         'SALON_ACCESS_DENIED',
-        'A global platform administrator is required.',
+        'A global platform administrator or co-founder is required.',
         HttpStatus.FORBIDDEN,
       );
     }

@@ -106,10 +106,10 @@ export default function OwnerStaffLoginScreen({ route, navigation }: Props) {
       </>
 
       <View style={styles.field}>
-        <Text style={styles.label}>{t.email}</Text>
+        <Text style={styles.label}>{role === 'OWNER' ? t.emailOrShopId : t.email}</Text>
         <TextInput
           style={styles.input}
-          placeholder="you@example.com"
+          placeholder={role === 'OWNER' ? 'you@example.com / BC-SHOP-000123' : 'you@example.com'}
           placeholderTextColor={fastQue.textSecondary}
           autoCapitalize="none"
           keyboardType="email-address"

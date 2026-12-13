@@ -575,9 +575,33 @@
   padding: clamp(28px, 4vw, 48px) clamp(20px, 3vw, 40px) 24px;
   border: 1px solid var(--fq-hairline);
   border-radius: 24px;
-  background: linear-gradient(90deg, var(--fq-void) 30%, rgba(9, 9, 12, 0.7) 58%, var(--tv-bg-rgba-9-9-12-a0_25, rgba(9, 9, 12, 0.25)) 100%),
-    url("/editorial/hero/barbercue-hero.webp") right center / cover no-repeat,
-    var(--fq-charcoal);
+  /* Hero clip (owner, 8 Dec): the dashboard's video sits in .introMedia on the right; the copy and
+     filters stay above it. */
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  background: var(--fq-void);
+}
+
+.intro > :not(.introMedia) {
+  position: relative;
+  z-index: 1;
+}
+
+.introMedia {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 60%;
+  z-index: 0;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.55) 22%, #000 45%);
+  mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.55) 22%, #000 45%);
+}
+
+.introMedia::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(9, 9, 12, 0.55) 0%, rgba(9, 9, 12, 0.15) 60%, rgba(9, 9, 12, 0.1) 100%);
 }
 
 .heroCopy h1 {
@@ -650,12 +674,10 @@
   margin-top: 24px;
 }
 
-/* Sidebar about a quarter of the width; below 961px the filters collapse behind the Filters button. */
-@media (min-width: 961px) {
-  .discoveryLayout {
-    grid-template-columns: minmax(250px, 1fr) minmax(0, 3fr);
-  }
-}
+/* Results use the full width at every size (owner, 18 Nov: filters live in the one Filters panel).
+   The old two-column rule (filter sidebar + results) squeezed the results into a quarter of the
+   page once the sidebar was gone, so salon cards overlapped at 90-100% zoom. Map view keeps its
+   own two columns (.discoveryLayoutMap). */
 
 .discoveryLayout .resultsHeading {
   align-items: center;
@@ -670,6 +692,10 @@
 .cardList {
   display: grid;
   gap: 14px;
+  /* Salon cards pick their layout from the list's own width (container queries in
+     salon-result-card.module.css), so they never overlap in a narrow column, a sidebar layout or
+     at a high browser zoom. */
+  container-type: inline-size;
 }
 
 @media (max-width: 860px) {
@@ -682,9 +708,15 @@
   .intro {
     width: calc(100% - 32px);
     padding: 24px 16px 18px;
-    background: linear-gradient(180deg, rgba(9, 9, 12, 0.72), var(--fq-void) 75%),
-      url("/editorial/hero/barbercue-hero.webp") center top / cover no-repeat,
-      var(--fq-charcoal);
+  }
+  /* Phones: the clip fills the top of the card and fades out behind the filters. */
+  .introMedia {
+    width: 100%;
+    -webkit-mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.6) 45%, transparent 85%);
+    mask-image: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0.6) 45%, transparent 85%);
+  }
+  .introMedia::after {
+    background: rgba(9, 9, 12, 0.55);
   }
   .searchForm {
     grid-template-columns: 1fr;

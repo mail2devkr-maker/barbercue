@@ -28,16 +28,17 @@ export function AdminHome() {
     salons: <Providers kind="SALON_MANAGED" sensitive={sensitive} admin={admin} />,
     independents: <Providers kind="INDEPENDENT_PROFESSIONAL" sensitive={sensitive} admin={admin} />,
     verification: <Verification sensitive={sensitive} />,
-    active: <Bookings key="a" scope="active" sensitive={sensitive} admin={admin} />,
-    scheduled: <Bookings key="s" scope="scheduled" sensitive={sensitive} admin={admin} />,
-    dispatch: <Dispatch admin={admin} />,
-    live: <Dispatch admin={admin} liveOnly />,
+    active: <Bookings key="a" scope="active" sensitive={sensitive} admin={admin} ops={sensitive} />,
+    scheduled: <Bookings key="s" scope="scheduled" sensitive={sensitive} admin={admin} ops={sensitive} />,
+    // Owner decision (10 Dec 2026): co-founders run dispatch, non-money booking actions and review checks.
+    dispatch: <Dispatch admin={sensitive} />,
+    live: <Dispatch admin={sensitive} liveOnly />,
     areas: <Areas />,
     pricing: <Pricing />,
     promotions: <Growth part="promotions" admin={admin} />,
     societies: <Growth part="societies" admin={admin} />,
     packages: <Growth part="packages" admin={admin} />,
-    quality: <Quality admin={admin} />,
+    quality: <Quality admin={sensitive} />,
     incidents: sensitive ? <Incidents /> : <p className={s.empty}>Safety reports are limited to administrators.</p>,
     complaints: <Complaints sensitive={sensitive} />,
     payments: <Money part="payments" admin={admin} />,
@@ -156,7 +157,7 @@ function Verification({ sensitive }: { sensitive: boolean }) {
 }
 
 interface BRow { id: string; code: string; status: string; paymentStatus: string; complaintStatus: string; mode: string; serviceStart: string; totalPaise: number; services: string; provider: string; kind: string; professional: string | null; area: string }
-function Bookings({ scope, sensitive, admin }: { scope: "active" | "scheduled"; sensitive: boolean; admin: boolean }) {
+function Bookings({ scope, sensitive, admin, ops }: { scope: "active" | "scheduled"; sensitive: boolean; admin: boolean; ops: boolean }) {
   const { status: label } = useLang();
   const [all, setAll] = useState(false);
   const [q, setQ] = useState("");
@@ -179,13 +180,13 @@ function Bookings({ scope, sensitive, admin }: { scope: "active" | "scheduled"; 
       </form>
       {banner}
       {!data ? <Loading error={error} /> : <Table head={["Booking", "Status", "When", "Services", "Provider", "Professional", "Area", "Total"]} rows={data.items.map((b) => [sensitive ? <button key="c" className={`${s.ghost} ${s.small}`} onClick={() => setOpen(open === b.code ? null : b.code)}>{b.code}</button> : b.code, <span key="s">{label(b.status as never)}<br /><span className={s.meta}>{words(b.paymentStatus)}{b.complaintStatus !== "NONE" ? ` · complaint ${words(b.complaintStatus)}` : ""}</span></span>, when(b.serviceStart), b.services, <span key="p">{b.provider}<br /><span className={s.meta}>{b.kind === "SALON_MANAGED" ? "Salon" : "Independent"}</span></span>, b.professional ?? "—", b.area, money(b.totalPaise)])} />}
-      {open && <BookingDetail code={open} admin={admin} />}
+      {open && <BookingDetail code={open} admin={admin} ops={ops} />}
       {data && data.total > 25 && <div className={s.row}><button className={`${s.ghost} ${s.small}`} disabled={page <= 1} onClick={() => setPage(page - 1)}>Back</button><span className={s.meta}>Page {page}</span><button className={`${s.ghost} ${s.small}`} disabled={page * 25 >= data.total} onClick={() => setPage(page + 1)}>Next</button></div>}
     </section>
   );
 }
 
-function BookingDetail({ code, admin }: { code: string; admin: boolean }) {
+function BookingDetail({ code, admin, ops }: { code: string; admin: boolean; ops: boolean }) {
   const { status: label } = useLang();
   const { data: b, error, reload } = useLoad<HomeBookingDto>(`${A}/bookings/${code}`);
   const { act, busy, banner } = useAct(reload);
@@ -198,7 +199,7 @@ function BookingDetail({ code, admin }: { code: string; admin: boolean }) {
       <span>{[b.address.full?.house, b.address.full?.building, b.address.locality, b.address.city, b.address.postalCode].filter(Boolean).join(", ")} · {b.customer?.name} {b.customer?.phone}</span>
       <span>Paid {money(b.paidPaise)} of {money(b.totalPaise)} · collected by {b.collectedBy}</span>
       {banner}
-      {admin && <div className={s.row}>{b.can.cancel && ask("cancel", "Reason for cancelling", (reason) => ({ reason }))}{b.status === "ARRIVED" && ask("force-check-in", "How did you verify both sides? (audited)", (note) => ({ note }))}{["CONFIRMED", "PREPARING", "ON_THE_WAY"].includes(b.status) && <>{ask("replacement", "Reason – the customer must approve any replacement", (reason) => ({ reason }))}{ask("professional-no-show", "What was confirmed?", (reason) => ({ reason }))}</>}{b.paidPaise > 0 && <button className={`${s.ghost} ${s.small}`} onClick={() => { const amt = Number(window.prompt("Offline refund amount in ₹ (a record only)")); const reason = amt > 0 ? askText("Reason", 5) : null; if (reason) void go("refund", { kind: "REFUND", amountPaise: Math.round(amt * 100), reason }); }}>record refund</button>}{b.payments.filter((p) => !p.voided).map((p) => <button key={p.id} className={`${s.ghost} ${s.small}`} onClick={() => { const note = askText(`Void ${money(p.amountPaise)}? Reason`, 5); if (note) void go("void-payment", { paymentId: p.id, note }); }}>void {money(p.amountPaise)}</button>)}</div>}
+      {ops && <div className={s.row}>{b.can.cancel && ask("cancel", "Reason for cancelling", (reason) => ({ reason }))}{b.status === "ARRIVED" && ask("force-check-in", "How did you verify both sides? (audited)", (note) => ({ note }))}{["CONFIRMED", "PREPARING", "ON_THE_WAY"].includes(b.status) && <>{ask("replacement", "Reason – the customer must approve any replacement", (reason) => ({ reason }))}{ask("professional-no-show", "What was confirmed?", (reason) => ({ reason }))}</>}{admin && b.paidPaise > 0 && <button className={`${s.ghost} ${s.small}`} onClick={() => { const amt = Number(window.prompt("Offline refund amount in ₹ (a record only)")); const reason = amt > 0 ? askText("Reason", 5) : null; if (reason) void go("refund", { kind: "REFUND", amountPaise: Math.round(amt * 100), reason }); }}>record refund</button>}{admin && b.payments.filter((p) => !p.voided).map((p) => <button key={p.id} className={`${s.ghost} ${s.small}`} onClick={() => { const note = askText(`Void ${money(p.amountPaise)}? Reason`, 5); if (note) void go("void-payment", { paymentId: p.id, note }); }}>void {money(p.amountPaise)}</button>)}</div>}
       <ol className={s.timeline}>{b.history.map((h, i) => <li key={i}>{h.to ? label(h.to as never) : words(h.kind)} · {words(h.by)} <span className={s.meta}>{when(h.at)} {h.note}</span></li>)}</ol>
     </section>
   );

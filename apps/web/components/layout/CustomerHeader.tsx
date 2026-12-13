@@ -14,6 +14,7 @@ const NAV_LINKS = [
   { href: "/search", label: "Find a Barber" },
   { href: "/account/bookings", label: "My Bookings" },
   { href: "/style-advisor", label: "AI Style Advisor" },
+  { href: "/style-gallery", label: "AI Style Gallery" },
 ];
 
 // Renders on both public discovery pages (search/city/locality/salon-profile — reachable by
@@ -142,6 +143,14 @@ export function CustomerHeader({ dark }: { dark?: boolean }) {
                     onClick={() => setAccountMenuOpen(false)}
                   >
                     AI Style Advisor
+                  </Link>
+                  <Link
+                    href="/style-gallery"
+                    role="menuitem"
+                    className={styles.accountDropdownItem}
+                    onClick={() => setAccountMenuOpen(false)}
+                  >
+                    AI Style Gallery
                   </Link>
                   <button
                     type="button"

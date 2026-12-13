@@ -13,6 +13,10 @@ import { NotificationDeliveryService } from '../src/notifications/notification-d
 import { QueueAutoAssignTrigger } from '../src/queue/queue-auto-assign.trigger';
 import { addZonedCalendarDays, utcToZonedDateStr, zonedWallTimeToUtc } from '../src/common/timezone/timezone';
 
+// This suite books many fixture appointments for one test customer at one salon on the same day to
+// exercise owner operations; the 2-per-day customer limit (H3) is covered by the bookings unit tests.
+process.env.BOOKING_MAX_PER_SALON_PER_DAY = '50';
+
 /**
  * Owner-operations e2e: the REAL AppModule, real Prisma, real PostgreSQL, real JWT + roles guards.
  *
@@ -2281,6 +2285,53 @@ maybe('Owner operations (e2e, disposable local database)', () => {
       const other = await rows(ids.otherSalon, `e2e-${run}-name-`);
       expect(other.find((r) => r.customerId === e.id)).toMatchObject({ displayName: 'Elsewhere Person', displayNameSource: 'CONTACT_NAME_ON_VISIT' });
       expect(JSON.stringify(other)).not.toContain('Asha Kapoor');
+    });
+
+    it('existing vs new customers: the shop imports its own list, filters by it, and no other shop sees it (Issue DropBox #11)', async () => {
+      const digits = () => `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
+      const listed = digits();
+      const contactOnly = digits();
+      const mk = async (label: string, phone: string | null) => {
+        const user = await makeUser(`known-${label}`, Role.CUSTOMER, null);
+        if (phone) await prisma.user.update({ where: { id: user.id }, data: { phone: `+91${phone}` } });
+        return user;
+      };
+      const [a, b, c] = [await mk('a', listed), await mk('b', null), await mk('c', digits())];
+      let token = 9950;
+      for (const [user, contactPhone] of [[a, null], [b, `+91${contactOnly}`], [c, null]] as const) {
+        await prisma.queueEntry.create({
+          data: {
+            salonId: ids.salon, serviceId: ids.haircut, customerId: user.id, source: 'WALK_IN', tokenNumber: token++,
+            status: 'COMPLETED', joinedAt: new Date('2026-10-07T10:00:00.000Z'), contactPhone,
+          },
+        });
+      }
+      const known = `dashboard/salons/${ids.salon}/known-customers`;
+      const contacts = [{ phone: listed, name: 'Asha' }, { phone: `0${listed}` }, { phone: contactOnly }, { phone: 'abc' }];
+
+      const check = await api('post', known, tok.owner).send({ contacts }).expect(200);
+      expect(check.body).toEqual({ saved: false, total: 4, added: 2, alreadyOnList: 0, repeatedInList: 1, invalid: [3] });
+      expect((await api('get', known, tok.owner).expect(200)).body.total).toBe(0);
+      const saved = await api('post', known, tok.owner).send({ contacts, save: true }).expect(200);
+      expect(saved.body).toMatchObject({ saved: true, added: 2 });
+      const again = await api('post', known, tok.owner).send({ contacts, save: true }).expect(200);
+      expect(again.body).toMatchObject({ saved: true, added: 0, alreadyOnList: 2 });
+
+      const directory = async (relation: string) => {
+        const res = await api('get', `dashboard/salons/${ids.salon}/customers/directory?${new URLSearchParams({ q: `e2e-${run}-known-`, relation })}`, tok.owner).expect(200);
+        return (res.body.items as Array<{ customerId: string; isExisting: boolean }>).map((r) => [r.customerId, r.isExisting]).sort();
+      };
+      expect(await directory('existing')).toEqual([[a.id, true], [b.id, true]].sort());
+      expect(await directory('new')).toEqual([[c.id, false]]);
+
+      // Another shop's owner can neither read nor change this list.
+      await api('get', known, tok.outsider).expect(403);
+      await api('post', known, tok.outsider).send({ contacts, save: true }).expect(403);
+      const page = (await api('get', `${known}?q=Asha`, tok.owner).expect(200)).body;
+      expect(page.items).toEqual([{ id: expect.any(String), phone: `+91${listed}`, name: 'Asha' }]);
+      await api('delete', `${known}/${page.items[0].id}`, tok.outsider).expect(403);
+      await api('delete', `${known}/${page.items[0].id}`, tok.owner).expect(200);
+      expect(await directory('existing')).toEqual([[b.id, true]]);
     });
 
     it('advances signed customer-directory keysets across timestamp ties and null visits in PostgreSQL', async () => {

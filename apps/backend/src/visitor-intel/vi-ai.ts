@@ -1,4 +1,5 @@
 import { GoogleGenAI } from '@google/genai';
+import { geminiTextModel } from '../common/gemini-model';
 
 /**
  * Optional LLM used ONLY to (a) phrase summaries of already-aggregated numbers and (b) map a question to
@@ -23,7 +24,7 @@ class GeminiLlm implements ViLlm {
   }
   async complete(system: string, user: string, json: boolean): Promise<string> {
     const res = await this.client.models.generateContent({
-      model: process.env.VI_GEMINI_MODEL ?? 'gemini-2.5-flash',
+      model: process.env.VI_GEMINI_MODEL?.trim() || geminiTextModel(),
       contents: [{ role: 'user', parts: [{ text: `${system}\n\n${user}` }] }],
       config: {
         temperature: 0.2,

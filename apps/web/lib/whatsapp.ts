@@ -29,7 +29,7 @@ export function whatsappLink(text: string, phone?: string | null): string {
 
 function hello(name: string | null | undefined): string {
   const n = name?.trim();
-  return n ? `Namaste ${n},` : "Namaste,";
+  return n ? `Hello ${n},` : "Hello,";
 }
 
 export type BookingWhatsAppKind = "confirmed" | "reminder" | "cancelled" | "completed";
@@ -42,13 +42,13 @@ export function bookingWhatsAppText(
   const head = hello(b.customerName);
   switch (kind) {
     case "confirmed":
-      return `${head} aapki booking confirm hai: ${b.serviceName}, ${b.when}. Time par aa jaaiye. Dhanyavaad!`;
+      return `${head} your booking is confirmed: ${b.serviceName}, ${b.when}. Please arrive on time. Thank you!`;
     case "reminder":
-      return `${head} yaad dila rahe hain: aapki booking ${b.serviceName} ke liye ${b.when} par hai. Hum aapka intezaar karenge.`;
+      return `${head} a reminder: your ${b.serviceName} booking is on ${b.when}. We look forward to seeing you.`;
     case "cancelled":
-      return `${head} aapki booking (${b.serviceName}, ${b.when}) cancel ho gayi hai. Naya time chahiye to FastQue par dobara book kar lijiye.`;
+      return `${head} your booking (${b.serviceName}, ${b.when}) has been cancelled. To choose a new time, please book again on FastQue.`;
     case "completed":
-      return `${head} aane ke liye dhanyavaad! Aapki ${b.serviceName} service kaisi lagi? FastQue par review zaroor dijiye.`;
+      return `${head} thank you for visiting! How was your ${b.serviceName}? Please leave a review on FastQue.`;
   }
 }
 
@@ -62,8 +62,8 @@ export function bookingWhatsAppKind(status: string): BookingWhatsAppKind | null 
 
 /** Shop → customer: their Live Queue turn is close. */
 export function queueTurnWhatsAppText(q: { customerName?: string | null; tokenNumber: number; position?: number | null }): string {
-  const where = q.position && q.position > 1 ? ` Aapse pehle ${q.position - 1} log hain.` : "";
-  return `${hello(q.customerName)} aapki baari aane wali hai (token #${q.tokenNumber}).${where} Kripya shop par aa jaaiye.`;
+  const where = q.position && q.position > 1 ? ` ${q.position - 1} ${q.position === 2 ? "person is" : "people are"} ahead of you.` : "";
+  return `${hello(q.customerName)} your turn is coming up (token #${q.tokenNumber}).${where} Please come to the shop.`;
 }
 
 /** Customer → friend/family: "this is where I am in the queue". */
@@ -74,14 +74,14 @@ export function queueShareWhatsAppText(q: {
   waitMin?: number | null;
   waitMax?: number | null;
 }): string {
-  const shop = q.salonName?.trim() ? ` ${q.salonName.trim()} par` : "";
-  const pos = q.position ? `, line mein number ${q.position}` : "";
-  const wait = q.waitMin != null && q.waitMax != null ? ` Lagbhag ${q.waitMin}–${q.waitMax} min ka wait hai.` : "";
-  return `Main${shop} FastQue Live Queue mein hoon: token #${q.tokenNumber}${pos}.${wait}`;
+  const shop = q.salonName?.trim() ? ` at ${q.salonName.trim()}` : "";
+  const pos = q.position ? `, number ${q.position} in line` : "";
+  const wait = q.waitMin != null && q.waitMax != null ? ` The wait is about ${q.waitMin}–${q.waitMax} min.` : "";
+  return `I am in the FastQue Live Queue${shop}: token #${q.tokenNumber}${pos}.${wait}`;
 }
 
 /** Customer → shop: open a WhatsApp chat with the shop's public number. */
 export function shopChatWhatsAppText(salonName?: string | null): string {
   const shop = salonName?.trim();
-  return shop ? `Namaste ${shop}, maine aapki shop FastQue par dekhi. ` : "Namaste, maine aapki shop FastQue par dekhi. ";
+  return shop ? `Hello ${shop}, I found your shop on FastQue. ` : "Hello, I found your shop on FastQue. ";
 }

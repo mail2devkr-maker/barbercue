@@ -79,6 +79,8 @@ export const OtpPurpose = {
   SIGNUP: 'SIGNUP',
   OWNER_LOGIN: 'OWNER_LOGIN',
   PHONE_LINK: 'PHONE_LINK',
+  // Salon onboarding: an approved owner proves their mobile number and sets a first password.
+  OWNER_ACTIVATION: 'OWNER_ACTIVATION',
 } as const;
 export type OtpPurpose = (typeof OtpPurpose)[keyof typeof OtpPurpose];
 
@@ -452,6 +454,8 @@ export const BookingErrorCode = {
   STAFF_SLOT_UNAVAILABLE: 'STAFF_SLOT_UNAVAILABLE',
   // The customer already holds another active booking (any salon) whose time overlaps this one.
   CUSTOMER_BOOKING_OVERLAP: 'CUSTOMER_BOOKING_OVERLAP',
+  // The customer already holds MAX_BOOKINGS_PER_SALON_PER_DAY active bookings at this salon that day.
+  CUSTOMER_DAILY_BOOKING_LIMIT: 'CUSTOMER_DAILY_BOOKING_LIMIT',
   OUTSTANDING_BALANCE: 'OUTSTANDING_BALANCE',
   BOOKING_NOT_CANCELLABLE: 'BOOKING_NOT_CANCELLABLE',
   BOOKING_NOT_RESCHEDULABLE: 'BOOKING_NOT_RESCHEDULABLE',
@@ -570,6 +574,9 @@ export const AuthErrorCode = {
   TOTP_SETUP_REQUIRED: 'TOTP_SETUP_REQUIRED',
   REFRESH_TOKEN_INVALID: 'REFRESH_TOKEN_INVALID',
   REFRESH_TOKEN_EXPIRED: 'REFRESH_TOKEN_EXPIRED',
+  // Too many failed password attempts for this email / employee code in a short window. Returned
+  // for unknown identifiers too, so it never reveals whether an account exists.
+  ACCOUNT_TEMPORARILY_LOCKED: 'ACCOUNT_TEMPORARILY_LOCKED',
   RESET_TOKEN_INVALID: 'RESET_TOKEN_INVALID',
   RESET_TOKEN_EXPIRED: 'RESET_TOKEN_EXPIRED',
   PASSWORD_ALREADY_CONFIGURED: 'PASSWORD_ALREADY_CONFIGURED',
@@ -582,6 +589,24 @@ export type AuthErrorCode = (typeof AuthErrorCode)[keyof typeof AuthErrorCode];
 
 // Stable machine-readable error codes for the AI Style Advisor (major-upgrade phase) — same
 // convention as AuthErrorCode/BookingErrorCode.
+// Admin AI Video Studio (admin/video-studio). Never a fake or placeholder video.
+export const VideoStudioErrorCode = {
+  // VIDEO_STUDIO_ENABLED is not "true", or GEMINI_API_KEY is unset.
+  NOT_CONFIGURED: 'VIDEO_STUDIO_NOT_CONFIGURED',
+  // The prompt names a real person, a celebrity, a minor, or other content the studio refuses.
+  PROMPT_REJECTED: 'VIDEO_STUDIO_PROMPT_REJECTED',
+  // The estimate the admin confirmed doesn't match the server's estimate (prices or settings changed).
+  ESTIMATE_MISMATCH: 'VIDEO_STUDIO_ESTIMATE_MISMATCH',
+  DAILY_CAP_REACHED: 'VIDEO_STUDIO_DAILY_CAP_REACHED',
+  MONTHLY_CAP_REACHED: 'VIDEO_STUDIO_MONTHLY_CAP_REACHED',
+  // Too many jobs are already queued or running.
+  BUSY: 'VIDEO_STUDIO_BUSY',
+  JOB_NOT_FOUND: 'VIDEO_STUDIO_JOB_NOT_FOUND',
+  VIDEO_NOT_READY: 'VIDEO_STUDIO_VIDEO_NOT_READY',
+  PUBLISH_FAILED: 'VIDEO_STUDIO_PUBLISH_FAILED',
+} as const;
+export type VideoStudioErrorCode = (typeof VideoStudioErrorCode)[keyof typeof VideoStudioErrorCode];
+
 export const StyleAdvisorErrorCode = {
   // No AiImageProvider is configured (GEMINI_API_KEY unset) — see UnconfiguredAiImageProvider.
   // Never a fake result.
@@ -599,6 +624,12 @@ export const StyleAdvisorErrorCode = {
   // upsell ("go Premium" vs. "you're out of credits this period").
   PREMIUM_REQUIRED: 'PREMIUM_REQUIRED',
   AI_CREDITS_EXHAUSTED: 'AI_CREDITS_EXHAUSTED',
+  // Free looks (9 Dec): today's free pictures are used up and there is no Premium credit.
+  FREE_LIMIT_REACHED: 'STYLE_ADVISOR_FREE_LIMIT_REACHED',
+  // The whole site reached today's picture ceiling (cost guard).
+  DAILY_CAPACITY_REACHED: 'STYLE_ADVISOR_DAILY_CAPACITY_REACHED',
+  // A gallery try-on named a look that is not in STYLE_GALLERY_CATALOG.
+  UNKNOWN_STYLE: 'STYLE_ADVISOR_UNKNOWN_STYLE',
 } as const;
 export type StyleAdvisorErrorCode = (typeof StyleAdvisorErrorCode)[keyof typeof StyleAdvisorErrorCode];
 
@@ -733,6 +764,10 @@ export const PremiumErrorCode = {
   // The dev-only test-activation endpoint was called outside a non-production environment — see
   // PremiumController's dev-activate route, which is unreachable in production by design.
   DEV_ACTIVATION_DISABLED: 'DEV_ACTIVATION_DISABLED',
+  // Pay by UPI (9 Dec)
+  UPI_NOT_CONFIGURED: 'PREMIUM_UPI_NOT_CONFIGURED',
+  UTR_ALREADY_USED: 'PREMIUM_UTR_ALREADY_USED',
+  PAYMENT_ALREADY_PENDING: 'PREMIUM_PAYMENT_ALREADY_PENDING',
 } as const;
 export type PremiumErrorCode = (typeof PremiumErrorCode)[keyof typeof PremiumErrorCode];
 

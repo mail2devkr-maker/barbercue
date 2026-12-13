@@ -17,13 +17,14 @@ import {
 } from "../../lib/workspace-route";
 import { BrandLockup } from "../ui/BrandLockup";
 import { ThemeSwitcher } from "../theme/ThemeSwitcher";
-import { NotificationBell } from "./NotificationBell";
 import { CloseIcon, LocationIcon, MenuIcon } from "../landing/icons";
 import styles from "../landing/landing.module.css";
 
 const SALON_SCOPED_PATH = /^\/dashboard\/salons\/([^/]+)(\/.*)?$/;
 // The owner/staff shell (components/owner/OwnerShell) and the admin shell supply their own header.
 const OWNER_SHELL_PATH = /^\/dashboard\/(salons\/[^/]+|admin)(\/.*)?$/;
+// The customer area renders its own app top bar (DashboardShell); see HideOnOwnerShell.
+const CUSTOMER_SHELL_PATH = /^\/account(\/.*)?$/;
 
 const PRIMARY_LINKS: ReadonlyArray<{
   href: string;
@@ -77,6 +78,24 @@ export function SiteHeader() {
     setMobileOpen(false);
   }, [pathname]);
 
+  // Owner (9 Dec): the spacer under the fixed header was a fixed 152px while the header is often
+  // shorter (e.g. 122px), leaving an empty strip above the hero. Publish the real header height
+  // as --site-header-h so the spacer and the landing hero follow it exactly.
+  const headerRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const root = document.documentElement;
+    const publish = () => root.style.setProperty("--site-header-h", `${Math.round(el.getBoundingClientRect().height)}px`);
+    publish();
+    const ro = new ResizeObserver(publish);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      root.style.removeProperty("--site-header-h");
+    };
+  }, []);
+
   useEffect(() => {
     if (!currentSalonId) {
       setWorkplaces(null);
@@ -110,7 +129,7 @@ export function SiteHeader() {
   const showListShop = !workspaceUser;
 
   // Inside the owner/staff dashboard the shell renders its own header (after all hooks above ran).
-  if (OWNER_SHELL_PATH.test(pathname)) return null;
+  if (OWNER_SHELL_PATH.test(pathname) || CUSTOMER_SHELL_PATH.test(pathname)) return null;
 
   const closeMobileMenu = () => setMobileOpen(false);
 
@@ -145,7 +164,7 @@ export function SiteHeader() {
 
   return (
     <>
-      <header className={styles.landingHeader}>
+      <header ref={headerRef} className={styles.landingHeader}>
         <div className={styles.utilityBar}>
           <div className={styles.utilityInner}>
             <div className={styles.utilityLeft}>
@@ -162,7 +181,6 @@ export function SiteHeader() {
               {/* Company and audience links live in the footer's Customers / Shops / FastQue columns. */}
               <Link href="/dashboard/register-shop">Partner With Us</Link>
               <ShopSwitcher />
-              {authenticatedUser && <NotificationBell />}
               <ThemeSwitcher />
               <span className={styles.utilityDivider} aria-hidden="true" />
               <div className={styles.utilityAuth}>
@@ -208,7 +226,6 @@ export function SiteHeader() {
             <div className={styles.headerWideRow}>
               <ShopSwitcher />
               <FavoritesLink />
-              {authenticatedUser && <NotificationBell />}
               <ThemeSwitcher />
               <Link href={workspaceHref} className={styles.headerSignIn}>
                 {workspaceLabel}
@@ -220,9 +237,9 @@ export function SiteHeader() {
               )}
             </div>
 
+            {/* Owner (9 Dec): no notification bell on public pages; it lives in the account and dashboard shells. */}
             <div className={styles.siteMobileBell}>
               <ThemeSwitcher />
-              {authenticatedUser && <NotificationBell />}
             </div>
 
             <div className={styles.mobileNavHost} onKeyDown={handleMobileNavKeyDown}>

@@ -210,7 +210,7 @@ export interface AssistantTurnDto {
   status: AssistantTurnStatus;
   action: { id: AssistantActionId; title: string; kind: "READ" | "WRITE" } | null;
   message: string;
-  // Issue #372: `question` is the plain "Kya aap sach mein ...?" question; `risk: "high"` means the
+  // Issue #372: `question` is the plain "Do you really want to ...?" question; `risk: "high"` means the
   // Confirm button also needs the "I understand" acknowledgement.
   preview?: { rows: AssistantPreviewRow[]; warning?: string; question?: string; risk?: "high" };
   confirmation?: { token: string; expiresAt: string };
@@ -287,7 +287,8 @@ export interface AssistantAccessDto {
 }
 
 export interface AssistantCapabilitiesDto {
-  interpreter: "rules" | "local";
+  /** Which reader understood the words: fixed rules, or a model (private local, Google Gemini, or FastQue IRISH). */
+  interpreter: "rules" | "local" | "gemini" | "irish";
   voice: AssistantVoiceOptionsDto;
   actions: AssistantCapabilityDto[];
 }

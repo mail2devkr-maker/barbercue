@@ -45,7 +45,7 @@ export const SHOP_CATALOG_HANDLERS: HandlerMap = {
         return {
           status: 'NEEDS_INPUT',
           message:
-            'What is the new staff member’s name? For example "Ravi ko staff mein add karo".',
+            'What is the new staff member’s name? For example "Add Ravi as staff".',
         };
       const same = (await staffList(c)).filter(
         (s) => s.displayName.toLocaleLowerCase() === name.toLocaleLowerCase(),
@@ -228,7 +228,7 @@ export const SHOP_CATALOG_HANDLERS: HandlerMap = {
         return {
           status: 'NEEDS_INPUT',
           message:
-            'Tell me the service name and price, for example "Beard trim service add karo ₹100 20 minute".',
+            'Tell me the service name and price, for example "Add service Beard trim ₹100 20 minutes".',
         };
       }
       const duration = (p.durationMinutes as number | null) ?? 30;
@@ -242,7 +242,7 @@ export const SHOP_CATALOG_HANDLERS: HandlerMap = {
       ) {
         return {
           status: 'NEEDS_INPUT',
-          message: `${name} already exists. To change its price say "${name} price ${price} karo".`,
+          message: `${name} already exists. To change its price say "Change ${name} price to ₹${price}".`,
         };
       }
       return c.seal(
@@ -307,7 +307,7 @@ export const SHOP_CATALOG_HANDLERS: HandlerMap = {
               ? [
                   {
                     label: `${target.name} → ${rupees(to)}`,
-                    text: `${target.name} price ${to} karo`,
+                    text: `Change ${target.name} price to ₹${to}`,
                   },
                 ]
               : undefined,
@@ -320,11 +320,11 @@ export const SHOP_CATALOG_HANDLERS: HandlerMap = {
           options: [
             {
               label: `Increase ${percent}%`,
-              text: `${target.name} price ${percent}% badha do`,
+              text: `Increase ${target.name} price by ${percent}%`,
             },
             {
               label: `Decrease ${percent}%`,
-              text: `${target.name} price ${percent}% ghata do`,
+              text: `Decrease ${target.name} price by ${percent}%`,
             },
           ],
         };
@@ -411,7 +411,7 @@ export const SHOP_CATALOG_HANDLERS: HandlerMap = {
         c.text,
         (s) => s.name,
         'Which service?',
-        (s) => `${s.name} ${minutes ?? 30} minute karo`,
+        (s) => `Set ${s.name} duration to ${minutes ?? 30} minutes`,
       );
       if (minutes === null || minutes < 5 || minutes > 480)
         return {
@@ -542,7 +542,7 @@ function archiveHandler(
         archive
           ? 'Which service should I remove?'
           : 'Which service should I restore?',
-        (s) => `${s.name} service ${archive ? 'hata do' : 'wapas chalu karo'}`,
+        (s) => `${archive ? 'Remove' : 'Restore'} service ${s.name}`,
       );
       return c.seal(
         { serviceId: target.id, isActive: !archive },

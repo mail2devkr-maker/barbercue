@@ -9,6 +9,7 @@ import {
   numberToPaise,
   paiseToDecimalString,
   paiseToRupees,
+  Role,
 } from '@barbercue/shared';
 import type {
   CustomerCreditBalanceDto,
@@ -82,6 +83,14 @@ export class CustomerCreditsService {
 
   /** Live sum of remainingAmount over this customer's still-valid (unexpired) lots. Never a cached
    * counter — see this class's own doc comment for why. */
+  /** A customer account with this exact E.164 phone, or null (Give credits form lookup). */
+  async findCustomerByPhone(phone: string): Promise<{ id: string } | null> {
+    return this.prisma.user.findFirst({
+      where: { phone, roles: { some: { role: Role.CUSTOMER } } },
+      select: { id: true },
+    });
+  }
+
   async getBalance(userId: string): Promise<CustomerCreditBalanceDto> {
     const account = await this.prisma.customerCreditAccount.findUnique({
       where: { userId },

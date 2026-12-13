@@ -16,10 +16,10 @@ import { Reply, pick, staleReply, text, type HandlerMap } from './kit';
 
 const words = (s: string) => s.toLowerCase().replace(/_/g, ' ');
 const OUTCOMES: { outcome: CrmVisitOutcome; say: string }[] = [
-  { outcome: CrmVisitOutcome.CONTACTED, say: 'baat hui' },
+  { outcome: CrmVisitOutcome.CONTACTED, say: 'contacted' },
   { outcome: CrmVisitOutcome.INTERESTED, say: 'interested' },
-  { outcome: CrmVisitOutcome.DEMO_COMPLETED, say: 'demo diya' },
-  { outcome: CrmVisitOutcome.FOLLOW_UP_REQUIRED, say: 'follow up chahiye' },
+  { outcome: CrmVisitOutcome.DEMO_COMPLETED, say: 'demo completed' },
+  { outcome: CrmVisitOutcome.FOLLOW_UP_REQUIRED, say: 'follow up required' },
   { outcome: CrmVisitOutcome.NOT_INTERESTED, say: 'not interested' },
 ];
 
@@ -59,7 +59,7 @@ export const BATCH8_HANDLERS: HandlerMap = {
         c.text,
         (l) => l.shopName,
         'Which of your leads did you visit?',
-        (l) => `${l.shopName} visit kiya ${c.text}`,
+        (l) => `Log a visit to ${l.shopName}, ${c.text}`,
       );
       const outcome = (p.outcome as CrmVisitOutcome | null) ?? null;
       if (!outcome) {
@@ -68,7 +68,7 @@ export const BATCH8_HANDLERS: HandlerMap = {
           message: `How did the visit to ${lead.shopName} go?`,
           options: OUTCOMES.map((o) => ({
             label: words(o.outcome),
-            text: `${lead.shopName} visit kiya, ${o.say}`,
+            text: `Log a visit to ${lead.shopName}, ${o.say}`,
           })),
         };
       }
@@ -131,7 +131,7 @@ export const BATCH8_HANDLERS: HandlerMap = {
         (x) => x.leadShopName,
         'Which follow-up is done?',
         (x) =>
-          `${x.leadShopName} ka follow up ho gaya${p.outcome ? `: ${text(p.outcome)}` : ''}`,
+          `${x.leadShopName} follow up done${p.outcome ? `: ${text(p.outcome)}` : ''}`,
       );
       const outcome = text(p.outcome) || undefined;
       const patch = {
@@ -159,7 +159,7 @@ export const BATCH8_HANDLERS: HandlerMap = {
         ],
         outcome
           ? undefined
-          : 'Tip: add what happened after a colon, for example "ho gaya: demo kal".',
+          : 'Tip: add what happened after a colon, for example "done: demo tomorrow".',
       );
     },
     async execute(c) {

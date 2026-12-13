@@ -4,7 +4,7 @@ import { JwtModule, JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types';
-import { Role, SalonStatus } from '@barbercue/shared';
+import { Role, SalonStatus, SessionAudience } from '@barbercue/shared';
 import { JwtAuthGuard } from '../src/auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../src/auth/guards/roles.guard';
 import { JwtStrategy } from '../src/auth/strategies/jwt.strategy';
@@ -17,6 +17,12 @@ import { SalonStaffService } from '../src/salon-setup/salon-staff.service';
 import { SalonActivationService } from '../src/salon-setup/salon-activation.service';
 import { SalonOperatingHoursService } from '../src/salon-setup/salon-operating-hours.service';
 import { SalonPhotosService } from '../src/salon-setup/salon-photos.service';
+import { ServiceCatalogImportService } from '../src/salon-setup/service-catalog-import.service';
+import { StaffWorkingHoursService } from '../src/salon-setup/staff-working-hours.service';
+import { SalonTimezoneService } from '../src/salon-setup/salon-timezone.service';
+import { SalonPaymentQrService } from '../src/salon-setup/salon-payment-qr.service';
+import { SalonProfileService } from '../src/salon-setup/salon-profile.service';
+import { SalonLocationService } from '../src/salon-setup/salon-location.service';
 import { SalonAccessService } from '../src/common/salon-access/salon-access.service';
 
 process.env.JWT_ACCESS_SECRET ??= 'test-only-secret-for-salon-setup-activation-e2e-spec';
@@ -56,6 +62,10 @@ describe('Salon setup activation — PATCH dashboard/salons/:salonId/status (e2e
     service: { count: jest.Mock };
     chair: { count: jest.Mock };
     salonStaff: { count: jest.Mock };
+    auditLog: { create: jest.Mock };
+    salonOnboardingApplication: { findUnique: jest.Mock; update: jest.Mock };
+    salonOnboardingStatusHistory: { create: jest.Mock };
+    $transaction: jest.Mock;
   };
 
   beforeAll(async () => {
@@ -80,7 +90,9 @@ describe('Salon setup activation — PATCH dashboard/salons/:salonId/status (e2e
         ),
       },
       salon: {
-        findUnique: jest.fn().mockResolvedValue({ id: SALON_ID, status: SalonStatus.PENDING }),
+        // ownerUserId: activation re-checks ownership inside its transaction. Grandfathered: this
+        // suite is about service/chair/barber readiness, not the newer shop-photo requirement.
+        findUnique: jest.fn().mockResolvedValue({ id: SALON_ID, status: SalonStatus.PENDING, ownerUserId: OWNER_ID, shopPhotoRequirementGrandfathered: true }),
         update: jest.fn(({ data }: { data: { status: string } }) =>
           Promise.resolve({ id: SALON_ID, status: data.status }),
         ),
@@ -89,6 +101,12 @@ describe('Salon setup activation — PATCH dashboard/salons/:salonId/status (e2e
       service: { count: jest.fn().mockResolvedValue(1) },
       chair: { count: jest.fn().mockResolvedValue(1) },
       salonStaff: { count: jest.fn().mockResolvedValue(1) },
+      // Activation now runs in a serializable transaction, writes an audit row and syncs any linked
+      // onboarding application (none here). The transaction callback gets this same mock.
+      auditLog: { create: jest.fn().mockResolvedValue({}) },
+      salonOnboardingApplication: { findUnique: jest.fn().mockResolvedValue(null), update: jest.fn() },
+      salonOnboardingStatusHistory: { create: jest.fn() },
+      $transaction: jest.fn((fn: (tx: unknown) => unknown) => fn(prisma)),
     };
 
     const moduleRef: TestingModule = await Test.createTestingModule({
@@ -111,6 +129,12 @@ describe('Salon setup activation — PATCH dashboard/salons/:salonId/status (e2e
         { provide: SalonStaffService, useValue: {} },
         { provide: SalonOperatingHoursService, useValue: {} },
         { provide: SalonPhotosService, useValue: {} },
+        { provide: ServiceCatalogImportService, useValue: {} },
+        { provide: StaffWorkingHoursService, useValue: {} },
+        { provide: SalonTimezoneService, useValue: {} },
+        { provide: SalonPaymentQrService, useValue: {} },
+        { provide: SalonProfileService, useValue: {} },
+        { provide: SalonLocationService, useValue: {} },
         { provide: APP_GUARD, useClass: JwtAuthGuard },
         { provide: APP_GUARD, useClass: RolesGuard },
       ],
@@ -140,7 +164,8 @@ describe('Salon setup activation — PATCH dashboard/salons/:salonId/status (e2e
   });
 
   function tokenFor(sub: string, roles: Role[]): string {
-    return jwt.sign({ sub, roles });
+    // Real sessions always carry an audience; owners and staff sign in through the STAFF surface.
+    return jwt.sign({ sub, roles, audience: roles.includes(Role.PLATFORM_ADMIN) ? SessionAudience.ADMIN : roles.some((r) => r === Role.SALON_OWNER || r === Role.SALON_STAFF) ? SessionAudience.STAFF : SessionAudience.CUSTOMER });
   }
 
   function patchStatus(token: string, body: Record<string, unknown>) {
@@ -159,7 +184,8 @@ describe('Salon setup activation — PATCH dashboard/salons/:salonId/status (e2e
     expect(res.body).toEqual({ id: SALON_ID, status: SalonStatus.ACTIVE });
     expect(prisma.salon.update).toHaveBeenCalledWith({
       where: { id: SALON_ID },
-      data: { status: SalonStatus.ACTIVE },
+      // Opening also clears any same-day pause and keeps the photo-rule grandfathering flag.
+      data: expect.objectContaining({ status: SalonStatus.ACTIVE, isClosedForToday: false }),
     });
   });
 

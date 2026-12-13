@@ -270,6 +270,29 @@ export function validateAdCopy(copy: AdCopy): { ok: boolean; problems: string[] 
   return { ok: problems.length === 0, problems };
 }
 
+/** True when ONE line follows the per-line rules (length, no unverified claims). Count rules are not applied. */
+export function adLineOk(kind: 'headline' | 'description', text: string): boolean {
+  const t = text.trim();
+  return t.length > 0 && t.length <= AD_LIMITS[kind] && !UNVERIFIED_CLAIM.test(t);
+}
+
+/** Keeps the model lines that pass the per-line rules (trimmed, de-duplicated, capped at the Google maximum). */
+export function keepValidAdLines(kind: 'headline' | 'description', lines: unknown): string[] {
+  const max = kind === 'headline' ? AD_LIMITS.maxHeadlines : AD_LIMITS.maxDescriptions;
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const x of Array.isArray(lines) ? lines : []) {
+    if (typeof x !== 'string') continue;
+    const t = x.trim();
+    const key = t.toLowerCase();
+    if (!adLineOk(kind, t) || seen.has(key)) continue;
+    seen.add(key);
+    out.push(t);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
 /** Deterministic copy used when no model is configured (labelled TEMPLATE). */
 export function templateAdCopy(serviceLabel: string, city: string): AdCopy {
   const fit = (max: number, ...options: string[]) => options.find((o) => o.length <= max) ?? null;

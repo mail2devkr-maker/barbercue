@@ -1,7 +1,8 @@
 /* Booking page 3.0 horizontal salon card. Uses the page's --fq-* dark tokens (composed from the
    landing page on /search). One column on phones; on tablets and laptops the photo, then info with
    the offer box under it, then prices with the booking buttons under them; all five columns side
-   by side on wide (1520px+) screens. */
+   by side when the list is wide (1120px+). Breakpoints are container queries on the card list
+   (.cardList in search.module.css), not the window, so a narrow column never squeezes the card. */
 .card {
   position: relative;
   display: grid;
@@ -19,7 +20,7 @@
   border-color: var(--fq-glass-border, rgba(255, 62, 87, 0.28));
 }
 
-@media (min-width: 720px) {
+@container (min-width: 700px) {
   .card {
     grid-template-columns: 220px minmax(0, 1.1fr) minmax(0, 1fr);
     grid-template-rows: auto 1fr;
@@ -45,7 +46,7 @@
   .actions .profile { flex: 1 1 100%; min-height: 36px; }
 }
 
-@media (min-width: 1520px) {
+@container (min-width: 1120px) {
   .card {
     grid-template-columns: 220px minmax(170px, 1.15fr) minmax(160px, 0.95fr) minmax(170px, 1fr) 140px;
     grid-template-areas: "media info offer prices actions";
@@ -448,12 +449,12 @@ a.mediaLink {
   white-space: nowrap;
 }
 
-@media (min-width: 720px) {
+@container (min-width: 700px) {
   .book,
   .profile { flex: 0 0 auto; min-width: 128px; }
 }
 
-@media (min-width: 1520px) {
+@container (min-width: 1120px) {
   .actions { flex-wrap: nowrap; }
   .actions .book,
   .actions .queue,

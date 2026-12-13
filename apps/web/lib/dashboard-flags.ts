@@ -20,6 +20,14 @@ export function talentLinksEnabled(env: string | undefined = process.env.NEXT_PU
   return env === "true";
 }
 
+/** Marketplace (/shop) entry points outside the admin portal: landing page, footer, sitemap, customer
+ *  and owner menus. OFF (owner decision, 6 Dec 2026): Marketplace stays fully working, but only the
+ *  admin portal links to it, and search engines are asked not to index it. Set
+ *  NEXT_PUBLIC_MARKETPLACE_PUBLIC_LINKS=true to show it everywhere again. */
+export function marketplacePublicLinksEnabled(env: string | undefined = process.env.NEXT_PUBLIC_MARKETPLACE_PUBLIC_LINKS): boolean {
+  return env === "true";
+}
+
 /** FastQue Home entry points on the website (landing page, customer and owner menus, /home-services).
  *  Keep OFF until the backend runs with FASTQUE_HOME_ENABLED=true. The admin section is always listed. */
 /** Visitor Intelligence (tracking, cookie banner, admin section): off until NEXT_PUBLIC_VISITOR_INTEL_ENABLED=true. */
@@ -29,6 +37,11 @@ export function visitorIntelEnabled(env: string | undefined = process.env.NEXT_P
 
 /** FastQue Connect (booking chat) entry points. Keep OFF until the backend runs with FASTQUE_CONNECT_ENABLED=true. */
 export function connectLinksEnabledFlag(env: string | undefined = process.env.NEXT_PUBLIC_FASTQUE_CONNECT_ENABLED): boolean {
+  return env === "true";
+}
+
+/** Owner SMS activation (/owner/activate + the login-page link). Keep OFF until the backend runs with ONBOARDING_ACTIVATION_ENABLED=true. */
+export function ownerActivationEnabled(env: string | undefined = process.env.NEXT_PUBLIC_ONBOARDING_ACTIVATION_ENABLED): boolean {
   return env === "true";
 }
 

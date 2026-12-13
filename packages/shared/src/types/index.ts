@@ -174,6 +174,10 @@ export interface EmployeeCrmLeadDto {
   lostReason: string | null;
   onboardedAt: string | null;
   onboardedSalon: { id: string; publicId: string; name: string } | null;
+  /** The salon's onboarding application, once one exists (reference = the Onboarding ID). */
+  onboarding: { id: string; reference: string; status: string } | null;
+  /** What to show as the status everywhere (crmLeadStatusView): e.g. "Owner invited" once approved. */
+  statusLabel: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -693,6 +697,8 @@ export interface RegisterSalonResultDto {
   name: string;
   status: SalonStatus;
   isClosedForToday?: boolean;
+  /** Set only while FastQue still has to publish a shop its field team onboarded: the owner cannot open it yet. */
+  awaitingFastQuePublish?: true;
 }
 
 /**
@@ -733,6 +739,8 @@ export interface SalonWorkplaceDto {
   status: SalonStatus;
   isClosedForToday?: boolean;
   isOwner: boolean;
+  /** Set only while FastQue still has to publish a shop its field team onboarded: the owner cannot open it yet. */
+  awaitingFastQuePublish?: true;
 }
 
 export interface PaginatedResult<T> {
@@ -766,6 +774,9 @@ export interface BookingDto {
   // "Try This Look" before booking, null for every ordinary booking. Free text at this layer
   // (not a foreign key) since HAIRSTYLE_CATALOG is a shared constant, not a DB table.
   selectedStyleName: string | null;
+  // AI Style Gallery — the look picture the customer chose for this visit (optional on the wire so
+  // older clients keep parsing). Salon staff open it via STYLE_LOOK_PATHS.salonLooks.
+  styleLookId?: string | null;
   // FastQue Credits / Wallet V1 — the actual amount applied at creation, after the server clamped
   // the customer's request to min(requested, live balance, price-based cap). Null means "redeemed
   // nothing". There is deliberately no "credits earned" field — completing a service never
@@ -794,6 +805,27 @@ export interface HairstylePreviewDto {
 
 export interface StyleAdvisorResultDto {
   results: HairstylePreviewDto[];
+  /** Free looks left today after this request (null when a Premium credit paid for it). */
+  freeLeftToday?: number | null;
+}
+
+/** GET style-advisor/allowance: what the customer can make right now. */
+export interface StyleAdvisorAllowanceDto {
+  /** False when no image provider is switched on, or the whole site hit today's ceiling. */
+  available: boolean;
+  freePerDay: number;
+  freeLeftToday: number;
+  /** Pictures one Advisor run makes (a gallery try-on makes one). */
+  advisorRunImages: number;
+}
+
+/** AI Style Gallery: one look picture in the customer's own gallery (bytes via .../image). */
+export interface StyleLookDto {
+  id: string;
+  label: string | null;
+  /** Attached automatically to the customer's next booking or queue join. */
+  useNext: boolean;
+  createdAt: string; // ISO 8601
 }
 
 // ---------- Booking flow (Phase 3B) ----------
@@ -873,6 +905,9 @@ export interface BookingDetailDto extends BookingDto {
   // ISO-4217 of the salon this booking belongs to; null when unknown.
   currency: string | null;
   salonName: string;
+  // Owner (6 Dec): the shop's cover photo (else its first photo) for the My bookings card; null
+  // when the shop has no photos. Optional so older servers/clients stay compatible.
+  salonCoverPhotoUrl?: string | null;
   // Owner-operations mission — the shop's public phone, present ONLY when the owner has chosen to
   // publish it (Salon.showPhoneToCustomers). Drives the "Call shop" action for rescheduling,
   // cancellation questions and penalty disputes. Optional so older clients keep working.
@@ -1075,6 +1110,8 @@ export interface OwnerCustomerDirectoryItemDto {
   repeatVisitCount: number;
   /** Segment is based on completed bookings plus deduplicated standalone authenticated queue visits. */
   segment: CustomerSegment | null;
+  /** True when this customer's number is on the shop's own list of customers it had before FastQue. */
+  isExisting: boolean;
 }
 
 export interface OwnerCustomerDirectoryPageDto {
@@ -1280,6 +1317,8 @@ export interface QueueEntryDetailDto extends QueueEntryDto {
   // WALK_IN-sourced entry (no linked booking) or an APPOINTMENT booked "Any Staff".
   preferredStaffId: string | null;
   preferredStaffName: string | null;
+  // AI Style Gallery — the customer's chosen look for this visit (walk-in or its booking).
+  styleLookId?: string | null;
   activeServiceSessionId: string | null; // target id for POST .../service-sessions/:id/complete
   joinedAt: string; // ISO 8601
   calledAt: string | null;
@@ -1506,6 +1545,34 @@ export const NOTIFICATION_TYPES = [
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
+// Which notification types belong on a CUSTOMER dashboard's "Recent activity". A person can hold
+// several hats (customer + shop owner + admin reviewer), and their inbox carries all of them, so
+// the customer dashboard keeps only the customer's own events. Admin/onboarding review, shop
+// operations, Work and stock alerts stay in the full Notifications page and the admin consoles.
+const CUSTOMER_ACTIVITY_TYPES: ReadonlySet<NotificationType> = new Set<NotificationType>([
+  "booking.confirmed",
+  "booking.cancelled",
+  "booking.no_show",
+  "booking.expired",
+  "booking.reminder",
+  "booking.corrected",
+  "booking.cancelled_by_shop",
+  "booking.rescheduled_by_shop",
+  "queue.turn_approaching",
+  "queue.arrival_check",
+  "home.booking.update",
+  "commerce.order.updated",
+  "commerce.return.updated",
+  "commerce.ticket.updated",
+  "shop.order.updated",
+  "connect.message",
+  "connect.update",
+]);
+
+export function isCustomerActivityType(type: string): boolean {
+  return CUSTOMER_ACTIVITY_TYPES.has(type as NotificationType);
+}
+
 export interface NotificationDto {
   id: string;
   type: NotificationType;
@@ -1671,6 +1738,26 @@ export interface PremiumEntitlementDto {
 
 // GET premium/credits response — available is always allocated - reserved - consumed, computed
 // server-side; clients never derive or trust their own copy of this number.
+/** GET premium/upi: where to pay by UPI. upiId null = buying is switched off. */
+export interface PremiumUpiDto {
+  upiId: string | null;
+  payeeName: string;
+}
+
+export type PremiumPaymentStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+/** A customer's "I paid" record (UTR), checked by FastQue before Premium starts. */
+export interface PremiumPaymentClaimDto {
+  id: string;
+  planId: string;
+  planName: string;
+  amountInr: number;
+  utr: string;
+  status: PremiumPaymentStatus;
+  createdAt: string;
+  reviewedAt: string | null;
+}
+
 export interface AiCreditBalanceDto {
   allocated: number;
   reserved: number;
@@ -1696,6 +1783,9 @@ export interface PublicQueueServiceOptionDto {
 export interface PublicQueueInfoDto {
   salonName: string;
   queueAvailable: boolean;
+  // True when the QR belongs to a shop that is not live yet (onboarding submitted, or approved
+  // but unpublished). services is then empty and the page shows "coming soon".
+  comingSoon?: boolean;
   services: PublicQueueServiceOptionDto[];
   waitingCount: number;
   estimatedWaitMinutes: number | null;
@@ -1985,6 +2075,15 @@ export interface CustomerCreditTransactionDto {
 // POST admin/credits/grant response (AdminCreditsController, PLATFORM_ADMIN-only) — the created
 // PROMO_GRANT transaction, same shape as one CustomerCreditTransactionDto row.
 export type PromotionalCreditGrantResultDto = CustomerCreditTransactionDto;
+
+/** GET admin/credits/customer?phone= — the Give credits form's customer lookup (phone masked). */
+export interface AdminCreditCustomerDto {
+  customerId: string;
+  phoneMasked: string;
+  balance: number;
+  /** Largest single grant this caller may make; null = no limit. */
+  maxGrantInr: number | null;
+}
 
 /**
  * What a PENDING salon still needs before it can be opened. Carried as the `details` payload of a

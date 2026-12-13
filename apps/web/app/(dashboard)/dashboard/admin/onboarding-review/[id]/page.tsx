@@ -11,27 +11,123 @@ import {
   type AdminOnboardingApplicationDto,
   type OnboardingApprovalResultDto,
   type OnboardingDuplicateDto,
+  type OnboardingInvitationDto,
   type OnboardingPublishReadinessDto,
 } from "@barbercue/shared";
 import { ApiError, apiFetch } from "../../../../../../lib/api";
 import { useAuth } from "../../../../../../lib/auth-context";
 import { ADMIN_ONBOARDING, WEEK_DAYS, formatInr } from "../../../../../../lib/onboarding";
 import { PrivateImage } from "../../../../../../components/onboarding/PrivateImage";
+import { OnboardingQueueQr } from "../../../../../../components/onboarding/OnboardingQueueQr";
 import { Button, LinkButton } from "../../../../../../components/ui/Button";
 import styles from "../../admin.module.css";
 import local from "../onboarding-admin.module.css";
+import { ReviewPhotoUpload } from "../../../../../../components/admin/onboarding/ReviewPhotoUpload";
+import { EditTrigger, ReviewSectionEditor, type EditField } from "../../../../../../components/admin/onboarding/ReviewSectionEditor";
+import { CorrectFieldDialog, type CorrectFieldGroup } from "../../../../../../components/admin/onboarding/CorrectFieldDialog";
+import { RateCardReviewPanel } from "../../../../../../components/admin/onboarding/RateCardReviewPanel";
 
 type Dialog = null | "approve" | "changes" | "reject" | "correct" | "suspend";
 type Json = Record<string, unknown>;
 
 const REVIEWABLE = ["SUBMITTED", "UNDER_REVIEW", "RESUBMITTED"];
-const CORRECTABLE_FIELDS = [
-  "salonName", "ownerName", "ownerPhone", "ownerEmail", "streetAddress", "locality", "city", "state", "postalCode",
-  "landmark", "employeeCount", "chairCount", "description",
+// Owner (9 Dec): after approval, until the owner activates the shop, the admin can still correct
+// the shop name, category, description, address and services (the created salon is updated too).
+const POST_APPROVAL_EDITABLE = ["APPROVED", "OWNER_INVITED", "AWAITING_OWNER_ACTIVATION"];
+const POST_APPROVAL_KEYS = new Set(["salonName", "genderCategory", "description", "shopNumber", "buildingName", "streetAddress", "landmark", "locality", "postalCode"]);
+
+// Owner request (3 Dec 2026): every review section can be edited in place.
+type EditSection = "identity" | "owner" | "address" | "staff";
+const GENDER_OPTIONS = [
+  { value: "MEN", label: "Men" },
+  { value: "WOMEN", label: "Women" },
+  { value: "UNISEX", label: "Unisex" },
+];
+const SECTION_FIELDS: Record<EditSection, EditField[]> = {
+  identity: [
+    { key: "salonName", label: "Salon name", type: "text", max: 160 },
+    { key: "genderCategory", label: "Category", type: "select", options: GENDER_OPTIONS },
+    { key: "brandName", label: "Brand", type: "text", max: 160 },
+    { key: "isFranchise", label: "Franchise", type: "bool" },
+    { key: "branchCount", label: "Branches", type: "number", min: 1, max: 10000 },
+    { key: "websiteUrl", label: "Website (https://…)", type: "url" },
+    { key: "instagramUrl", label: "Instagram (https://…)", type: "url" },
+    { key: "description", label: "Description", type: "textarea", max: 2000 },
+  ],
+  owner: [
+    { key: "ownerName", label: "Owner", type: "text", max: 160 },
+    { key: "ownerPhone", label: "Mobile", type: "tel" },
+    { key: "ownerWhatsapp", label: "WhatsApp", type: "tel" },
+    { key: "ownerEmail", label: "Email", type: "email" },
+    { key: "alternatePhone", label: "Alternate", type: "tel" },
+    { key: "managerName", label: "Manager name", type: "text", max: 160 },
+    { key: "managerPhone", label: "Manager mobile", type: "tel" },
+    { key: "preferredLanguage", label: "Language", type: "text", max: 40 },
+  ],
+  address: [
+    { key: "shopNumber", label: "Shop number", type: "text", max: 60 },
+    { key: "buildingName", label: "Building", type: "text", max: 160 },
+    { key: "streetAddress", label: "Street", type: "text", max: 300 },
+    { key: "landmark", label: "Landmark", type: "text", max: 200 },
+    { key: "locality", label: "Locality", type: "text", max: 160 },
+    { key: "city", label: "City", type: "text", max: 120 },
+    { key: "district", label: "District", type: "text", max: 120 },
+    { key: "state", label: "State", type: "text", max: 120 },
+    { key: "postalCode", label: "PIN", type: "text", max: 10 },
+    { key: "country", label: "Country", type: "text", max: 80 },
+    { key: "mapsUrl", label: "Maps link (https://…)", type: "url" },
+  ],
+  staff: [
+    { key: "employeeCount", label: "Employees", type: "number", min: 0, max: 5000 },
+    { key: "chairCount", label: "Chairs", type: "number", min: 0, max: 1000 },
+    { key: "activeChairCount", label: "Active chairs", type: "number", min: 0, max: 1000 },
+    { key: "staffNames", label: "Staff names (comma separated)", type: "list" },
+    { key: "hours", label: "Opening hours", type: "hours" },
+    { key: "walkInsAccepted", label: "Walk-ins", type: "bool" },
+    { key: "bookingsAccepted", label: "Bookings", type: "bool" },
+    { key: "liveQueueSupported", label: "Live queue", type: "bool" },
+    { key: "specialTimings", label: "Special timings", type: "textarea", max: 1000 },
+  ],
+};
+const SERVICE_FIELDS: EditField[] = [
+  { key: "serviceName", label: "Service", type: "text", max: 120 },
+  { key: "basePrice", label: "Price (₹)", type: "number", min: 0, max: 1000000 },
+  { key: "durationMinutes", label: "Minutes", type: "number", min: 1, max: 600 },
+  { key: "isActive", label: "Offered", type: "bool" },
+];
+const CORRECT_FIELD_GROUPS: CorrectFieldGroup[] = [
+  { label: "Salon identity", fields: SECTION_FIELDS.identity },
+  { label: "Owner contact", fields: SECTION_FIELDS.owner },
+  { label: "Address", fields: SECTION_FIELDS.address },
+  { label: "Staff, chairs and hours", fields: SECTION_FIELDS.staff },
 ];
 
 function when(value: string | null): string {
   return value ? new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "—";
+}
+
+// An approval or resend can invite by email and by SMS code; show the newest of each.
+function latestByChannel(invitations: OnboardingInvitationDto[]): OnboardingInvitationDto[] {
+  const latest = new Map<string, OnboardingInvitationDto>();
+  for (const inv of invitations) if (!latest.has(inv.channel)) latest.set(inv.channel, inv);
+  return [...latest.values()];
+}
+
+function channelLabel(inv: OnboardingInvitationDto): string {
+  return inv.channel === "SMS" ? "SMS code" : "Email link";
+}
+
+function inviteOutcome(inv: OnboardingInvitationDto, shareable = false): string {
+  if (inv.channel !== "SMS" && inv.status === "PENDING" && shareable) {
+    return "Owner has no email: send the invitation link below to the owner's mobile.";
+  }
+  if (inv.status === "SENT") {
+    return inv.channel === "SMS"
+      ? "SMS code accepted by 2Factor (not yet confirmed delivered)."
+      : "Email link accepted by the email provider (not yet confirmed delivered).";
+  }
+  if (inv.status === "CAPTURED_DEV") return "Email link: development mode, captured locally, nothing was sent.";
+  return `${channelLabel(inv)} not delivered (${inv.status.toLowerCase().replace(/_/g, " ")}${inv.lastError ? `: ${inv.lastError}` : ""}). You can retry.`;
 }
 
 function Value({ v }: { v: unknown }) {
@@ -49,16 +145,23 @@ export default function AdminOnboardingReviewPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [devLink, setDevLink] = useState<string | null>(null);
+  // Owner (9 Dec): the single-use invitation link is also sent to the owner's mobile (WhatsApp /
+  // copy). Returned only right after approve / resend; never stored or shown again.
+  const [shareLink, setShareLink] = useState<string | null>(null);
+  const [loginId, setLoginId] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [notes, setNotes] = useState("");
   const [internalNotes, setInternalNotes] = useState("");
   const [reason, setReason] = useState("");
   const [changeItems, setChangeItems] = useState<Array<{ field: string; message: string }>>([{ field: "postalCode", message: "" }]);
-  const [correction, setCorrection] = useState({ field: "postalCode", value: "", reason: "" });
+  const [editing, setEditing] = useState<EditSection | `service:${string}` | null>(null);
   const [menuIndex, setMenuIndex] = useState(0);
   const [selectedPhotos, setSelectedPhotos] = useState<string[]>([]);
   const superAdmin = !!user?.roles.includes("PLATFORM_ADMIN");
+  // Owner decision (10 Dec 2026): co-founders may make photos public and publish; suspend stays admin-only.
+  const canPublish = superAdmin || !!user?.roles.includes("CO_FOUNDER");
 
   const load = useCallback(async () => {
     try {
@@ -81,29 +184,28 @@ export default function AdminOnboardingReviewPage() {
     return () => clearTimeout(timer);
   }, [load]);
 
-  const act = async (key: string, path: string, body?: Json, success?: string) => {
-    if (!app) return;
+  const act = async (key: string, path: string, body?: Json, success?: string): Promise<boolean> => {
+    if (!app) return false;
     setBusy(key);
     setError(null);
     setNotice(null);
     try {
       const result = await apiFetch<AdminOnboardingApplicationDto | OnboardingApprovalResultDto>(`${ADMIN_ONBOARDING}/${app.id}/${path}`, {
-        method: path === "corrections" ? "PATCH" : "POST",
+        method: path === "corrections" || path.startsWith("services/") ? "PATCH" : "POST",
         body: JSON.stringify(body ?? {}),
       });
       if ("application" in result) {
         setDevLink(result.devInviteUrl ?? null);
-        const inv = result.invitation;
+        setShareLink(result.inviteShareUrl ?? null);
+        setLoginId(result.ownerLoginId ?? null);
+        setCopied(false);
+        const invites = latestByChannel(result.application.invitations);
         setNotice(
           result.alreadyApproved
             ? "Already approved; no duplicate salon or account was created."
             : `${success ?? "Done."} ${
-                inv
-                  ? inv.status === "SENT"
-                    ? "Invitation accepted by the email provider (not yet confirmed delivered)."
-                    : inv.status === "CAPTURED_DEV"
-                      ? "Development mode: invitation captured locally, nothing was sent."
-                      : `Invitation not delivered (${inv.status.toLowerCase().replace(/_/g, " ")}). You can retry.`
+                invites.length
+                  ? invites.map((inv) => inviteOutcome(inv, !!result.inviteShareUrl)).join(" ")
                   : result.ownerLinkedExisting
                     ? "Linked to the owner's existing verified account."
                     : ""
@@ -114,11 +216,13 @@ export default function AdminOnboardingReviewPage() {
       }
       setDialog(null);
       await load();
+      return true;
     } catch (err) {
       if (err instanceof ApiError && err.details && typeof err.details === "object" && "checks" in err.details) {
         setReadiness({ ready: false, checks: (err.details as OnboardingPublishReadinessDto).checks });
       }
       setError(err instanceof ApiError ? err.message : "That action failed.");
+      return false;
     } finally {
       setBusy(null);
     }
@@ -128,11 +232,29 @@ export default function AdminOnboardingReviewPage() {
   if (!app) return <main className={styles.page}><p className={styles.empty} aria-busy="true">Loading application…</p></main>;
 
   const menus = app.media.filter((m) => m.category === "MENU");
+  const afterApproval = app.canDecide && !!app.salonId && POST_APPROVAL_EDITABLE.includes(app.status);
+  const saveSection = async (section: EditSection, changes: Json, reason: string) => {
+    if (await act(`edit-${section}`, "corrections", { changes, reason, applicationVersion: app.version }, "Changes saved.")) setEditing(null);
+  };
+  const saveService = async (serviceId: string, changes: Json, reason: string) => {
+    if (await act(`edit-service-${serviceId}`, `services/${serviceId}`, { changes, reason, applicationVersion: app.version }, "Service updated.")) setEditing(null);
+  };
+  const sectionEditor = (section: EditSection, title: string) => (
+    <ReviewSectionEditor
+      title={title}
+      fields={afterApproval ? SECTION_FIELDS[section].filter((f) => POST_APPROVAL_KEYS.has(f.key)) : SECTION_FIELDS[section]}
+      values={app as unknown as Json}
+      busy={busy === `edit-${section}`}
+      onSave={(changes, reason) => void saveSection(section, changes, reason)}
+      onCancel={() => setEditing(null)}
+    />
+  );
   const photos = app.media.filter((m) => m.category !== "MENU" && m.category !== "CONSENT_EVIDENCE");
   const consentEvidence = app.media.filter((m) => m.category === "CONSENT_EVIDENCE");
   const reviewable = REVIEWABLE.includes(app.status);
   const decide = app.canDecide;
-  const latestInvite = app.invitations[0];
+  const canAddPhotos = decide && (reviewable || afterApproval);
+  const latestInvites = latestByChannel(app.invitations);
   const canResend = decide && ["APPROVED", "OWNER_INVITED", "AWAITING_OWNER_ACTIVATION"].includes(app.status);
 
   return (
@@ -158,6 +280,49 @@ export default function AdminOnboardingReviewPage() {
       )}
       {error && <p className={styles.error} role="alert">{error}</p>}
       {notice && <p className={styles.success} role="status">{notice}</p>}
+      {shareLink && app && (
+        <div className={styles.readOnlyNotice} data-testid="invite-share">
+          <p>
+            <strong>Send the invitation to the owner&apos;s mobile{app.ownerPhone ? ` (${app.ownerPhone})` : ""}.</strong>{" "}
+            This link lets the owner set a password and open the account. Share it only with the owner; it works once and expires.
+          </p>
+          {loginId && (
+            <p data-testid="invite-login-id">
+              Owner&apos;s Login ID: <strong>{loginId}</strong> (sign in at fastque.com/owner/login with this ID and the new password)
+            </p>
+          )}
+          <div className={local.actionBar}>
+            {app.ownerPhone && (
+              <a
+                className={local.whatsAppButton}
+                href={`https://wa.me/${app.ownerPhone.replace(/\D/g, "")}?text=${encodeURIComponent(
+                  `Hello! ${app.salonName} has been approved on FastQue. Use this link to create your password and activate your FastQue account: ${shareLink}` +
+                    (loginId
+                      ? `
+
+Your Login ID: ${loginId}
+Sign in here: https://fastque.com/owner/login (Login ID + your new password)`
+                      : ""),
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Send on WhatsApp
+              </a>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                void navigator.clipboard?.writeText(loginId ? `${shareLink}
+Login ID: ${loginId}` : shareLink).then(() => setCopied(true)).catch(() => setCopied(false));
+              }}
+            >
+              {copied ? "Link copied" : "Copy link"}
+            </Button>
+          </div>
+        </div>
+      )}
       {devLink && (
         <p className={styles.readOnlyNotice}>
           Dev-only invite link (never shown in production): <span className={local.devLink}>{devLink}</span>
@@ -176,11 +341,22 @@ export default function AdminOnboardingReviewPage() {
             {reviewable && <Button type="button" variant="outline" disabled={!!busy} onClick={() => setDialog("correct")}>Correct a field</Button>}
             {!app.reviewer && <Button type="button" variant="outline" disabled={!!busy} onClick={() => user && void act("assign", "assign-reviewer", { reviewerId: user.id }, "Assigned to you.")}>Assign to me</Button>}
             {canResend && <Button type="button" variant="outline" disabled={!!busy} onClick={() => void act("resend", "invitation/resend", {}, "New invitation issued.")}>Resend invitation</Button>}
-            {superAdmin && app.salonId && app.status !== "ACTIVE" && app.status !== "SUSPENDED" && (
+            {canPublish && app.salonId && app.status !== "ACTIVE" && app.status !== "SUSPENDED" && (
               <Button type="button" disabled={!!busy || !readiness?.ready} onClick={() => void act("publish", "publish", {}, "Salon published. It is now visible to customers.")}>Publish salon</Button>
             )}
             {superAdmin && app.status === "ACTIVE" && <Button type="button" variant="outline" disabled={!!busy} onClick={() => setDialog("suspend")}>Suspend</Button>}
           </div>
+          {/* Owner request (10 Dec 2026): say why "Publish salon" is switched off, right next to it. */}
+          {canPublish && app.salonId && app.status !== "ACTIVE" && app.status !== "SUSPENDED" && readiness && !readiness.ready && (
+            <div role="status" aria-label="Why the salon cannot be published yet" style={{ marginTop: 8, padding: "8px 12px", borderRadius: 8, background: "rgba(255,180,80,.12)", color: "#ffd59a" }}>
+              <strong>Publish is waiting for:</strong>
+              <ul style={{ margin: "4px 0 0", paddingLeft: 18 }}>
+                {readiness.checks.filter((c) => !c.ok && !c.optional).map((c) => (
+                  <li key={c.key}>{c.label}{c.detail ? ` — ${c.detail}` : ""}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           <span>Reviewer: {app.reviewer?.name ?? "Unassigned"}</span>
         </div>
       )}
@@ -229,30 +405,14 @@ export default function AdminOnboardingReviewPage() {
       {dialog === "correct" && (
         <section className={local.dialog} aria-label="Correct a field">
           <h3>Correct a field (recorded in the audit trail)</h3>
-          <div className={local.changeItem}>
-            <select aria-label="Field" value={correction.field} onChange={(e) => setCorrection({ ...correction, field: e.target.value })}>
-              {CORRECTABLE_FIELDS.map((k) => <option key={k} value={k}>{ONBOARDING_FIELD_LABELS[k] ?? k}</option>)}
-            </select>
-            <input aria-label="New value" value={correction.value} placeholder="Corrected value" onChange={(e) => setCorrection({ ...correction, value: e.target.value })} />
-          </div>
-          <label className={local.formField}>Why<input value={correction.reason} onChange={(e) => setCorrection({ ...correction, reason: e.target.value })} /></label>
-          <div>
-            <Button
-              type="button"
-              disabled={!!busy || correction.reason.trim().length < 3}
-              onClick={() => {
-                const numeric = ["employeeCount", "chairCount"].includes(correction.field);
-                void act("correct", "corrections", {
-                  changes: { [correction.field]: numeric ? Number(correction.value) : correction.value },
-                  reason: correction.reason,
-                  applicationVersion: app.version,
-                }, "Correction saved.");
-              }}
-            >
-              Save correction
-            </Button>
-            <Button type="button" variant="outline" onClick={() => setDialog(null)}>Cancel</Button>
-          </div>
+          <CorrectFieldDialog
+            groups={CORRECT_FIELD_GROUPS}
+            values={app as unknown as Json}
+            busy={busy === "correct"}
+            selectClassName={local.formField}
+            onSave={(changes, why) => void act("correct", "corrections", { changes, reason: why, applicationVersion: app.version }, "Correction saved.")}
+            onCancel={() => setDialog(null)}
+          />
         </section>
       )}
       {dialog === "suspend" && (
@@ -275,8 +435,8 @@ export default function AdminOnboardingReviewPage() {
       <div className={local.review}>
         <div className={local.column}>
           <section className={local.card}>
-            <h2>Salon identity</h2>
-            <dl>
+            <h2>Salon identity{(reviewable || afterApproval) && editing !== "identity" && <EditTrigger label="Salon identity" onClick={() => setEditing("identity")} />}</h2>
+            {editing === "identity" ? sectionEditor("identity", "Salon identity") : (<dl>
               <dt>Category</dt><dd><Value v={app.genderCategory} /></dd>
               <dt>Type</dt><dd><Value v={salonKindsText(app.salonKinds, app.salonKindOther) || null} /></dd>
               <dt>Brand</dt><dd><Value v={app.brandName} /></dd>
@@ -285,11 +445,11 @@ export default function AdminOnboardingReviewPage() {
               <dt>Website</dt><dd><Value v={app.websiteUrl} /></dd>
               <dt>Instagram</dt><dd><Value v={app.instagramUrl} /></dd>
               <dt>Description</dt><dd><Value v={app.description} /></dd>
-            </dl>
+            </dl>)}
           </section>
           <section className={local.card}>
-            <h2>Owner contact</h2>
-            <dl>
+            <h2>Owner contact{reviewable && editing !== "owner" && <EditTrigger label="Owner contact" onClick={() => setEditing("owner")} />}</h2>
+            {editing === "owner" ? sectionEditor("owner", "Owner contact") : (<dl>
               <dt>Owner</dt><dd><Value v={app.ownerName} /></dd>
               <dt>Mobile</dt><dd><Value v={app.ownerPhone} /></dd>
               <dt>WhatsApp</dt><dd><Value v={app.ownerWhatsapp} /></dd>
@@ -297,11 +457,11 @@ export default function AdminOnboardingReviewPage() {
               <dt>Alternate</dt><dd><Value v={app.alternatePhone} /></dd>
               <dt>Manager</dt><dd><Value v={app.managerName} /> <Value v={app.managerPhone} /></dd>
               <dt>Language</dt><dd><Value v={app.preferredLanguage} /></dd>
-            </dl>
+            </dl>)}
           </section>
           <section className={local.card}>
-            <h2>Address</h2>
-            <dl>
+            <h2>Address{(reviewable || afterApproval) && editing !== "address" && <EditTrigger label="Address" onClick={() => setEditing("address")} />}</h2>
+            {editing === "address" ? sectionEditor("address", "Address") : (<dl>
               <dt>Shop / building</dt><dd><Value v={[app.shopNumber, app.buildingName].filter(Boolean).join(", ")} /></dd>
               <dt>Street</dt><dd><Value v={app.streetAddress} /></dd>
               <dt>Landmark</dt><dd><Value v={app.landmark} /></dd>
@@ -312,13 +472,14 @@ export default function AdminOnboardingReviewPage() {
               <dt>Coordinates</dt><dd>{app.coordinates ? `${app.coordinates.latitude}, ${app.coordinates.longitude} (${app.coordinates.source}${app.coordinates.accuracyMeters != null ? ` · ±${Math.round(app.coordinates.accuracyMeters)} m` : ""})` : <Value v={null} />}</dd>
               <dt>Location check</dt><dd>{app.coordinates ? (app.locationVerified ? "Employee confirmed at the entrance" : "Not confirmed at the entrance") : <Value v={null} />}{app.coordinates?.accuracyMeters != null && app.coordinates.accuracyMeters > 50 ? " · weak GPS fix" : ""}</dd>
               <dt>Maps link</dt><dd>{app.mapsUrl ? <a href={app.mapsUrl} target="_blank" rel="noreferrer noopener">Open map</a> : <Value v={null} />}</dd>
-            </dl>
+            </dl>)}
           </section>
           <section className={local.card}>
-            <h2>Staff, chairs and hours</h2>
-            <dl>
+            <h2>Staff, chairs and hours{reviewable && editing !== "staff" && <EditTrigger label="Staff, chairs and hours" onClick={() => setEditing("staff")} />}</h2>
+            {editing === "staff" ? sectionEditor("staff", "Staff, chairs and hours") : (<dl>
               <dt>Employees</dt><dd><Value v={app.employeeCount} /></dd>
               <dt>Chairs (active)</dt><dd><Value v={app.chairCount} /> (<Value v={app.activeChairCount} />)</dd>
+              <dt>Staff names</dt><dd>{app.staffNames?.length ? app.staffNames.join(", ") : <Value v={null} />}</dd>
               <dt>Walk-ins / bookings / queue</dt><dd><Value v={app.walkInsAccepted} /> / <Value v={app.bookingsAccepted} /> / <Value v={app.liveQueueSupported} /></dd>
               {WEEK_DAYS.map(({ day, label }) => {
                 const h = app.hours.find((x) => x.dayOfWeek === day);
@@ -330,7 +491,7 @@ export default function AdminOnboardingReviewPage() {
                 );
               })}
               <dt>Special timings</dt><dd><Value v={app.specialTimings} /></dd>
-            </dl>
+            </dl>)}
           </section>
           <section className={local.card}>
             <h2>Employee notes</h2>
@@ -353,6 +514,7 @@ export default function AdminOnboardingReviewPage() {
         <div className={local.column}>
           <section className={local.card}>
             <h2>Services and original menu ({app.services.length})</h2>
+            {canAddPhotos && <ReviewPhotoUpload applicationId={app.id} kind="menu" disabled={!!busy} onUploaded={load} />}
             <div className={local.menuCompare}>
               <div className={local.menuImage}>
                 {menus.length ? (
@@ -369,9 +531,23 @@ export default function AdminOnboardingReviewPage() {
                 )}
               </div>
               <table className={local.miniTable}>
-                <thead><tr><th>Service</th><th>Price</th><th>Min</th><th>Source</th></tr></thead>
+                <thead><tr><th>Service</th><th>Price</th><th>Min</th><th>Source</th>{(reviewable || afterApproval) && <th aria-label="Edit" />}</tr></thead>
                 <tbody>
                   {app.services.map((s) => (
+                    editing === `service:${s.id}` ? (
+                      <tr key={s.id}>
+                        <td colSpan={5}>
+                          <ReviewSectionEditor
+                            title={`service ${s.serviceName}`}
+                            fields={SERVICE_FIELDS}
+                            values={{ serviceName: s.serviceName, basePrice: s.basePrice === null ? null : Number(s.basePrice), durationMinutes: s.durationMinutes, isActive: s.isActive }}
+                            busy={busy === `edit-service-${s.id}`}
+                            onSave={(changes, reason) => void saveService(s.id, changes, reason)}
+                            onCancel={() => setEditing(null)}
+                          />
+                        </td>
+                      </tr>
+                    ) : (
                     <tr key={s.id} className={s.isActive ? undefined : local.missing}>
                       <td>{s.serviceName}<small style={{ display: "block", color: "#a7a7b4" }}>{[s.category, s.applicableGender].filter(Boolean).join(" · ")}</small></td>
                       <td>{s.priceType === "STARTS_FROM" ? "from " : ""}{formatInr(s.basePrice)}{s.discountedPrice !== null ? ` (${formatInr(s.discountedPrice)})` : ""}</td>
@@ -380,12 +556,16 @@ export default function AdminOnboardingReviewPage() {
                         {s.sourceType === "AI_EXTRACTED" ? `Menu photo${s.extractionConfidence !== null ? ` ${Math.round(s.extractionConfidence * 100)}%` : ""}` : "Manual"}
                         {!s.confirmedByEmployee && <small className={local.warn} style={{ display: "block" }}>Unconfirmed</small>}
                       </td>
+                      {(reviewable || afterApproval) && <td><EditTrigger label={s.serviceName} onClick={() => setEditing(`service:${s.id}`)} /></td>}
                     </tr>
+                    )
                   ))}
                 </tbody>
               </table>
             </div>
           </section>
+
+          <RateCardReviewPanel key={menus.length} base={`${ADMIN_ONBOARDING}/${app.id}`} onAdded={load} />
 
           {consentEvidence.length > 0 && (
             <section className={local.card}>
@@ -403,11 +583,12 @@ export default function AdminOnboardingReviewPage() {
 
           <section className={local.card}>
             <h2>Onboarding photos ({photos.length})</h2>
+            {canAddPhotos && <ReviewPhotoUpload applicationId={app.id} kind="shop" disabled={!!busy} onUploaded={load} />}
             {photos.length === 0 && <p className={styles.empty}>{app.photoExceptionReason ? `Photo requirement waived: ${app.photoExceptionReason}` : "No photos uploaded."}</p>}
             <div className={local.thumbs}>
               {photos.map((m) => (
                 <div key={m.id} className={local.thumb}>
-                  {superAdmin && app.salonId && m.category !== "BARBER_PORTRAIT" && (
+                  {canPublish && app.salonId && m.category !== "BARBER_PORTRAIT" && (
                     <input
                       type="checkbox"
                       aria-label={`Approve ${m.category} photo for public display`}
@@ -429,7 +610,7 @@ export default function AdminOnboardingReviewPage() {
                 </div>
               ))}
             </div>
-            {superAdmin && app.salonId && selectedPhotos.length > 0 && (
+            {canPublish && app.salonId && selectedPhotos.length > 0 && (
               <div style={{ marginTop: 8 }}>
                 <Button type="button" variant="outline" disabled={!!busy} onClick={() => void act("photos", "photos/publish", { mediaIds: selectedPhotos }, "Photos approved for the public profile.").then(() => setSelectedPhotos([]))}>
                   Make {selectedPhotos.length} photo(s) public
@@ -483,23 +664,38 @@ export default function AdminOnboardingReviewPage() {
             )}
           </section>
 
-          {(app.salonId || latestInvite) && (
+          {app.publicQueueUrl && (
+            <section className={local.card}>
+              <h2>Customer queue QR</h2>
+              <OnboardingQueueQr url={app.publicQueueUrl} salonName={app.salonName} />
+            </section>
+          )}
+
+          {(app.salonId || latestInvites.length > 0) && (
             <section className={local.card}>
               <h2>Owner account and publication</h2>
               <dl>
                 <dt>Salon</dt><dd>{app.salonPublicId ?? "—"}</dd>
-                <dt>Invitation</dt>
-                <dd>
-                  {latestInvite
-                    ? `${latestInvite.status.toLowerCase().replace(/_/g, " ")}${latestInvite.expired ? " (expired)" : ""} · ${latestInvite.attempts} attempt(s)${latestInvite.lastError ? ` · ${latestInvite.lastError}` : ""}`
-                    : "Not needed (existing verified owner)"}
-                </dd>
+                {latestInvites.length === 0 && (
+                  <>
+                    <dt>Invitation</dt>
+                    <dd>Not needed (existing verified owner)</dd>
+                  </>
+                )}
+                {latestInvites.map((inv) => (
+                  <div key={inv.id} style={{ display: "contents" }}>
+                    <dt>{channelLabel(inv)}</dt>
+                    <dd>
+                      {`${inv.status.toLowerCase().replace(/_/g, " ")}${inv.expired ? " (expired)" : ""} · ${inv.attempts} attempt(s)${inv.lastError ? ` · ${inv.lastError}` : ""}`}
+                    </dd>
+                  </div>
+                ))}
                 <dt>Publication</dt><dd>{app.publishedAt ? `Live since ${when(app.publishedAt)}` : app.publishAuthorizedAt ? "Authorized" : "Not published"}</dd>
               </dl>
               {readiness && (
                 <ul className={local.checks} style={{ marginTop: 8 }}>
                   {readiness.checks.map((c) => (
-                    <li key={c.key} className={c.ok ? local.ok : local.warn}>{c.ok ? "✓" : "✕"} {c.label}{c.detail ? ` (${c.detail})` : ""}</li>
+                    <li key={c.key} className={c.ok ? local.ok : local.warn}>{c.ok ? "✓" : c.optional ? "○" : "✕"} {c.label}{c.detail ? ` (${c.detail})` : ""}</li>
                   ))}
                 </ul>
               )}

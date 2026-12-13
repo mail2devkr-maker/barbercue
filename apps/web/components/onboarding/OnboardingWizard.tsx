@@ -15,14 +15,15 @@ import {
   ONBOARDING_SALON_KIND_LABEL,
   ONBOARDING_SHOP_PHOTO_CATEGORIES,
   ONBOARDING_STATUS_LABELS,
+  isOnboardingDefaultService,
   onboardingIssueMessages,
   salonKindsText,
-  type MenuExtractionResultDto,
   type OnboardingApplicationDto,
   type OnboardingHoursDto,
   type OnboardingMediaCategory,
 } from "@barbercue/shared";
 import { ApiError, apiFetch } from "../../lib/api";
+import { OnboardingQueueQr } from "./OnboardingQueueQr";
 import {
   EMPLOYEE_ONBOARDING,
   ONBOARDING_STEPS,
@@ -201,7 +202,7 @@ export function OnboardingWizard({ applicationId }: Props) {
           body,
         });
         accept(next, false);
-        setNotice(`${file.name} uploaded.`);
+        setNotice(category === "MENU" ? "Menu photo saved. FastQue reads the services from it in the background. You can continue." : `${file.name} uploaded.`);
       } catch (err) {
         setError(message(err, `Could not upload ${file.name}.`));
       } finally {
@@ -220,28 +221,6 @@ export function OnboardingWizard({ applicationId }: Props) {
       accept(next, false);
     } catch (err) {
       setError(message(err, "Could not remove the photo."));
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const extract = async (mediaId: string) => {
-    if (!(await save(true))) return;
-    setBusy(`extract-${mediaId}`);
-    setError(null);
-    try {
-      const result = await apiFetch<MenuExtractionResultDto>(
-        `${EMPLOYEE_ONBOARDING}/${app.id}/${EMPLOYEE_PATHS.media}/${mediaId}/${EMPLOYEE_PATHS.extract}`,
-        { method: "POST" },
-      );
-      const next = await apiFetch<OnboardingApplicationDto>(`${EMPLOYEE_ONBOARDING}/${app.id}`);
-      accept(next, false);
-      setRows(rowsFromServices(next.services));
-      setNotice(
-        `${result.added} services read from the menu${result.mergedDuplicates ? `, ${result.mergedDuplicates} already listed` : ""}. Check each highlighted row and tick "Confirmed".`,
-      );
-    } catch (err) {
-      setError(message(err, "The menu could not be read automatically. Enter the services manually."));
     } finally {
       setBusy(null);
     }
@@ -393,6 +372,35 @@ export function OnboardingWizard({ applicationId }: Props) {
       />
     </label>
   );
+  // Owner request (10 Dec 2026): one name box per staff member, as many as "Total employees".
+  // Held in the form as "Raju,,Pooja" so an empty box keeps its place; blanks are dropped on save.
+  const staffNameInputs = () => {
+    const count = Math.min(30, Math.max(0, Number(form.employeeCount) || 0));
+    if (!count) return null;
+    const names = String(form.staffNames ?? "").split(",");
+    return (
+      <div className={styles.full}>
+        <span>Staff names ({count})</span>
+        <div className={styles.fields}>
+          {Array.from({ length: count }, (_, i) => (
+            <label key={i}>
+              <span>{`Staff ${i + 1} name`}</span>
+              <input
+                type="text"
+                maxLength={60}
+                value={names[i] ?? ""}
+                disabled={readOnly}
+                onChange={(e) => {
+                  const next = Array.from({ length: count }, (_, j) => (j === i ? e.target.value.replace(/,/g, " ") : names[j] ?? ""));
+                  set("staffNames", next.join(","));
+                }}
+              />
+            </label>
+          ))}
+        </div>
+      </div>
+    );
+  };
   const number = (key: string, label: string, required = false) => (
     <label>
       <span className={required ? styles.required : undefined}>{label}</span>
@@ -487,6 +495,27 @@ export function OnboardingWizard({ applicationId }: Props) {
     setServicesDirty(true);
   };
 
+  // Owner request (10 Dec 2026): after the menu is read, one tap confirms every row the employee
+  // has looked over. A missing duration takes the "Average service time" entered on the visit;
+  // rows still missing a name, price or duration stay unconfirmed and highlighted.
+  const unconfirmedCount = rows.filter((r) => !r.confirmedByEmployee).length;
+  const confirmAll = () => {
+    const avg = Number(form.averageServiceMinutes) || null;
+    let left = 0;
+    const next = rows.map((r) => {
+      if (r.confirmedByEmployee) return r;
+      const durationMinutes = r.durationMinutes || avg;
+      if (!r.serviceName?.trim() || r.basePrice === null || r.basePrice === undefined || !durationMinutes) {
+        left += 1;
+        return r;
+      }
+      return { ...r, durationMinutes, confirmedByEmployee: true, uncertainFields: [] };
+    });
+    setRows(next);
+    setServicesDirty(true);
+    setNotice(left ? `${left} service(s) still need a price or duration before they can be confirmed.` : "All services confirmed.");
+  };
+
   const menuMedia = app.media.filter((m) => m.category === "MENU");
   const statusLabel = ONBOARDING_STATUS_LABELS[app.status];
 
@@ -497,6 +526,7 @@ export function OnboardingWizard({ applicationId }: Props) {
           Submitted for review as <span className={styles.ref}>{app.reference}</span>. The application is now read-only
           until the FastQue team reviews it.
         </p>
+        {app.publicQueueUrl && <OnboardingQueueQr url={app.publicQueueUrl} salonName={app.salonName} />}
         <div className={base.quickActions}>
           <Link className={base.primaryButton} href="/employee/onboarding">Back to Salon Onboarding</Link>
           <Link className={base.secondaryButton} href="/employee/onboarding/new">Start another</Link>
@@ -525,6 +555,11 @@ export function OnboardingWizard({ applicationId }: Props) {
           {app.status === "REJECTED"
             ? `Rejected: ${app.rejectionReason ?? "no reason recorded"}`
             : "This application is with the review team and is read-only. You can edit it again if changes are requested."}
+        </div>
+      )}
+      {app.publicQueueUrl && (
+        <div className={styles.callout}>
+          <OnboardingQueueQr url={app.publicQueueUrl} salonName={app.salonName} />
         </div>
       )}
       {app.changeRequest && app.status === "CHANGES_REQUESTED" && (
@@ -653,7 +688,7 @@ export function OnboardingWizard({ applicationId }: Props) {
                   {busy === "pin" ? "Saving…" : "Save lat / long"}
                 </button>
               </div>
-              <span className={styles.hint}>Google Maps mein shop par long-press karke numbers copy karein aur Latitude box mein paste karein. Saved pin neeche &ldquo;GPS coordinates&rdquo; mein dikhega.</span>
+              <span className={styles.hint}>Long-press the shop in Google Maps, copy the numbers and paste them in the Latitude box. The saved pin appears below under &ldquo;GPS coordinates&rdquo;.</span>
             </div>
             {text("landmark", "Landmark")}
             {text("locality", "Locality / area", { required: true })}
@@ -728,6 +763,7 @@ export function OnboardingWizard({ applicationId }: Props) {
         {step === 3 && (
           <div className={styles.fields}>
             {number("employeeCount", "Total employees", true)}
+            {staffNameInputs()}
             {number("chairCount", "Total service chairs", true)}
             {number("activeChairCount", "Active chairs")}
             {number("averageServiceMinutes", "Average service time (min)")}
@@ -815,8 +851,8 @@ export function OnboardingWizard({ applicationId }: Props) {
         {step === 4 && (
           <div>
             <div className={styles.callout}>
-              Enter every service with its price and how long it takes. Never guess a duration: ask the owner. Rows read
-              from a menu photo stay unconfirmed until you check them and tick “Confirmed”.
+              Upload the menu photo and continue: FastQue reads the services in the background and
+              the review team adds them. No menu card? Add the services by hand with their price and time.
             </div>
             <div className={styles.photoGroups}>
               <div>
@@ -830,9 +866,6 @@ export function OnboardingWizard({ applicationId }: Props) {
                     <div key={m.id} className={styles.photoCard}>
                       <PrivateImage path={m.filePath} alt={`Menu page ${i + 1}`} />
                       <footer>
-                        <button type="button" className={base.smallButton} disabled={readOnly || !!busy} onClick={() => void extract(m.id)}>
-                          {busy === `extract-${m.id}` ? "Reading…" : "Read menu"}
-                        </button>
                         {!readOnly && (
                           <button type="button" className={base.smallButtonMuted} onClick={() => void removeMedia(m.id)}>
                             Remove
@@ -849,6 +882,11 @@ export function OnboardingWizard({ applicationId }: Props) {
               {!readOnly && (
                 <button type="button" className={base.primaryButton} onClick={() => { setRows((r) => [...r, newServiceRow()]); setServicesDirty(true); }}>
                   + Add service
+                </button>
+              )}
+              {!readOnly && unconfirmedCount > 0 && (
+                <button type="button" className={base.smallButton} onClick={confirmAll}>
+                  Confirm all ({unconfirmedCount})
                 </button>
               )}
             </div>
@@ -868,9 +906,17 @@ export function OnboardingWizard({ applicationId }: Props) {
                 </button>
               </div>
             )}
-            {rows.length === 0 && <p className={base.empty}>No services yet. Add them by hand, import an Excel / CSV file, or read a menu photo.</p>}
+            {rows.length === 0 && <p className={base.empty}>No services yet. Upload the menu photo, add them by hand, or import an Excel / CSV file.</p>}
             <div className={styles.serviceList}>
               {rows.map((row) => {
+                if (isOnboardingDefaultService(row)) {
+                  return (
+                    <div key={row.key} className={styles.callout} data-testid="default-service">
+                      <strong>{row.serviceName}</strong> · added automatically.{" "}
+                      {menuMedia.length ? "The real services replace it during review." : "Upload the menu photo above to continue."}
+                    </div>
+                  );
+                }
                 const unsure = (field: string) => (row.uncertainFields ?? []).includes(field) && !row.confirmedByEmployee;
                 return (
                   <div key={row.key} className={`${styles.serviceRow} ${row.confirmedByEmployee ? "" : styles.serviceUnconfirmed}`}>
@@ -1167,11 +1213,15 @@ function ReviewStep({
             {rows.map((r) => (
               <span key={r.key} style={{ display: "contents" }}>
                 <dt>{r.serviceName || "Unnamed"}</dt>
-                <dd>
-                  {r.priceType === "STARTS_FROM" ? "from " : ""}
-                  {formatInr(r.basePrice ?? null)} · {r.durationMinutes ? `${r.durationMinutes} min` : "duration missing"}
-                  {r.confirmedByEmployee ? "" : " · unconfirmed"}
-                </dd>
+                {isOnboardingDefaultService(r) ? (
+                  <dd>added during review</dd>
+                ) : (
+                  <dd>
+                    {r.priceType === "STARTS_FROM" ? "from " : ""}
+                    {formatInr(r.basePrice ?? null)} · {r.durationMinutes ? `${r.durationMinutes} min` : "duration missing"}
+                    {r.confirmedByEmployee ? "" : " · unconfirmed"}
+                  </dd>
+                )}
               </span>
             ))}
           </dl>

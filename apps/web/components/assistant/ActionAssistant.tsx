@@ -89,10 +89,10 @@ let seq = 0;
 const nextId = () => `a${(seq += 1)}`;
 
 const EXAMPLES: Record<AssistantSurface, string[]> = {
-  shop: ["What can you do?", "Kitni chairs free hain?", "Aaj queue mein kitne log hain?", "Bookings kholo", "Aaj ki kamai batao"],
-  customer: ["What can you do?", "Meri bookings dikhao", "Meri queue ka status batao", "Haircut salon dhoondo"],
-  admin: ["What can you do?", "Platform overview dikhao", "Kitni shops open hain"],
-  employee: ["What can you do?", "Mera kaam kitna hua", "Overdue follow ups dikhao", "Meri visits dikhao"],
+  shop: ["What can you do?", "How many chairs are free?", "Show today's queue", "Open bookings", "Show today's sales"],
+  customer: ["What can you do?", "Show my bookings", "Show my queue status", "Find a haircut salon"],
+  admin: ["What can you do?", "Show platform overview", "How many shops are open"],
+  employee: ["What can you do?", "Show my dashboard", "Overdue follow ups", "Show my visits"],
 };
 
 /**
@@ -661,7 +661,7 @@ function AssistantDrawer({ salonId, surface = "shop", onRevoked }: { salonId?: s
                 className={styles.input}
                 value={speech.listening ? speech.interim || "Listening…" : text}
                 onChange={(ev) => setText(ev.target.value)}
-                placeholder="e.g. Kitni chairs free hain?"
+                placeholder="e.g. How many chairs are free?"
                 aria-label="Message to the assistant"
                 maxLength={500}
                 disabled={listening || local.working}
@@ -750,8 +750,8 @@ function TurnCard({
       {turn.preview?.warning && <p className={styles.warning}>{turn.preview.warning}</p>}
       {turn.confirmation && !entry.settled && turn.status === "NEEDS_CONFIRMATION" && highRisk && (
         <label className={styles.ack}>
-          <input type="checkbox" checked={ack} onChange={(ev) => setAck(ev.target.checked)} /> Main samajhta/samajhti hoon ki yeh ek bada badlav hai. (I
-          understand what this change does.)
+          <input type="checkbox" checked={ack} onChange={(ev) => setAck(ev.target.checked)} /> I understand what
+          this change does.
         </label>
       )}
       {turn.confirmation && !entry.settled && turn.status === "NEEDS_CONFIRMATION" && (

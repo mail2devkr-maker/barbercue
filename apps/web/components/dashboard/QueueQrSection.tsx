@@ -1,20 +1,14 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { QRCodeSVG } from "qrcode.react";
 import { DASHBOARD_PATHS } from "@barbercue/shared";
 import type { PublicQueueQrDto, SalonProfileDetailDto } from "@barbercue/shared";
 import { apiFetch, ApiError } from "../../lib/api";
 import { layoutQueueQrPrintTitle } from "../../lib/queue-qr-print-title";
 import { formatQueueQrPrintAddress, layoutQueueQrPrintAddress } from "../../lib/queue-qr-print-address";
 import { Button } from "../ui/Button";
+import { BrandedQueueQr, FASTQUE_LOGO_SRC, FASTQUE_QR_MARK_SRC } from "./BrandedQueueQr";
 import styles from "./dashboard.module.css";
-
-const FASTQUE_QR_MARK_SRC = "/brand/fastque-clean-mark.png";
-const FASTQUE_LOGO_SRC = "/brand/fastque-clean-lockup-transparent.png";
-const QR_GOLD = "#FFE15C";
-const QR_MAGENTA = "#F20A83";
-const QR_BG = "#000000";
 
 async function imageToDataUri(src: string): Promise<string> {
   const response = await fetch(src);
@@ -201,44 +195,7 @@ export function QueueQrSection({ salonId, salonName }: { salonId: string; salonN
         <p className={styles.loadingText}>Loading…</p>
       ) : (
         <>
-          <div
-            ref={svgWrapperRef}
-            className={styles.qrBox}
-            style={{
-              display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
-              boxSizing: "border-box", width: "min(100%, 400px)", padding: "16px 18px 14px",
-              borderRadius: 22, border: `2px solid ${QR_GOLD}`, backgroundColor: QR_BG, gap: 12,
-            }}
-          >
-            <img src={FASTQUE_LOGO_SRC} alt="FastQue" width={180} height={53} style={{ objectFit: "contain", maxWidth: "100%" }} />
-            <p style={{ margin: 0, fontSize: "clamp(16px, 3vw, 27px)", fontWeight: 800, lineHeight: 1.2, textAlign: "center",
-              overflowWrap: "anywhere", background: `linear-gradient(90deg, ${QR_GOLD}, #FF3E57, ${QR_MAGENTA})`,
-              WebkitBackgroundClip: "text", backgroundClip: "text", WebkitTextFillColor: "transparent", color: QR_GOLD,
-            }}>{salonName}</p>
-            <p style={{ margin: 0, fontSize: 15, color: "#F7F5F4", textAlign: "center" }}>Scan to join the live queue</p>
-            <div style={{ width: "100%", padding: 10, border: `4px solid ${QR_MAGENTA}`, backgroundColor: QR_BG, borderRadius: 16, boxSizing: "border-box" }}>
-              <QRCodeSVG
-                aria-label={`Join ${salonName} Live Queue QR code`}
-                value={qr.publicQueueUrl}
-                size={200}
-                style={{ display: "block", width: "100%", height: "auto" }}
-                level="H"
-                marginSize={4}
-                fgColor={QR_GOLD}
-                bgColor={QR_BG}
-                imageSettings={{
-                  src: FASTQUE_QR_MARK_SRC, width: 46, height: 34, excavate: true, opacity: 1,
-                }}
-              />
-            </div>
-            <p style={{ margin: 0, fontSize: "clamp(12px, 2.5vw, 17px)", fontWeight: 800, color: QR_MAGENTA, textAlign: "center" }}>SCAN • JOIN • GET YOUR TURN</p>
-            <p style={{ margin: 0, color: "#C9C3C4", fontSize: 12 }}>Powered by FastQue</p>
-            {salonAddress && (
-              <p style={{ margin: 0, maxWidth: "100%", color: "#C9C3C4", fontSize: 11, lineHeight: 1.35, textAlign: "center", overflowWrap: "anywhere" }}>
-                {salonAddress}
-              </p>
-            )}
-          </div>
+          <BrandedQueueQr url={qr.publicQueueUrl} salonName={salonName} address={salonAddress} containerRef={svgWrapperRef} />
 
           <p className={styles.hint} style={{ marginBottom: 4 }}>Public queue URL</p>
           <p className={styles.qrUrl} style={{ marginBottom: 12 }}>

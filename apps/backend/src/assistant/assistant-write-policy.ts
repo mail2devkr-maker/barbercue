@@ -7,7 +7,7 @@ import { AssistantActionId, type AssistantPreviewRow } from '@barbercue/shared';
  *     READ-ONLY view of the services (`readOnly`): any data-changing call throws, and nothing is written.
  *     The only way to change data is the sealed, single-use confirmation, which re-checks the release
  *     gate, the shop/action allowlist, roles and shop ownership, and the record's before-state.
- *  2. Every preview asks a plain question: "Kya aap sach mein ... chahte hain?" plus Before → After.
+ *  2. Every preview asks a plain question: "Do you really want to ...?" plus Before → After.
  *  3. HIGH-RISK actions (deactivate, remove, cancel, price and hours changes...) carry a consequence
  *     warning and need an extra on-screen acknowledgement, enforced on the server at confirmation.
  *  4. Voice never confirms: "haan / yes / ok" is never a confirmation; only the Confirm button is.
@@ -35,33 +35,33 @@ export const HIGH_RISK = new Set<string>([
   A.AUTO_ASSIGN_SET,
 ]);
 
-/** What a high-risk change does beyond the row itself, in plain words (Hinglish + English). */
+/** What a high-risk change does beyond the row itself, in plain English. */
 const CONSEQUENCE: Record<string, string> = {
   [A.STAFF_SET_STATUS]:
-    'Inactive staff ko nayi bookings aur queue mein assign nahi kiya jayega. (Their existing records stay; this is not a permanent delete.)',
+    'Inactive staff are not given new bookings or queue customers. Their existing records stay; this is not a permanent delete.',
   [A.SERVICE_ARCHIVE]:
-    'Customers yeh service book nahi kar payenge. (The service is hidden, not permanently deleted; it can be restored.)',
+    'Customers will not be able to book this service. It is hidden, not permanently deleted; it can be restored.',
   [A.SERVICE_SET_PRICE]:
-    'Nayi bookings is nayi price par hongi. (New bookings use the new price.)',
+    'New bookings will use the new price.',
   [A.CHAIRS_SET_STATUS]:
-    'Shop ki available chairs kam ya zyada ho jayengi. (This changes how many chairs can be used; it is not a permanent delete.)',
+    'This changes how many chairs can be used; it is not a permanent delete.',
   [A.HOURS_SET]:
-    'Customers ko naye timings dikhenge aur booking slots badal jayenge.',
-  [A.STAFF_HOURS_SET]: 'Is staff ke booking slots badal jayenge.',
-  [A.QUEUE_NO_SHOW]: 'Customer ko no-show mark kiya jayega.',
-  [A.QUEUE_CANCEL]: 'Customer queue se hata diya jayega.',
+    'Customers will see the new timings and the booking slots will change.',
+  [A.STAFF_HOURS_SET]: 'The booking slots for this staff member will change.',
+  [A.QUEUE_NO_SHOW]: 'The customer will be marked as a no-show.',
+  [A.QUEUE_CANCEL]: 'The customer will be removed from the queue.',
   [A.BOOKING_CANCEL_BY_SHOP]:
-    'Booking cancel ho jayegi aur customer ka slot chala jayega.',
-  [A.BOOKING_RESCHEDULE_BY_SHOP]: 'Customer ki booking ka time badal jayega.',
-  [A.BOOKING_NO_SHOW]: 'Booking no-show mark ho jayegi.',
+    'The booking will be cancelled and the customer will lose the slot.',
+  [A.BOOKING_RESCHEDULE_BY_SHOP]: 'The time of the customer booking will change.',
+  [A.BOOKING_NO_SHOW]: 'The booking will be marked as a no-show.',
   [A.BOOKING_CORRECT_COMPLETED]:
-    'Ek complete ho chuki booking ka record badlega.',
-  [A.MY_BOOKING_CANCEL]: 'Aapki booking cancel ho jayegi.',
-  [A.MY_BOOKING_RESCHEDULE]: 'Aapki booking ka time badal jayega.',
-  [A.MY_QUEUE_LEAVE]: 'Aap queue se bahar ho jayenge aur apni jagah kho denge.',
-  [A.OFFERS_PAUSE]: 'Offer customers ko dikhna band ho jayega.',
-  [A.SALON_PROFILE_SET]: 'Shop ki public jaankari badal jayegi.',
-  [A.AUTO_ASSIGN_SET]: 'Queue mein staff assignment ka tarika badal jayega.',
+    'The record of a past booking will change.',
+  [A.MY_BOOKING_CANCEL]: 'Your booking will be cancelled.',
+  [A.MY_BOOKING_RESCHEDULE]: 'The time of your booking will change.',
+  [A.MY_QUEUE_LEAVE]: 'You will leave the queue and lose your place.',
+  [A.OFFERS_PAUSE]: 'Customers will stop seeing this offer.',
+  [A.SALON_PROFILE_SET]: 'The public details of the shop will change.',
+  [A.AUTO_ASSIGN_SET]: 'The way staff are assigned in the queue will change.',
 };
 
 export function isHighRisk(actionId: string): boolean {
@@ -92,7 +92,7 @@ export function confirmationQuestion(
     '',
   );
   if (actionId === A.SERVICE_SET_PRICE && before && after)
-    return `Kya aap ${subject} ki price ${before} se ${after} karna chahte hain?`;
+    return `Do you want to change the ${subject} price from ${before} to ${after}?`;
   if (
     (actionId === A.CHAIRS_SET_STATUS || actionId === A.STAFF_SET_STATUS) &&
     after
@@ -101,34 +101,33 @@ export function confirmationQuestion(
       after,
     );
     const what =
-      actionId === A.CHAIRS_SET_STATUS
-        ? subject || 'is chair'
-        : subject || 'is staff member';
+      subject ||
+      (actionId === A.CHAIRS_SET_STATUS ? 'this chair' : 'this staff member');
     return off
-      ? `Kya aap sach mein ${what} ko hatana (${after}) chahte hain?`
-      : `Kya aap sach mein ${what} ko wapas chalu (${after}) karna chahte hain?`;
+      ? `Do you really want to take ${what} out of service (${after})?`
+      : `Do you really want to bring ${what} back into service (${after})?`;
   }
   if (actionId === A.SERVICE_ARCHIVE)
-    return `Kya aap sach mein ${subject || 'yeh service'} hatana chahte hain?`;
+    return `Do you really want to remove ${subject || 'this service'}?`;
   if (actionId === A.BOOKING_CANCEL_BY_SHOP || actionId === A.MY_BOOKING_CANCEL)
-    return `Kya aap sach mein ${subject || 'yeh booking'} cancel karna chahte hain?`;
+    return `Do you really want to cancel ${subject || 'this booking'}?`;
   if (label && after && before)
-    return `Kya aap sach mein ${label} ko ${before} se ${after} karna chahte hain?`;
+    return `Do you really want to change ${label} from ${before} to ${after}?`;
   if (label && after)
-    return `Kya aap sach mein ${label}: ${after} karna chahte hain?`;
-  return `Kya aap sach mein yeh badlav karna chahte hain: ${title}?`;
+    return `Do you really want to continue with ${label}: ${after}?`;
+  return `Do you really want to make this change: ${title}?`;
 }
 
 export const PREVIEW_FOOTER =
-  'Neeche Before → After dekhiye aur screen par Confirm ya Cancel dabaiye. Abhi kuch bhi change nahi hua hai. (Nothing has changed yet.)';
+  'Check Before → After below, then press Confirm or Cancel on the screen. Nothing has changed yet.';
 export const CANCELLED_MESSAGE =
-  'Cancelled, kuch bhi change nahi hua. (Nothing was changed.)';
+  'Cancelled. Nothing was changed.';
 export const EDIT_DISABLED_MESSAGE =
-  'Editing is disabled for this testing account; nothing was changed. Is account par Assistant se badlav band hai; kuch bhi change nahi hua.';
+  'Editing is disabled for this testing account; nothing was changed.';
 export const ACK_REQUIRED_MESSAGE =
-  'Yeh ek bada badlav hai. Pehle "Main samajhta/samajhti hoon" box tick kijiye, phir Confirm dabaiye. Nothing was changed.';
+  'This is a significant change. Tick the "I understand" box first, then press Confirm. Nothing was changed.';
 export const VOICE_YES_MESSAGE =
-  'Badlav sirf screen par Confirm button dabane se hota hai, "haan" bolne se nahi. Kuch bhi change nahi hua. (Changes are confirmed only with the on-screen button.)';
+  'Changes are confirmed only with the Confirm button on the screen, not by saying "yes". Nothing was changed.';
 
 /** "haan", "yes", "ok", "confirm"... alone: never a confirmation. */
 export const BARE_YES =

@@ -31,6 +31,8 @@ export type SearchStackParamList = {
     /** Public promotion selected from Offers; the server remains authoritative at booking. */
     offerId?: string;
     offerTitle?: string;
+    /** From the Live Queue page: 'join' opens the walk-in join screen as soon as the shop loads. */
+    intent?: 'join' | 'book';
   };
   StaffSelect: {
     salonId: string;
@@ -91,11 +93,13 @@ export type HomeStackParamList = {
   CustomerDashboard: undefined;
   Home: undefined;
   StyleAdvisor: undefined;
+  StyleGallery: undefined;
 };
 
 export type BookingsStackParamList = {
   MyBookings: undefined;
-  BookingDetail: { bookingId: string };
+  /** action: from the My bookings card — open straight into Cancel or Reschedule. */
+  BookingDetail: { bookingId: string; action?: 'cancel' | 'reschedule' };
   MyInvoices: undefined;
   InvoiceDetail: { invoiceId: string };
 };
@@ -108,6 +112,7 @@ export type AccountStackParamList = {
   Account: undefined;
   Assistant: { salonId?: string } | undefined;
   StyleAdvisor: undefined;
+  StyleGallery: undefined;
   Notifications: undefined;
   CreditsHistory: undefined;
   // Customer dashboard (website parity, 17 Nov 2026)
@@ -117,6 +122,7 @@ export type AccountStackParamList = {
   // Mobile Shop Owner Onboarding mission — reachable directly from Account ("List your shop") and
   // via the pending-intent replay from the signed-out CTAs (see shop-registration-intent.ts).
   RegisterShop: undefined;
+  IssueDropBox: undefined;
 };
 
 // Bottom-tab level — each tab owns its own native stack. NavigatorScreenParams lets a caller

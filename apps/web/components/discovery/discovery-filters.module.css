@@ -89,3 +89,32 @@
 .table { min-width: 980px; }
 
 .waitOptions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Custom value box under each scale (owner request, 6 Dec): accepts values beyond the slider. */
+.custom { display: grid; gap: 6px; }
+.customLabel { font-size: 0.8rem; font-weight: 700; }
+.customRow { display: flex; gap: 8px; }
+.customInput {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--fq-border, rgba(127, 127, 127, 0.35));
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.customInput:focus-visible { outline: 2px solid var(--fq-pink, #f20a83); outline-offset: 1px; }
+.customApply {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--fq-pink, #f20a83);
+  color: #fff;
+  font-weight: 800;
+  cursor: pointer;
+}
+.customApply:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.customError { margin: 0; color: #d93838; font-size: 0.8rem; }

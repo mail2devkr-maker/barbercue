@@ -27,7 +27,7 @@ export default function GuestSearchStack() {
   const { t } = useLanguage();
   return (
     <Stack.Navigator initialRouteName="SalonSearch" screenOptions={stackOptions}>
-      <Stack.Screen name="SalonSearch" component={SalonSearchScreen} options={{ title: t.findASalonTitle }} />
+      <Stack.Screen name="SalonSearch" component={SalonSearchScreen} options={{ title: '' }} />
       <Stack.Screen name="Offers" component={OffersScreen} options={{ title: t.trustOffersLabel }} />
       <Stack.Screen name="SalonProfile" component={SalonProfileScreen} options={{ title: t.salonTitle }} />
       <Stack.Screen name="StaffSelect" component={StaffSelectScreen} options={{ title: t.chooseABarberTitle }} />

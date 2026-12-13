@@ -14,6 +14,7 @@ export function CustomerFooter({ dark }: { dark?: boolean }) {
           <Link href="/search">Find a Barber</Link>
           <Link href="/account/bookings">My Bookings</Link>
           <Link href="/style-advisor">Style Advisor</Link>
+          <Link href="/style-gallery">Style Gallery</Link>
           <Link href="/account/profile">Account</Link>
           <Link href="/about-us">About Us</Link>
           <Link href="/contact-us">Contact Us</Link>

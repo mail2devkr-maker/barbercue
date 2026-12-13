@@ -1,5 +1,5 @@
 import { formatMoney } from "@barbercue/shared";
-import type { CustomerSegment, OwnerCustomerDirectoryItemDto, OwnerCustomerServiceHistoryItemDto } from "@barbercue/shared";
+import type { CustomerRelation, CustomerSegment, OwnerCustomerDirectoryItemDto, OwnerCustomerServiceHistoryItemDto } from "@barbercue/shared";
 
 // Owner Customers directory (requirement #5), on Codex's docs/contracts/FASTQUE_CUSTOMER_CRM_DIRECTORY_V1.md (PR #265):
 //   GET dashboard/salons/:salonId/customers/directory?q&segment&sort&minVisits&limit&cursor
@@ -25,19 +25,27 @@ export const DIRECTORY_SORTS: ReadonlyArray<{ value: DirectorySort; label: strin
   { value: "visits", label: "Most completed visits" },
 ];
 
+/** Issue DropBox #11: the shop's own list of earlier customers splits the directory in two. */
+export const DIRECTORY_RELATIONS: ReadonlyArray<{ value: "" | CustomerRelation; label: string; help: string }> = [
+  { value: "", label: "Everyone", help: "All customers at your shop" },
+  { value: "existing", label: "Existing customers", help: "On your own list of customers from before FastQue" },
+  { value: "new", label: "New from FastQue", help: "Not on your own list" },
+];
+
 export const MIN_VISITS_MAX = 50_000;
 
 export interface DirectoryFilter {
   search: string;
   segment: DirectorySegment;
+  relation: "" | CustomerRelation;
   sort: DirectorySort;
   minVisits: string;
 }
 
-export const EMPTY_DIRECTORY_FILTER: DirectoryFilter = { search: "", segment: "", sort: "lastVisit", minVisits: "" };
+export const EMPTY_DIRECTORY_FILTER: DirectoryFilter = { search: "", segment: "", relation: "", sort: "lastVisit", minVisits: "" };
 
 export function isFilteringDirectory(f: DirectoryFilter): boolean {
-  return f.search.trim() !== "" || f.segment !== "" || f.sort !== "lastVisit" || f.minVisits.trim() !== "";
+  return f.search.trim() !== "" || f.segment !== "" || f.relation !== "" || f.sort !== "lastVisit" || f.minVisits.trim() !== "";
 }
 
 /**
@@ -74,6 +82,7 @@ export function directoryParams(f: DirectoryFilter): Record<string, string | und
   return {
     q: directorySearchTerm(f.search) ?? undefined,
     segment: f.segment || undefined,
+    relation: f.relation || undefined,
     sort: f.sort === "lastVisit" ? undefined : f.sort,
     minVisits: min !== null && min > 0 ? String(min) : undefined,
   };

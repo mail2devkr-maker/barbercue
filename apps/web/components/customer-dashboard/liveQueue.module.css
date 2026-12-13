@@ -1,0 +1,113 @@
+/* Live Queue page — same premium black/purple/gold/neon-pink language as the dashboard (premium.module.css). */
+.page { display: grid; gap: 18px; }
+
+.hero {
+  color: #fff;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 24px 22px;
+  border-radius: 24px;
+  overflow: hidden;
+  background: radial-gradient(120% 140% at 85% 20%, rgba(139, 61, 255, 0.45), transparent 60%), #0b0613;
+  border: 1px solid rgba(139, 61, 255, 0.45);
+}
+.heroText { flex: 1; min-width: 0; }
+.livePill {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 5px 14px; border-radius: 999px;
+  background: linear-gradient(90deg, #ff6a2e, #e0217a);
+  font-weight: 700; font-size: 0.9rem;
+}
+.liveDot { width: 10px; height: 10px; border-radius: 50%; background: #3ee07a; box-shadow: 0 0 8px #3ee07a; }
+.title { margin: 12px 0 4px; font-size: clamp(1.8rem, 4vw, 2.6rem); font-weight: 800; color: #fff; }
+.sub { margin: 0; color: rgba(236, 225, 255, 0.8); }
+.track { display: inline-block; margin-top: 12px; color: #f6c453; font-weight: 700; }
+.heroArt { width: min(42%, 300px); height: auto; animation: fqFloat 4.4s ease-in-out infinite; filter: drop-shadow(0 12px 24px rgba(139, 61, 255, 0.5)); }
+
+.stats {
+  color: #fff;
+  display: flex; align-items: center; gap: 12px;
+  padding: 18px 20px; border-radius: 22px;
+  background: #1a0b31; border: 1px solid rgba(139, 61, 255, 0.6);
+  box-shadow: 0 10px 28px rgba(139, 61, 255, 0.28);
+}
+.stat { flex: 1; display: flex; align-items: center; gap: 12px; }
+.stat strong { display: block; font-size: 1.8rem; line-height: 1.1; }
+.stat span { font-size: 0.85rem; color: rgba(236, 225, 255, 0.8); }
+.ring {
+  display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%;
+  border: 4px solid #ff2e93; background: #0b0613; font-size: 1.4rem;
+  box-shadow: 0 0 16px rgba(255, 46, 147, 0.55);
+}
+.clock { font-size: 2rem; }
+.divider { width: 1px; align-self: stretch; background: rgba(255, 255, 255, 0.25); }
+
+.headRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.headTitle { margin: 0; font-size: 1.25rem; font-weight: 800; color: inherit; }
+.headTitle span { color: #ff2e93; }
+.seeAll { color: #ff4fa8; font-weight: 700; white-space: nowrap; }
+.muted { margin: 0; opacity: 0.75; }
+.skeleton { height: 140px; border-radius: 20px; background: rgba(139, 61, 255, 0.15); }
+
+.list { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.card {
+  display: flex; align-items: center; gap: 14px; padding: 12px;
+  border-radius: 20px; background: #170a2c; border: 1px solid rgba(139, 61, 255, 0.55);
+  box-shadow: 0 8px 22px rgba(139, 61, 255, 0.25);
+}
+
+/* The shop's own photo with a 3D frame: thick base edge, light rim, gloss, glow and a slight tilt. */
+.photo3d {
+  position: relative; flex: none; display: block; width: 110px; height: 100px;
+  border-radius: 16px; overflow: hidden;
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 6px 0 #3a1675, 0 14px 24px rgba(255, 46, 147, 0.35);
+  transform: perspective(600px) rotateY(-8deg) rotateX(4deg);
+  transition: transform 0.25s ease;
+  background: #5b23c4;
+}
+.photo3d:hover { transform: perspective(600px) rotateY(0) rotateX(0) translateY(-2px); }
+.photo3d img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photo3d::after {
+  content: ""; position: absolute; inset: 0 0 62% 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22), transparent); pointer-events: none;
+}
+.initial { display: grid; place-items: center; height: 100%; font-size: 2.4rem; font-weight: 800; color: #fff; }
+
+.body { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.name { margin: 0; font-size: 1.05rem; font-weight: 800; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.verified { color: #4aa3ff; }
+.meta { margin: 0; font-size: 0.85rem; color: rgba(236, 225, 255, 0.82); }
+.waiting { margin: 0; font-size: 0.85rem; font-weight: 700; color: #3ee07a; }
+
+.actions { flex: none; display: grid; gap: 10px; width: 150px; }
+/* 3D buttons: a lighter face over a darker 4px base, with a coloured glow; pressing sinks them. */
+.btn3d {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 0 12px; border-radius: 14px;
+  font-weight: 800; color: #fff; text-decoration: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.45);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.btn3d span { font-size: 1.15rem; }
+.join { background: linear-gradient(180deg, #8f5bff, #6a2cf0); box-shadow: 0 4px 0 #3d1590, 0 10px 20px rgba(139, 61, 255, 0.45); }
+.book { background: linear-gradient(180deg, #ffa24a, #f27a12); box-shadow: 0 4px 0 #9a4708, 0 10px 20px rgba(255, 138, 31, 0.45); }
+.btn3d:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4); }
+.btn3d:focus-visible { outline: 3px solid #f6c453; outline-offset: 2px; }
+.off { opacity: 0.45; pointer-events: none; }
+
+@keyframes fqFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+
+@media (max-width: 640px) {
+  .hero { padding: 18px 16px; }
+  .card { flex-wrap: wrap; }
+  .actions { width: 100%; grid-template-columns: 1fr 1fr; }
+  .photo3d { width: 92px; height: 86px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heroArt { animation: none; }
+  .photo3d, .btn3d { transition: none; }
+}

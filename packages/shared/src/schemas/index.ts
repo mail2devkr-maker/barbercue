@@ -586,8 +586,16 @@ const passwordSchema = z
   .min(8, "password must be at least 8 characters")
   .max(72, "password must be at most 72 characters"); // bcrypt truncates beyond 72 bytes
 
+/** Owner (9 Dec): a shop owner without an email signs in with the Shop ID (e.g. BC-SHOP-000067). */
+export const SHOP_ID_LOGIN_PATTERN = /^BC-SHOP-\d{6}$/i;
 export const staffLoginSchema = z.object({
-  email: z.string().email(),
+  // Field name kept as `email` for API compatibility; it also accepts a Shop ID.
+  email: z
+    .string()
+    .trim()
+    .refine((v) => SHOP_ID_LOGIN_PATTERN.test(v) || z.string().email().safeParse(v).success, {
+      message: "Enter your email or Shop ID",
+    }),
   password: passwordSchema,
 });
 export type StaffLoginInput = z.infer<typeof staffLoginSchema>;
@@ -1440,6 +1448,17 @@ export const devActivatePremiumSchema = z.object({
 });
 export type DevActivatePremiumInput = z.infer<typeof devActivatePremiumSchema>;
 
+// POST premium/payments — "I paid by UPI": the plan and the UPI transaction id (UTR / UPI ref no.).
+export const premiumPaymentClaimSchema = z.object({
+  planId: z.enum(PREMIUM_PLAN_IDS),
+  utr: z
+    .string()
+    .trim()
+    .transform((v) => v.replace(/\s+/g, '').toUpperCase())
+    .pipe(z.string().regex(/^[0-9A-Z]{10,30}$/, 'Enter the UPI transaction ID (UTR) from your payment app.')),
+});
+export type PremiumPaymentClaimInput = z.infer<typeof premiumPaymentClaimSchema>;
+
 // ---------- Ratings & Reviews (Phase 16) ----------
 
 // POST reviews — one review per booking (Review.bookingId is @unique; ReviewsService's own
@@ -1621,6 +1640,23 @@ export const siteVisitSchema = z.object({
   visitorId: z.string().uuid(),
 });
 export type SiteVisitInput = z.infer<typeof siteVisitSchema>;
+
+// POST site-metrics/vitals: anonymous real-user speed samples (owner request, 5 Dec 2026). No
+// visitor id, user id, IP or cookie is sent or stored, so this runs without the Visitor
+// Intelligence flag or analytics consent. Values are ms; CLS is x1000.
+export const WEB_VITAL_METRICS = ["LCP", "INP", "CLS", "FCP", "TTFB"] as const;
+export const webVitalSampleSchema = z.object({
+  metric: z.enum(WEB_VITAL_METRICS),
+  value: z.number().int().min(0).max(600_000),
+  rating: z.enum(["good", "needs-improvement", "poor"]),
+  path: z.string().min(1).max(300),
+  device: z.enum(["mobile", "tablet", "desktop"]).nullish(),
+  connection: z.string().max(12).nullish(),
+});
+export const webVitalsBatchSchema = z.object({
+  samples: z.array(webVitalSampleSchema).min(1).max(10),
+});
+export type WebVitalsBatchInput = z.infer<typeof webVitalsBatchSchema>;
 
 // POST dashboard/salons/:salonId/description/suggestions. Salon identity and catalog facts are
 // loaded by the backend after authorization; caller-supplied highlights are owner attestations.

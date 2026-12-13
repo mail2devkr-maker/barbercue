@@ -25,6 +25,9 @@ export const AUTH_PATHS = {
   staffLogin: 'staff/login',
   // Self-service shop-owner account creation before salon onboarding.
   ownerSignup: 'owner/signup',
+  // Salon onboarding: an approved owner activates with the SMS code and a new password.
+  ownerActivationRequest: 'owner/activation/request',
+  ownerActivationComplete: 'owner/activation/complete',
   employeeLogin: 'employee/login',
   // Google Sign-In restricted to accounts that already hold SALON_OWNER and/or SALON_STAFF —
   // deliberately a separate endpoint from `google` above, not a shared one branching on a role
@@ -84,6 +87,7 @@ export const EMPLOYEE_STANDARD_ID_START = 101;
 export const SITE_METRICS_PATHS = {
   siteMetrics: 'site-metrics',
   visit: 'visit',
+  vitals: 'vitals',
 } as const;
 
 export const ADMIN_PATHS = {
@@ -279,6 +283,25 @@ export const REVIEW_PATHS = {
 export const STYLE_ADVISOR_PATHS = {
   styleAdvisor: 'style-advisor',
   generate: 'generate',
+  allowance: 'allowance',
+} as const;
+
+// AI Style Gallery (8 Dec). Customer routes live under style-advisor/looks; the salon reads a
+// customer's chosen look through dashboard/salons/:salonId/style-looks/:lookId/image.
+export const STYLE_LOOK_PATHS = {
+  looks: 'looks',
+  image: 'image',
+  useNext: 'use-next',
+  salonLooks: 'style-looks',
+} as const;
+
+export const STYLE_LOOK_LIMITS = {
+  /** Looks one customer can keep in the gallery. */
+  maxLooks: 30,
+  /** Largest picture accepted (Google AI Mode images are usually 1-3 MB). */
+  maxBytes: 8 * 1024 * 1024,
+  /** Days after the visit that the salon can still open the customer's look. */
+  salonAccessDays: 7,
 } as const;
 
 // A small, fixed style catalog (major-upgrade phase) — not salon-configurable data, so a shared
@@ -296,6 +319,72 @@ export const HAIRSTYLE_CATALOG = [
   { id: 'crop', name: 'Crop' },
 ] as const;
 
+// FastQue AI Style Gallery (8 Dec, split from the Advisor 9 Dec): 49 ready looks. The pictures are
+// /public/style-gallery/<id>.jpg on the website. The backend only accepts a gallery id from this
+// list when a customer asks Gemini to put that look on their own photo, so a request can never
+// smuggle its own prompt text in.
+export const STYLE_GALLERY_CATALOG = [
+  { id: 'crew-cut', name: 'Crew Cut', kind: 'hair', note: 'Short, neat top with shorter sides. Easy daily look.' },
+  { id: 'low-fade', name: 'Low Fade', kind: 'hair', note: 'Sides fade out low, just above the ears and neck.' },
+  { id: 'mid-fade', name: 'Mid Fade', kind: 'hair', note: 'Fade starts around the temples. The most asked-for fade.' },
+  { id: 'high-fade', name: 'High Fade', kind: 'hair', note: 'Fade goes high up the sides for a sharp contrast.' },
+  { id: 'skin-fade', name: 'Skin Fade', kind: 'hair', note: 'Sides fade down to bare skin. Very clean finish.' },
+  { id: 'taper-fade', name: 'Taper Fade', kind: 'hair', note: 'Gentle fade only at the sideburns and neckline.' },
+  { id: 'buzz-cut', name: 'Buzz Cut', kind: 'hair', note: 'Short all over with a clipper. Zero styling.' },
+  { id: 'textured-crop', name: 'Textured Crop', kind: 'hair', note: 'Short textured top with a short fringe.' },
+  { id: 'french-crop', name: 'French Crop', kind: 'hair', note: 'Straight short fringe across the forehead.' },
+  { id: 'textured-quiff', name: 'Textured Quiff', kind: 'hair', note: 'Messy volume swept up at the front.' },
+  { id: 'classic-pompadour', name: 'Classic Pompadour', kind: 'hair', note: 'Tall, smooth volume brushed back.' },
+  { id: 'modern-pompadour', name: 'Modern Pompadour', kind: 'hair', note: 'Pompadour with faded sides.' },
+  { id: 'side-part', name: 'Side Part', kind: 'hair', note: 'Neat parting on one side, combed over.' },
+  { id: 'hard-part', name: 'Hard Part', kind: 'hair', note: 'Side part with a shaved line.' },
+  { id: 'comb-over', name: 'Comb Over', kind: 'hair', note: 'Top combed across to one side, short sides.' },
+  { id: 'slick-back', name: 'Slick Back', kind: 'hair', note: 'Hair combed straight back with shine.' },
+  { id: 'undercut', name: 'Undercut', kind: 'hair', note: 'Longer top, very short sides.' },
+  { id: 'disconnected-undercut', name: 'Disconnected Undercut', kind: 'hair', note: 'Long top with a sharp line to short sides.' },
+  { id: 'ivy-league', name: 'Ivy League', kind: 'hair', note: 'Short, smart crew cut with a light part.' },
+  { id: 'caesar-cut', name: 'Caesar Cut', kind: 'hair', note: 'Short, even top with a straight fringe.' },
+  { id: 'spiky-hair', name: 'Spiky Hair', kind: 'hair', note: 'Short top styled up into spikes.' },
+  { id: 'faux-hawk', name: 'Faux Hawk', kind: 'hair', note: 'Middle pushed up into a ridge, sides short.' },
+  { id: 'mohawk-fade', name: 'Mohawk Fade', kind: 'hair', note: 'Strip on top with faded sides.' },
+  { id: 'curly-top-fade', name: 'Curly Top Fade', kind: 'hair', note: 'Natural curls on top, faded sides.' },
+  { id: 'messy-fringe', name: 'Messy Fringe', kind: 'hair', note: 'Loose, textured fringe falling forward.' },
+  { id: 'korean-two-block', name: 'Korean Two Block', kind: 'hair', note: 'Soft longer top over short sides.' },
+  { id: 'middle-part', name: 'Middle Part', kind: 'hair', note: 'Medium hair parted in the centre.' },
+  { id: 'medium-length-flow', name: 'Medium Length Flow', kind: 'hair', note: 'Longer hair swept back with natural flow.' },
+  { id: 'burst-fade', name: 'Burst Fade', kind: 'hair', note: 'Round fade around the ear.' },
+  { id: 'light-stubble', name: 'Light Stubble', kind: 'beard', note: 'A few days of growth, kept even.' },
+  { id: 'heavy-stubble', name: 'Heavy Stubble', kind: 'beard', note: 'Thicker stubble with a clean neckline.' },
+  { id: 'short-boxed-beard', name: 'Short Boxed Beard', kind: 'beard', note: 'Short full beard with sharp edges.' },
+  { id: 'full-beard', name: 'Full Beard', kind: 'beard', note: 'Full, thick beard, shaped and tidy.' },
+  { id: 'long-beard', name: 'Long Beard', kind: 'beard', note: 'Long full beard below the chin.' },
+  { id: 'french-beard', name: 'French Beard', kind: 'beard', note: 'Moustache and chin beard, clean cheeks.' },
+  { id: 'goatee', name: 'Goatee', kind: 'beard', note: 'Beard only on the chin.' },
+  { id: 'van-dyke', name: 'Van Dyke', kind: 'beard', note: 'Pointed chin beard with a separate moustache.' },
+  { id: 'circle-beard', name: 'Circle Beard', kind: 'beard', note: 'Moustache joined to a round chin beard.' },
+  { id: 'anchor-beard', name: 'Anchor Beard', kind: 'beard', note: 'Chin beard shaped like an anchor.' },
+  { id: 'balbo-beard', name: 'Balbo Beard', kind: 'beard', note: 'Floating moustache over a chin beard.' },
+  { id: 'chin-strap', name: 'Chin Strap', kind: 'beard', note: 'Thin line of beard along the jaw.' },
+  { id: 'mutton-chops', name: 'Mutton Chops', kind: 'beard', note: 'Thick sideburns, clean chin.' },
+  { id: 'garibaldi-beard', name: 'Garibaldi Beard', kind: 'beard', note: 'Wide, round full beard.' },
+  { id: 'ducktail-beard', name: 'Ducktail Beard', kind: 'beard', note: 'Full beard shaped to a point.' },
+  { id: 'faded-beard', name: 'Faded Beard', kind: 'beard', note: 'Beard that fades into the sideburns.' },
+  { id: 'handlebar-moustache', name: 'Handlebar Moustache', kind: 'beard', note: 'Long moustache curled up at the ends.' },
+  { id: 'chevron-moustache', name: 'Chevron Moustache', kind: 'beard', note: 'Thick moustache covering the upper lip.' },
+  { id: 'pencil-moustache', name: 'Pencil Moustache', kind: 'beard', note: 'Thin, sharp moustache line.' },
+  { id: 'clean-shave', name: 'Clean Shave', kind: 'beard', note: 'No beard, smooth finish.' },
+] as const satisfies ReadonlyArray<{ id: string; name: string; kind: 'hair' | 'beard'; note: string }>;
+
+export type StyleGalleryId = (typeof STYLE_GALLERY_CATALOG)[number]['id'];
+
+/** Free Gemini looks per customer per day, and the whole-site daily ceiling (both env-overridable). */
+export const STYLE_ADVISOR_FREE_DEFAULTS = {
+  imagesPerCustomerPerDay: 6,
+  imagesPerDayAllCustomers: 200,
+  /** Pictures one AI Style Advisor run makes. A gallery try-on makes one. */
+  advisorRunImages: 3,
+} as const;
+
 // PremiumController's `@Controller('premium')` prefix (Premium plans + AI credits phase).
 export const PREMIUM_PATHS = {
   premium: 'premium',
@@ -305,6 +394,9 @@ export const PREMIUM_PATHS = {
   // Dev/test-only activation — PremiumController rejects this outside a non-production
   // environment; never reachable in production regardless of who calls it.
   devActivate: 'dev/activate',
+  // Pay by UPI (9 Dec): where to pay, and the customer's own payment claims (UTR).
+  upi: 'upi',
+  payments: 'payments',
 } as const;
 
 // Single authoritative list of Premium plan ids — used to validate PremiumDevActivateInput and
@@ -332,6 +424,8 @@ export const ADMIN_CREDITS_PATHS = {
   admin: 'admin',
   credits: 'credits',
   grant: 'grant',
+  /** GET ?phone= — find one customer for the Give credits form (10 Dec 2026). */
+  customer: 'customer',
 } as const;
 
 // FastQue Credits REDEMPTION CAP (not an earn rate — see schema.prisma's CreditTransactionType
@@ -441,6 +535,7 @@ export const DASHBOARD_PATHS = {
   customers: 'customers',
   customerHistory: 'history',
   customerDirectory: 'directory',
+  knownCustomers: 'known-customers',
   customerServices: 'services',
   // Read-only provider-free queries against the salon's deterministic Owner Overview data.
   assistant: 'assistant',

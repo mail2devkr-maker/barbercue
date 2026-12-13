@@ -307,7 +307,7 @@ export const CUSTOMER_HANDLERS: HandlerMap = {
         return {
           status: 'NEEDS_INPUT',
           message:
-            'This queue place comes from your appointment. Say "mera appointment cancel karo" to cancel it instead.',
+            'This queue place comes from your appointment. Say "Cancel my appointment" to cancel it instead.',
         };
       return c.seal(
         { entryId: e.id },

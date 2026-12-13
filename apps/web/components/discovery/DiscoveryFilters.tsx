@@ -3,20 +3,26 @@
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  DISTANCE_CUSTOM_MAX_KM,
   MAX_WAIT_OPTIONS,
   POPULAR_SERVICES,
+  RATING_SCALE,
   SALON_SORT_LABELS,
   SALON_SORT_OPTIONS,
   SALON_TYPE_LABELS,
   formatDistance,
   formatMoney,
+  parseCustomNumber,
   popularServiceById,
+  positionFromRating,
+  ratingFromPosition,
   type SalonListItemDto,
   type SalonSearchSortOption,
   type SalonTypeFilter,
 } from "@barbercue/shared";
 import {
   DISTANCE_SLIDER_ANY,
+  DISTANCE_SLIDER_MAX,
   DISTANCE_SLIDER_MIN,
   distanceFromSlider,
   sliderFromDistance,
@@ -42,6 +48,52 @@ const TYPE_OPTIONS: Array<{ value: SalonTypeFilter | null; label: string; hint: 
 ];
 
 const rupees = (value: number) => `₹${new Intl.NumberFormat("en-IN").format(value)}`;
+
+/**
+ * Owner request (6 Dec): every scale filter also takes a typed value, including one beyond the
+ * slider's range (e.g. ₹5000, 35 km, a 4.2 rating). Applies on the button or Enter.
+ */
+function CustomNumbers({
+  label,
+  fields,
+  onApply,
+  error,
+}: {
+  label: string;
+  fields: Array<{ name: string; placeholder: string; value: string; onChange: (v: string) => void }>;
+  onApply: () => void;
+  error: string | null;
+}) {
+  const id = useId();
+  return (
+    <div className={styles.custom}>
+      <span className={styles.customLabel} id={`${id}-label`}>{label}</span>
+      <div className={styles.customRow}>
+        {fields.map((f) => (
+          <input
+            key={f.name}
+            type="text"
+            inputMode="decimal"
+            aria-label={f.name}
+            aria-describedby={`${id}-label`}
+            placeholder={f.placeholder}
+            value={f.value}
+            onChange={(e) => f.onChange(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                onApply();
+              }
+            }}
+            className={styles.customInput}
+          />
+        ))}
+        <button type="button" className={styles.customApply} onClick={onApply}>Apply</button>
+      </div>
+      {error && <p className={styles.customError} role="alert">{error}</p>}
+    </div>
+  );
+}
 
 /** Two-thumb price slider for the selected service. Applies when a thumb is released. */
 export function ServicePriceSlider({ state, onChange }: { state: DiscoveryState; onChange: (changes: Changes) => void }) {
@@ -73,14 +125,29 @@ export function ServicePriceSlider({ state, onChange }: { state: DiscoveryState;
   }, []);
   const left = ((min - PRICE_SLIDER_MIN) / (PRICE_SLIDER_MAX - PRICE_SLIDER_MIN)) * 100;
   const right = ((max - PRICE_SLIDER_MIN) / (PRICE_SLIDER_MAX - PRICE_SLIDER_MIN)) * 100;
-  const label = `${rupees(min)} – ${max >= PRICE_SLIDER_MAX ? `${rupees(PRICE_SLIDER_MAX)}+` : rupees(max)}`;
+  // A typed range beyond the slider is shown exactly (the thumbs rest at the ends).
+  const shownMin = state.priceMin !== null && state.priceMin > PRICE_SLIDER_MAX ? state.priceMin : min;
+  const shownMax = state.priceMax !== null && state.priceMax > PRICE_SLIDER_MAX ? state.priceMax : max;
+  const label = `${rupees(shownMin)} – ${shownMax >= PRICE_SLIDER_MAX && (state.priceMax === null || state.priceMax <= PRICE_SLIDER_MAX) ? `${rupees(PRICE_SLIDER_MAX)}+` : rupees(shownMax)}`;
+  const [minText, setMinText] = useState("");
+  const [maxText, setMaxText] = useState("");
+  const [customError, setCustomError] = useState<string | null>(null);
+  const applyCustom = () => {
+    const lo = parseCustomNumber(minText, { min: 0 });
+    const hi = parseCustomNumber(maxText, { min: 0 });
+    if ("error" in lo) return setCustomError(`Min: ${lo.error}`);
+    if ("error" in hi) return setCustomError(`Max: ${hi.error}`);
+    if (lo.value !== null && hi.value !== null && lo.value > hi.value) return setCustomError("Min can’t be more than max");
+    setCustomError(null);
+    onChange({ priceMin: lo.value === null ? null : String(lo.value), priceMax: hi.value === null ? null : String(hi.value) });
+  };
 
   return (
     <fieldset className={styles.section} aria-describedby={`${id}-help`}>
       <legend className={styles.legend}>
         Price range <span className={styles.legendSub}>{service ? `(for ${service.label})` : "(any service)"}</span>
       </legend>
-      <p className={styles.rangeValue} aria-live="polite">{min <= PRICE_SLIDER_MIN && max >= PRICE_SLIDER_MAX ? "Any price" : label}</p>
+      <p className={styles.rangeValue} aria-live="polite">{state.priceMin === null && state.priceMax === null && min <= PRICE_SLIDER_MIN && max >= PRICE_SLIDER_MAX ? "Any price" : label}</p>
       <div className={styles.slider}>
         <div className={styles.track} aria-hidden="true">
           <div className={styles.trackFill} style={{ left: `${left}%`, width: `${Math.max(0, right - left)}%` }} />
@@ -114,6 +181,15 @@ export function ServicePriceSlider({ state, onChange }: { state: DiscoveryState;
         <span>{rupees(PRICE_SLIDER_MIN)}</span>
         <span>{rupees(PRICE_SLIDER_MAX)}+</span>
       </div>
+      <CustomNumbers
+        label="Custom price (any amount)"
+        fields={[
+          { name: "Custom minimum price", placeholder: "Min ₹", value: minText, onChange: setMinText },
+          { name: "Custom maximum price", placeholder: "Max ₹", value: maxText, onChange: setMaxText },
+        ]}
+        onApply={applyCustom}
+        error={customError}
+      />
       <p id={`${id}-help`} className={styles.help}>
         {service
           ? `Only salons whose ${service.label.toLowerCase()} price is in this range.`
@@ -150,7 +226,16 @@ function DistanceSlider({ location }: { location: LocationControls }) {
   const km = distanceFromSlider(position);
   const fill = ((position - DISTANCE_SLIDER_MIN) / (DISTANCE_SLIDER_ANY - DISTANCE_SLIDER_MIN)) * 100;
   // An older link may carry a radius under 1 km; say so rather than rounding it silently.
-  const label = km === null ? "Any distance" : location.radiusKm !== null && location.radiusKm < 1 && position === DISTANCE_SLIDER_MIN ? `Within ${location.radiusKm * 1000} m` : `Within ${km} km`;
+  const typedBeyond = location.radiusKm !== null && location.radiusKm > DISTANCE_SLIDER_MAX && position === sliderFromDistance(location.radiusKm);
+  const label = km === null ? "Any distance" : typedBeyond ? `Within ${location.radiusKm} km` : location.radiusKm !== null && location.radiusKm < 1 && position === DISTANCE_SLIDER_MIN ? `Within ${location.radiusKm * 1000} m` : `Within ${km} km`;
+  const [kmText, setKmText] = useState("");
+  const [customError, setCustomError] = useState<string | null>(null);
+  const applyCustom = () => {
+    const parsed = parseCustomNumber(kmText, { min: 0, minExclusive: true, max: DISTANCE_CUSTOM_MAX_KM });
+    if ("error" in parsed) return setCustomError(parsed.error);
+    setCustomError(null);
+    if (parsed.value !== location.radiusKm) location.onRadius(parsed.value);
+  };
 
   return (
     <fieldset className={styles.section}>
@@ -179,6 +264,12 @@ function DistanceSlider({ location }: { location: LocationControls }) {
         <span>1 km</span>
         <span>Any</span>
       </div>
+      <CustomNumbers
+        label={`Custom distance (km, up to ${DISTANCE_CUSTOM_MAX_KM})`}
+        fields={[{ name: "Custom distance in km", placeholder: "e.g. 35", value: kmText, onChange: setKmText }]}
+        onApply={applyCustom}
+        error={customError}
+      />
       <Check label="Near me" checked={location.nearMe} onChange={location.onNearMe} />
       {!location.nearMe && <p className={styles.help}>Distance uses your current location.</p>}
     </fieldset>
@@ -301,6 +392,8 @@ export function FiltersPanel({
         <p className={styles.help}>Estimated wait if you join the queue now. Only salons open right now.</p>
       </fieldset>
 
+      <RatingSlider minRating={state.minRating} onChange={onChange} />
+
       <fieldset className={styles.section}>
         <legend className={styles.srOnly}>Show only</legend>
         <Check label="Open now only" checked={state.openNow} onChange={(on) => onChange({ openNow: on ? "true" : null })} />
@@ -314,6 +407,77 @@ export function FiltersPanel({
         <Check label="My favorites" checked={state.favoritesOnly} onChange={(on) => onChange({ favorites: on ? "1" : null })} />
       </fieldset>
     </div>
+  );
+}
+
+/** Minimum-rating line: Any, then 1★ … 5★ in half stars; a custom box takes an exact value. */
+function RatingSlider({ minRating, onChange }: { minRating: number | null; onChange: (changes: Changes) => void }) {
+  const [position, setPosition] = useState(positionFromRating(minRating));
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the URL is the source of truth
+    setPosition(positionFromRating(minRating));
+  }, [minRating]);
+  const latest = useRef(position);
+  useEffect(() => {
+    latest.current = position;
+  }, [position]);
+  const commit = () => {
+    const rating = ratingFromPosition(latest.current);
+    if (rating !== minRating) onChange({ minRating: rating === null ? null : String(rating) });
+  };
+  const keyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const commitSoon = () => {
+    if (keyTimer.current) clearTimeout(keyTimer.current);
+    keyTimer.current = setTimeout(commit, 450);
+  };
+  useEffect(() => () => {
+    if (keyTimer.current) clearTimeout(keyTimer.current);
+  }, []);
+  const [text, setText] = useState("");
+  const [customError, setCustomError] = useState<string | null>(null);
+  const applyCustom = () => {
+    const parsed = parseCustomNumber(text, { min: 1, max: 5 });
+    if ("error" in parsed) return setCustomError(parsed.error);
+    setCustomError(null);
+    onChange({ minRating: parsed.value === null ? null : String(parsed.value) });
+  };
+  const rating = ratingFromPosition(position);
+  const exact = minRating !== null && position === positionFromRating(minRating) ? minRating : rating;
+  const label = exact === null ? "Any rating" : `${exact}★ & up`;
+  const fill = (position / RATING_SCALE.length) * 100;
+  return (
+    <fieldset className={styles.section}>
+      <legend className={styles.legend}>Rating</legend>
+      <p className={styles.rangeValue} aria-live="polite">{label}</p>
+      <div className={styles.slider}>
+        <div className={styles.track} aria-hidden="true">
+          <div className={styles.trackFill} style={{ left: 0, width: `${fill}%` }} />
+        </div>
+        <input
+          type="range"
+          aria-label="Minimum rating"
+          aria-valuetext={label}
+          min={0}
+          max={RATING_SCALE.length}
+          step={1}
+          value={position}
+          onChange={(e) => setPosition(Number(e.target.value))}
+          onPointerUp={commit}
+          onKeyUp={commitSoon}
+          onBlur={commit}
+        />
+      </div>
+      <div className={styles.rangeEnds} aria-hidden="true">
+        <span>Any</span>
+        <span>5★</span>
+      </div>
+      <CustomNumbers
+        label="Custom rating (1 to 5, e.g. 4.2)"
+        fields={[{ name: "Custom minimum rating", placeholder: "4.2", value: text, onChange: setText }]}
+        onApply={applyCustom}
+        error={customError}
+      />
+    </fieldset>
   );
 }
 

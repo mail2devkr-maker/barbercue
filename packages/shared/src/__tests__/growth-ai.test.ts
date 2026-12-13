@@ -8,6 +8,7 @@ import {
   nextStatus,
   opportunityPriority,
   recommendedChannel,
+  keepValidAdLines,
   templateAdCopy,
   validateAdCopy,
 } from '../growth-ai';
@@ -78,6 +79,21 @@ describe('Growth AI ad copy rules', () => {
     });
     expect(r.ok).toBe(false);
     expect(r.problems.length).toBeGreaterThanOrEqual(6);
+  });
+});
+
+describe('Growth AI model line filter', () => {
+  it('keeps every valid model line (a single line is not judged by the count rule)', () => {
+    const headlines = keepValidAdLines('headline', ['Find Verified Salons', 'Haircut in Noida', 'Join the Live Queue']);
+    const descriptions = keepValidAdLines('description', ['Find verified salons for your haircut in Noida.', 'Join the queue for your haircut from your phone.']);
+    expect(headlines).toHaveLength(3);
+    expect(descriptions).toHaveLength(2);
+    expect(validateAdCopy({ headlines, descriptions }).ok).toBe(true);
+  });
+  it('drops over-long, claim-making, duplicate and non-string lines, and caps the count', () => {
+    expect(keepValidAdLines('headline', ['Best Salon in Noida', 'This headline is far too long for Google Ads', 'Book Online', ' book online ', 7, null])).toEqual(['Book Online']);
+    expect(keepValidAdLines('description', ['a.', 'b.', 'c.', 'd.', 'e.'])).toHaveLength(4);
+    expect(keepValidAdLines('headline', 'not an array')).toEqual([]);
   });
 });
 

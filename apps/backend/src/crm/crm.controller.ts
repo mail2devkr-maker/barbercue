@@ -32,6 +32,7 @@ import {
   crmCallInputSchema,
   crmCallLogSchema,
   crmImportPreviewSchema,
+  crmLeadExportQuerySchema,
   crmLeadInputSchema,
   crmLeadListQuerySchema,
   crmLeadUpdateSchema,
@@ -54,6 +55,7 @@ import {
   type CrmAnnouncementUpdateInput,
   type CrmCallInput,
   type CrmCallLogInput,
+  type CrmLeadExportQuery,
   type CrmLeadInput,
   type CrmLeadListQuery,
   type CrmLeadUpdateInput,
@@ -74,7 +76,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { AppException } from '../common/exceptions/app.exception';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { PrismaService } from '../prisma/prisma.service';
-import { CRM_ROLES, CrmAccessService } from './crm-access.service';
+import { CRM_ROLES, CrmAccessService, forbidden } from './crm-access.service';
 import { CrmActivityService } from './crm-activity.service';
 import { CrmAnalyticsService } from './crm-analytics.service';
 import { CrmAnnouncementsService } from './crm-announcements.service';
@@ -171,6 +173,30 @@ export class CrmController {
     @Query(new ZodValidationPipe(crmLeadListQuerySchema)) q: CrmLeadListQuery,
   ) {
     return this.leads.list(await this.access.actor(user), q);
+  }
+
+  /** CSV of every lead matching the list filters. Platform admins and co-founders only (owner, 9 Dec). */
+  @Get(P.leadsExport)
+  async exportLeads(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query(new ZodValidationPipe(crmLeadExportQuerySchema))
+    q: CrmLeadExportQuery,
+    @Res() res: Response,
+  ) {
+    const actor = await this.access.actor(user);
+    if (actor.kind !== 'ADMIN')
+      throw forbidden('Only FastQue admins can export leads.');
+    const { csv, rows, truncated } = await this.leads.exportCsv(actor, q);
+    const day = new Date().toISOString().slice(0, 10);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="fastque-leads-${day}.csv"`,
+    );
+    res.setHeader('X-Export-Rows', String(rows));
+    res.setHeader('X-Export-Truncated', truncated ? 'true' : 'false');
+    res.send(csv);
   }
 
   @Post(P.leads)

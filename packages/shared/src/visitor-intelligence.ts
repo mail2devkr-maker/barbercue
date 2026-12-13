@@ -75,6 +75,8 @@ export const VI_EVENT_TYPES = [
   "loyalty_join",
   "near_me",
   "page_error",
+  // Real-user speed (Core Web Vitals) from consenting visitors: props metric/value/rating.
+  "web_vital",
 ] as const;
 export type ViEventType = (typeof VI_EVENT_TYPES)[number];
 
@@ -223,6 +225,12 @@ export const VI_ALLOWED_PROP_KEYS = [
   "accuracyM",
   "city",
   "method",
+  // web_vital
+  "metric",
+  "rating",
+  "connection",
+  "deviceMemory",
+  "navigationType",
 ] as const;
 
 const propValue = z.union([z.string().max(200), z.number().finite(), z.boolean(), z.null()]);

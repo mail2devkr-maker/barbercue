@@ -141,6 +141,7 @@ export const ADMIN_NAV_ITEMS: ReadonlyArray<AdminNavItem> = [
   { id: "customer-trends", label: "Customer Booking Trends", group: "CUSTOMERS", href: CHARTS, query: "preset=customers", status: "live" },
   { id: "customer-overview", label: "Customer Overview", group: "CUSTOMERS", href: "/dashboard/admin/customers", status: "live" },
   { id: "customer-export", label: "Customer Data Export", group: "CUSTOMERS", href: "/dashboard/admin/customers", query: "view=export", status: "live" },
+  { id: "give-credits", label: "Give Credits", group: "CUSTOMERS", href: "/dashboard/admin/credits", status: "live" },
 
   { id: "field-crm-2", label: "Field CRM 2.0", group: "SALES", href: "/dashboard/admin/field-crm", status: "live" },
   { id: "onboarding-review", label: "Onboarding Review", group: "SALES", href: "/dashboard/admin/onboarding-review", status: "live" },
@@ -226,14 +227,17 @@ export const ADMIN_NAV_ITEMS: ReadonlyArray<AdminNavItem> = [
   { id: "employees", label: "Employees", group: "SETTINGS", href: "/dashboard/admin/employees", status: "live" },
   { id: "verification", label: "Verification Queue", group: "SETTINGS", href: "/dashboard/admin/verification", status: "live" },
   { id: "location-proposals", label: "Location Proposals", group: "SETTINGS", href: "/dashboard/admin/location-proposals", status: "live" },
+  { id: "company-documents", label: "Company Documents", group: "SETTINGS", href: "/dashboard/admin/company-documents", status: "live" },
+  { id: "problem-reports", label: "Issue DropBox", group: "SETTINGS", href: "/dashboard/admin/issue-dropbox", status: "live" },
+  { id: "video-studio", label: "AI Video Studio", group: "SETTINGS", href: "/dashboard/admin/video-studio", status: "live" },
   planned("SETTINGS", "alert-thresholds", "Alert & KPI Thresholds", "Admin-editable thresholds (fixed in code today)."),
 ];
 
 export const hrefOf = (item: AdminNavItem) => (item.query ? `${item.href}?${item.query}` : item.href);
 
 /** Items this user may open. Planned pages are visible to every internal admin. */
-export function adminNavFor(roles: Role[]): AdminNavItem[] {
-  return ADMIN_NAV_ITEMS.filter((item) => item.status === "planned" || canOpenAdminPath(roles, item.href));
+export function adminNavFor(roles: Role[], delegated: readonly string[] = []): AdminNavItem[] {
+  return ADMIN_NAV_ITEMS.filter((item) => item.status === "planned" || canOpenAdminPath(roles, item.href, delegated));
 }
 
 /** The sidebar item for the current URL: exact path + query first, then path alone, then prefix. */

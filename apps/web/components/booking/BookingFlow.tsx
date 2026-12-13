@@ -1,8 +1,6 @@
 "use client";
 
-import { ChatWithSalonButton } from "../connect/ChatWithSalonButton";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import {
   BOOKING_PATHS,
   CREDITS_PATHS,
@@ -50,7 +48,6 @@ import { SlotStep } from "./SlotStep";
 import { CancelBookingDialog } from "./CancelBookingDialog";
 import { RescheduleBookingDialog } from "./RescheduleBookingDialog";
 import { BookingActionsBar } from "./BookingActionsBar";
-import { CancelBookingButton } from "./CancelBookingButton";
 import { BookingUpiAction } from "./BookingUpiAction";
 import { hasCustomerBookingSession } from "./booking-session";
 import { forgetCampaign, recallCampaign, sessionTokenStore } from "../../lib/campaign-token";
@@ -554,19 +551,17 @@ export function BookingFlow({
                 : "No cancellation charge was applied."}
             </p>
           )}
-          <div className={styles.confirmedActions}>
-            {!cancelled && <ChatWithSalonButton bookingId={booking.id} />}
-            {(booking.status === "CONFIRMED" || booking.status === "PENDING_PAYMENT") && (
-              <CancelBookingButton label="Cancel this booking" onClick={() => setShowCancelDialog(true)} />
-            )}
-            <Button type="button" variant="primary" onClick={handleBookAnother}>
-              Book another service
-            </Button>
-            <Link href="/account/bookings" className={styles.textLink}>
-              View my bookings
-            </Link>
-          </div>
-          <BookingActionsBar booking={booking} onReschedule={() => setShowRescheduleDialog(true)} />
+          <BookingActionsBar
+            booking={booking}
+            onReschedule={() => setShowRescheduleDialog(true)}
+            confirmation={{
+              showChat: !cancelled,
+              onBookAnother: handleBookAnother,
+              ...((booking.status === "CONFIRMED" || booking.status === "PENDING_PAYMENT")
+                ? { onCancel: () => setShowCancelDialog(true) }
+                : {}),
+            }}
+          />
         </div>
         {canCheckIn(booking) && <CheckInPanel booking={booking} />}
         {showCancelDialog && (

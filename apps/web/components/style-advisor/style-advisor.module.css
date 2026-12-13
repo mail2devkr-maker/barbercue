@@ -197,3 +197,62 @@
 .startOverWrap {
   margin-top: var(--bc-space-5);
 }
+
+/* 9 Dec: shared photo picker + "kept" note (Advisor and Gallery try-on). */
+.photoPicker {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.keptNote {
+  margin: 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--color-success, #16a34a);
+}
+
+/* AI Style Gallery try-on panel (9 Dec). */
+.tryOnPanel {
+  scroll-margin-top: 88px;
+  margin-bottom: 24px;
+  padding: 20px;
+  border: 1px solid var(--color-border, rgba(127, 127, 127, 0.25));
+  border-radius: 16px;
+  background: var(--color-surface, transparent);
+}
+
+.tryOnTitle {
+  margin: 0 0 16px;
+  font-size: 1.2rem;
+}
+
+.tryOnRow {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.tryOnFigure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.tryOnImg {
+  width: 100%;
+  max-width: 320px;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  border-radius: 12px;
+}
+
+@media (max-width: 560px) {
+  .tryOnRow {
+    grid-template-columns: 1fr;
+  }
+}

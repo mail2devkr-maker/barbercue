@@ -10,9 +10,12 @@ import styles from "./customer-auth.module.css";
 export function EmailPasswordLoginForm({
   onSubmit,
   forgotPasswordHref,
+  allowShopId = false,
 }: {
   onSubmit: (input: { email: string; password: string }) => Promise<void>;
   forgotPasswordHref: string;
+  /** Owner sign-in (9 Dec): an owner without an email signs in with the Shop ID. */
+  allowShopId?: boolean;
 }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -41,13 +44,14 @@ export function EmailPasswordLoginForm({
     <form onSubmit={handleSubmit} className={styles.form}>
       {error && <p className={styles.errorMessage} role="alert">{error}</p>}
       <div className={styles.field}>
-        <label htmlFor="workspace-email">Email address</label>
+        <label htmlFor="workspace-email">{allowShopId ? "Email or Shop ID" : "Email address"}</label>
         <input
           id="workspace-email"
-          type="email"
+          type={allowShopId ? "text" : "email"}
           inputMode="email"
+          autoCapitalize="none"
           autoComplete="username"
-          placeholder="you@example.com"
+          placeholder={allowShopId ? "you@example.com or BC-SHOP-000123" : "you@example.com"}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           className={styles.input}

@@ -26,7 +26,16 @@ function timeAgo(t: UiStrings, iso: string): string {
  * (e.g. "account/bookings") since no mobile route-mapping exists yet, so this screen shows the
  * notification content itself rather than attempting to navigate anywhere on tap.
  */
-export default function NotificationsScreen() {
+type Props = {
+  /**
+   * When set, only these notification types are shown (the customer Account stack passes
+   * isCustomerActivityType, so a customer who also has owner/admin roles never sees "Salon onboarding
+   * submitted for review" etc. there — same rule as the web customer dashboard bell, #546).
+   */
+  onlyTypes?: (type: string) => boolean;
+};
+
+export default function NotificationsScreen({ onlyTypes }: Props = {}) {
   const { color } = useThemeTokens();
   const styles = useThemedStyles(makeStyles);
   const { t, language } = useLanguage();
@@ -42,7 +51,8 @@ export default function NotificationsScreen() {
       `${NOTIFICATION_PATHS.notifications}/${NOTIFICATION_PATHS.mine}${params}`,
     )
       .then((result) => {
-        setItems((prev) => (append ? [...(prev ?? []), ...result.items] : result.items));
+        const page = onlyTypes ? result.items.filter((n) => onlyTypes(n.type)) : result.items;
+        setItems((prev) => (append ? [...(prev ?? []), ...page] : page));
         setNextCursor(result.nextCursor);
       })
       .catch(() => {
@@ -52,7 +62,7 @@ export default function NotificationsScreen() {
         setLoadingMore(false);
         setRefreshing(false);
       });
-  }, []);
+  }, [onlyTypes]);
 
   useFocusEffect(
     useCallback(() => {
@@ -80,6 +90,15 @@ export default function NotificationsScreen() {
   }
 
   function markAllRead() {
+    if (onlyTypes) {
+      // Mark only what this list shows — never the hidden owner/admin notifications.
+      const unread = (items ?? []).filter((n) => !n.readAt);
+      unread.forEach((n) =>
+        apiFetch(`${NOTIFICATION_PATHS.notifications}/${n.id}/${NOTIFICATION_PATHS.read}`, { method: 'POST' }).catch(() => {}),
+      );
+      setItems((prev) => (prev ?? []).map((it) => ({ ...it, readAt: it.readAt ?? new Date().toISOString() })));
+      return;
+    }
     apiFetch(`${NOTIFICATION_PATHS.notifications}/${NOTIFICATION_PATHS.mine}/${NOTIFICATION_PATHS.readAll}`, { method: 'POST' })
       .then(() => setItems((prev) => (prev ?? []).map((it) => ({ ...it, readAt: it.readAt ?? new Date().toISOString() }))))
       .catch(() => {});

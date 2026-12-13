@@ -222,6 +222,16 @@ export class VisitorIntelController {
     return this.analytics.overview(parseViQuery(raw), a);
   }
 
+  /** Real-user speed (Core Web Vitals) report. */
+  @Get('web-vitals')
+  async webVitals(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query('days') days?: string,
+  ) {
+    await this.access.require(user, 'overview');
+    return this.analytics.webVitals(Number(days) || 7);
+  }
+
   @Get(VI_PATHS.drilldown)
   async drilldown(
     @CurrentUser() user: AuthenticatedUser,

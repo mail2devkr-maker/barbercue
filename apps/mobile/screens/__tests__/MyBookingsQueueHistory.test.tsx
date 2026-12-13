@@ -67,3 +67,32 @@ describe('MyBookingsScreen Live Queue history (owner report 14 Nov)', () => {
     expect(screen.getByText('Completed')).toBeTruthy();
   });
 });
+
+describe('MyBookingsScreen booking card (owner design, 6 Dec)', () => {
+  const slot = new Date(Date.now() + 3 * 24 * 3600 * 1000).toISOString();
+  const booking = {
+    id: 'b1', salonId: 's1', customerId: 'c1', serviceId: 'sv1', slotStart: slot, slotEnd: slot,
+    status: 'CONFIRMED', source: 'APP', preferredStaffId: null, preferredStaffName: 'Ramesh',
+    serviceName: 'Beard + Haircut', servicePrice: 150, currency: 'INR', salonName: 'Handsome Center',
+    salonCoverPhotoUrl: 'https://cdn.example/cover.jpg', shopPhone: '+919999999999',
+    salonSlug: 'handsome', citySlug: 'noida', salonCountryCode: 'IN', salonAddress: 'Sector 62',
+    salonLat: null, salonLng: null, salonTimezone: 'Asia/Kolkata', checkInDueBy: null,
+    selectedStyleName: null, cancellationChargeAmount: null,
+  };
+
+  it('shows the shop cover photo and call / directions / new booking / cancel / reschedule', async () => {
+    fetchMock.mockReset();
+    fetchMock.mockImplementation(() => Promise.resolve({ items: [booking], nextCursor: null }));
+    const navigate = jest.fn();
+    await render(<MyBookingsScreen navigation={{ navigate } as never} route={{} as never} />);
+    await waitFor(() => expect(screen.getByText('Beard + Haircut')).toBeTruthy());
+    expect(screen.getByTestId('booking-cover-photo').props.source).toEqual({ uri: 'https://cdn.example/cover.jpg' });
+    for (const label of ['getDirections', 'Call Shop', 'New Booking', 'Cancel Booking', 'rescheduleAction']) {
+      expect(screen.getByLabelText(label)).toBeTruthy();
+    }
+    fireEvent.press(screen.getByLabelText('Cancel Booking'));
+    expect(navigate).toHaveBeenCalledWith('BookingDetail', { bookingId: 'b1', action: 'cancel' });
+    fireEvent.press(screen.getByLabelText('rescheduleAction'));
+    expect(navigate).toHaveBeenCalledWith('BookingDetail', { bookingId: 'b1', action: 'reschedule' });
+  });
+});

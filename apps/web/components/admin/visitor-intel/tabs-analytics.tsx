@@ -19,6 +19,7 @@ import { GeoMap, type GeoPoint } from "./GeoMap";
 import { DataTable, Donut, Drawer, Empty, ErrorBox, Funnel, HBars, Info, Kpi, LevelPill, Panel, Skeleton, type Column, type FunnelStageView } from "./parts";
 import { fmtAgo, fmtDateTime, fmtDuration, fmtInr, fmtNum, fmtPaise, fmtPct, fmtTime, useVi, viPath, viSend } from "./vi-api";
 import { useViContext } from "./VisitorIntelligence";
+import { WebVitalsPanel } from "./WebVitalsPanel";
 import s from "./vi.module.css";
 
 type Row = ViBreakdownRow & { pageViews?: number; searches?: number; avgEngagedSeconds?: number | null };
@@ -167,6 +168,7 @@ export function OverviewTab() {
         <Funnel stages={d.funnel} />
       </Panel>
       {drill && <DrilldownDrawer title={drill.title} initialDim={drill.dim} onClose={() => setDrill(null)} />}
+      <WebVitalsPanel />
     </>
   );
 }

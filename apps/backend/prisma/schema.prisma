@@ -70,6 +70,7 @@ enum OtpPurpose {
   SIGNUP
   OWNER_LOGIN
   PHONE_LINK
+  OWNER_ACTIVATION
 }
 
 enum OtpDeliveryAttemptStatus {
@@ -727,6 +728,11 @@ model User {
   connectOffers                 ConnectOffer[]           @relation("ConnectOfferPro")
   connectAgreements             ConnectAgreement[]       @relation("ConnectAgreementPro")
   connectInterviews             ConnectInterview[]       @relation("ConnectInterviewPro")
+  problemReports ProblemReport[] @relation("ProblemReportReporter")
+  // AI Style Gallery (8 Dec): looks the customer brought back from Google AI Mode.
+  styleLooks     StyleLook[]
+  videoStudioJobs VideoStudioJob[]
+
   @@map("users")
 }
 
@@ -861,6 +867,7 @@ model EmployeeCrmLead {
   calls             CrmCall[]
   recordings        SalesRecording[]
   tickets           SupportTicket[]
+  partnerAgentLinks PartnerAgentLink[]
 
   @@index([employeeProfileId, status])
   @@index([employeeProfileId, createdAt])
@@ -959,6 +966,15 @@ model RefreshToken {
   expiresAt  DateTime
   revokedAt  DateTime?
   createdAt  DateTime        @default(now())
+  // Refresh-token reuse detection. Every token minted by a rotation inherits its parent's family
+  // (the id of the first token issued at login), so one device's chain of tokens is one family.
+  // NULL on a login-issued token and on every row created before this column existed: such a row
+  // is its own family root, i.e. family = COALESCE(familyId, id).
+  familyId   String?
+  // Set ONLY when this token was consumed by a successful rotation (never by logout or admin
+  // revoke). Presenting a token whose rotatedAt is set, after a short grace window, means a copy
+  // of it is in someone else's hands: TokenService revokes the whole family.
+  rotatedAt  DateTime?
 
   // Every login, refresh, revoke, and session-list call looks this table up by tokenHash
   // (TokenService) — the single hottest query in the whole auth system, and until this index it
@@ -967,7 +983,23 @@ model RefreshToken {
   // DB-level uniqueness (rotateRefreshToken's atomic updateMany already guards single-use via
   // revokedAt, not via a unique constraint on this column).
   @@index([tokenHash])
+  @@index([familyId])
   @@map("refresh_tokens")
+}
+
+// Per-account password-login lockout (auth hardening). Keyed by a SHA-256 of the normalised login
+// identifier (email or employee code) — never the raw identifier, never a user id — so the table
+// works identically for identifiers that match no account (no enumeration) and stores no PII.
+// Rows are short-lived: cleared on a successful login or password reset, pruned after 24 h.
+model LoginFailure {
+  keyHash         String    @id @map("key_hash")
+  failures        Int       @default(0)
+  windowStartedAt DateTime  @default(now()) @map("window_started_at")
+  lockedUntil     DateTime? @map("locked_until")
+  updatedAt       DateTime  @default(now()) @map("updated_at")
+
+  @@index([updatedAt])
+  @@map("login_failures")
 }
 
 model OtpRequest {
@@ -1241,6 +1273,16 @@ model Salon {
   email                             String?
   description                       String?
   status                            SalonStatus @default(PENDING)
+  // Shop deletion workflow (owner decision 3 Dec 2026): a co-founder/admin REQUESTS deletion (the
+  // shop leaves the admin dashboard), a platform admin CONFIRMS (fresh TOTP) or cancels. A confirmed
+  // deletion suspends the shop (hidden from customers) and stays restorable for 30 days. Nothing is
+  // physically deleted.
+  deletionRequestedAt               DateTime?
+  deletionRequestedById             String?
+  deletionReason                    String?
+  deletedAt                         DateTime?
+  deletedById                       String?
+  statusBeforeDeletion              SalonStatus?
   // Owner-controlled same-day pause. Unlike SalonStatus.SUSPENDED (platform/admin moderation),
   // this never removes an otherwise ACTIVE shop from public discovery. Customer-facing surfaces
   // keep the shop visible with an explicit "This shop is closed for today." notice, while booking
@@ -1302,6 +1344,7 @@ model Salon {
   reviewProfiles              SalonReviewProfile?
   offers                      Offer[]
   contactConsents              ContactConsentRecord[]
+  knownCustomers               SalonKnownCustomer[]
   bookings                    Booking[]
   bookingAttributionCampaigns BookingAttributionCampaign[]
   queueEntries                QueueEntry[]
@@ -1438,6 +1481,7 @@ model Photo {
   sortOrder Int       @default(0)
   createdAt DateTime  @default(now())
 
+  @@index([salonId])
   @@map("photos")
 }
 
@@ -1480,6 +1524,8 @@ model SalonStaff {
   serviceUsages        ServiceUsage[]
   homeProfessional     HomeProfessional?
 
+  @@index([salonId, status])
+  @@index([userId])
   @@map("salon_staff")
 }
 
@@ -1497,6 +1543,7 @@ model Chair {
   queueEntriesAssigned QueueEntry[]           @relation("AssignedChair")
   manualOccupancies    ManualChairOccupancy[]
 
+  @@index([salonId])
   @@map("chairs")
 }
 
@@ -1681,6 +1728,9 @@ model Booking {
   // "Any Staff". See DATABASE.md's Booking section for the full rationale.
   preferredStaffId             String?
   preferredStaff               SalonStaff?                 @relation("BookingPreferredStaff", fields: [preferredStaffId], references: [id])
+  // AI Style Gallery: the look picture the customer chose for this visit (see StyleLook).
+  styleLookId                  String?
+  styleLook                    StyleLook?                  @relation("BookingStyleLook", fields: [styleLookId], references: [id], onDelete: SetNull)
   // AI Style Advisor phase: the style label the customer picked before booking (e.g. "Textured
   // Crop"), carried through so staff can see it on the dashboard queue view. A free-text snapshot
   // of a small fixed list in packages/shared, not a foreign key — no salon-configurable "style
@@ -1762,6 +1812,8 @@ model Booking {
   @@index([customerId, slotStart])
   @@unique([salonId, id])
   connectConversation ConnectConversation?
+  @@index([serviceId])
+  @@index([styleLookId])
   @@map("bookings")
 }
 
@@ -2094,6 +2146,9 @@ model QueueEntry {
   // the automatic allocator honors (plain columns, no relations).
   createdByUserId      String?
   preferredStaffId     String?
+  // AI Style Gallery: the look picture chosen for a walk-in join (bookings carry theirs on Booking).
+  styleLookId          String?
+  styleLook            StyleLook? @relation("QueueEntryStyleLook", fields: [styleLookId], references: [id], onDelete: SetNull)
   // Authoritative arrival acknowledgement, instead of widening the status enum: an appointment
   // check-in sets it at creation (arrival was already confirmed), a remote/QR join starts null and
   // staff mark it, and assigning an entry to a chair implicitly sets it (the person is in the shop).
@@ -2123,6 +2178,8 @@ model QueueEntry {
 
   connectConversation ConnectConversation?
   @@index([customerId, status])
+  @@index([salonId, status])
+  @@index([styleLookId])
   @@map("queue_entries")
 }
 
@@ -2162,6 +2219,7 @@ model ServiceSession {
   endedAt      DateTime?
   createdAt    DateTime             @default(now())
 
+  @@index([queueEntryId])
   @@map("service_sessions")
 }
 
@@ -2375,6 +2433,7 @@ model Notification {
   readAt    DateTime?
   deepLink  String?
 
+  @@index([userId, readAt])
   @@map("notifications")
 }
 
@@ -2978,6 +3037,25 @@ model CrmCall {
   @@map("crm_calls")
 }
 
+// FastQue partner agent (tools/partner-agent) → CRM. One row per agent salon ("lead:<key>") or call
+// attempt ("attempt:<uuid>"), so a re-sent result never creates a second lead, call, meeting or task.
+// The CRM rows stay ordinary CRM rows; these ids only remember which ones the agent created.
+model PartnerAgentLink {
+  ref            String          @id @db.VarChar(100)
+  leadId         String
+  lead           EmployeeCrmLead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  callId         String?         @db.Uuid
+  meetingId      String?         @db.Uuid
+  taskId         String?         @db.Uuid
+  followUpCallId String?         @db.Uuid
+  outcome        String?         @db.VarChar(20)
+  createdAt      DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime        @updatedAt @db.Timestamptz(6)
+
+  @@index([leadId])
+  @@map("partner_agent_links")
+}
+
 // A consented sales conversation. Audio lives in private object storage (never public); the
 // consent statement, method and time are stored with it.
 model SalesRecording {
@@ -3254,6 +3332,45 @@ model SiteVisitor {
   @@map("site_visitors")
 }
 
+// Anonymous real-user speed samples (Core Web Vitals). Deliberately holds no visitor, user,
+// session or network identifier: path is normalised (ids replaced) before it is stored.
+model WebVitalSample {
+  id         String   @id @default(uuid()) @db.Uuid
+  metric     String   @db.VarChar(8)
+  value      Int
+  rating     String   @db.VarChar(20)
+  path       String   @db.VarChar(200)
+  device     String?  @db.VarChar(10)
+  connection String?  @db.VarChar(12)
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt, metric])
+  @@map("web_vital_samples")
+}
+
+// AI Style Gallery (owner request, 8 Dec). A hair/beard look picture the customer made with Google
+// AI Mode on their own device and brought back into their account. Private: stored in private
+// object storage (never a public URL) and readable only by the customer, and by the staff of a
+// salon the customer attached it to (one booking or one queue visit), for a limited time.
+// `useNext` marks the look to attach automatically to the customer's next booking or queue join;
+// at most one per customer (partial unique index in the migration).
+model StyleLook {
+  id         String   @id @default(uuid())
+  customerId String
+  customer   User     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  imageKey   String   @db.VarChar(200)
+  imageType  String   @db.VarChar(40)
+  label      String?  @db.VarChar(80)
+  useNext    Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  bookings     Booking[]    @relation("BookingStyleLook")
+  queueEntries QueueEntry[] @relation("QueueEntryStyleLook")
+
+  @@index([customerId, createdAt])
+  @@map("style_looks")
+}
+
 // ---------- Owner operations: invoicing & notification delivery ----------
 //
 // Everything below is additive. Money is Decimal(12,2) like the rest of the schema; tax uses an
@@ -3516,6 +3633,20 @@ model ContactSuppression {
 // A customer's saved salons (heart on the discovery cards). One row per (customer, salon); the
 // unique key prevents duplicates, and both lookups — "my favorites" and "is this salon a favorite" —
 // are index-backed.
+/// Issue DropBox #11: a shop's own list of customers it had before FastQue. Read only for that shop.
+model SalonKnownCustomer {
+  id        String   @id @default(uuid())
+  salonId   String
+  salon     Salon    @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  // E.164, as normalizeContactPhone returns it.
+  phone     String   @db.VarChar(16)
+  name      String?  @db.VarChar(60)
+  createdAt DateTime @default(now())
+
+  @@unique([salonId, phone])
+  @@map("salon_known_customers")
+}
+
 model CustomerFavorite {
   id        String   @id @default(uuid())
   userId    String
@@ -3784,6 +3915,10 @@ model SalonOnboardingApplication {
   lead                       EmployeeCrmLead      @relation(fields: [leadId], references: [id], onDelete: Restrict)
   salonId                    String?              @unique
   salon                      Salon?               @relation(fields: [salonId], references: [id], onDelete: Restrict)
+  // The shop's customer queue QR token, reserved when the employee first submits (so the QR can
+  // be printed and installed straight away). Approval copies it onto Salon.publicQueueToken, so
+  // the printed QR keeps working; it is never regenerated. Same random format as the salon column.
+  publicQueueToken           String?              @unique
   assignedEmployeeId         String
   assignedEmployee           EmployeeProfile      @relation(fields: [assignedEmployeeId], references: [id], onDelete: Restrict)
   createdByUserId            String
@@ -3854,6 +3989,9 @@ model SalonOnboardingApplication {
   // CRM 2.0 operations details
   washStationCount           Int?
   weeklyHolidays             String[]             @default([])
+  // Co-founder report #14 (10 Dec 2026): staff names captured on the visit; staff rows are
+  // created from them (without logins) when the application is approved.
+  staffNames                 String[]             @default([])
   amenities                  Json?
   qrInstallReady             Boolean?
   inventoryInterest          Boolean?
@@ -3905,6 +4043,7 @@ model SalonOnboardingApplication {
   reviews       SalonOnboardingReview[]
   statusHistory SalonOnboardingStatusHistory[]
   invitations   SalonOnboardingInvitation[]
+  rateCardImports RateCardImport[]
 
   @@index([status, submittedAt])
   @@index([assignedEmployeeId, status])
@@ -3985,6 +4124,7 @@ model SalonOnboardingMedia {
 
   services    SalonOnboardingService[]
   extractions SalonOnboardingExtraction[]
+  rateCardImports RateCardImport[]
 
   // Where/when the photo was taken (with the employee's permission). Private: never copied to
   // public salon photos and never used as the salon's location.
@@ -4014,6 +4154,24 @@ model SalonOnboardingExtraction {
 
   @@index([applicationId, createdAt])
   @@map("salon_onboarding_extractions")
+}
+
+/// Owner decision (10 Dec 2026): every onboarded menu becomes training data for IRISH. A frozen
+/// copy of the menu photos, what the AI read and the list the employee (SUBMITTED) and then the
+/// admin (APPROVED) confirmed. No foreign key on purpose: the example outlives the application.
+model MenuTrainingExample {
+  id            String   @id @default(uuid())
+  applicationId String
+  stage         String   @db.VarChar(16)
+  menuImages    Json
+  aiReads       Json
+  finalRows     Json
+  rowCount      Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([applicationId, stage])
+  @@map("menu_training_examples")
 }
 
 model SalonOnboardingReview {
@@ -9093,6 +9251,304 @@ model PaySalonPlanPeriod {
 
   @@index([salonId, periodEnd])
   @@map("pay_salon_plan_periods")
+}
+
+/// Company Documents (admin portal): FastQue's own statutory and banking papers. One active document per
+/// box `type` (AOA, MOA, PAN, ...; enforced by a partial unique index in the migration), any number of
+/// "MISC" documents. Removing a document archives it (removedAt) and never deletes its stored files.
+model CompanyDocument {
+  id              String                   @id @default(uuid()) @db.Uuid
+  type            String                   @db.VarChar(40)
+  title           String?                  @db.VarChar(120)
+  createdByUserId String
+  createdAt       DateTime                 @default(now()) @db.Timestamptz(6)
+  removedAt       DateTime?                @db.Timestamptz(6)
+  removedByUserId String?
+  versions        CompanyDocumentVersion[]
+
+  @@index([type, removedAt])
+  @@map("company_documents")
+}
+
+/// One uploaded file of a company document. Replacing a document adds a version; versions are never deleted.
+model CompanyDocumentVersion {
+  id               String          @id @default(uuid()) @db.Uuid
+  documentId       String          @db.Uuid
+  document         CompanyDocument @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  version          Int
+  fileName         String          @db.VarChar(200)
+  mimeType         String          @db.VarChar(100)
+  sizeBytes        Int
+  sha256           String          @db.VarChar(64)
+  storageKey       String          @unique @db.VarChar(200)
+  uploadedByUserId String
+  createdAt        DateTime        @default(now()) @db.Timestamptz(6)
+
+  @@unique([documentId, version])
+  @@map("company_document_versions")
+}
+
+/// "Report a problem" (any signed-in person). Co-founder/platform-admin reports are CO_FOUNDER
+/// priority. Screenshots live in private object storage; the thread is reporter <-> FastQue.
+enum ProblemReportPriority {
+  CO_FOUNDER
+  GENERAL
+}
+
+enum ProblemReportStatus {
+  NEW
+  IN_REVIEW
+  FIXED
+  NOT_VALID
+  WAITING_FOR_OWNER
+  PLANNED
+  CLOSED
+}
+
+model ProblemReport {
+  id             String                @id @default(uuid()) @db.Uuid
+  number         Int                   @unique @default(autoincrement())
+  reporterUserId String
+  reporter       User                  @relation("ProblemReportReporter", fields: [reporterUserId], references: [id], onDelete: Cascade)
+  priority       ProblemReportPriority
+  status         ProblemReportStatus   @default(NEW)
+  category       String?               @db.VarChar(40)
+  description    String                @db.VarChar(3000)
+  pageUrl        String?               @db.VarChar(500)
+  platform       String?               @db.VarChar(40)
+  appVersion     String?               @db.VarChar(40)
+  userAgent      String?               @db.VarChar(300)
+  internalNote   String?               @db.VarChar(4000)
+  fixReference   String?               @db.VarChar(300)
+  resolvedAt     DateTime?             @db.Timestamptz(6)
+  createdAt      DateTime              @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime              @updatedAt @db.Timestamptz(6)
+
+  images   ProblemReportImage[]
+  messages ProblemReportMessage[]
+
+  @@index([reporterUserId, createdAt])
+  @@index([priority, status, createdAt])
+  @@map("problem_reports")
+}
+
+model ProblemReportImage {
+  id         String        @id @default(uuid()) @db.Uuid
+  reportId   String        @db.Uuid
+  report     ProblemReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  storageKey String        @unique @db.VarChar(300)
+  mimeType   String        @db.VarChar(60)
+  sizeBytes  Int
+  createdAt  DateTime      @default(now()) @db.Timestamptz(6)
+
+  @@index([reportId])
+  @@map("problem_report_images")
+}
+
+model ProblemReportMessage {
+  id           String        @id @default(uuid()) @db.Uuid
+  reportId     String        @db.Uuid
+  report       ProblemReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  /// null = written by the FastQue team (an admin or the automated fixer) rather than a person account.
+  authorUserId String?
+  fromFastQue  Boolean       @default(false)
+  body         String        @db.VarChar(2000)
+  createdAt    DateTime      @default(now()) @db.Timestamptz(6)
+
+  @@index([reportId, createdAt])
+  @@map("problem_report_messages")
+}
+
+/// Admin AI Video Studio: one paid Gemini Omni generation. The estimate is stored before Google
+/// is called, and actualCostUsd is filled from Google's token counts. FAILED jobs don't count
+/// against the spend caps, because Google doesn't charge when no video is produced.
+model VideoStudioJob {
+  id                String    @id @default(uuid())
+  createdById       String
+  createdBy         User      @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  prompt            String    @db.Text
+  situation         String    @db.VarChar(20)
+  aspectRatio       String    @db.VarChar(8)
+  durationSeconds   Int
+  resolution        String    @db.VarChar(8)
+  model             String    @db.VarChar(60)
+  /// QUEUED | RUNNING | SUCCEEDED | FAILED
+  status            String    @default("QUEUED") @db.VarChar(12)
+  estimatedCostUsd  Decimal   @db.Decimal(10, 4)
+  actualCostUsd     Decimal?  @db.Decimal(10, 4)
+  inputTokens       Int?
+  outputTokens      Int?
+  thoughtTokens     Int?
+  videoKey          String?   @db.VarChar(200)
+  videoBytes        Int?
+  publicUrl         String?   @db.VarChar(500)
+  errorMessage      String?   @db.VarChar(300)
+  createdAt         DateTime  @default(now())
+  startedAt         DateTime?
+  finishedAt        DateTime?
+  publishedAt       DateTime?
+
+  @@index([createdById, createdAt])
+  @@index([status, createdAt])
+  @@map("video_studio_jobs")
+}
+
+/// Free AI Style Advisor / Gallery pictures per customer per IST day (owner request 9 Dec 2026).
+/// Counts Gemini pictures only; it never stores a photo. `userId` is not a foreign key so the
+/// counter costs nothing on account deletion; rows are tiny and only the current day is read.
+model StyleAdvisorUsage {
+  userId    String
+  day       String   @db.VarChar(10)
+  images    Int      @default(0)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  @@id([userId, day])
+  @@index([day])
+  @@map("style_advisor_usage")
+}
+
+enum PremiumPaymentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// Premium bought by UPI (owner request 9 Dec 2026): the customer pays the FastQue UPI ID and
+/// enters the UTR here. Premium starts only after FastQue checks the money arrived.
+model PremiumPaymentClaim {
+  id             String               @id @default(uuid()) @db.Uuid
+  userId         String
+  planId         String
+  amountInr      Decimal              @db.Decimal(10, 2)
+  utr            String               @unique @db.VarChar(30)
+  status         PremiumPaymentStatus @default(PENDING)
+  createdAt      DateTime             @default(now()) @db.Timestamptz(6)
+  reviewedAt     DateTime?            @db.Timestamptz(6)
+  reviewedById   String?
+  subscriptionId String?
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@map("premium_payment_claims")
+}
+
+// ---------- Automatic rate-card extraction (admin review before publishing) ----------
+// When an employee submits an onboarding application, every MENU photo is read in the background
+// by Gemini. Results are DRAFT services an admin edits, accepts or rejects, then publishes to the
+// salon. Nothing is published automatically. See src/onboarding/rate-card/.
+
+enum RateCardImportStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  // The upload is not a salon or spa rate card (reason in rejectionReason).
+  REJECTED
+  FAILED
+  // Extraction is switched off or GEMINI_API_KEY is missing.
+  UNAVAILABLE
+}
+
+enum RateCardPriceKind {
+  FIXED
+  RANGE
+  STARTING_AT
+  // The printed price could not be read with certainty. No price is stored; a reviewer enters it.
+  UNCLEAR
+}
+
+enum RateCardDurationSource {
+  LISTED
+  // From FastQue's standard service defaults (packages/shared catalog), shown as "Estimated".
+  ESTIMATED
+  // Entered or confirmed by the admin reviewer.
+  REVIEWER
+  MISSING
+}
+
+enum RateCardItemStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  PUBLISHED
+}
+
+// One extraction per (application, file content). The unique key makes submit, resubmit and
+// retries idempotent: the same photo is never read or imported twice for one application.
+model RateCardImport {
+  id               String                     @id @default(uuid())
+  applicationId    String
+  application      SalonOnboardingApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  mediaId          String?
+  media            SalonOnboardingMedia?      @relation(fields: [mediaId], references: [id], onDelete: SetNull)
+  // SHA-256 of the uploaded file (SalonOnboardingMedia.sha256).
+  sha256           String                     @db.VarChar(64)
+  status           RateCardImportStatus       @default(QUEUED)
+  // Short, safe reason for REJECTED / FAILED / UNAVAILABLE. Never contains provider secrets.
+  statusMessage    String?                    @db.VarChar(500)
+  attempts         Int                        @default(0)
+  // Model requested and the version Google reported serving.
+  model            String?                    @db.VarChar(80)
+  modelVersion     String?                    @db.VarChar(80)
+  inputTokens      Int?
+  // Output tokens including thinking tokens (both are billed at the output rate).
+  outputTokens     Int?
+  // Only set when RATE_CARD_USD_PER_M_INPUT_TOKENS and _OUTPUT_TOKENS are configured; never guessed.
+  estimatedCostUsd Decimal?                   @db.Decimal(10, 6)
+  businessType     String?                    @db.VarChar(20)
+  skippedCount     Int                        @default(0)
+  skippedNames     String[]                   @default([])
+  rawResult        Json?
+  queuedAt         DateTime                   @default(now())
+  startedAt        DateTime?
+  finishedAt       DateTime?
+  createdAt        DateTime                   @default(now())
+  updatedAt        DateTime                   @updatedAt
+
+  items RateCardDraftService[]
+
+  @@unique([applicationId, sha256])
+  @@index([status, queuedAt])
+  @@map("rate_card_imports")
+}
+
+// An editable draft service. Published only by an admin; publishing creates a Service on the
+// application's salon (FastQue's Salon row is one branch/location) and records its id here.
+model RateCardDraftService {
+  id                 String                 @id @default(uuid())
+  importId           String
+  import             RateCardImport         @relation(fields: [importId], references: [id], onDelete: Cascade)
+  applicationId      String
+  // Normalised name|variant|gender: one row per item per import, so a re-run never duplicates.
+  itemKey            String                 @db.VarChar(260)
+  serviceName        String                 @db.VarChar(120)
+  variant            String?                @db.VarChar(80)
+  category           String?                @db.VarChar(80)
+  gender             OnboardingGender?
+  priceKind          RateCardPriceKind
+  priceMin           Decimal?               @db.Decimal(10, 2)
+  priceMax           Decimal?               @db.Decimal(10, 2)
+  // The price exactly as printed, kept for the reviewer.
+  priceText          String?                @db.VarChar(80)
+  durationMinutes    Int?
+  durationSource     RateCardDurationSource
+  durationText       String?                @db.VarChar(80)
+  // For ESTIMATED: which default it came from, e.g. "Gold Facial (catalog)".
+  durationBasis      String?                @db.VarChar(160)
+  needsReview        Boolean                @default(false)
+  reviewReasons      String[]               @default([])
+  status             RateCardItemStatus     @default(PENDING)
+  sortOrder          Int                    @default(0)
+  reviewedById       String?
+  reviewedAt         DateTime?
+  salonId            String?
+  publishedServiceId String?
+  publishedAt        DateTime?
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+
+  @@unique([importId, itemKey])
+  @@index([applicationId, status])
+  @@map("rate_card_draft_services")
 }
 
 // ---------- FastQue Talent (docs/talent/) ----------

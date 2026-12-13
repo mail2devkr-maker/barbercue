@@ -9,6 +9,10 @@ on:
       - 'apps/web/**'
       - 'apps/mobile/**'
       - 'packages/shared/**'
+      # The Neon guard and other ops scripts; without this the required checks never start.
+      - 'scripts/ops/**'
+      # Dependency-only (lockfile) changes must run the same gate.
+      - 'package-lock.json'
       - '.github/workflows/nitesh-release-certification.yml'
   push:
     branches:

@@ -17,6 +17,7 @@ import { SalonAccessModule } from './common/salon-access/salon-access.module';
 import { RealtimeModule } from './realtime/realtime.module';
 import { QueueModule } from './queue/queue.module';
 import { StyleAdvisorModule } from './style-advisor/style-advisor.module';
+import { StyleLooksModule } from './style-advisor/style-looks.module';
 import { PremiumModule } from './premium/premium.module';
 import { PublicQueueModule } from './public-queue/public-queue.module';
 import { SalonSetupModule } from './salon-setup/salon-setup.module';
@@ -40,12 +41,15 @@ import { AssistantModule } from './assistant/assistant.module';
 import { SalonDescriptionModule } from './salon-description/salon-description.module';
 import { InventoryModule } from './inventory/inventory.module';
 import { FinanceModule } from './finance/finance.module';
+import { CompanyDocumentsModule } from './company-documents/company-documents.module';
+import { ProblemReportsModule } from './problem-reports/problem-reports.module';
 import { ShopModule } from './shop/shop.module';
 import { CommerceModule } from './commerce/commerce.module';
 import { GrowthModule } from './growth/growth.module';
 import { OnboardingModule } from './onboarding/onboarding.module';
 import { CrmModule } from './crm/crm.module';
 import { VisitorIntelModule } from './visitor-intel/visitor-intel.module';
+import { VideoStudioModule } from './video-studio/video-studio.module';
 import { WorkModule } from './work/work.module';
 import { TalentModule } from './talent/talent.module';
 import { HomeModule } from './home/home.module';
@@ -87,6 +91,8 @@ import { ProfessionalCommitmentsModule } from './common/professional-commitments
     SalonDescriptionModule,
     InventoryModule,
     FinanceModule,
+    CompanyDocumentsModule,
+    ProblemReportsModule,
     ShopModule,
     // FastQue Direct Commerce (off unless FASTQUE_DIRECT_COMMERCE_ENABLED=true).
     CommerceModule,
@@ -95,12 +101,14 @@ import { ProfessionalCommitmentsModule } from './common/professional-commitments
     RealtimeModule,
     PremiumModule,
     StyleAdvisorModule,
+    StyleLooksModule,
     PublicQueueModule,
     SalonSetupModule,
     // Before AdminModule so admin/onboarding/* never meets a broader admin route first.
     OnboardingModule,
     CrmModule,
     VisitorIntelModule,
+    VideoStudioModule,
     AdminModule,
     DashboardBookingsModule,
     DashboardCustomersModule,

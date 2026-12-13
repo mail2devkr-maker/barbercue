@@ -6,19 +6,23 @@ import { Role } from "@barbercue/shared";
 import { RequireRole } from "../../../../components/auth/RequireRole";
 import { useAuth } from "../../../../lib/auth-context";
 import { canOpenAdminPath } from "../../../../lib/admin-route-access";
+import { useDelegatedAccess } from "../../../../lib/delegated-access";
 import { AdminShell } from "../../../../components/admin/shell/AdminShell";
 
 function AdminRouteBoundary({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
-  const restricted = !!user && !canOpenAdminPath(user.roles, pathname);
+  const delegated = useDelegatedAccess(user);
+  // Wait for a co-founder's delegated pages before deciding (no redirect while they load).
+  const loading = !!user && delegated === null;
+  const restricted = !!user && !loading && !canOpenAdminPath(user.roles, pathname, delegated ?? []);
 
   useEffect(() => {
     if (restricted) router.replace("/dashboard/admin");
   }, [restricted, router]);
 
-  if (restricted) return null;
+  if (restricted || loading) return null;
   return <>{children}</>;
 }
 

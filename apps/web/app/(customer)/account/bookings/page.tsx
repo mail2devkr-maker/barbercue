@@ -11,6 +11,7 @@ import {
   formatMoney,
   formatZonedDateTime,
   isCustomerBookingActionable,
+  isCustomerBookingPastUnfinished,
   isCustomerBookingUpcoming,
   presetRange,
   type DateRangePreset,
@@ -69,6 +70,8 @@ const STATUS_TEXT: Record<string, { label: string; tone: string }> = {
   NO_SHOW: { label: "No-show", tone: styles.badgeRed },
   EXPIRED: { label: "Expired", tone: "" },
 };
+// A past booking still CONFIRMED was never marked done by the shop; never show it as "Confirmed".
+const PAST_NOT_COMPLETED = { label: "Time passed – not marked completed", tone: "" };
 
 const CANCELLABLE = new Set(["CONFIRMED", "PENDING_PAYMENT"]);
 
@@ -419,7 +422,9 @@ function Appointments() {
       {tab !== "queue" && shown.length > 0 && (
         <div className={styles.list}>
           {shown.map((booking) => {
-            const status = STATUS_TEXT[booking.status] ?? { label: booking.status, tone: "" };
+            const status = isCustomerBookingPastUnfinished(booking)
+              ? PAST_NOT_COMPLETED
+              : STATUS_TEXT[booking.status] ?? { label: booking.status, tone: "" };
             const invoice = invoicesByBooking.get(booking.id);
             const services = booking.services.length ? booking.services.map((s) => s.name).join(" + ") : booking.serviceName;
             const profileHref = `/${booking.salonCountryCode.toLowerCase()}/${booking.citySlug}/${booking.salonSlug}`;
@@ -478,13 +483,16 @@ function Appointments() {
                   </div>
                 )}
 
-                <div className={styles.actions} style={{ marginTop: 10 }}>
-                  {CANCELLABLE.has(booking.status) && isCustomerBookingActionable(booking) && (
-                    <CancelBookingButton onClick={() => setCancelTarget(booking)} />
-                  )}
-                  <ChatWithSalonButton bookingId={booking.id} />
-                </div>
-                <BookingActionsBar booking={booking} onReschedule={setRescheduleTarget} />
+                <BookingActionsBar
+                  booking={booking}
+                  onReschedule={setRescheduleTarget}
+                  chatSlot={<ChatWithSalonButton bookingId={booking.id} />}
+                  cancelSlot={
+                    CANCELLABLE.has(booking.status) && isCustomerBookingActionable(booking) ? (
+                      <CancelBookingButton onClick={() => setCancelTarget(booking)} />
+                    ) : null
+                  }
+                />
                 {canCheckIn(booking) && <CheckInPanel booking={booking} />}
                 <ReviewPanel booking={booking} onReviewed={(id) => setItems((cur) => cur?.map((b) => (b.id === id ? { ...b, hasReview: true } : b)) ?? null)} />
               </article>

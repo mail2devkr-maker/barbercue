@@ -17,7 +17,7 @@ export class AdminSalonManagementService {
   ): Promise<{ deleted: true }> {
     throw new AppException(
       'SHOP_DELETION_APPROVAL_REQUIRED',
-      'Direct shop deletion is disabled. Shop deletion must be requested by a Co-Founder, approved with fresh Super Admin TOTP, and remain recoverable for 30 days.',
+      'Direct shop deletion is disabled. Shop deletion must be requested and then confirmed by the FastQue review team, and stays recoverable for 30 days.',
       HttpStatus.CONFLICT,
     );
   }

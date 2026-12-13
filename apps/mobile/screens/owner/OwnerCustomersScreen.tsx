@@ -1,12 +1,13 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { DASHBOARD_PATHS, formatMoney, type OwnerCustomerSummaryDto, type PaginatedResult } from '@barbercue/shared';
+import { DASHBOARD_PATHS, formatMoney, Language, type CustomerRelation, type OwnerCustomerDirectoryPageDto, type OwnerCustomerSummaryDto, type PaginatedResult } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../../lib/api';
 import { useSalon } from '../../lib/salon-context';
 import { color, font, fontSize, space } from '../../lib/theme';
 import { Screen, SectionHeader, Button, EmptyState, Skeleton, InlineError } from '../../components/ui';
+import { KnownCustomersPanel } from '../../components/owner/KnownCustomersPanel';
 import { useLanguage } from '../../lib/language-context';
 import type { UiStrings } from '@barbercue/shared';
 import type { OwnerShopStackParamList } from '../../navigation/OwnerShopStack';
@@ -16,6 +17,15 @@ function segmentLabel(t: UiStrings, segment: string): string {
   const labels: Record<string, string> = { new: t.segmentNew, repeat: t.segmentRepeat, frequent: t.segmentFrequent };
   return labels[segment] ?? segment;
 }
+
+// Issue DropBox #11: who the shop already had, and who is new from FastQue.
+const RELATIONS: ReadonlyArray<{ value: '' | CustomerRelation; en: string; hi: string }> = [
+  { value: '', en: 'Everyone', hi: 'सभी' },
+  { value: 'existing', en: 'Existing customers', hi: 'पुराने ग्राहक' },
+  { value: 'new', en: 'New from FastQue', hi: 'FastQue से नए' },
+];
+
+type CustomerRow = Pick<OwnerCustomerSummaryDto, 'customerId' | 'phone' | 'email' | 'completedCount' | 'cancelledCount' | 'noShowCount' | 'segment' | 'currency'> & { outstandingTotalAmount?: number };
 
 function customersPath(salonId: string): string {
   return `${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.salons}/${salonId}/${DASHBOARD_PATHS.customers}`;
@@ -35,33 +45,44 @@ export default function OwnerCustomersScreen() {
   const styles = useThemedStyles(makeStyles);
   const navigation = useNavigation<NativeStackNavigationProp<OwnerShopStackParamList>>();
   const { selectedSalonId } = useSalon();
-  const { t } = useLanguage();
-  const [items, setItems] = useState<OwnerCustomerSummaryDto[]>([]);
+  const { t, language } = useLanguage();
+  const [relation, setRelation] = useState<'' | CustomerRelation>('');
+  const [items, setItems] = useState<CustomerRow[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const latest = useRef(0);
 
   const loadPage = useCallback(
     (offset: string | undefined, append: boolean) => {
       if (!selectedSalonId) return Promise.resolve();
       if (append) setLoadingMore(true);
       const params = new URLSearchParams({ limit: '20' });
-      if (offset) params.set('offset', offset);
-      return apiFetch<PaginatedResult<OwnerCustomerSummaryDto>>(`${customersPath(selectedSalonId)}?${params}`)
+      // The existing/new split is answered by the server-side directory; everyone keeps the list that also shows dues.
+      if (relation) params.set('relation', relation);
+      if (offset) params.set(relation ? 'cursor' : 'offset', offset);
+      const path = relation ? `${customersPath(selectedSalonId)}/${DASHBOARD_PATHS.customerDirectory}` : customersPath(selectedSalonId);
+      const run = ++latest.current;
+      return apiFetch<PaginatedResult<OwnerCustomerSummaryDto> | OwnerCustomerDirectoryPageDto>(`${path}?${params}`)
         .then((result) => {
+          if (run !== latest.current) return; // another filter was chosen meanwhile
+          setError(null);
           setItems((prev) => (append ? [...prev, ...result.items] : result.items));
           setNextCursor(result.nextCursor);
         })
-        .catch((err: unknown) => setError(err instanceof ApiError ? err.message : t.couldNotLoadCustomers))
+        .catch((err: unknown) => {
+          if (run === latest.current) setError(err instanceof ApiError ? err.message : t.couldNotLoadCustomers);
+        })
         .finally(() => {
+          if (run !== latest.current) return;
           setLoading(false);
           setLoadingMore(false);
           setRefreshing(false);
         });
     },
-    [selectedSalonId],
+    [selectedSalonId, relation],
   );
 
   useFocusEffect(
@@ -81,6 +102,20 @@ export default function OwnerCustomersScreen() {
   return (
     <Screen refreshing={refreshing} onRefresh={() => { setRefreshing(true); void loadPage(undefined, false); }}>
       <SectionHeader eyebrow={t.ownerEyebrow} title={t.customersTitle} subtitle={t.customersSubtitle} />
+      <KnownCustomersPanel key={selectedSalonId} salonId={selectedSalonId} onChanged={() => void loadPage(undefined, false)} />
+      <View style={styles.chips}>
+        {RELATIONS.map((r) => (
+          <Pressable
+            key={r.value || 'everyone'}
+            accessibilityRole="button"
+            accessibilityState={{ selected: relation === r.value }}
+            onPress={() => { if (relation !== r.value) { setItems([]); setNextCursor(null); setLoading(true); setRelation(r.value); } }}
+            style={[styles.chip, relation === r.value && styles.chipOn]}
+          >
+            <Text style={styles.chipText}>{language === Language.HI ? r.hi : r.en}</Text>
+          </Pressable>
+        ))}
+      </View>
       {error && <InlineError message={error} />}
       {loading ? (
         <Skeleton style={styles.skeleton} />
@@ -98,8 +133,8 @@ export default function OwnerCustomersScreen() {
               <Text style={styles.rowMeta}>
                 {c.completedCount} {t.statusCompleted} · {c.cancelledCount} {t.statusCancelled} · {c.noShowCount} {t.statusNoShow}
               </Text>
-              {c.outstandingTotalAmount > 0 && (
-                <Text style={styles.dueText}>{formatMoney(c.outstandingTotalAmount, c.currency)}{t.outstandingSuffix}</Text>
+              {(c.outstandingTotalAmount ?? 0) > 0 && (
+                <Text style={styles.dueText}>{formatMoney(c.outstandingTotalAmount ?? 0, c.currency)}{t.outstandingSuffix}</Text>
               )}
             </View>
             {c.segment && <Text style={styles.segmentBadge}>{segmentLabel(t, c.segment)}</Text>}
@@ -121,6 +156,10 @@ export default function OwnerCustomersScreen() {
 
 const makeStyles = ({ color, surface }: ThemeTokens) => StyleSheet.create({
   skeleton: { height: 90, borderRadius: 12 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2], marginVertical: space[3] },
+  chip: { minHeight: 44, justifyContent: 'center', borderWidth: 1, borderColor: color.border, borderRadius: 22, paddingHorizontal: space[3], backgroundColor: surface.card },
+  chipOn: { borderColor: color.accent, backgroundColor: color.accentSoft },
+  chipText: { fontFamily: font.bodyMedium, color: color.ink, fontSize: fontSize.xs },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

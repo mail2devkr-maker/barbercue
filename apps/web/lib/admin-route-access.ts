@@ -1,4 +1,4 @@
-import { Role, hasAdminPermission } from "@barbercue/shared";
+import { Role, canManageCompanyDocuments, canManageProblemReports, canUseVideoStudio, hasAdminPermission } from "@barbercue/shared";
 
 const INTERNAL_ADMIN_ROLES: ReadonlySet<Role> = new Set([
   Role.PLATFORM_ADMIN,
@@ -9,7 +9,7 @@ const INTERNAL_ADMIN_ROLES: ReadonlySet<Role> = new Set([
 ]);
 
 /** Client-side route affordance only; backend RolesGuard remains authoritative. */
-export function canOpenAdminPath(roles: Role[], pathname: string): boolean {
+export function canOpenAdminPath(roles: Role[], pathname: string, delegated: readonly string[] = []): boolean {
   const internalAdmin = roles.some((role) => INTERNAL_ADMIN_ROLES.has(role));
   if (!internalAdmin) return false;
 
@@ -69,6 +69,13 @@ export function canOpenAdminPath(roles: Role[], pathname: string): boolean {
   // FastQue Connect: mirrors GET connect/admin/overview (PLATFORM_ADMIN, CO_FOUNDER, PLATFORM_VIEWER; writes PLATFORM_ADMIN).
   if (pathname.startsWith("/dashboard/admin/connect")) return superAdmin || coFounder || roles.includes(Role.PLATFORM_VIEWER);
   if (pathname.startsWith("/dashboard/admin/access")) return superAdmin;
+  // Company Documents (AOA, MOA, PAN, bank details...): mirrors admin/company-documents/* (COMPANY_DOCUMENT_ROLES:
+  // PLATFORM_ADMIN, CO_FOUNDER). PLATFORM_VIEWER, HR and Sales may not see these sensitive papers.
+  if (pathname.startsWith("/dashboard/admin/company-documents")) return canManageCompanyDocuments(roles);
+  // FastQue Issue DropBox inbox: mirrors admin/problem-reports/* (PROBLEM_REPORT_ADMIN_ROLES).
+  if (pathname.startsWith("/dashboard/admin/issue-dropbox")) return canManageProblemReports(roles);
+  // Every generation is paid, so only the roles the backend allows (platform admin, co-founder).
+  if (pathname.startsWith("/dashboard/admin/video-studio")) return canUseVideoStudio(roles);
   // Salon onboarding review queue: mirrors GET admin/onboarding-applications (decisions stay PLATFORM_ADMIN / CO_FOUNDER server-side).
   if (pathname.startsWith("/dashboard/admin/onboarding-review")) {
     return superAdmin || coFounder || sales || roles.includes(Role.PLATFORM_VIEWER);
@@ -76,7 +83,10 @@ export function canOpenAdminPath(roles: Role[], pathname: string): boolean {
   // Field CRM 2.0 (manager/admin views): mirrors the crm/* API roles (SALES_ADMIN, PLATFORM_ADMIN, CO_FOUNDER; PLATFORM_VIEWER read-only).
   if (pathname.startsWith("/dashboard/admin/field-crm")) return superAdmin || coFounder || sales || roles.includes(Role.PLATFORM_VIEWER);
   // The platform CRM analytics and its cursor-paged rows are PLATFORM_ADMIN only on the server (ADMIN_CRM_ANALYTICS_V1).
-  if (pathname.startsWith("/dashboard/admin/crm/analytics")) return superAdmin;
+  // Owner decision (10 Dec 2026): also named co-founders (delegated crmAnalytics, checked again on the server).
+  // Give credits: POST admin/credits/grant (PLATFORM_ADMIN, or a co-founder with delegated customerCredits).
+  if (pathname.startsWith("/dashboard/admin/credits")) return superAdmin || (coFounder && delegated.includes("customerCredits"));
+  if (pathname.startsWith("/dashboard/admin/crm/analytics")) return superAdmin || (coFounder && delegated.includes("crmAnalytics"));
   if (pathname.startsWith("/dashboard/admin/crm")) return superAdmin || coFounder || hr || sales;
   if (pathname.startsWith("/dashboard/admin/employees")) return superAdmin || coFounder || hr;
   if (pathname.startsWith("/dashboard/admin/verification")) return superAdmin || coFounder;

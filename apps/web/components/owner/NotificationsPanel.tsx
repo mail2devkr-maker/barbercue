@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { notificationTypeLabel } from "@barbercue/shared";
 import type { NotificationDto, PaginatedResult } from "@barbercue/shared";
 import { apiFetch, ApiError } from "../../lib/api";
+import { notificationHref } from "../../lib/notification-links";
 import { useAssistantRefresh } from "../../lib/assistant-events";
 import { useAuth } from "../../lib/auth-context";
 import { formatShopDate, formatShopTime } from "./format";
@@ -55,7 +56,8 @@ export function NotificationsPanel() {
       setItems((cur) => cur?.map((x) => (x.id === n.id ? { ...x, readAt: new Date().toISOString() } : x)) ?? null);
       refreshCounts();
     }
-    if (n.deepLink) router.push(`/${n.deepLink.replace(/^\/+/, "")}`);
+    const href = notificationHref(n.deepLink);
+    if (href) router.push(href);
   }
 
   async function markAll() {

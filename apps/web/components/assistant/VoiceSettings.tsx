@@ -6,7 +6,7 @@ import type { SpeechLang } from "../../lib/use-speech";
 import styles from "./action-assistant.module.css";
 
 const SAMPLE: Record<"hi" | "en", { text: string; lang: string }> = {
-  hi: { text: "Namaste, main FastQue Assistant hoon. Kya aap mujhe sun sakte hain?", lang: "hi-IN" },
+  hi: { text: "नमस्ते, मैं FastQue Assistant हूँ। क्या आप मुझे सुन सकते हैं?", lang: "hi-IN" },
   en: { text: "Hello, I am the FastQue Assistant. Can you hear me?", lang: "en-IN" },
 };
 
