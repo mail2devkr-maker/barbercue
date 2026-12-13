@@ -29,9 +29,8 @@ describe("Marketplace is admin-only by default", () => {
 
   it("gates every public entry point and keeps the pages themselves working", () => {
     const home = read("app/(public)/page.tsx");
-    expect(home.match(/href="\/shop"/g)).toHaveLength(2);
-    expect(home).toMatch(/\{shopLinks && \(\s*<Link href="\/shop"/);
-    expect(home).toMatch(/\{shopLinks && <Link href="\/shop"/);
+    expect(home.match(/href="\/shop"/g)).toHaveLength(1);
+    expect(home).toMatch(/\{marketplacePublicLinksEnabled\(\) && <Link href="\/shop"/);
     expect(read("components/layout/SiteFooter.tsx")).toMatch(/marketplacePublicLinksEnabled\(\) && <Link href="\/shop">/);
     expect(read("components/customer-dashboard/DashboardShell.tsx")).not.toMatch(/^\s*\{ href: "\/account\/shop"/m);
     expect(read("app/sitemap.ts")).toMatch(/if \(marketplacePublicLinksEnabled\(\)\) try \{/);

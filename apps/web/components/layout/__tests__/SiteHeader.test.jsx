@@ -64,8 +64,21 @@ describe('SiteHeader mobile navigation', () => {
     expect(mobileNavOf(tree)).toBeUndefined();
   });
 
+  it('keeps the homepage navigation of the redesigned landing page for a signed-out visitor', () => {
+    const tree = render('/');
+    open(tree);
+    const links = mobileNavOf(tree).findAllByType('a').map((a) => [label(a), a.props.href]);
+    expect(links.slice(0, 5)).toEqual([
+      ['Explore Salons', '/search'],
+      ['Services', '/#services'],
+      ['Offers', '/offers'],
+      ['Opportunities', '/careers'],
+      ['For Businesses', '/#for-shops'],
+    ]);
+  });
+
   it('keeps the existing links, labels and destinations for a signed-out visitor', () => {
-    const tree = render();
+    const tree = render('/search');
     open(tree);
     const links = mobileNavOf(tree).findAllByType('a').map((a) => [label(a), a.props.href]);
     expect(links).toEqual([
