@@ -7,6 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { DISCOVERY_PATHS } from "@barbercue/shared";
 import type { SalonWorkplaceDto } from "@barbercue/shared";
 import { useAuth } from "../../lib/auth-context";
+import { talentLinksEnabled } from "../../lib/dashboard-flags";
 import { useFavorites } from "../../lib/favorites";
 import { apiFetch } from "../../lib/api";
 import {
@@ -37,6 +38,7 @@ const PRIMARY_LINKS: ReadonlyArray<{
   { href: "/#book-or-queue", label: "How It Works" },
   { href: "/#services", label: "Services" },
   { href: "/offers", label: "Offers" },
+  ...(talentLinksEnabled() ? [{ href: "/talent", label: "Jobs" }] : []),
   { href: "/#for-shops", label: "For Salon Owners" },
   { href: "/about-us", label: "About Us", aboutOnly: true },
 ];

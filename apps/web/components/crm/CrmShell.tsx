@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { Role, type CrmMeDto } from "@barbercue/shared";
 import { apiFetch } from "../../lib/api";
+import { talentLinksEnabled } from "../../lib/dashboard-flags";
 import { useAuth } from "../../lib/auth-context";
 import { useCrmMe } from "../../lib/crm";
 import s from "./crm.module.css";
@@ -29,6 +30,7 @@ const NAV: NavItem[] = [
   { href: "/employee/onboarding", label: "Salon onboarding", icon: "✦", group: "Field" },
   { href: "/employee/conversations", label: "Sales conversations", icon: "🎙", group: "Field" },
   { href: "/employee/field", label: "Visits & follow-ups", icon: "◷", group: "Field" },
+  ...(talentLinksEnabled() ? [{ href: "/employee/talent", label: "Talent registrations", icon: "✂", group: "Field" }] : []),
   { href: "/employee/support", label: "Support", icon: "✚", group: "More" },
   { href: "/employee/analytics", label: "Analytics", icon: "▥", group: "More" },
   { href: "/employee/notifications", label: "Notifications", icon: "🔔", group: "More" },

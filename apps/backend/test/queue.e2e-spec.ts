@@ -3,7 +3,12 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types';
-import { Role, SalonStatus, UserStatus } from '@barbercue/shared';
+import {
+  Role,
+  SalonStatus,
+  SessionAudience,
+  UserStatus,
+} from '@barbercue/shared';
 import { AppModule } from '../src/app.module';
 import { AllExceptionsFilter } from '../src/common/filters/all-exceptions.filter';
 import { PrismaService } from '../src/prisma/prisma.service';
@@ -97,19 +102,31 @@ describe('Queue & Check-In (e2e, live database)', () => {
       );
     }
     customerTokens = customerRoles.map((r) =>
-      tokens.signAccessToken(r.userId, [Role.CUSTOMER]),
+      tokens.signAccessToken(
+        r.userId,
+        [Role.CUSTOMER],
+        SessionAudience.CUSTOMER,
+      ),
     );
     customerUserIds = customerRoles.map((r) => r.userId);
 
     const marcus = await prisma.user.findUniqueOrThrow({
       where: { email: 'marcus@barbercue-demo.com' },
     });
-    staffToken = tokens.signAccessToken(marcus.id, [Role.SALON_STAFF]);
+    staffToken = tokens.signAccessToken(
+      marcus.id,
+      [Role.SALON_STAFF],
+      SessionAudience.STAFF,
+    );
 
     const owner = await prisma.user.findUniqueOrThrow({
       where: { email: 'owner@barbercue-demo.com' },
     });
-    ownerToken = tokens.signAccessToken(owner.id, [Role.SALON_OWNER]);
+    ownerToken = tokens.signAccessToken(
+      owner.id,
+      [Role.SALON_OWNER],
+      SessionAudience.STAFF,
+    );
 
     // A second salon + owner with no UserRole overlap with the demo salon, purely to prove
     // SalonAccessService rejects a genuine outsider.
@@ -141,9 +158,11 @@ describe('Queue & Check-In (e2e, live database)', () => {
         salonId: outsiderSalon.id,
       },
     });
-    outsiderOwnerToken = tokens.signAccessToken(outsiderOwner.id, [
-      Role.SALON_OWNER,
-    ]);
+    outsiderOwnerToken = tokens.signAccessToken(
+      outsiderOwner.id,
+      [Role.SALON_OWNER],
+      SessionAudience.STAFF,
+    );
   });
 
   afterAll(async () => {
