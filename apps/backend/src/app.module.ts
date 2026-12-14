@@ -52,6 +52,7 @@ import { CrmModule } from './crm/crm.module';
 import { VisitorIntelModule } from './visitor-intel/visitor-intel.module';
 import { VideoStudioModule } from './video-studio/video-studio.module';
 import { WorkModule } from './work/work.module';
+import { TalentModule } from './talent/talent.module';
 import { HomeModule } from './home/home.module';
 import { ConnectModule } from './connect/connect.module';
 import { PayModule } from './pay/pay.module';
@@ -123,6 +124,8 @@ import { ProfessionalCommitmentsModule } from './common/professional-commitments
     VerificationModule,
     // FastQue Work marketplace (work/* routes; off unless WORK_MARKETPLACE_ENABLED=true).
     WorkModule,
+    // FastQue Talent (talent/* routes; off unless FASTQUE_TALENT_ENABLED=true).
+    TalentModule,
     // FastQue Home (home/*, admin/home/*, dashboard/salons/:id/home/*; off unless FASTQUE_HOME_ENABLED=true).
     HomeModule,
     ConnectModule,
