@@ -142,7 +142,9 @@ describe('SiteHeader mobile navigation', () => {
   });
 });
 
-it('never shows a notification bell on public pages', () => {
+it('shows the notification bell only to a signed-in user', () => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '../SiteHeader.tsx'), 'utf8');
-  expect(src).not.toContain('NotificationBell');
+  const uses = src.match(/<NotificationBell \/>/g) ?? [];
+  expect(uses.length).toBeGreaterThan(0);
+  expect(src.match(/authenticatedUser && <NotificationBell \/>/g) ?? []).toHaveLength(uses.length);
 });

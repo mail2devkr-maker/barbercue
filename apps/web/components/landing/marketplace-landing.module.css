@@ -9,8 +9,12 @@
 .reel { position: relative; min-height: 76px; border-radius: 18px; overflow: hidden; background: linear-gradient(112deg, #241229, #35142b 55%, #211126); border: 1px solid #ffffff18; }
 .reel:has(video) { width: 100%; min-height: 0; height: min(56.25cqw, calc(100svh - var(--site-header-h, 77px))); background: radial-gradient(ellipse at center, #2e142a, #130a18 80%); }
 .reel video { width: 100%; height: 100%; display: block; object-fit: cover; object-position: center 42%; position: absolute; inset: 0; }
+.reelFront, .reelBack { transition: opacity .6s ease-in-out; }
+.reelFront { opacity: 1; z-index: 1; }
+.reelBack { opacity: 0; z-index: 0; }
+@media (prefers-reduced-motion: reduce) { .reelFront, .reelBack { transition: none; } }
 .reelControl:not(:focus-visible) { clip-path: inset(50%); }
-.reelControl { position: absolute; bottom: 12px; right: 12px; background: #130915e8; border: 1px solid #ffffff55; color: #fff; border-radius: 20px; padding: 8px 14px; font: inherit; }
+.reelControl { position: absolute; z-index: 2; bottom: 12px; right: 12px; background: #130915e8; border: 1px solid #ffffff55; color: #fff; border-radius: 20px; padding: 8px 14px; font: inherit; }
 .hero { display: grid; grid-template-columns: .92fr 1.08fr; gap: 20px; align-items: center; padding: 36px 0 27px; }
 .heroCopy { position: relative; z-index: 1; }
 .kicker { color: #ffc47c; letter-spacing: .16em; text-transform: uppercase; font-size: .76rem; font-weight: 750; margin: 0 0 15px; }
