@@ -58,10 +58,10 @@ export function LandingReel({ videos }: { videos: { id: string; url: string; bac
   const [slots, setSlots] = useState<[number, number]>([0, videos.length > 1 ? 1 : 0]); // clip index held by each element
   const switching = useRef(false);
   const [paused, setPaused] = useState(false);
-  const reducedMotion = useSyncExternalStore(
-    subscribeToMotion, () => matchMedia(motionQuery).matches, () => true,
-  );
-  const shouldPlay = !paused && !reducedMotion;
+  // The clips are muted, short, and always have a visible Pause button. They therefore play even when the device
+  // reports "reduce motion" (a Windows laptop with animations switched off reported it and showed a frozen frame
+  // with no way to start it, 14 Dec 2026). The Pause button is the accessible control; it is never hidden.
+  const shouldPlay = !paused;
   const many = videos.length > 1;
 
   useEffect(() => {
@@ -113,11 +113,9 @@ export function LandingReel({ videos }: { videos: { id: string; url: string; bac
               onEnded={visible && many ? advance : undefined} />
           );
         })}
-        {!reducedMotion && (
-          <button type="button" className={css.reelControl} onClick={() => setPaused((value) => !value)}>
-            {paused ? "Resume motion" : "Pause motion"}
-          </button>
-        )}
+        <button type="button" className={css.reelControl} onClick={() => setPaused((value) => !value)}>
+          {paused ? "Resume motion" : "Pause motion"}
+        </button>
       </>}
     </div>
   );
