@@ -7,7 +7,7 @@
 // any failure after -> restore the previous variables and redeploy; every outcome is reported.
 import { spawn } from "node:child_process";
 import {
-  AUTO_PROJECT_PREFIX, MAX_PROJECTS, autoProjectName, cleanupPlan, decide, describeDbUrl, istDay, newDatabaseName, pickStandby, prismaUrl, usageOf, usageRow,
+  AUTO_PROJECT_PREFIX, COUNT_ALL_SQL, MAX_PROJECTS, autoProjectName, cleanupPlan, decide, describeDbUrl, istDay, newDatabaseName, pickStandby, prismaUrl, quiesceSessions, usageOf, usageRow,
 } from "./lib.mjs";
 
 const NEON = "https://console.neon.tech/api/v2";
@@ -245,7 +245,7 @@ function run(cmd, args, env, input) {
   });
 }
 const sql = async (url, q, readonly = true) => (await run("psql", ["-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1", "-c", q], pgEnv(url, readonly))).trim();
-const SESSIONS_SQL = "select count(*) from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid() and backend_type = 'client backend' and coalesce(usename,'') <> 'cloud_admin'";
+const SESSIONS_SQL = COUNT_ALL_SQL;
 const TABLES_SQL = "select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE'";
 const ANY_TABLES_SQL = "select count(*) from information_schema.tables where table_schema='public'";
 const LEDGER_SQL = "select count(*)||'|'||md5(coalesce(string_agg(migration_name||':'||coalesce(finished_at::text,'-')||':'||coalesce(rolled_back_at::text,'-'), ',' order by migration_name),'')) from _prisma_migrations";
@@ -286,13 +286,8 @@ function copy(srcUrl, dstUrl) {
 /** Copy src -> NEW EMPTY dst and prove it. Never writes src. Returns the parity facts. */
 async function copyAndProve(srcUrl, dstUrl, { requireFrozen }) {
   if (requireFrozen) {
-    let s = -1;
-    for (let i = 0; i < 18; i++) {
-      s = Number(await sql(srcUrl, SESSIONS_SQL));
-      if (s === 0) break;
-      await sleep(10000);
-    }
-    if (s !== 0) throw new Error(`source still has ${s} client session(s) after the freeze`);
+    const q = await quiesceSessions((query) => sql(srcUrl, query), sleep);
+    log(`source quiet: ${q.endedIdle} idle pooled connection(s) closed, 0 client sessions left`);
   }
   if (Number(await sql(dstUrl, ANY_TABLES_SQL)) !== 0) throw new Error("target database is not empty");
   const t0 = Date.now();
