@@ -61,9 +61,9 @@ export function canOpenAdminPath(roles: Role[], pathname: string, delegated: rea
   if (pathname.startsWith("/dashboard/admin/onboarding")) return superAdmin || coFounder || sales || roles.includes(Role.PLATFORM_VIEWER);
   // FastQue Work control centre: mirrors GET work/admin/* (PLATFORM_ADMIN, CO_FOUNDER, PLATFORM_VIEWER; writes PLATFORM_ADMIN).
   if (pathname.startsWith("/dashboard/admin/work")) return superAdmin || coFounder || roles.includes(Role.PLATFORM_VIEWER);
-  // FastQue Talent moderation: mirrors GET talent/admin/* (writes PLATFORM_ADMIN only). No role is opened up:
-  // HR and sales admins get no new access, and Talent has no API that grants or revokes any role.
-  if (pathname.startsWith("/dashboard/admin/talent")) return superAdmin || coFounder || roles.includes(Role.PLATFORM_VIEWER);
+  // FastQue Talent moderation: mirrors GET talent/admin/* (writes PLATFORM_ADMIN only).
+  // HR and sales admins may open it because they can hold a recruiter role (checked on the server).
+  if (pathname.startsWith("/dashboard/admin/talent")) return superAdmin || coFounder || hr || sales || roles.includes(Role.PLATFORM_VIEWER);
   // FastQue Home: mirrors GET admin/home/* (addresses, documents and safety reports are limited further on the server).
   if (pathname.startsWith("/dashboard/admin/home")) return superAdmin || coFounder || roles.includes(Role.PLATFORM_VIEWER);
   // FastQue Connect: mirrors GET connect/admin/overview (PLATFORM_ADMIN, CO_FOUNDER, PLATFORM_VIEWER; writes PLATFORM_ADMIN).

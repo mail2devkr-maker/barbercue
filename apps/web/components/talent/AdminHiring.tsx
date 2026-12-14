@@ -19,13 +19,14 @@ export function AdminAssisted() {
   const { data, error, reload } = useTalentLoad<{ total: number; pageSize: number; items: TalentManagedDto[] }>(me?.role ? `admin/hiring/requests?page=${page}${status ? `&status=${status}` : ""}` : null);
   const { user } = useAuth();
   const isAdmin = !!user?.roles.includes(Role.PLATFORM_ADMIN);
-  const { data: staff } = useTalentLoad<Staff[]>(isAdmin ? "admin/hiring/staff" : null);
-  if (me && !me.role) return <Empty>Assisted hiring is limited to FastQue recruiters.</Empty>;
+  const { data: staff, reload: reloadStaff } = useTalentLoad<Staff[]>(isAdmin ? "admin/hiring/staff" : null);
+  if (me && !me.role) return <Empty>Assisted hiring needs a Talent recruiter role. A platform admin can grant it.</Empty>;
   return (
     <>
       <div className={s.form}><Field label="Status"><select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}><option value="">All</option>{TALENT_REQUEST_STATUS.map((x) => <option key={x} value={x}>{word(x)}</option>)}</select></Field></div>
       {error ? <ErrorNote error={error} retry={reload} /> : !data ? <Skeletons /> : !data.items.length ? <Empty>Nothing here.</Empty> : data.items.map((r) => <Request key={`${r.id}${r.status}`} r={r} me={me!} staff={staff ?? []} reload={reload} />)}
       {data && <Pager page={page} total={data.total} pageSize={data.pageSize} onPage={setPage} />}
+      {isAdmin && <StaffPanel staff={staff ?? []} reload={reloadStaff} />}
     </>
   );
 }
@@ -84,6 +85,22 @@ function Sourcing({ id, linked }: { id: string; linked: string | null }) {
       {!jobs.length && <p className={s.msg}>The employer has no live job to invite people to.</p>}
       {data.items.length ? <div className={s.grid}>{data.items.map((x) => <ProCard key={x.id} p={x} open={false}><InviteForm label="Invite" jobs={jobs} send={(vacancyId) => talentSend(`admin/hiring/requests/${id}/invitations`, { professionalId: x.id, vacancyId }).then(reload)} /></ProCard>)}</div> : <Empty>No discoverable professionals match.</Empty>}
     </>
+  );
+}
+function StaffPanel({ staff, reload }: { staff: Staff[]; reload: () => void }) {
+  const [f, setF] = useState({ email: "", role: "RECRUITER" });
+  const [msg, setMsg] = useState<string | null>(null);
+  return (
+    <section className={s.card}>
+      <h2 className={s.h2}>Recruiters</h2>
+      {staff.map((x) => <div key={x.userId} className={s.split}><span>{x.email} · {word(x.role)}</span><button type="button" className={s.btn} onClick={() => { if (window.confirm(`Remove ${x.email}?`)) talentSend(`admin/hiring/staff/${x.userId}`, undefined, "DELETE").then(reload).catch((e) => setMsg(talentError(e))); }}>Remove</button></div>)}
+      <form className={s.form} onSubmit={(e) => { e.preventDefault(); setMsg(null); talentSend("admin/hiring/staff", f).then(() => { setF({ ...f, email: "" }); reload(); }).catch((x) => setMsg(talentError(x))); }}>
+        <Field label="Email of an existing internal admin"><input type="email" required value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field>
+        <Field label="Role"><select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}><option value="RECRUITER">Recruiter (assigned requests)</option><option value="RECRUITMENT_ADMIN">Recruitment admin (all requests and terms)</option></select></Field>
+        <div><button className={`${s.btn} ${s.primary}`}>Grant</button></div>
+      </form>
+      {msg && <p className={`${s.msg} ${s.bad}`} role="alert">{msg}</p>}
+    </section>
   );
 }
 

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   Param,
@@ -30,6 +31,7 @@ import {
   talentOfferSchema,
   talentProSearchSchema,
   talentReasonSchema,
+  talentStaffSchema,
   TALENT_INTERVIEW_STATUS,
   TALENT_PLACEMENT_STATUS,
   TALENT_REQUEST_STATUS,
@@ -406,5 +408,21 @@ export class TalentHiringAdminController {
   @Roles(Role.PLATFORM_ADMIN)
   staff() {
     return this.managed.staffMembers();
+  }
+  @Post('staff')
+  @Roles(Role.PLATFORM_ADMIN)
+  grant(
+    @CurrentUser() u: User,
+    @Body(new Zod(talentStaffSchema)) b: z.infer<typeof talentStaffSchema>,
+  ) {
+    return this.managed.grant(u.id, b.email, b.role);
+  }
+  @Delete('staff/:userId')
+  @Roles(Role.PLATFORM_ADMIN)
+  revoke(
+    @CurrentUser() u: User,
+    @Param('userId', ParseUUIDPipe) userId: string,
+  ) {
+    return this.managed.revoke(u.id, userId);
   }
 }

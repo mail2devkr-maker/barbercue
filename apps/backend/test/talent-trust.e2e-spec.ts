@@ -106,7 +106,7 @@ maybe('FastQue Talent phase 4: trust, field, fees, analytics (real AppModule, di
     emp = await employer('boss');
     other = await employer('riv');
     for (const [who, role] of [['officer', 'VERIFICATION_OFFICER'], ['support', 'SUPPORT'], ['finance', 'FINANCE']] as const)
-      await prisma.talentStaff.create({ data: { userId: uid[who], role, grantedBy: uid.admin } });
+      await ok(api('post', 'admin/hiring/staff', 'admin').send({ email: `trust-${run}-${who}@example.test`, role }), 201);
   });
   afterAll(async () => {
     jest.restoreAllMocks();
@@ -148,6 +148,7 @@ maybe('FastQue Talent phase 4: trust, field, fees, analytics (real AppModule, di
   });
 
   it('never lets anyone verify themself, and gives employers their own checks', async () => {
+    await ok(api('post', 'admin/hiring/staff', 'admin').send({ email: `trust-${run}-officer@example.test`, role: 'VERIFICATION_OFFICER' }), 201);
     const e = await ok(api('post', `employers/${emp}/checks`, 'boss').send({ type: 'OWNERSHIP', note: 'Shop licence in my name' }), 201);
     await api('post', `employers/${emp}/checks`, 'riv').send({ type: 'OWNERSHIP', note: 'Not my business' }).expect(404);
     await api('post', `employers/${emp}/checks`, 'boss').send({ type: 'IDENTITY', note: 'Not an employer check' }).expect(422);

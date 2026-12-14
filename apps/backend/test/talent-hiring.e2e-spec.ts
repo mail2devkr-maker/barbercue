@@ -263,10 +263,10 @@ maybe('FastQue Talent phase 2: hiring (real AppModule, disposable PostgreSQL)', 
     await api('post', `employers/${other}/managed`, 'rival').send(body).expect(404); // not their vacancy
     req = (await ok(api('post', `employers/${emp}/managed`, 'boss').send(body), 201)).id;
     await api('get', 'admin/hiring/requests', 'recruiter').expect(403);
-    // Recruiter roles are no longer granted over the API (no role or access changes ship with Talent): seed them directly.
-    await api('post', 'admin/hiring/staff', 'admin').send({ email: `hire-${run}-recruiter@example.test`, role: 'RECRUITER' }).expect(404); // grant route removed
-    await prisma.talentStaff.create({ data: { userId: uid.recruiter, role: 'RECRUITER', grantedBy: uid.admin } });
-    await prisma.talentStaff.create({ data: { userId: uid.lead, role: 'RECRUITMENT_ADMIN', grantedBy: uid.admin } });
+    await api('post', 'admin/hiring/staff', 'lead').send({ email: `hire-${run}-recruiter@example.test`, role: 'RECRUITER' }).expect(403);
+    await api('post', 'admin/hiring/staff', 'admin').send({ email: `hire-${run}-p1@example.test`, role: 'RECRUITER' }).expect(404); // not internal
+    await ok(api('post', 'admin/hiring/staff', 'admin').send({ email: `hire-${run}-recruiter@example.test`, role: 'RECRUITER' }), 201);
+    await ok(api('post', 'admin/hiring/staff', 'admin').send({ email: `hire-${run}-lead@example.test`, role: 'RECRUITMENT_ADMIN' }), 201);
     const put = (who: string, b: object) => api('put', `admin/hiring/requests/${req}`, who).send({ note: 'SECRET working note', ...b });
     await put('recruiter', { status: 'ACCEPTED' }).expect(404); // not assigned yet
     await put('lead', { feePaise: 99_900 }).expect(409); // monetization off
@@ -321,7 +321,7 @@ maybe('FastQue Talent phase 2: hiring (real AppModule, disposable PostgreSQL)', 
     expect((await ok(api('get', `employers/${emp}/managed`, 'boss')))[0].status).toBe('REPLACEMENT');
     await api('post', `admin/hiring/placements/${p.id}/replacement`, 'recruiter').send({ approve: true, note: 'agreed' }).expect(403);
     await ok(api('post', `admin/hiring/placements/${p.id}/replacement`, 'lead').send({ approve: true, note: 'agreed' }));
-    await prisma.talentStaff.deleteMany({ where: { userId: uid.recruiter } });
+    await ok(api('delete', `admin/hiring/staff/${uid.recruiter}`, 'admin'));
     await api('get', 'admin/hiring/requests', 'recruiter').expect(403);
   });
 

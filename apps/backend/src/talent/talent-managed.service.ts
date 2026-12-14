@@ -9,6 +9,7 @@ import {
   type TalentManagedRequestInput,
   type TalentManagedUpdate,
   type TalentProSearch,
+  type TalentStaffRole,
 } from '@barbercue/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { TalentJobsService } from './talent-jobs.service';
@@ -558,6 +559,56 @@ export class TalentManagedService {
       role: r.role,
       createdAt: r.createdAt,
     }));
+  }
+  async grant(adminId: string, email: string, role: TalentStaffRole) {
+    const u = await this.prisma.user.findFirst({
+      where: {
+        email: { equals: email, mode: 'insensitive' },
+        status: 'ACTIVE',
+        deletedAt: null,
+        roles: {
+          some: {
+            role: {
+              in: [
+                'PLATFORM_ADMIN',
+                'CO_FOUNDER',
+                'HR_ADMIN',
+                'SALES_ADMIN',
+                'PLATFORM_VIEWER',
+              ],
+            },
+          },
+        },
+      },
+    });
+    if (!u) throw notFound('No internal admin has this email.');
+    await this.prisma.$transaction(async (tx) => {
+      await tx.talentStaff.upsert({
+        where: { userId: u.id },
+        update: { role, grantedBy: adminId },
+        create: { userId: u.id, role, grantedBy: adminId },
+      });
+      await this.core.audit(tx, {
+        entityType: 'STAFF',
+        entityId: u.id,
+        action: 'GRANTED',
+        toStatus: role,
+        actorUserId: adminId,
+      });
+    });
+    return this.staffMembers();
+  }
+  async revoke(adminId: string, userId: string) {
+    await this.prisma.$transaction(async (tx) => {
+      await tx.talentStaff.deleteMany({ where: { userId } });
+      await this.core.audit(tx, {
+        entityType: 'STAFF',
+        entityId: userId,
+        action: 'REVOKED',
+        actorUserId: adminId,
+      });
+    });
+    return this.staffMembers();
   }
 
   // ---------- Admin lists ----------
