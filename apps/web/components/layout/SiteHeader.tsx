@@ -15,6 +15,7 @@ import {
   workspaceNavigationLabel,
 } from "../../lib/workspace-route";
 import { BrandLockup } from "../ui/BrandLockup";
+import { NotificationBell } from "./NotificationBell";
 import { ThemeSwitcher } from "../theme/ThemeSwitcher";
 import { CloseIcon, LocationIcon, MenuIcon } from "../landing/icons";
 import styles from "../landing/landing.module.css";
@@ -229,6 +230,7 @@ export function SiteHeader() {
               <ShopSwitcher />
               <FavoritesLink />
               {isHome && <Link href="#landing-location" className={styles.headerSignIn}>Location</Link>}
+              {authenticatedUser && <NotificationBell />}
               <ThemeSwitcher />
               <Link href={workspaceHref} className={styles.headerSignIn}>
                 {workspaceLabel}
@@ -240,8 +242,9 @@ export function SiteHeader() {
               )}
             </div>
 
-            {/* Owner (9 Dec): no notification bell on public pages; it lives in the account and dashboard shells. */}
+            {/* Owner (13 Dec): the bell shows only after login, and it is the signed-in user's own notifications. */}
             <div className={styles.siteMobileBell}>
+              {authenticatedUser && <NotificationBell />}
               <ThemeSwitcher />
             </div>
 

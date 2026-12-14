@@ -44,31 +44,75 @@ export function MarketplaceSearch({ cities, services }: {
   );
 }
 
+/** Blend length in seconds. The next clip starts this long before the current one ends and fades in over it. */
+const REEL_BLEND_SECONDS = 0.6;
+
+/**
+ * Plays the landing clips back to back so it looks like one continuous video.
+ * Two stacked <video> elements: the visible one plays, the hidden one already holds the next clip (preloaded).
+ * Just before the visible clip ends, the hidden one starts and fades in over it, so there is never a blank frame.
+ */
 export function LandingReel({ videos }: { videos: { id: string; url: string; backdrop?: string }[] }) {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const [index, setIndex] = useState(0);
+  const players = [useRef<HTMLVideoElement>(null), useRef<HTMLVideoElement>(null)];
+  const [front, setFront] = useState(0); // which element is visible
+  const [slots, setSlots] = useState<[number, number]>([0, videos.length > 1 ? 1 : 0]); // clip index held by each element
+  const switching = useRef(false);
   const [paused, setPaused] = useState(false);
   const reducedMotion = useSyncExternalStore(
     subscribeToMotion, () => matchMedia(motionQuery).matches, () => true,
   );
   const shouldPlay = !paused && !reducedMotion;
+  const many = videos.length > 1;
 
   useEffect(() => {
-    const player = videoRef.current;
-    if (!player) return;
-    if (shouldPlay) void player.play().catch(() => undefined);
-    else player.pause();
-  }, [index, shouldPlay]);
+    const visible = players[front].current;
+    if (!visible) return;
+    if (shouldPlay) void visible.play().catch(() => undefined);
+    else { visible.pause(); players[1 - front].current?.pause(); }
+  }, [front, shouldPlay]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const video = videos[index];
+  function advance() {
+    if (!many || switching.current) return;
+    switching.current = true;
+    const next = 1 - front;
+    const incoming = players[next].current;
+    if (incoming) { incoming.currentTime = 0; void incoming.play().catch(() => undefined); }
+    setFront(next);
+    // After the blend, park the old element on the clip after the new one so it is preloaded for the next switch.
+    setTimeout(() => {
+      players[front].current?.pause();
+      setSlots((old) => {
+        const copy: [number, number] = [old[0], old[1]];
+        copy[front] = (old[next] + 1) % videos.length;
+        return copy;
+      });
+      switching.current = false;
+    }, REEL_BLEND_SECONDS * 1000 + 100);
+  }
+
+  const clipFor = (slot: number) => videos[slots[slot] % videos.length]; // safe if the list shrinks
+  const first = clipFor(front);
   return (
     <div className={css.reel}>
-      {video && <>
+      {first && <>
         <div aria-hidden="true" className={css.reelBackdrop}
-          style={{ backgroundImage: `url(${video.backdrop ?? "/landing/fastque-salon-diorama.webp"})` }} />
-        <video key={video.id} ref={videoRef} src={video.url} muted playsInline preload="auto"
-          autoPlay={shouldPlay} loop={videos.length === 1} aria-label="FastQue highlights"
-          onEnded={() => { if (videos.length > 1) setIndex((old) => (old + 1) % videos.length); }} />
+          style={{ backgroundImage: `url(${first.backdrop ?? "/landing/fastque-salon-diorama.webp"})` }} />
+        {([0, 1] as const).map((slot) => {
+          const clip = clipFor(slot);
+          if (!clip || (!many && slot === 1)) return null;
+          const visible = slot === front;
+          return (
+            <video key={slot} ref={players[slot]} src={clip.url} muted playsInline preload="auto"
+              className={visible ? css.reelFront : css.reelBack}
+              autoPlay={visible && shouldPlay} loop={!many} aria-hidden={visible ? undefined : true}
+              aria-label={visible ? "FastQue highlights" : undefined}
+              onTimeUpdate={visible && many ? (event) => {
+                const v = event.currentTarget;
+                if (v.duration && v.duration - v.currentTime <= REEL_BLEND_SECONDS) advance();
+              } : undefined}
+              onEnded={visible && many ? advance : undefined} />
+          );
+        })}
         {!reducedMotion && (
           <button type="button" className={css.reelControl} onClick={() => setPaused((value) => !value)}>
             {paused ? "Resume motion" : "Pause motion"}
