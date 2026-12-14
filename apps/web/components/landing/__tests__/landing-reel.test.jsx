@@ -85,4 +85,18 @@ describe('LandingReel (one continuous video)', () => {
     expect(all).toHaveLength(1);
     expect(all[0].props.loop).toBe(true);
   });
+
+  it('still plays, with a visible Pause button, when the device asks for reduced motion (Windows laptop, 14 Dec 2026)', () => {
+    global.matchMedia = jest.fn(() => ({ matches: true, addEventListener: jest.fn(), removeEventListener: jest.fn() }));
+    try {
+      const { tree, nodes } = render(clips);
+      const [front] = videosOf(tree);
+      expect(front.props.autoPlay).toBe(true);
+      expect(nodes[0].play).toHaveBeenCalled();
+      const button = tree.root.findByType('button');
+      expect(button.props.children).toEqual(expect.stringContaining('Pause'));
+    } finally {
+      global.matchMedia = jest.fn(() => ({ matches: false, addEventListener: jest.fn(), removeEventListener: jest.fn() }));
+    }
+  });
 });
