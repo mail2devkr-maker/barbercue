@@ -261,6 +261,7 @@ async function digest(url) {
   const { createHash } = await import("node:crypto");
   return { tables: tables.length, rows, digest: createHash("md5").update(lines.join("\n")).digest("hex"), lines };
 }
+const COPY_TIMEOUT_MS = Number(process.env.GUARD_COPY_TIMEOUT_MIN || 12) * 60000;
 function copy(srcUrl, dstUrl) {
   return new Promise((resolve, reject) => {
     const dump = spawn("pg_dump", ["--format=custom", "--no-password"], { env: pgEnv(srcUrl, true), stdio: ["ignore", "pipe", "pipe"] });
@@ -270,9 +271,20 @@ function copy(srcUrl, dstUrl) {
     dump.stderr.on("data", (d) => { err += d; });
     rest.stderr.on("data", (d) => { err += d; });
     dump.stdout.pipe(rest.stdin);
+    // Progress + watchdog: a silent hang here once left the backend frozen for 19 minutes (14 Dec).
+    let bytes = 0;
+    dump.stdout.on("data", (d) => { bytes += d.length; });
+    const t0 = Date.now();
+    const beat = setInterval(() => log(`copy progress: ${(bytes / 1048576).toFixed(1)} MB piped after ${Math.round((Date.now() - t0) / 1000)} s`), 20000);
+    const killer = setTimeout(() => {
+      dump.kill("SIGKILL"); rest.kill("SIGKILL"); stop();
+      reject(new Error(`copy timed out after ${COPY_TIMEOUT_MS / 60000} min (${(bytes / 1048576).toFixed(1)} MB piped)`));
+    }, COPY_TIMEOUT_MS);
+    const stop = () => { clearInterval(beat); clearTimeout(killer); };
     const codes = {};
     const done = () => {
       if (!("dump" in codes) || !("restore" in codes)) return;
+      stop();
       if (codes.dump === 0 && codes.restore === 0) resolve();
       else reject(new Error(`copy failed (pg_dump ${codes.dump}, pg_restore ${codes.restore}): ${err.replace(/postgres(ql)?:\/\/\S+/g, "<url>").slice(0, 400)}`));
     };
@@ -528,9 +540,28 @@ async function rehearse() {
   await post(`### 🧪 Rehearsal PASS\n${out.map((l) => `- ${l}`).join("\n")}\n\n${table(s)}\n\nAuto-switch is **${AUTOSWITCH ? "ON" : "OFF"}**.`);
 }
 
+// Real-size dry run: copies the LIVE database (read-only, no freeze, nothing stopped) into a temporary
+// database on the standby project, proves parity, times it, then removes the temporary database.
+async function copytest() {
+  const s = await status();
+  if (!s.otherCfg) throw new Error("no standby project to test against");
+  const sb = await defaultBranch(s.activeCfg.id), db = await defaultBranch(s.otherCfg.id);
+  const srcUrl = await connUri(s.activeCfg.id, sb.id, s.live.database);
+  const name = newDatabaseName(NOW);
+  await createDb(s.otherCfg.id, db.id, name);
+  try {
+    const dstUrl = await connUri(s.otherCfg.id, db.id, name);
+    const facts = await copyAndProve(srcUrl, dstUrl, { requireFrozen: false });
+    await post(`### 🧪 Live copy test PASS (nothing was stopped or changed)\nCopied \`${s.live.database}\` to a temporary database on the standby and proved it identical: ${JSON.stringify(facts)}. The temporary database was removed.`);
+  } finally {
+    try { await dropDb(s.otherCfg.id, db.id, name); log("temporary database removed"); } catch (e) { log("could not remove temporary database:", e.message); }
+  }
+}
+
 async function main() {
   log(`mode=${MODE} autoswitch=${AUTOSWITCH} now=${NOW.toISOString()}`);
   if (MODE === "rehearse") return rehearse();
+  if (MODE === "copytest") return copytest();
   const s = await status();
   const d = decide({ active: s.active, other: s.other, now: NOW, autoswitch: AUTOSWITCH });
   log("decision", JSON.stringify(d));

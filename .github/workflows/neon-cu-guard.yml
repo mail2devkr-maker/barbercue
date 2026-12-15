@@ -18,7 +18,7 @@ on:
       mode:
         description: "auto = normal run; report = post usage now; rehearse = full copy test on the test projects + read-only production probes"
         type: choice
-        options: [auto, report, rehearse]
+        options: [auto, report, rehearse, copytest]
         default: report
 
 permissions:
