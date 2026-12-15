@@ -10,6 +10,10 @@ import { PrismaService } from '../prisma/prisma.service';
 import { resolveEffectiveBookingServices } from '../bookings/effective-booking-services';
 
 const MONITORING_LIMIT = 100;
+// Shops and staff are the admin portal's main lists: the page searches and filters them in the
+// browser, so they must not be silently cut to the newest 100 (the oldest shops vanished). The cap
+// is only a safety bound.
+const DIRECTORY_LIMIT = 1000;
 const RECENT_ACTIVITY_LIMIT = 50;
 const LIVE_QUEUE_STATUSES = [
   QueueEntryStatus.WAITING,
@@ -87,7 +91,7 @@ export class AdminMonitoringService {
       this.prisma.salon.findMany({
         // Shops with a deletion request (pending or confirmed) live in the deletion queue instead.
         where: { deletionRequestedAt: null },
-        take: MONITORING_LIMIT,
+        take: DIRECTORY_LIMIT,
         orderBy: { createdAt: 'desc' },
         include: {
           owner: { select: { email: true, phone: true } },
@@ -101,7 +105,7 @@ export class AdminMonitoringService {
         },
       }),
       this.prisma.salonStaff.findMany({
-        take: MONITORING_LIMIT,
+        take: DIRECTORY_LIMIT,
         orderBy: { createdAt: 'desc' },
         include: {
           user: { select: { email: true, phone: true } },
