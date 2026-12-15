@@ -16,7 +16,7 @@ import {
 } from "@barbercue/shared";
 import { ApiError, apiFetch } from "../../../../../../lib/api";
 import { useAuth } from "../../../../../../lib/auth-context";
-import { ADMIN_ONBOARDING, WEEK_DAYS, formatInr } from "../../../../../../lib/onboarding";
+import { ADMIN_ONBOARDING, WEEK_DAYS, formatInr, onboardingQrAddress } from "../../../../../../lib/onboarding";
 import { PrivateImage } from "../../../../../../components/onboarding/PrivateImage";
 import { OnboardingQueueQr } from "../../../../../../components/onboarding/OnboardingQueueQr";
 import { Button, LinkButton } from "../../../../../../components/ui/Button";
@@ -667,7 +667,7 @@ Login ID: ${loginId}` : shareLink).then(() => setCopied(true)).catch(() => setCo
           {app.publicQueueUrl && (
             <section className={local.card}>
               <h2>Customer queue QR</h2>
-              <OnboardingQueueQr url={app.publicQueueUrl} salonName={app.salonName} />
+              <OnboardingQueueQr url={app.publicQueueUrl} salonName={app.salonName} address={onboardingQrAddress(app)} />
             </section>
           )}
 
