@@ -251,12 +251,20 @@ const ANY_TABLES_SQL = "select count(*) from information_schema.tables where tab
 const LEDGER_SQL = "select count(*)||'|'||md5(coalesce(string_agg(migration_name||':'||coalesce(finished_at::text,'-')||':'||coalesce(rolled_back_at::text,'-'), ',' order by migration_name),'')) from _prisma_migrations";
 async function digest(url) {
   const tables = (await sql(url, "select table_name from information_schema.tables where table_schema='public' and table_type='BASE TABLE' order by table_name")).split("\n").filter(Boolean);
+  // ONE query (one connection, one snapshot) for all tables. One psql process per table took ~10 min
+  // for 334 tables and kept the backend frozen that long (14-15 Dec).
   const lines = [];
   let rows = 0;
-  for (const t of tables) {
-    const r = await sql(url, `select count(*)||'|'||coalesce(md5(string_agg(md5(x::text), '' order by md5(x::text))), '-') from public."${t.replace(/"/g, '""')}" x`);
-    rows += Number(r.split("|")[0]);
-    lines.push(`${t}|${r}`);
+  if (tables.length) {
+    const q = tables.map((t) => `select '${t.replace(/'/g, "''")}'||'|'||count(*)||'|'||coalesce(md5(string_agg(md5(x::text), '' order by md5(x::text))), '-') from public."${t.replace(/"/g, '""')}" x`).join("\nunion all\n");
+    const byName = new Map();
+    for (const line of (await sql(url, q)).split("\n").filter(Boolean)) byName.set(line.slice(0, line.indexOf("|")), line);
+    for (const t of tables) {
+      const line = byName.get(t);
+      if (!line) throw new Error(`digest missing table ${t}`);
+      rows += Number(line.split("|")[1]);
+      lines.push(line);
+    }
   }
   const { createHash } = await import("node:crypto");
   return { tables: tables.length, rows, digest: createHash("md5").update(lines.join("\n")).digest("hex"), lines };
