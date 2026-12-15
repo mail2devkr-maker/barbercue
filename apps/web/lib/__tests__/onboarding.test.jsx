@@ -6,6 +6,7 @@ import {
   initialHours,
   liveMissing,
   newServiceRow,
+  onboardingQrAddress,
   servicesPayload,
 } from "../onboarding";
 import { canOpenAdminPath } from "../admin-route-access";
@@ -88,5 +89,15 @@ describe("admin onboarding route access", () => {
     [[Role.SALON_OWNER], false],
   ])("roles %j -> %s", (roles, allowed) => {
     expect(canOpenAdminPath(roles, "/dashboard/admin/onboarding/abc")).toBe(allowed);
+  });
+});
+
+describe("onboardingQrAddress", () => {
+  it("joins the entered address parts and the PIN, skipping blanks", () => {
+    expect(onboardingQrAddress({ shopNumber: "12", buildingName: null, streetAddress: "MG Road", landmark: " ", locality: "Sector 18", city: "Noida", district: null, state: "Uttar Pradesh", postalCode: "201301" }))
+      .toBe("12, MG Road, Sector 18, Noida, Uttar Pradesh - 201301");
+  });
+  it("is empty when no address was entered", () => {
+    expect(onboardingQrAddress({ shopNumber: null, buildingName: null, streetAddress: null, landmark: null, locality: null, city: null, district: null, state: null, postalCode: null })).toBe("");
   });
 });

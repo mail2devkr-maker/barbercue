@@ -136,6 +136,19 @@ export function draftPayload(form: DraftForm): Record<string, unknown> {
   return out;
 }
 
+/**
+ * The shop address as printed under the onboarding queue QR. Built only from what the employee
+ * entered (never guessed from the PIN), in the same order as the address form.
+ */
+export function onboardingQrAddress(app: OnboardingApplicationDto): string {
+  const parts = [app.shopNumber, app.buildingName, app.streetAddress, app.landmark, app.locality, app.city, app.district, app.state]
+    .map((part) => (part ?? "").trim())
+    .filter(Boolean);
+  const pin = (app.postalCode ?? "").trim();
+  const line = parts.join(", ");
+  return pin && !line.includes(pin) ? [line, pin].filter(Boolean).join(" - ") : line;
+}
+
 export function addressPreview(form: DraftForm): string {
   const parts = ["shopNumber", "buildingName", "streetAddress", "landmark", "locality", "city", "district", "state"]
     .map((k) => (typeof form[k] === "string" ? (form[k] as string).trim() : ""))
