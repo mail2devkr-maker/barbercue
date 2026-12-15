@@ -270,37 +270,30 @@ async function digest(url) {
   return { tables: tables.length, rows, digest: createHash("md5").update(lines.join("\n")).digest("hex"), lines };
 }
 const COPY_TIMEOUT_MS = Number(process.env.GUARD_COPY_TIMEOUT_MIN || 12) * 60000;
-function copy(srcUrl, dstUrl) {
-  return new Promise((resolve, reject) => {
-    const dump = spawn("pg_dump", ["--format=custom", "--no-password"], { env: pgEnv(srcUrl, true), stdio: ["ignore", "pipe", "pipe"] });
-    const rest = spawn("pg_restore", ["--no-owner", "--no-acl", "--exit-on-error", "--single-transaction", "--no-password", "--dbname", new URL(dstUrl).pathname.slice(1)],
-      { env: pgEnv(dstUrl, false), stdio: ["pipe", "ignore", "pipe"] });
-    let err = "";
-    dump.stderr.on("data", (d) => { err += d; });
-    rest.stderr.on("data", (d) => { err += d; });
-    dump.stdout.pipe(rest.stdin);
-    // Progress + watchdog: a silent hang here once left the backend frozen for 19 minutes (14 Dec).
-    let bytes = 0;
-    dump.stdout.on("data", (d) => { bytes += d.length; });
-    const t0 = Date.now();
-    const beat = setInterval(() => log(`copy progress: ${(bytes / 1048576).toFixed(1)} MB piped after ${Math.round((Date.now() - t0) / 1000)} s`), 20000);
-    const killer = setTimeout(() => {
-      dump.kill("SIGKILL"); rest.kill("SIGKILL"); stop();
-      reject(new Error(`copy timed out after ${COPY_TIMEOUT_MS / 60000} min (${(bytes / 1048576).toFixed(1)} MB piped)`));
-    }, COPY_TIMEOUT_MS);
-    const stop = () => { clearInterval(beat); clearTimeout(killer); };
-    const codes = {};
-    const done = () => {
-      if (!("dump" in codes) || !("restore" in codes)) return;
-      stop();
-      if (codes.dump === 0 && codes.restore === 0) resolve();
-      else reject(new Error(`copy failed (pg_dump ${codes.dump}, pg_restore ${codes.restore}): ${err.replace(/postgres(ql)?:\/\/\S+/g, "<url>").slice(0, 400)}`));
-    };
-    dump.on("close", (c) => { codes.dump = c; done(); });
-    rest.on("close", (c) => { codes.restore = c; done(); });
-    dump.on("error", reject);
-    rest.on("error", reject);
+// Dump to a directory with parallel jobs, then restore with parallel jobs. The old single-pipe,
+// single-transaction restore took ~11 min for 334 tables (every statement waited for the network);
+// the target is a NEW EMPTY database, so a failed restore simply drops it - no transaction needed.
+async function copy(srcUrl, dstUrl) {
+  const { mkdtemp, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const dir = await mkdtemp(join(tmpdir(), "guard-dump-"));
+  const t0 = Date.now();
+  const beat = setInterval(() => log(`copy running: ${Math.round((Date.now() - t0) / 1000)} s`), 20000);
+  const withTimeout = (promise, what) => new Promise((resolve, reject) => {
+    const left = COPY_TIMEOUT_MS - (Date.now() - t0);
+    const t = setTimeout(() => reject(new Error(`copy timed out after ${COPY_TIMEOUT_MS / 60000} min during ${what}`)), Math.max(left, 1000));
+    promise.then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
   });
+  try {
+    await withTimeout(run("pg_dump", ["--format=directory", "--jobs=4", "--no-password", "--file", join(dir, "d")], pgEnv(srcUrl, true)), "dump");
+    log(`dump done in ${Math.round((Date.now() - t0) / 1000)} s`);
+    await withTimeout(run("pg_restore", ["--no-owner", "--no-acl", "--exit-on-error", "--jobs=8", "--no-password", "--dbname", new URL(dstUrl).pathname.slice(1), join(dir, "d")], pgEnv(dstUrl, false)), "restore");
+    log(`restore done in ${Math.round((Date.now() - t0) / 1000)} s`);
+  } finally {
+    clearInterval(beat);
+    await rm(dir, { recursive: true, force: true }).catch(() => {});
+  }
 }
 
 /** Copy src -> NEW EMPTY dst and prove it. Never writes src. Returns the parity facts. */
