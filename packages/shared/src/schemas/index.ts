@@ -1050,6 +1050,22 @@ export const cancellationPolicySchema = z.object({
 });
 export type CancellationPolicyInput = z.infer<typeof cancellationPolicySchema>;
 
+/** What the shop owner controls. `enabled: false` means nothing is ever charged. */
+export const cancellationChargeSettingsSchema = z
+  .object({
+    enabled: z.boolean(),
+    chargeType: z.nativeEnum(ChargeType),
+    lateCancellationValue: z.number().min(0).max(100_000),
+    noShowValue: z.number().min(0).max(100_000),
+  })
+  .strict()
+  .refine(
+    (v) => v.chargeType !== ChargeType.PERCENTAGE || (v.lateCancellationValue <= 100 && v.noShowValue <= 100),
+    { message: "A percentage cannot be more than 100." },
+  );
+export type CancellationChargeSettingsInput = z.infer<typeof cancellationChargeSettingsSchema>;
+export type CancellationChargeSettingsDto = CancellationChargeSettingsInput;
+
 // ---------- Salon owner setup (Phase 11) ----------
 
 // POST dashboard/salons/:salonId/services. Price is rupees (matches Service.price's Decimal(10,2)

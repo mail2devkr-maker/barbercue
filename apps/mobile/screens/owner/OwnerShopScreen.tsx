@@ -40,6 +40,7 @@ import { ServiceCategoryManager } from '../../components/owner/ServiceCategoryMa
 import { useAuth } from '../../lib/auth-context';
 import type { OwnerShopStackParamList } from '../../navigation/OwnerShopStack';
 import { TabBackButton } from '../../components/TabBackButton';
+import { CancellationChargeSettings } from '../../components/owner/CancellationChargeSettings';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
 
 // Owner's day-to-day shop management (post-onboarding). Every form here is shared with
@@ -255,6 +256,8 @@ export default function OwnerShopScreen() {
       <Text style={sectionStyles.sectionTitle}>{language === 'HI' ? 'ऑफ़र और प्रचार' : 'Offers & promotions'}</Text>
       <Text style={sectionStyles.hint}>{language === 'HI' ? 'ऑनलाइन बुकिंग के लिए ड्राफ़्ट, दैनिक डील और प्रकाशित ऑफ़र प्रबंधित करें।' : 'Create drafts, daily deals and published offers for online bookings.'}</Text>
       <Button title={language === 'HI' ? 'ऑफ़र प्रबंधित करें' : 'Manage offers'} variant="outline" onPress={() => navigation.navigate('OwnerBusiness', { initialPanel: 'offers' })} style={sectionStyles.addButton} />
+
+      {selectedSalonId ? <CancellationChargeSettings salonId={selectedSalonId} /> : null}
     </Screen>
   );
 }

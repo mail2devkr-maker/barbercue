@@ -19,6 +19,7 @@ import { OwnerVoiceSettings } from "../../../../../../components/dashboard/Owner
 import { OwnerPhoneLinkPanel } from "../../../../../../components/auth/OwnerPhoneLinkPanel";
 import { ShopControls } from "../../../../../../components/owner/ShopControls";
 import { Button } from "../../../../../../components/ui/Button";
+import { CancellationChargeSettings } from "../../../../../../components/owner/CancellationChargeSettings";
 import styles from "../../../../../../components/dashboard/dashboard.module.css";
 
 // SalonStatus values are database enums ("PENDING"), not language an owner should be shown.
@@ -281,8 +282,7 @@ function TimezoneSection({ salonId }: { salonId: string }) {
   );
 }
 
-// There is no prepayment/cancellation-policy editor yet: the platform default policy applies, and
-// this page deliberately offers no control for it.
+// Cancellation charges are the owner's choice (off until turned on). There is no prepayment editor.
 // publicId display (major-upgrade phase) is real: it's the shop's permanent, shareable identity.
 export default function DashboardSettingsPage({
   params,
@@ -464,6 +464,7 @@ export default function DashboardSettingsPage({
       )}
 
       {salon && <TimezoneSection salonId={salonId} />}
+      {salon && <CancellationChargeSettings salonId={salonId} />}
       {salon && <OwnerPhoneLinkPanel />}
       {salon && <OwnerVoiceSettings />}
 
