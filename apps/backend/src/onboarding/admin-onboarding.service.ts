@@ -9,6 +9,8 @@ import {
   ONBOARDING_POST_APPROVAL_EDITABLE,
   ONBOARDING_POST_APPROVAL_FIELDS,
   ONBOARDING_REVIEWABLE,
+  isOnboardingDefaultService,
+  type AdminImportOnboardingServicesInput,
   OnboardingErrorCode,
   type AdminOnboardingApplicationDto,
   type AdminOnboardingKpisDto,
@@ -541,6 +543,97 @@ export class AdminOnboardingService {
   }
 
   /** Admin edit of one service row during review; recorded in the review trail like field corrections. */
+  /**
+   * Adds services from a reviewer's CSV / Excel sheet (when the menu photo could not be read).
+   * Only while the application is in review. Services already listed are skipped, never changed.
+   */
+  async importServices(
+    user: AuthenticatedUser,
+    id: string,
+    input: AdminImportOnboardingServicesInput,
+  ): Promise<AdminOnboardingApplicationDto> {
+    await this.prisma.$transaction(async (tx) => {
+      const app = await this.lockForDecision(tx, user, id);
+      this.assertVersion(app.version, input.applicationVersion);
+      if (!ONBOARDING_REVIEWABLE.includes(app.status)) {
+        throw new AppException(
+          OnboardingErrorCode.INVALID_TRANSITION,
+          'A service sheet can be imported only while the application is awaiting review.',
+          HttpStatus.CONFLICT,
+        );
+      }
+      const existing = await tx.salonOnboardingService.findMany({
+        where: { applicationId: id },
+        select: { id: true, serviceName: true, normalizedKey: true, sortOrder: true },
+      });
+      const taken = new Set(existing.map((s) => s.normalizedKey));
+      let sortOrder = existing.reduce((m, s) => Math.max(m, s.sortOrder), -1) + 1;
+      const data: Prisma.SalonOnboardingServiceCreateManyInput[] = [];
+      for (const row of input.services) {
+        if (isOnboardingDefaultService(row)) continue;
+        const key = onboardingServiceKey(row.serviceName, row.applicableGender ?? null);
+        if (taken.has(key)) continue;
+        taken.add(key);
+        data.push({
+          applicationId: id,
+          serviceName: row.serviceName,
+          normalizedKey: key,
+          category: row.category ?? null,
+          applicableGender: row.applicableGender ?? null,
+          basePrice: row.basePrice ?? null,
+          priceType: row.priceType,
+          discountedPrice: row.discountedPrice ?? null,
+          durationMinutes: row.durationMinutes ?? null,
+          description: row.description ?? null,
+          sourceType: 'MANUAL',
+          uncertainFields: [],
+          // The reviewer chose this list; approval still skips rows without price or duration.
+          confirmedByEmployee: true,
+          sortOrder: sortOrder++,
+        });
+      }
+      if (!data.length) {
+        throw new AppException(
+          OnboardingErrorCode.INVALID_TRANSITION,
+          'Every service in this file is already listed.',
+          HttpStatus.CONFLICT,
+        );
+      }
+      await tx.salonOnboardingService.createMany({ data });
+      // The stand-in "Services from menu photo" row is no longer needed.
+      const defaults = existing.filter(isOnboardingDefaultService);
+      if (defaults.length) {
+        await tx.salonOnboardingService.deleteMany({
+          where: { id: { in: defaults.map((d) => d.id) } },
+        });
+      }
+      await tx.salonOnboardingApplication.update({
+        where: { id },
+        data: { version: { increment: 1 } },
+      });
+      await tx.salonOnboardingReview.create({
+        data: {
+          applicationId: id,
+          reviewerId: user.id,
+          decision: 'NOTE',
+          comments: `${data.length} service(s) added from a sheet`,
+          details: { added: data.length, alreadyListed: input.services.length - data.length },
+          applicationVersion: app.version + 1,
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorUserId: user.id,
+          action: 'ONBOARDING_SERVICES_IMPORTED',
+          entityType: 'SalonOnboardingApplication',
+          entityId: id,
+          metadata: { added: data.length },
+        },
+      });
+    });
+    return this.get(user, id);
+  }
+
   async correctService(
     user: AuthenticatedUser,
     id: string,
