@@ -12,7 +12,7 @@ import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
 export function OfferSendPanel({ base, offer }: { base: string; offer: OfferDto }) {
   const styles = useThemedStyles(makeStyles);
   const { language } = useLanguage();
-  const hi = language === 'hi';
+  const hi = language === 'HI';
   const path = `${base}/offers/${offer.id}`;
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<OfferRecipientsDto | null>(null);
