@@ -1,4 +1,5 @@
 import { deflateSync } from 'zlib';
+import { discountPercentLabel } from '@barbercue/shared';
 import type { InvoiceDetailDto } from '@barbercue/shared';
 import { GEIST_REGULAR_TTF_BASE64 } from './invoice-font';
 import { TtfFont } from './ttf-font';
@@ -312,7 +313,10 @@ export function renderInvoicePdf(
   };
   totalRow('Subtotal', money(inv.subtotal));
   if (inv.discountTotal > 0)
-    totalRow('Discount', `-${money(inv.discountTotal)}`);
+    totalRow(
+      `Discount (${discountPercentLabel(inv.discountTotal, inv.subtotal)})`,
+      `-${money(inv.discountTotal)}`,
+    );
   if (inv.taxLabel && inv.taxTotal > 0) {
     const rate = inv.taxRatePercent !== null ? ` ${inv.taxRatePercent}%` : '';
     totalRow(

@@ -9,6 +9,7 @@ import {
   QueueEntryStatus,
   QUEUE_PAUSED_MESSAGE,
   QueueErrorCode,
+  type CompleteServiceInput,
   OwnerOpsErrorCode,
   ServiceSessionStatus,
   StaffMemberStatus,
@@ -2663,7 +2664,7 @@ export class QueueService {
   async completeSession(
     userId: string,
     sessionId: string,
-    discountAmount = 0,
+    discount: CompleteServiceInput = {},
   ): Promise<QueueEntryDetailDto> {
     const session = await this.prisma.serviceSession.findUnique({
       where: { id: sessionId },
@@ -2702,9 +2703,10 @@ export class QueueService {
       }
     }
 
-    if (discountAmount > 0) {
-      await this.assertDiscountWithinBill(session.queueEntryId, discountAmount);
-    }
+    const discountAmount = await this.resolveDiscount(
+      session.queueEntryId,
+      discount,
+    );
 
     await this.prisma.$transaction(async (tx) => {
       const claim = await tx.serviceSession.updateMany({
@@ -2769,11 +2771,13 @@ export class QueueService {
     return this.getDetailOrThrow(session.queueEntryId);
   }
 
-  /** A discount can never be more than what this visit would otherwise be billed. */
-  private async assertDiscountWithinBill(
+  /** The discount in money. A percentage is taken on what this visit would otherwise be billed,
+   * and a money discount can never be more than that. */
+  private async resolveDiscount(
     queueEntryId: string,
-    discountAmount: number,
-  ): Promise<void> {
+    discount: CompleteServiceInput,
+  ): Promise<number> {
+    if (!discount.discountAmount && !discount.discountPercent) return 0;
     const entry = await this.prisma.queueEntry.findUniqueOrThrow({
       where: { id: queueEntryId },
       include: {
@@ -2801,6 +2805,9 @@ export class QueueService {
     const bill =
       Math.max(0, services) +
       entry.addOns.reduce((sum, a) => sum + Number(a.price), 0);
+    const discountAmount = discount.discountPercent
+      ? Math.round(bill * discount.discountPercent) / 100
+      : discount.discountAmount!;
     if (discountAmount > bill + 0.001) {
       throw new AppException(
         OwnerOpsErrorCode.DISCOUNT_TOO_LARGE,
@@ -2808,6 +2815,7 @@ export class QueueService {
         HttpStatus.BAD_REQUEST,
       );
     }
+    return discountAmount;
   }
 
   async noShow(userId: string, entryId: string): Promise<QueueEntryDetailDto> {

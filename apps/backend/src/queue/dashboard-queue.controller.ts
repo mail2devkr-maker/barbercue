@@ -217,11 +217,7 @@ export class DashboardQueueController {
     @Body(new ZodValidationPipe(completeServiceSchema.default({})))
     body: CompleteServiceInput,
   ) {
-    return this.queueService.completeSession(
-      user.id,
-      id,
-      body.discountAmount ?? 0,
-    );
+    return this.queueService.completeSession(user.id, id, body);
   }
 
   @Patch(`${DASHBOARD_PATHS.staff}/:id/${DASHBOARD_PATHS.status}`)

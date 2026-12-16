@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { DASHBOARD_PATHS, billingProfileSchema, recordInvoicePaymentSchema, voidInvoiceSchema } from "@barbercue/shared";
+import { DASHBOARD_PATHS, billingProfileSchema, recordInvoicePaymentSchema, voidInvoiceSchema, discountPercentLabel } from "@barbercue/shared";
 import type {
   BillingProfileDto,
   InvoiceDetailDto,
@@ -314,7 +314,7 @@ function InvoiceDrawer({ salonId, timeZone, invoiceId, onClose, onChanged }: { s
           </div>
           <div className={ui.totals}>
             <div className={ui.totalsRow}><span>Subtotal</span><span>{money(inv.subtotal)}</span></div>
-            {inv.discountTotal > 0 && <div className={ui.totalsRow}><span>Discount</span><span>-{money(inv.discountTotal)}</span></div>}
+            {inv.discountTotal > 0 && <div className={ui.totalsRow}><span>Discount ({discountPercentLabel(inv.discountTotal, inv.subtotal)})</span><span>-{money(inv.discountTotal)}</span></div>}
             {inv.taxLabel && inv.taxTotal > 0 && (
               <div className={ui.totalsRow}>
                 <span>{inv.taxLabel} {inv.taxRatePercent}%{inv.taxMode === "INCLUSIVE" ? " (included)" : ""}</span>

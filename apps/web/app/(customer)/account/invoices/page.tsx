@@ -9,6 +9,7 @@ import {
   type InvoiceDetailDto,
   type InvoiceListDto,
   type InvoiceSummaryDto,
+  discountPercentLabel
 } from "@barbercue/shared";
 import { apiFetch, apiFetchBlob, ApiError } from "../../../../lib/api";
 import { formatMoney, triggerBlobDownload } from "../../../../components/owner/format";
@@ -245,7 +246,7 @@ function InvoiceDetail({ invoice, onClose }: { invoice: InvoiceDetailDto; onClos
         )}
         <dl style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: "4px 12px", margin: "12px 0 0" }}>
           <dt>Subtotal</dt><dd style={{ margin: 0 }}>{formatMoney(invoice.subtotal, invoice.currency)}</dd>
-          {invoice.discountTotal > 0 && (<><dt>Discounts</dt><dd style={{ margin: 0 }}>−{formatMoney(invoice.discountTotal, invoice.currency)}</dd></>)}
+          {invoice.discountTotal > 0 && (<><dt>Discounts ({discountPercentLabel(invoice.discountTotal, invoice.subtotal)})</dt><dd style={{ margin: 0 }}>−{formatMoney(invoice.discountTotal, invoice.currency)}</dd></>)}
           {invoice.taxTotal > 0 && (<><dt>{invoice.taxLabel ?? "Tax"}{invoice.taxRatePercent !== null ? ` (${invoice.taxRatePercent}%)` : ""}</dt><dd style={{ margin: 0 }}>{formatMoney(invoice.taxTotal, invoice.currency)}</dd></>)}
           <dt><strong>Total</strong></dt><dd style={{ margin: 0 }}><strong>{formatMoney(invoice.total, invoice.currency)}</strong></dd>
           <dt>Paid</dt><dd style={{ margin: 0 }}>{formatMoney(invoice.amountPaid, invoice.currency)}</dd>

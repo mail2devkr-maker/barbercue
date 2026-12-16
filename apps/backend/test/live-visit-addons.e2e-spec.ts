@@ -265,7 +265,7 @@ maybe('Live-visit add-on services, service buffer, notification expiry and join 
         .expect(400);
       expect(refused.body.error.code).toBe('DISCOUNT_TOO_LARGE');
       await api('post', `dashboard/service-sessions/${session}/complete`, tok.ravi)
-        .send({ discountAmount: 50 })
+        .send({ discountPercent: 20 })
         .expect(201);
       let invoice: { total: unknown; discountTotal: unknown } | null = null;
       for (let i = 0; i < 50 && !invoice; i++) {

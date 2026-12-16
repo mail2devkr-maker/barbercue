@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { DASHBOARD_PATHS, StaffMemberStatus, shopCancelBookingSchema } from "@barbercue/shared";
+import { type CompleteServiceInput, DASHBOARD_PATHS, StaffMemberStatus, shopCancelBookingSchema } from "@barbercue/shared";
 import type { StaffAppointmentDto, StaffWorkDto } from "@barbercue/shared";
 import { apiFetch, ApiError } from "../../lib/api";
 import { newIdempotencyKey } from "../../lib/idempotency";
@@ -41,7 +41,7 @@ export function StaffHome({ salonId }: { salonId: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [confirmComplete, setConfirmComplete] = useState(false);
   // Inventory Phase 2: products used, chosen by photo, before the service is completed.
-  const [usageFor, setUsageFor] = useState<{ queueEntryId: string; sessionId: string; discountAmount: number } | null>(null);
+  const [usageFor, setUsageFor] = useState<{ queueEntryId: string; sessionId: string; discount: CompleteServiceInput } | null>(null);
   const [cancelFor, setCancelFor] = useState<StaffAppointmentDto | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const timer = useRef<number | null>(null);
@@ -332,9 +332,9 @@ export function StaffHome({ salonId }: { salonId: string }) {
         <CompletePaymentDialog
           who={`${current.customerLabel} (#${current.tokenNumber}, ${current.serviceName ?? "service"})`}
           onClose={() => setConfirmComplete(false)}
-          onConfirm={(discountAmount) => {
+          onConfirm={(discount) => {
             setConfirmComplete(false);
-            setUsageFor({ queueEntryId: current.queueEntryId, sessionId: current.serviceSessionId!, discountAmount });
+            setUsageFor({ queueEntryId: current.queueEntryId, sessionId: current.serviceSessionId!, discount });
           }}
         />
       )}
@@ -344,7 +344,7 @@ export function StaffHome({ salonId }: { salonId: string }) {
           queueEntryId={usageFor.queueEntryId}
           mode="complete"
           onClose={() => setUsageFor(null)}
-          onComplete={() => act("complete", () => apiFetch(`${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.serviceSessions}/${usageFor.sessionId}/${DASHBOARD_PATHS.complete}`, { method: "POST", body: JSON.stringify({ discountAmount: usageFor.discountAmount }) }), "Service completed.")}
+          onComplete={() => act("complete", () => apiFetch(`${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.serviceSessions}/${usageFor.sessionId}/${DASHBOARD_PATHS.complete}`, { method: "POST", body: JSON.stringify(usageFor.discount) }), "Service completed.")}
         />
       )}
 

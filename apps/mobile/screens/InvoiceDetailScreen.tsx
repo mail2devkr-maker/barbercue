@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { StyleSheet, Text, View } from 'react-native';
-import { formatMoney, OWNER_OPS_PATHS } from '@barbercue/shared';
+import { formatMoney, OWNER_OPS_PATHS, discountPercentLabel } from '@barbercue/shared';
 import type { InvoiceDetailDto } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../lib/api';
 import { dateLocaleFor } from '../lib/date-locale';
@@ -52,7 +52,7 @@ export default function InvoiceDetailScreen({ route }: Props) {
               </View>
             ))}
             <View style={[styles.row, styles.totalRow]}><Text style={styles.label}>Subtotal</Text><Text style={styles.value}>{formatMoney(invoice.subtotal, invoice.currency)}</Text></View>
-            {invoice.discountTotal > 0 && <View style={styles.row}><Text style={styles.label}>Discount</Text><Text style={styles.value}>−{formatMoney(invoice.discountTotal, invoice.currency)}</Text></View>}
+            {invoice.discountTotal > 0 && <View style={styles.row}><Text style={styles.label}>{`Discount (${discountPercentLabel(invoice.discountTotal, invoice.subtotal)})`}</Text><Text style={styles.value}>−{formatMoney(invoice.discountTotal, invoice.currency)}</Text></View>}
             {invoice.taxTotal > 0 && <View style={styles.row}><Text style={styles.label}>{invoice.taxLabel ?? 'Tax'}</Text><Text style={styles.value}>{formatMoney(invoice.taxTotal, invoice.currency)}</Text></View>}
             <View style={[styles.row, styles.grandTotal]}><Text style={styles.cardTitle}>Total</Text><Text style={styles.cardTitle}>{formatMoney(invoice.total, invoice.currency)}</Text></View>
             <View style={styles.row}><Text style={styles.label}>Recorded payments</Text><Text style={styles.value}>{formatMoney(invoice.amountPaid, invoice.currency)}</Text></View>
