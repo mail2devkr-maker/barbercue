@@ -2781,7 +2781,12 @@ export class QueueService {
     const entry = await this.prisma.queueEntry.findUniqueOrThrow({
       where: { id: queueEntryId },
       include: {
-        service: { select: { price: true } },
+        // A walk-in is billed for the service actually being performed, as on the invoice.
+        serviceSessions: {
+          where: { status: ServiceSessionStatus.ACTIVE },
+          take: 1,
+          select: { service: { select: { price: true } } },
+        },
         addOns: { select: { price: true } },
         booking: {
           include: {
@@ -2801,7 +2806,7 @@ export class QueueService {
         ) -
         Number(booking.onlineBookingDiscountAmount ?? 0) -
         Number(booking.creditsRedeemedAmount ?? 0)
-      : Number(entry.service.price);
+      : Number(entry.serviceSessions[0]?.service.price ?? 0);
     const bill =
       Math.max(0, services) +
       entry.addOns.reduce((sum, a) => sum + Number(a.price), 0);
