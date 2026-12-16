@@ -152,7 +152,7 @@ function EntryRow({
     );
   }
   function confirmPayment() {
-    const hi = language === 'hi';
+    const hi = language === 'HI';
     Alert.alert(t.confirmCompleteServiceTitle, t.confirmCompleteServiceBody, [
       { text: t.keepEntryAction, style: 'cancel' },
       { text: hi ? 'छूट दी' : 'Gave discount', onPress: () => { setDiscountText(''); setDiscountOpen(true); } },
@@ -323,7 +323,7 @@ function EntryRow({
       <Modal transparent animationType="fade" visible={discountOpen} onRequestClose={() => setDiscountOpen(false)}>
         <View style={styles.discountBackdrop}>
           <View style={styles.discountBox}>
-            <Text style={styles.discountTitle}>{language === 'hi' ? 'कितनी छूट दी?' : 'Discount given'}</Text>
+            <Text style={styles.discountTitle}>{language === 'HI' ? 'कितनी छूट दी?' : 'Discount given'}</Text>
             <View style={styles.discountUnits}>
               <Button title="₹" variant={discountUnit === 'amount' ? undefined : 'outline'} onPress={() => setDiscountUnit('amount')} />
               <Button title="%" variant={discountUnit === 'percent' ? undefined : 'outline'} onPress={() => setDiscountUnit('percent')} />
