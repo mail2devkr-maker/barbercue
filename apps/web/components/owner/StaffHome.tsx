@@ -9,6 +9,7 @@ import { getRealtimeSocket, joinSalonRoom, onReconnect } from "../../lib/realtim
 import { formatShopTime } from "./format";
 import { NewQueueCustomerDialog } from "./NewQueueCustomerDialog";
 import { ServiceUsageDialog } from "./inventory/ServiceUsageDialog";
+import { CompletePaymentDialog } from "./CompletePaymentDialog";
 import { Badge, Banner, Btn, BtnLink, Card, Dialog, EmptyState, Field, Kpi, PageHead, Skeleton } from "./parts";
 import ui from "./owner.module.css";
 import { useShopTimeZone } from "./OwnerShell";
@@ -40,7 +41,7 @@ export function StaffHome({ salonId }: { salonId: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [confirmComplete, setConfirmComplete] = useState(false);
   // Inventory Phase 2: products used, chosen by photo, before the service is completed.
-  const [usageFor, setUsageFor] = useState<{ queueEntryId: string; sessionId: string } | null>(null);
+  const [usageFor, setUsageFor] = useState<{ queueEntryId: string; sessionId: string; discountAmount: number } | null>(null);
   const [cancelFor, setCancelFor] = useState<StaffAppointmentDto | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const timer = useRef<number | null>(null);
@@ -328,27 +329,14 @@ export function StaffHome({ salonId }: { salonId: string }) {
       </div>
 
       {confirmComplete && current?.serviceSessionId && (
-        <Dialog title="Complete this service?" onClose={() => setConfirmComplete(false)}>
-          <p>
-            Mark <strong>{current.customerLabel}</strong> (#{current.tokenNumber}, {current.serviceName ?? "service"}) as finished. This frees your chair and moves the next customer up.
-          </p>
-          <div className={ui.dialogActions}>
-            <Btn variant="quiet" onClick={() => setConfirmComplete(false)}>
-              Not yet
-            </Btn>
-            <Btn
-              variant="primary"
-              icon="check"
-              disabled={busy !== null}
-              onClick={() => {
-                setConfirmComplete(false);
-                setUsageFor({ queueEntryId: current.queueEntryId, sessionId: current.serviceSessionId! });
-              }}
-            >
-              Complete Service
-            </Btn>
-          </div>
-        </Dialog>
+        <CompletePaymentDialog
+          who={`${current.customerLabel} (#${current.tokenNumber}, ${current.serviceName ?? "service"})`}
+          onClose={() => setConfirmComplete(false)}
+          onConfirm={(discountAmount) => {
+            setConfirmComplete(false);
+            setUsageFor({ queueEntryId: current.queueEntryId, sessionId: current.serviceSessionId!, discountAmount });
+          }}
+        />
       )}
 
       {usageFor && (
@@ -356,7 +344,7 @@ export function StaffHome({ salonId }: { salonId: string }) {
           queueEntryId={usageFor.queueEntryId}
           mode="complete"
           onClose={() => setUsageFor(null)}
-          onComplete={() => act("complete", () => apiFetch(`${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.serviceSessions}/${usageFor.sessionId}/${DASHBOARD_PATHS.complete}`, { method: "POST" }), "Service completed.")}
+          onComplete={() => act("complete", () => apiFetch(`${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.serviceSessions}/${usageFor.sessionId}/${DASHBOARD_PATHS.complete}`, { method: "POST", body: JSON.stringify({ discountAmount: usageFor.discountAmount }) }), "Service completed.")}
         />
       )}
 

@@ -2663,6 +2663,7 @@ export class QueueService {
   async completeSession(
     userId: string,
     sessionId: string,
+    discountAmount = 0,
   ): Promise<QueueEntryDetailDto> {
     const session = await this.prisma.serviceSession.findUnique({
       where: { id: sessionId },
@@ -2701,10 +2702,20 @@ export class QueueService {
       }
     }
 
+    if (discountAmount > 0) {
+      await this.assertDiscountWithinBill(session.queueEntryId, discountAmount);
+    }
+
     await this.prisma.$transaction(async (tx) => {
       const claim = await tx.serviceSession.updateMany({
         where: { id: sessionId, status: ServiceSessionStatus.ACTIVE },
-        data: { status: ServiceSessionStatus.COMPLETED, endedAt: new Date() },
+        data: {
+          status: ServiceSessionStatus.COMPLETED,
+          endedAt: new Date(),
+          ...(discountAmount > 0
+            ? { discountAmount, discountByUserId: userId }
+            : {}),
+        },
       });
       if (claim.count === 0) {
         throw new AppException(
@@ -2756,6 +2767,47 @@ export class QueueService {
     this.realtime.emitQueueUpdated(session.queueEntry.salonId);
     this.triggerAutoAssign(session.queueEntry.salonId);
     return this.getDetailOrThrow(session.queueEntryId);
+  }
+
+  /** A discount can never be more than what this visit would otherwise be billed. */
+  private async assertDiscountWithinBill(
+    queueEntryId: string,
+    discountAmount: number,
+  ): Promise<void> {
+    const entry = await this.prisma.queueEntry.findUniqueOrThrow({
+      where: { id: queueEntryId },
+      include: {
+        service: { select: { price: true } },
+        addOns: { select: { price: true } },
+        booking: {
+          include: {
+            service: {
+              select: { name: true, durationMinutes: true, price: true },
+            },
+            services: { orderBy: { sortOrder: 'asc' } },
+          },
+        },
+      },
+    });
+    const booking = entry.booking;
+    const services = booking
+      ? resolveEffectiveBookingServices(booking).reduce(
+          (sum, s) => sum + Number(s.price),
+          0,
+        ) -
+        Number(booking.onlineBookingDiscountAmount ?? 0) -
+        Number(booking.creditsRedeemedAmount ?? 0)
+      : Number(entry.service.price);
+    const bill =
+      Math.max(0, services) +
+      entry.addOns.reduce((sum, a) => sum + Number(a.price), 0);
+    if (discountAmount > bill + 0.001) {
+      throw new AppException(
+        OwnerOpsErrorCode.DISCOUNT_TOO_LARGE,
+        `The discount cannot be more than the bill (${bill}).`,
+        HttpStatus.BAD_REQUEST,
+      );
+    }
   }
 
   async noShow(userId: string, entryId: string): Promise<QueueEntryDetailDto> {

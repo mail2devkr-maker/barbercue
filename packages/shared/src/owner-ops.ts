@@ -91,6 +91,7 @@ export const OwnerOpsErrorCode = {
   IN_SHOP_DUPLICATE_BOOKING: 'IN_SHOP_DUPLICATE_BOOKING',
   // Live Queue
   NOT_YOUR_SERVICE_SESSION: 'NOT_YOUR_SERVICE_SESSION',
+  DISCOUNT_TOO_LARGE: 'DISCOUNT_TOO_LARGE',
   NO_ELIGIBLE_BARBER: 'NO_ELIGIBLE_BARBER',
   NO_FREE_CHAIR: 'NO_FREE_CHAIR',
   // Assignment vs start of service (corrective mission)
@@ -1249,3 +1250,9 @@ export interface BookingShopContactDto {
   shopPhone: string | null;
   shopName: string;
 }
+
+/** Body of "complete service". Omitted or 0 means the customer paid the full amount. */
+export const completeServiceSchema = z
+  .object({ discountAmount: z.number().min(0).max(1_000_000).optional() })
+  .strict();
+export type CompleteServiceInput = z.infer<typeof completeServiceSchema>;

@@ -17,6 +17,8 @@ import {
   reassignQueueEntrySchema,
   serviceBufferSchema,
   staffStatusSchema,
+  completeServiceSchema,
+  type CompleteServiceInput,
   type AddQueueEntryAddOnInput,
   type ServiceBufferInput,
   type AssignQueueEntryInput,
@@ -208,8 +210,18 @@ export class DashboardQueueController {
   }
 
   @Post(`${DASHBOARD_PATHS.serviceSessions}/:id/${DASHBOARD_PATHS.complete}`)
-  complete(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
-    return this.queueService.completeSession(user.id, id);
+  complete(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    // Older app versions send no body at all.
+    @Body(new ZodValidationPipe(completeServiceSchema.default({})))
+    body: CompleteServiceInput,
+  ) {
+    return this.queueService.completeSession(
+      user.id,
+      id,
+      body.discountAmount ?? 0,
+    );
   }
 
   @Patch(`${DASHBOARD_PATHS.staff}/:id/${DASHBOARD_PATHS.status}`)

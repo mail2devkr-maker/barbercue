@@ -252,6 +252,31 @@ maybe('Live-visit add-on services, service buffer, notification expiry and join 
     });
   });
 
+  describe('a discount given at completion', () => {
+    it('is refused above the bill, and comes off the automatic invoice', async () => {
+      const visit = await join('cust3');
+      await api('post', `dashboard/queue-entries/${visit.id}/arrive`, tok.owner).expect(201);
+      await api('post', `dashboard/queue-entries/${visit.id}/assign`, tok.owner)
+        .send({ staffId: ids.raviStaff, chairId: ids['Chair 1'], startService: true })
+        .expect(201);
+      const session = (await entryOnBoard(visit.id))!.activeServiceSessionId;
+      const refused = await api('post', `dashboard/service-sessions/${session}/complete`, tok.ravi)
+        .send({ discountAmount: 9999 })
+        .expect(400);
+      expect(refused.body.error.code).toBe('DISCOUNT_TOO_LARGE');
+      await api('post', `dashboard/service-sessions/${session}/complete`, tok.ravi)
+        .send({ discountAmount: 50 })
+        .expect(201);
+      let invoice: { total: unknown; discountTotal: unknown } | null = null;
+      for (let i = 0; i < 50 && !invoice; i++) {
+        await settle();
+        invoice = await prisma.invoice.findFirst({ where: { queueEntryId: visit.id } });
+      }
+      expect(Number(invoice!.total)).toBe(200);
+      expect(Number(invoice!.discountTotal)).toBe(50);
+    });
+  });
+
   describe('notifications retire when their visit is over', () => {
     it('hides a finished visit from the list and the unread badge, keeps a live one, and pages correctly', async () => {
       // The owner was told about both joins above. The first visit is completed, the second waits.

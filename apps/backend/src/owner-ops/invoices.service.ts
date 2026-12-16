@@ -874,7 +874,10 @@ export class InvoicesService implements OnModuleInit {
               where: { status: ServiceSessionStatus.COMPLETED },
               orderBy: { endedAt: 'desc' },
               take: 1,
-              select: { staff: { select: { displayName: true } } },
+              select: {
+                discountAmount: true,
+                staff: { select: { displayName: true } },
+              },
             },
             addOns: {
               orderBy: { createdAt: 'asc' },
@@ -943,7 +946,10 @@ export class InvoicesService implements OnModuleInit {
         booking.preferredStaff?.displayName ??
         null,
       serviceDate: booking.slotStart,
-      lines,
+      lines: applyVisitDiscount(
+        lines,
+        booking.queueEntries[0]?.serviceSessions[0]?.discountAmount,
+      ),
       serviceIds: [
         ...services.map((s) => s.serviceId),
         ...addOns.map((a) => a.serviceId),
@@ -1018,7 +1024,7 @@ export class InvoicesService implements OnModuleInit {
       customerPhone: entry.contactPhone ?? entry.customer?.phone ?? null,
       staffName: session.staff.displayName,
       serviceDate: entry.serviceCompletedAt ?? session.endedAt ?? new Date(),
-      lines,
+      lines: applyVisitDiscount(lines, session.discountAmount),
       serviceIds: [
         session.service.id,
         ...entry.addOns.map((addOn) => addOn.serviceId),
@@ -1140,6 +1146,23 @@ function sumPayments(payments: { kind: string; amount: Prisma.Decimal }[]): {
     else paidPaise += amount;
   }
   return { paidPaise, refundedPaise };
+}
+
+/** Spreads the discount given at completion over the lines, in proportion to what each costs. */
+function applyVisitDiscount(
+  lines: InvoiceLineInput[],
+  discountAmount: Prisma.Decimal | undefined,
+): InvoiceLineInput[] {
+  const net = lines.map((l) => l.unitPricePaise * l.quantity - l.discountPaise);
+  const total = net.reduce((a, b) => a + b, 0);
+  const given = discountAmount
+    ? decimalStringToPaise(discountAmount.toString())
+    : 0;
+  const parts = allocateProportionally(net, Math.min(total, given));
+  return lines.map((l, i) => ({
+    ...l,
+    discountPaise: l.discountPaise + parts[i],
+  }));
 }
 
 /** Splits `total` across `weights` proportionally in whole paise; the remainder goes to the earliest
