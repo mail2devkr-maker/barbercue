@@ -439,6 +439,8 @@ describe('RateCardService: admin review', () => {
     const s = setup();
     await enqueueAndRun(s);
     s.appServices.insert({ applicationId: s.app.id, serviceName: 'Services from menu photo', normalizedKey: 'default', sortOrder: 0 });
+    // A hand-typed row is replaced by what the menu photo says.
+    s.appServices.insert({ applicationId: s.app.id, serviceName: 'Typed by hand', normalizedKey: 'typed', sortOrder: 1, sourceType: 'MANUAL' });
     const [haircut, spa, bridal] = s.drafts.rows;
     const result = await s.service.publish(admin('co', [Role.CO_FOUNDER]), s.app.id, { acceptPending: true });
     expect(result.published).toBe(2);

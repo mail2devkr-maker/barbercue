@@ -777,6 +777,12 @@ export class RateCardService {
         );
       }
       const names = namesFor(rows);
+      // Services read from the menu photo replace whatever was typed or imported by hand.
+      if (!app.salonId) {
+        await tx.salonOnboardingService.deleteMany({
+          where: { applicationId, sourceType: 'MANUAL' },
+        });
+      }
       const done = app.salonId
         ? await this.addToSalon(tx, app.salonId, rows, names, statuses)
         : await this.addToApplication(tx, applicationId, rows, names, statuses);
