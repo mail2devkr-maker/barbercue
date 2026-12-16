@@ -110,7 +110,7 @@ export function StyleAdvisorFlow() {
         <div className={styles.suggestionGrid}>
           {suggestions.filter((look) => filter === "All" || look.group === filter).map((look) => (
             <button key={look.name} type="button" className={styles.suggestion} disabled={busy}
-              aria-pressed={prompt === look.prompt} onClick={() => setPrompt(look.prompt)}>
+              aria-pressed={prompt === look.prompt} onClick={() => setPrompt(prompt === look.prompt ? "" : look.prompt)}>
               <Image src={`/landing/${look.image}.webp`} alt="" width={640} height={640} sizes="(max-width: 680px) 42vw, 220px" />
               <span>{look.name}</span>
             </button>
