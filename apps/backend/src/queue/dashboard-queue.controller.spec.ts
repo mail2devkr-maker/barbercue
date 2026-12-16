@@ -79,8 +79,8 @@ describe('DashboardQueueController — operator route table', () => {
     });
 
     it('complete -> QueueService.completeSession(userId, sessionId) — the ServiceSession logic, not a direct QueueEntry write', () => {
-      controller.complete(user, 'sess1');
-      expect(queueService.completeSession).toHaveBeenCalledWith('staff-1', 'sess1');
+      controller.complete(user, 'sess1', {});
+      expect(queueService.completeSession).toHaveBeenCalledWith('staff-1', 'sess1', {});
     });
   });
 });
