@@ -1598,4 +1598,48 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
       tok.empA,
     ).expect(403);
   });
+
+  // Owner report (16 Dec): a corrected CSV added a second copy of every service (331 rows).
+  it('a second service sheet replaces the first instead of doubling the list', async () => {
+    const full = await completeApplication('empA', {
+      salonName: `Sheet Import ${run}`,
+    });
+    const id = full.id as string;
+    await api('post', `employee/onboarding/${id}/submit`, tok.empA)
+      .send({})
+      .expect(201);
+    const path = `admin/onboarding-applications/${id}`;
+    const version = async () =>
+      (await api('get', path, tok.admin).expect(200)).body.version as number;
+    const rows = (withDetails: boolean) => [
+      {
+        serviceName: 'Hair Cut (Male)',
+        basePrice: 149,
+        ...(withDetails ? { applicableGender: 'MEN', durationMinutes: 30 } : {}),
+      },
+      {
+        serviceName: 'Hair Cut (Female)',
+        basePrice: 399,
+        ...(withDetails ? { applicableGender: 'WOMEN', durationMinutes: 45 } : {}),
+      },
+    ];
+    await api('post', `${path}/services/import`, tok.viewer)
+      .send({ services: rows(false), applicationVersion: await version() })
+      .expect(403);
+    await api('post', `${path}/services/import`, tok.cofounder)
+      .send({ services: rows(false), applicationVersion: await version() })
+      .expect(201);
+    const second = await api('post', `${path}/services/import`, tok.admin)
+      .send({ services: rows(true), applicationVersion: await version() })
+      .expect(201);
+    expect(
+      (second.body.services as Json[]).map((s) => [
+        s.serviceName,
+        s.durationMinutes,
+      ]),
+    ).toEqual([
+      ['Hair Cut (Male)', 30],
+      ['Hair Cut (Female)', 45],
+    ]);
+  });
 });

@@ -544,8 +544,9 @@ export class AdminOnboardingService {
 
   /** Admin edit of one service row during review; recorded in the review trail like field corrections. */
   /**
-   * Adds services from a reviewer's CSV / Excel sheet (when the menu photo could not be read).
-   * Only while the application is in review. Services already listed are skipped, never changed.
+   * Sets the services from a reviewer's CSV / Excel sheet (when the menu photo could not be read).
+   * The sheet is the full menu: it REPLACES the list, including rows typed by hand or imported
+   * earlier. Only while the application is in review.
    */
   async importServices(
     user: AuthenticatedUser,
@@ -564,10 +565,10 @@ export class AdminOnboardingService {
       }
       const existing = await tx.salonOnboardingService.findMany({
         where: { applicationId: id },
-        select: { id: true, serviceName: true, normalizedKey: true, sortOrder: true },
+        select: { id: true },
       });
-      const taken = new Set(existing.map((s) => s.normalizedKey));
-      let sortOrder = existing.reduce((m, s) => Math.max(m, s.sortOrder), -1) + 1;
+      const taken = new Set<string>();
+      let sortOrder = 0;
       const data: Prisma.SalonOnboardingServiceCreateManyInput[] = [];
       for (const row of input.services) {
         if (isOnboardingDefaultService(row)) continue;
@@ -595,18 +596,12 @@ export class AdminOnboardingService {
       if (!data.length) {
         throw new AppException(
           OnboardingErrorCode.INVALID_TRANSITION,
-          'Every service in this file is already listed.',
+          'The file has no services.',
           HttpStatus.CONFLICT,
         );
       }
+      await tx.salonOnboardingService.deleteMany({ where: { applicationId: id } });
       await tx.salonOnboardingService.createMany({ data });
-      // The stand-in "Services from menu photo" row is no longer needed.
-      const defaults = existing.filter(isOnboardingDefaultService);
-      if (defaults.length) {
-        await tx.salonOnboardingService.deleteMany({
-          where: { id: { in: defaults.map((d) => d.id) } },
-        });
-      }
       await tx.salonOnboardingApplication.update({
         where: { id },
         data: { version: { increment: 1 } },
@@ -616,8 +611,8 @@ export class AdminOnboardingService {
           applicationId: id,
           reviewerId: user.id,
           decision: 'NOTE',
-          comments: `${data.length} service(s) added from a sheet`,
-          details: { added: data.length, alreadyListed: input.services.length - data.length },
+          comments: `${data.length} service(s) set from a sheet, replacing ${existing.length}`,
+          details: { added: data.length, replaced: existing.length },
           applicationVersion: app.version + 1,
         },
       });
@@ -627,7 +622,7 @@ export class AdminOnboardingService {
           action: 'ONBOARDING_SERVICES_IMPORTED',
           entityType: 'SalonOnboardingApplication',
           entityId: id,
-          metadata: { added: data.length },
+          metadata: { added: data.length, replaced: existing.length },
         },
       });
     });

@@ -240,7 +240,7 @@ export default function AdminOnboardingReviewPage() {
   const saveService = async (serviceId: string, changes: Json, reason: string) => {
     if (await act(`edit-service-${serviceId}`, `services/${serviceId}`, { changes, reason, applicationVersion: app.version }, "Service updated.")) setEditing(null);
   };
-  // One step: choose a CSV / Excel file and its services are added to this application.
+  // One step: choose a CSV / Excel file and its services replace this application's list.
   const importSheet = async (file: File | undefined) => {
     if (!file) return;
     setError(null);
@@ -259,7 +259,7 @@ export default function AdminOnboardingReviewPage() {
           services: sheet.rows.map(({ uncertainFields, ...row }) => ({ ...row, uncertainFields: uncertainFields.slice(0, 10) })),
           applicationVersion: app.version,
         },
-        `Services added from ${file.name}.${incomplete ? ` ${incomplete} have no price or duration: fill them in, or the owner will have to.` : ""}`,
+        `Service list replaced from ${file.name}.${incomplete ? ` ${incomplete} have no price or duration: fill them in, or the owner will have to.` : ""}`,
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : `Could not read ${file.name}.`);
@@ -544,7 +544,7 @@ Login ID: ${loginId}` : shareLink).then(() => setCopied(true)).catch(() => setCo
             {decide && reviewable && (
               <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", margin: "6px 0" }}>
                 <label>
-                  Upload services CSV / Excel{" "}
+                  Upload services CSV / Excel (replaces the current list){" "}
                   <input
                     type="file"
                     accept=".csv,.xlsx,.tsv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
