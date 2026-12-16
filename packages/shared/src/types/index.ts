@@ -1483,6 +1483,8 @@ export const NOTIFICATION_TYPES = [
   "owner.booking.expired",
   "owner.walk_in.joined",
   "staff.assigned",
+  // A shop sent one of its published offers to its own customers. Respects the PROMOTIONAL preference.
+  "shop.offer",
   // P0 arrival-alert mission — the T-5-minute "has this customer arrived?" nudge, distinct from
   // 'owner.booking.no_show' (a terminal, financially-consequential state) and from
   // 'booking.reminder' (customer-facing, much larger lead window).
@@ -1536,6 +1538,7 @@ export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 // the customer dashboard keeps only the customer's own events. Admin/onboarding review, shop
 // operations, Work and stock alerts stay in the full Notifications page and the admin consoles.
 const CUSTOMER_ACTIVITY_TYPES: ReadonlySet<NotificationType> = new Set<NotificationType>([
+  "shop.offer",
   "booking.confirmed",
   "booking.cancelled",
   "booking.no_show",

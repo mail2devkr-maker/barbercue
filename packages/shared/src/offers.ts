@@ -311,3 +311,19 @@ export function describeOfferSchedule(schedule: OfferSchedule): string | null {
   const timeText = schedule.dailyStartTime && schedule.dailyEndTime ? `${schedule.dailyStartTime}–${schedule.dailyEndTime}` : "";
   return [dayText, timeText].filter(Boolean).join(", ");
 }
+
+/** Who an offer can be sent to, for the owner's "Send to my customers" screen. */
+export interface OfferRecipientsDto {
+  shopName: string;
+  /** Site path of the booking page with this offer applied. */
+  bookPath: string;
+  total: number;
+  /** ISO time of the last send; a new send is allowed 24 hours after it. */
+  lastSentAt: string | null;
+  recipients: { customerId: string; name: string; phone: string | null }[];
+}
+
+export interface OfferSendResultDto {
+  sent: number;
+  total: number;
+}

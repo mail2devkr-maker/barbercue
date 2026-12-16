@@ -6,6 +6,7 @@ import { buildOfferBody, buildOfferPatch, canEditOffer, emptyOfferForm, formFrom
 import { color, font, fontSize, radius, space } from '../../lib/theme';
 import { Button, Card, EmptyState, InlineError } from '../ui';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
+import { OfferSendPanel } from './OfferSendPanel';
 
 export type MobileOffersCopy = {
   noOffers: string;
@@ -102,6 +103,7 @@ export function OffersPanel({ enabled, items, busyId, onAction, timeZone, servic
       {offer.status === 'ACTIVE' && <Text style={styles.muted}>{c.pauseBeforeEdit}</Text>}
       {offer.status === 'DRAFT' && <Button title={c.publish} disabled={busyId === offer.id || !!editor} onPress={() => onAction(offer, 'publish')} style={styles.action} />}
       {offer.status === 'ACTIVE' && <Button title={c.pause} variant="outline" disabled={busyId === offer.id || !!editor} onPress={() => onAction(offer, 'pause')} style={styles.action} />}
+      {offer.status === 'ACTIVE' && <OfferSendPanel base={'dashboard/salons/' + offer.salonId} offer={offer} />}
       <SavedOfferPreview offer={offer} services={services} timeZone={timeZone} base={'dashboard/salons/' + offer.salonId} c={c} />
     </Card>)}
   </View>;

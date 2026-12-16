@@ -23,6 +23,7 @@ export const TYPE_LABEL: Record<string, string> = {
   "owner.booking.no_show": "Customer no-show",
   "owner.booking.expired": "Unpaid booking expired",
   "owner.walk_in.joined": "New Live Queue customer",
+  "shop.offer": "Offer from your shop",
   "staff.assigned": "You were assigned a customer",
   "owner.booking.arrival_check": "Appointment arrival check",
   "booking.cancelled_by_shop": "Appointment cancelled by the shop",
@@ -217,6 +218,9 @@ export function NotificationBell({ onlyTypes }: { onlyTypes?: (type: string) => 
                   <div style={{ fontSize: 13, fontWeight: n.readAt ? 500 : 700, color: "var(--bc-ink)" }}>
                     {TYPE_LABEL[n.type] ?? n.type}
                   </div>
+                  {n.type === "shop.offer" && typeof n.payload?.serviceName === "string" && (
+                    <div style={{ fontSize: 12, color: "var(--bc-ink)" }}>{n.payload.serviceName}</div>
+                  )}
                   <div style={{ fontSize: 11, color: "var(--bc-muted)", marginTop: 2 }}>{timeAgo(n.createdAt)}</div>
                 </div>
               </div>
