@@ -553,6 +553,15 @@ export const onboardingServiceRowSchema = z
   );
 export type OnboardingServiceRowInput = z.input<typeof onboardingServiceRowSchema>;
 
+/** A reviewer adds services from a CSV / Excel sheet while checking an application. */
+export const adminImportOnboardingServicesSchema = z
+  .object({
+    services: z.array(onboardingServiceRowSchema).min(1, "The file has no services").max(300),
+    applicationVersion: z.number().int().min(1),
+  })
+  .strict();
+export type AdminImportOnboardingServicesInput = z.infer<typeof adminImportOnboardingServicesSchema>;
+
 export const replaceOnboardingServicesSchema = z
   .object({
     services: z.array(onboardingServiceRowSchema).max(300),
