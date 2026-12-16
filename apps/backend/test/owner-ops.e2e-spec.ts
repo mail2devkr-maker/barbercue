@@ -261,6 +261,11 @@ maybe('Owner operations (e2e, disposable local database)', () => {
 
   afterAll(async () => {
     await app.close();
+
+    // This file covers issuing by hand (the button, voids, replacements). Automatic issue on
+    // completion would create a billing profile and invoices as a side effect of every completed
+    // service; it has its own test in live-visit-addons.
+    jest.spyOn(app.get(InvoicesService), 'autoIssue').mockResolvedValue();
   });
 
   describe('service category and subcategory API', () => {
@@ -1901,14 +1906,6 @@ maybe('Owner operations (e2e, disposable local database)', () => {
 
   // ------------------------------------------------------------------------------------------
   describe('Invoices, payments and revenue', () => {
-    // These cover issuing by hand (the button, voids, replacements). Automatic issue on completion
-    // has its own test in live-visit-addons, so it is switched off here.
-    let autoIssue: jest.SpyInstance;
-    beforeAll(() => {
-      autoIssue = jest.spyOn(app.get(InvoicesService), 'autoIssue').mockResolvedValue();
-    });
-    afterAll(() => autoIssue.mockRestore());
-
     const SALON = () => `dashboard/salons/${ids.salon}`;
 
     /** A booking that went through the real flow: booked -> arrived -> seated -> completed. */
