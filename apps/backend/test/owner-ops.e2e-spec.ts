@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'crypto';
+import { InvoicesService } from '../src/owner-ops/invoices.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
@@ -1900,6 +1901,14 @@ maybe('Owner operations (e2e, disposable local database)', () => {
 
   // ------------------------------------------------------------------------------------------
   describe('Invoices, payments and revenue', () => {
+    // These cover issuing by hand (the button, voids, replacements). Automatic issue on completion
+    // has its own test in live-visit-addons, so it is switched off here.
+    let autoIssue: jest.SpyInstance;
+    beforeAll(() => {
+      autoIssue = jest.spyOn(app.get(InvoicesService), 'autoIssue').mockResolvedValue();
+    });
+    afterAll(() => autoIssue.mockRestore());
+
     const SALON = () => `dashboard/salons/${ids.salon}`;
 
     /** A booking that went through the real flow: booked -> arrived -> seated -> completed. */
