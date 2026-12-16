@@ -11,6 +11,8 @@ import { Skeleton, ErrorState, SafeImage, PhotoGalleryViewer, PremiumButton, Pre
 import { PublicSalonStatus } from '../components/PublicSalonStatus';
 import { LiveQueueCard } from '../components/LiveQueueCard';
 import { useLanguage } from '../lib/language-context';
+import { AskOnWhatsApp } from '../components/whatsapp/AskOnWhatsApp';
+import { shopChatWhatsAppText } from '../lib/whatsapp';
 import type { SearchStackParamList } from '../navigation/types';
 import { useThemedStyles, useThemeTokens, type ThemeTokens } from '../lib/theme-mode';
 
@@ -187,6 +189,8 @@ export default function SalonProfileScreen({ route, navigation }: Props) {
             />
           </>
         )}
+
+        <AskOnWhatsApp phone={salon.phone} text={shopChatWhatsAppText(salon.name)} />
 
         {salon.verified && (
           <View style={styles.verifiedBadge}>

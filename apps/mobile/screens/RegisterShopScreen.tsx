@@ -14,6 +14,7 @@ import type { CitySearchResultDto, CountryDto, LocalityDto, RegisterSalonRespons
 import { apiFetch, ApiError } from '../lib/api';
 import { newIdempotencyKey } from '../lib/idempotency';
 import { useAuth } from '../lib/auth-context';
+import { AskFastQueOnWhatsApp } from '../components/whatsapp/AskOnWhatsApp';
 import { useLanguage } from '../lib/language-context';
 import { color, font, fontSize, radius, space } from '../lib/theme';
 import { Screen, SectionHeader, Button, InlineError } from '../components/ui';
@@ -288,6 +289,7 @@ export default function RegisterShopScreen({ onRegistered }: { onRegistered?: ()
   return (
     <Screen contentStyle={styles.screenContent}>
       <SectionHeader eyebrow={t.roleOwner} title={t.registerShopTitle} subtitle={t.registerShopSubtitle} />
+      <AskFastQueOnWhatsApp topic="listing my salon" />
 
       {error && <InlineError message={error} />}
 
