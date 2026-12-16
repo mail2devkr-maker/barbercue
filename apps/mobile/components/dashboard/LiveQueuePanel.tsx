@@ -155,8 +155,8 @@ function EntryRow({
     const hi = language === 'HI';
     Alert.alert(t.confirmCompleteServiceTitle, t.confirmCompleteServiceBody, [
       { text: t.keepEntryAction, style: 'cancel' },
-      { text: hi ? 'छूट दी' : 'Gave discount', onPress: () => { setDiscountText(''); setDiscountOpen(true); } },
       { text: hi ? 'पूरा पैसा मिला' : 'Paid in full', onPress: () => { discountRef.current = {}; setUsageOpen(true); } },
+      { text: hi ? 'छूट दी' : 'Gave discount', onPress: () => { setDiscountText(''); setDiscountOpen(true); } },
     ]);
   }
   const discountValid = Number(discountText) > 0 && (discountUnit === 'amount' || Number(discountText) <= 100);
