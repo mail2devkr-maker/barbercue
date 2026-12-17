@@ -43,7 +43,7 @@ test('customer dashboard bell shows and counts only customer notifications', asy
   await flush();
   const t = text(r);
   expect(t).toMatch(/Booking confirmed/);
-  expect(t).not.toMatch(/onboarding\.submitted/);
+  expect(t).not.toMatch(/onboarding\.submitted|Salon onboarding/);
   expect(t).not.toMatch(/New booking/);
 
   // "Mark all read" marks only the visible customer notification, never the owner/admin ones.
@@ -59,7 +59,7 @@ test('owner/admin bell is unchanged: server unread count and every notification'
   expect(text(r)).toMatch(/\b3\b/);
   await act(async () => { r.root.findByProps({ 'aria-label': 'Notifications' }).props.onClick(); });
   await flush();
-  expect(text(r)).toMatch(/onboarding\.submitted/);
+  expect(text(r)).toMatch(/Salon onboarding submitted for review/);
   expect(text(r)).toMatch(/New booking/);
 });
 
