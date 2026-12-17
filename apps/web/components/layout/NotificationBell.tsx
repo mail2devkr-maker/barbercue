@@ -43,6 +43,12 @@ export const TYPE_LABEL: Record<string, string> = {
   "commerce.ticket.updated": "Support replied about your order",
   "commerce.stock.alert": "FastQue stock needs attention",
   "shop.order.updated": "Marketplace order update",
+  "onboarding.submitted": "Salon onboarding submitted for review",
+  "onboarding.changes_requested": "Changes requested on a salon application",
+  "onboarding.approved": "Salon application approved",
+  "onboarding.rejected": "Salon application rejected",
+  "onboarding.owner_activated": "Salon owner activated their account",
+  "onboarding.published": "Salon is now live on FastQue",
 };
 
 export function timeAgo(iso: string): string {
