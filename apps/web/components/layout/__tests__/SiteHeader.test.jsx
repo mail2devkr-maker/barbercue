@@ -142,9 +142,9 @@ describe('SiteHeader mobile navigation', () => {
   });
 });
 
-it('shows the notification bell only to a signed-in user', () => {
+it('shows a signed-in user only their customer notifications on public pages', () => {
   const src = require('fs').readFileSync(require('path').join(__dirname, '../SiteHeader.tsx'), 'utf8');
-  const uses = src.match(/<NotificationBell \/>/g) ?? [];
+  const uses = src.match(/<NotificationBell\b/g) ?? [];
   expect(uses.length).toBeGreaterThan(0);
-  expect(src.match(/authenticatedUser && <NotificationBell \/>/g) ?? []).toHaveLength(uses.length);
+  expect(src.match(/authenticatedUser && <NotificationBell onlyTypes=\{isCustomerActivityType\} \/>/g) ?? []).toHaveLength(uses.length);
 });

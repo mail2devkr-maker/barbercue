@@ -14,6 +14,7 @@ import {
   workspaceLandingPath,
   workspaceNavigationLabel,
 } from "../../lib/workspace-route";
+import { isCustomerActivityType } from "@barbercue/shared";
 import { BrandLockup } from "../ui/BrandLockup";
 import { NotificationBell } from "./NotificationBell";
 import { ThemeSwitcher } from "../theme/ThemeSwitcher";
@@ -230,7 +231,7 @@ export function SiteHeader() {
               <ShopSwitcher />
               <FavoritesLink />
               {isHome && <Link href="#landing-location" className={styles.headerSignIn}>Location</Link>}
-              {authenticatedUser && <NotificationBell />}
+              {authenticatedUser && <NotificationBell onlyTypes={isCustomerActivityType} />}
               <ThemeSwitcher />
               <Link href={workspaceHref} className={styles.headerSignIn}>
                 {workspaceLabel}
@@ -242,9 +243,9 @@ export function SiteHeader() {
               )}
             </div>
 
-            {/* Owner (13 Dec): the bell shows only after login, and it is the signed-in user's own notifications. */}
+            {/* Owner (16 Dec): public pages show only the person's customer notifications, never admin or shop ones. */}
             <div className={styles.siteMobileBell}>
-              {authenticatedUser && <NotificationBell />}
+              {authenticatedUser && <NotificationBell onlyTypes={isCustomerActivityType} />}
               <ThemeSwitcher />
             </div>
 
