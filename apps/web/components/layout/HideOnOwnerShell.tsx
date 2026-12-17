@@ -16,6 +16,6 @@ export const CUSTOMER_SHELL_PATH = /^\/account(\/.*)?$/;
 /** `children` is the homepage footer; every other page gets `compact`; app shells get neither. */
 export function HideOnOwnerShell({ children, compact }: { children: ReactNode; compact?: ReactNode }) {
   const pathname = usePathname();
-  if (OWNER_SHELL_PATH.test(pathname) || CUSTOMER_SHELL_PATH.test(pathname)) return null;
+  if (pathname === "/style-advisor" || OWNER_SHELL_PATH.test(pathname) || CUSTOMER_SHELL_PATH.test(pathname)) return null;
   return <>{pathname === "/" ? children : (compact ?? children)}</>;
 }
