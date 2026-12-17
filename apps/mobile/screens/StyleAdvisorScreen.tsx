@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { FlatList, Image, StyleSheet, Text } from 'react-native';
+import { FlatList, Image, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { CompositeScreenProps } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
@@ -17,6 +17,15 @@ import { getAllowance, lookError, makeLooks, pickPhoto } from '../lib/style-look
 type Props = CompositeScreenProps<NativeStackScreenProps<HomeStackParamList, 'StyleAdvisor'>, BottomTabScreenProps<TabParamList>>;
 type Status = 'idle' | 'analyzing' | 'results';
 
+// Same suggestions and wording as the website's StyleAdvisorFlow.
+const SUGGESTIONS = [
+  { name: 'Textured pompadour', prompt: 'A textured pompadour with volume at the front and tapered sides' },
+  { name: 'Textured crop', prompt: 'A short textured crop with a soft fringe and clean tapered sides' },
+  { name: 'Salon blowout', prompt: 'A smooth, bouncy blowout with volume and soft curled ends' },
+  { name: 'Warm balayage', prompt: 'Warm caramel balayage with face-framing highlights and loose waves' },
+  { name: 'Layered haircut', prompt: 'Shoulder-length layers with a soft face-framing shape and rounded ends' },
+];
+
 // AI Style Advisor (app parity with web #592, 10 Dec): free daily looks, no Premium lock. The
 // customer's photo goes to Gemini through FastQue and is not stored.
 export default function StyleAdvisorScreen({ navigation }: Props) {
@@ -25,6 +34,7 @@ export default function StyleAdvisorScreen({ navigation }: Props) {
   const hi = language === Language.HI;
   const L = (en: string, hin: string) => (hi ? hin : en);
   const [asset, setAsset] = useState<ImagePicker.ImagePickerAsset | null>(null);
+  const [prompt, setPrompt] = useState('');
   const [status, setStatus] = useState<Status>('idle');
   const [error, setError] = useState<string | null>(null);
   const [results, setResults] = useState<HairstylePreviewDto[]>([]);
@@ -52,7 +62,7 @@ export default function StyleAdvisorScreen({ navigation }: Props) {
     setStatus('analyzing');
     setError(null);
     try {
-      const out = await makeLooks(asset);
+      const out = await makeLooks(asset, undefined, prompt.trim() || undefined);
       setResults(out.results);
       setStatus('results');
       if (allowance && allowance !== 'loading' && typeof out.freeLeftToday === 'number') {
@@ -73,7 +83,8 @@ export default function StyleAdvisorScreen({ navigation }: Props) {
   }
 
   const runSize = allowance?.advisorRunImages ?? 3;
-  const canMake = !!allowance?.available && allowance.freeLeftToday >= runSize;
+  const needed = prompt.trim() ? 1 : runSize;
+  const canMake = !!allowance?.available && allowance.freeLeftToday >= needed;
 
   if (status === 'results') {
     return (
@@ -89,7 +100,7 @@ export default function StyleAdvisorScreen({ navigation }: Props) {
               <SafeImage url={item.previewUrl} alt={item.styleName} style={styles.previewImage} />
               <Text style={styles.cardTitle}>{item.styleName}</Text>
               <Text style={styles.cardSubtitle}>{t.aiStyleMatchPrefix}{item.matchPercent}{t.aiStyleMatchSuffix}</Text>
-              <Button title={t.tryThisLookAction} onPress={() => navigation.navigate('SearchTab', { screen: 'SalonSearch', params: { selectedStyleName: item.styleName } })} />
+              <Button title={t.tryThisLookAction} onPress={() => navigation.navigate('SearchTab', { screen: 'SalonSearch', params: item.styleId === 'custom' ? {} : { selectedStyleName: item.styleName } })} />
             </Card>
           )}
         />
@@ -109,6 +120,29 @@ export default function StyleAdvisorScreen({ navigation }: Props) {
 
       <Button title={asset ? t.chooseDifferentPhotoAction : t.choosePhotoAction} variant="secondary" onPress={() => void choose()} style={styles.pickButton} />
 
+      <Text style={styles.note}>{L('Describe your hairstyle or beard (optional)', 'अपना हेयरस्टाइल या दाढ़ी लिखें (वैकल्पिक)')}</Text>
+      <View style={styles.chips}>
+        {SUGGESTIONS.map((look) => (
+          <Button
+            key={look.name}
+            title={look.name}
+            variant={prompt === look.prompt ? 'secondary' : 'outline'}
+            disabled={status === 'analyzing'}
+            onPress={() => setPrompt(prompt === look.prompt ? '' : look.prompt)}
+          />
+        ))}
+      </View>
+      <TextInput
+        accessibilityLabel="Describe your hairstyle"
+        value={prompt}
+        onChangeText={setPrompt}
+        maxLength={400}
+        multiline
+        editable={status !== 'analyzing'}
+        placeholder={L('Try: shoulder-length layers with soft waves', 'जैसे: कंधे तक लेयर्स और हल्की वेव्स')}
+        style={styles.input}
+      />
+
       {error && <InlineError message={error} />}
 
       {allowance ? (
@@ -123,7 +157,7 @@ export default function StyleAdvisorScreen({ navigation }: Props) {
       )}
 
       <Button
-        title={L(`Make ${runSize} looks for me`, `मेरे लिए ${runSize} लुक्स बनाएँ`)}
+        title={prompt.trim() ? L('Generate my look', 'मेरा लुक बनाएँ') : L(`Make ${runSize} looks for me`, `मेरे लिए ${runSize} लुक्स बनाएँ`)}
         onPress={() => void analyze()}
         loading={status === 'analyzing'}
         disabled={!asset || !canMake}
@@ -150,6 +184,8 @@ const makeStyles = ({ color }: ThemeTokens) => StyleSheet.create({
   previewImage: { width: '100%', height: 260, borderRadius: radius.md, marginBottom: space[3] },
   pickButton: { marginTop: space[2] },
   analyzeButton: { marginTop: space[3] },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2], marginTop: space[2] },
+  input: { borderWidth: 1, borderColor: color.border, borderRadius: radius.md, padding: space[3], marginTop: space[3], color: color.ink, fontFamily: font.bodyRegular, minHeight: 72, textAlignVertical: 'top' },
   resultsList: { paddingTop: space[2], paddingBottom: space[6] },
   resultCard: { marginBottom: space[3] },
   cardTitle: { fontFamily: font.displaySemiBold, fontSize: fontSize.base, color: color.ink },
