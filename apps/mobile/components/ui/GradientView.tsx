@@ -15,7 +15,7 @@ import type { StyleProp, ViewStyle } from 'react-native';
  * production tokens.
  *
  */
-const STOPS = 24;
+const STOPS = 48;
 
 // 512 x 2 px PNG, website-parity 3-stop brand gradient: --fq-pink #f20a83 (0%) -> --fq-coral
 // #ff3e57 (55%) -> --fq-orange #ff7a45 (100%) — the exact stops/positions from
@@ -130,9 +130,23 @@ export function GradientView({ colors, stops: stopPositions, direction = 'horizo
       ) : (
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
           <View style={direction === 'horizontal' ? styles.row : styles.column}>
-            {stops.map((backgroundColor, i) => (
-              <View key={i} style={[styles.stop, { backgroundColor }]} />
-            ))}
+            {stops.map((backgroundColor, i) =>
+              useAlpha ? (
+                <View key={i} style={[styles.stop, { backgroundColor }]} />
+              ) : (
+                // Opaque strips overlap (each runs to the far edge and the next one covers it), so
+                // Android's pixel rounding can never leave a seam between neighbouring strips.
+                <View
+                  key={i}
+                  testID="gradient-strip"
+                  style={[
+                    styles.overlap,
+                    direction === 'horizontal' ? { left: `${(i / STOPS) * 100}%`, top: 0 } : { top: `${(i / STOPS) * 100}%`, left: 0 },
+                    { backgroundColor },
+                  ]}
+                />
+              ),
+            )}
           </View>
         </View>
       )}
@@ -146,4 +160,5 @@ const styles = StyleSheet.create({
   row: { flex: 1, flexDirection: 'row' },
   column: { flex: 1, flexDirection: 'column' },
   stop: { flex: 1 },
+  overlap: { position: 'absolute', right: 0, bottom: 0 },
 });
