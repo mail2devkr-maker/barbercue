@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CityDto } from "@barbercue/shared";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
@@ -121,13 +121,6 @@ export function LandingReel({ videos }: { videos: { id: string; url: string; bac
   );
 }
 
-const motionQuery = "(prefers-reduced-motion: reduce)";
-function subscribeToMotion(callback: () => void) {
-  const media = matchMedia(motionQuery);
-  media.addEventListener("change", callback);
-  return () => media.removeEventListener("change", callback);
-}
-
 const styleExamples = [
   { service: "Textured pompadour", before: "original", after: "pompadour" },
   { service: "Salon blowout", before: "blowout-before", after: "blowout-after" },
@@ -141,10 +134,9 @@ export function StyleComparison() {
   const [stopped, setStopped] = useState(false);
   const elapsedRef = useRef(0); // where the timeline is, so Play resumes where Pause left it
   const portrait = useRef<HTMLDivElement>(null);
-  const reducedMotion = useSyncExternalStore(
-    subscribeToMotion, () => matchMedia(motionQuery).matches, () => true,
-  );
-  const isAnimating = !stopped && !scrubbing && !reducedMotion;
+  // Like the reel above: it moves even when the device asks for reduced motion (a laptop with Windows
+  // animations off showed a frozen "Before" picture), and the Pause button is always there to stop it.
+  const isAnimating = !stopped && !scrubbing;
 
   useEffect(() => {
     const element = portrait.current;
@@ -197,11 +189,9 @@ export function StyleComparison() {
             setComparison((current) => ({ ...current, split: nextSplit }));
           }} />
       </div>
-      {!reducedMotion && (
-        <button className={css.motionToggle} type="button" onClick={() => setStopped((value) => !value)}>
-          {stopped ? "Play" : "Pause"}
-        </button>
-      )}
+      <button className={css.motionToggle} type="button" onClick={() => setStopped((value) => !value)}>
+        {stopped ? "Play" : "Pause"}
+      </button>
     </div>
   );
 }
