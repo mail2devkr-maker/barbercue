@@ -257,15 +257,15 @@ maybe('Owner operations (e2e, disposable local database)', () => {
       },
     });
     tok.outsider = tokens.signAccessToken(outsider.id, [Role.SALON_OWNER], SessionAudience.STAFF);
-  }, 120_000);
-
-  afterAll(async () => {
-    await app.close();
 
     // This file covers issuing by hand (the button, voids, replacements). Automatic issue on
     // completion would create a billing profile and invoices as a side effect of every completed
     // service; it has its own test in live-visit-addons.
     jest.spyOn(app.get(InvoicesService), 'autoIssue').mockResolvedValue();
+  }, 120_000);
+
+  afterAll(async () => {
+    await app.close();
   });
 
   describe('service category and subcategory API', () => {
