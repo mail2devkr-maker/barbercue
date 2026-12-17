@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import styles from "./premium.module.css";
 
 const POSTER = "/dashboard/hero_poster.jpg";
-const VIDEO = "/dashboard/hero_motion.mp4";
+// v2: the old clip ended on a frozen still; a new name keeps browsers from replaying their cached copy.
+const VIDEO = "/dashboard/hero_motion_v2.mp4";
 
 /** "Good evening" -> ["Good", "evening"]; a one-word greeting keeps everything on the first line. */
 export function splitGreeting(greeting: string): [string, string] {
