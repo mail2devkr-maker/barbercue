@@ -29,7 +29,7 @@ import { geminiIrishFallbackEnabled } from '../common/gemini-fallback';
  * the shop or an existing record - the executor resolves and re-authorizes those itself.
  */
 export type Surface = 'shop' | 'customer' | 'admin' | 'employee';
-export type InterpreterName = 'rules' | 'local' | 'gemini' | 'irish';
+export type InterpreterName = 'rules' | 'local' | 'gemini' | 'irish' | 'groq';
 export type ModelProvider = Exclude<InterpreterName, 'rules'>;
 
 /** Where a model provider is reached. `token` is sent as a Bearer header when present. */
@@ -37,11 +37,17 @@ export interface ModelEndpoint {
   provider: ModelProvider;
   chatUrl: string;
   token: string | null;
+  /** Reply length cap. Reasoning models (Groq GPT-OSS) spend part of it thinking. Default 200. */
+  maxTokens?: number;
+  /** Extra provider-specific request fields, e.g. Groq's reasoning_effort. */
+  extraBody?: Record<string, unknown>;
 }
 
 export const GEMINI_OPENAI_CHAT_URL =
   'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
 export const ASSISTANT_GEMINI_MODEL_DEFAULT = 'gemini-3.5-flash-lite';
+export const GROQ_OPENAI_CHAT_URL = 'https://api.groq.com/openai/v1/chat/completions';
+export const ASSISTANT_GROQ_MODEL_DEFAULT = 'openai/gpt-oss-120b';
 
 export interface IntentInterpreter {
   readonly name: InterpreterName;
@@ -210,8 +216,9 @@ export class LocalModelInterpreter implements IntentInterpreter {
           body: JSON.stringify({
             model: this.model,
             temperature: 0,
-            max_tokens: 200,
+            max_tokens: this.endpoint.maxTokens ?? 200,
             response_format: { type: 'json_object' },
+            ...(this.endpoint.extraBody ?? {}),
             messages: [
               { role: 'system', content: SYSTEM_PROMPT },
               { role: 'user', content: text },
@@ -258,6 +265,39 @@ export class LocalModelInterpreter implements IntentInterpreter {
   }
 }
 
+/**
+ * Owner decision (17 Dec 2026): Groq (GPT-OSS-120B) is the LAST resort, after Gemini and IRISH, and
+ * only before the rules. The free Groq plan allows 100 requests a day, so it is never first in line.
+ * On whenever GROQ_API_KEY is set; GROQ_LAST_RESORT=false turns it off.
+ */
+export function groqLastResortEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return (
+    !!env.GROQ_API_KEY?.trim() &&
+    env.GROQ_LAST_RESORT?.trim().toLowerCase() !== 'false'
+  );
+}
+
+function groqInterpreter(
+  env: NodeJS.ProcessEnv,
+  timeoutMs: number,
+): IntentInterpreter {
+  if (!groqLastResortEnabled(env)) return new RuleInterpreter();
+  return new LocalModelInterpreter(
+    '',
+    env.ASSISTANT_GROQ_MODEL?.trim() || ASSISTANT_GROQ_MODEL_DEFAULT,
+    undefined,
+    fetch,
+    timeoutMs,
+    {
+      provider: 'groq',
+      chatUrl: GROQ_OPENAI_CHAT_URL,
+      token: env.GROQ_API_KEY!.trim(),
+      maxTokens: 500,
+      extraBody: { reasoning_effort: 'low' },
+    },
+  );
+}
+
 export function interpreterFromEnv(
   env: NodeJS.ProcessEnv = process.env,
 ): IntentInterpreter {
@@ -277,7 +317,9 @@ export function interpreterFromEnv(
       env.ASSISTANT_GEMINI_MODEL?.trim() || ASSISTANT_GEMINI_MODEL_DEFAULT;
     // Owner decision (10 Dec 2026): if Gemini does not answer (e.g. credit used up), IRISH tries
     // next, then the rules. See common/gemini-fallback.ts.
+    // Then Groq as the last resort before the rules (17 Dec 2026).
     const irishEndpoint = localVisionEndpoint(env);
+    const lastResort = groqInterpreter(env, timeout(8000));
     const next: IntentInterpreter =
       geminiIrishFallbackEnabled(env) && !('error' in irishEndpoint)
         ? new LocalModelInterpreter(
@@ -285,7 +327,7 @@ export function interpreterFromEnv(
             env.ASSISTANT_IRISH_MODEL?.trim() ||
               env.LOCAL_VISION_MODEL?.trim() ||
               'irish-vision',
-            undefined,
+            lastResort,
             fetch,
             timeout(20_000),
             {
@@ -294,7 +336,7 @@ export function interpreterFromEnv(
               token: irishEndpoint.token,
             },
           )
-        : new RuleInterpreter();
+        : lastResort;
     return new LocalModelInterpreter('', model, next, fetch, timeout(4000), {
       provider: 'gemini',
       chatUrl: GEMINI_OPENAI_CHAT_URL,
@@ -311,7 +353,7 @@ export function interpreterFromEnv(
       env.ASSISTANT_IRISH_MODEL?.trim() ||
       env.LOCAL_VISION_MODEL?.trim() ||
       'irish-vision';
-    return new LocalModelInterpreter('', model, undefined, fetch, timeout(20_000), {
+    return new LocalModelInterpreter('', model, groqInterpreter(env, timeout(8000)), fetch, timeout(20_000), {
       provider: 'irish',
       chatUrl: `${endpoint.url}/v1/chat/completions`,
       token: endpoint.token,
