@@ -1,6 +1,6 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import { Alert, Linking, Modal, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { Alert, Linking, Modal, Pressable, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import {
   DASHBOARD_PATHS,
   Language,
@@ -23,7 +23,7 @@ import { Card, Button, EmptyState, Skeleton, InlineError } from '../ui';
 import { CreateInvoiceButton } from '../owner/InvoiceTools';
 import { openOwnerInvoice } from '../../lib/owner-invoice-link';
 import { ServiceUsageSheet } from '../owner/ServiceUsageSheet';
-import type { UiStrings } from '@barbercue/shared';
+import type { CompleteServiceInput, UiStrings } from '@barbercue/shared';
 import { ChairModeRow, type ChairOccupancy } from './ChairModeRow';
 import { AddOnServicesRow, visitServiceLabel } from './AddOnServicesRow';
 import { useThemedStyles, useThemeTokens, type ThemeTokens } from '../../lib/theme-mode';
@@ -82,6 +82,11 @@ function EntryRow({
   const [error, setError] = useState<string | null>(null);
   // Website parity: "which products did you use?" before completing (skipped when no recipe applies).
   const [usageOpen, setUsageOpen] = useState(false);
+  // Completing asks whether the customer paid in full; a discount amount is typed here.
+  const [discountOpen, setDiscountOpen] = useState(false);
+  const [discountText, setDiscountText] = useState('');
+  const [discountUnit, setDiscountUnit] = useState<'amount' | 'percent'>('amount');
+  const discountRef = useRef<CompleteServiceInput>({});
   const staffOptions = entry.preferredStaffId
     ? activeStaff.filter((s) => s.id === entry.preferredStaffId)
     : activeStaff;
@@ -138,7 +143,29 @@ function EntryRow({
   function complete() {
     const sessionId = entry.activeServiceSessionId;
     if (!sessionId) return;
-    return run('complete', () => apiFetch(liveQueuePaths.complete(sessionId), { method: 'POST' }));
+    const discount = discountRef.current;
+    return run('complete', () =>
+      apiFetch(liveQueuePaths.complete(sessionId), {
+        method: 'POST',
+        ...(discount.discountAmount || discount.discountPercent ? { body: JSON.stringify(discount) } : {}),
+      }),
+    );
+  }
+  function confirmPayment() {
+    const hi = language === 'HI';
+    Alert.alert(t.confirmCompleteServiceTitle, t.confirmCompleteServiceBody, [
+      { text: t.keepEntryAction, style: 'cancel' },
+      { text: hi ? 'पूरा पैसा मिला' : 'Paid in full', onPress: () => { discountRef.current = {}; setUsageOpen(true); } },
+      { text: hi ? 'छूट दी' : 'Gave discount', onPress: () => { setDiscountText(''); setDiscountOpen(true); } },
+    ]);
+  }
+  const discountValid = Number(discountText) > 0 && (discountUnit === 'amount' || Number(discountText) <= 100);
+  function applyDiscount() {
+    const value = Math.round(Number(discountText) * 100) / 100;
+    if (!discountValid) return;
+    discountRef.current = discountUnit === 'amount' ? { discountAmount: value } : { discountPercent: value };
+    setDiscountOpen(false);
+    setUsageOpen(true);
   }
   // A separate, explicit telephone action - deliberately NOT the queue-state "Call" above.
   async function phoneCustomer() {
@@ -288,11 +315,25 @@ function EntryRow({
       {entry.status === 'IN_SERVICE' && (
         <Button
           title={t.completeAction}
-          onPress={() => confirmThen(t.confirmCompleteServiceTitle, t.confirmCompleteServiceBody, t.completeAction, () => setUsageOpen(true))}
+          onPress={confirmPayment}
           loading={submitting === 'complete'}
           style={styles.fullButton}
         />
       )}
+      <Modal transparent animationType="fade" visible={discountOpen} onRequestClose={() => setDiscountOpen(false)}>
+        <View style={styles.discountBackdrop}>
+          <View style={styles.discountBox}>
+            <Text style={styles.discountTitle}>{language === 'HI' ? 'कितनी छूट दी?' : 'Discount given'}</Text>
+            <View style={styles.discountUnits}>
+              <Button title="₹" variant={discountUnit === 'amount' ? undefined : 'outline'} onPress={() => setDiscountUnit('amount')} />
+              <Button title="%" variant={discountUnit === 'percent' ? undefined : 'outline'} onPress={() => setDiscountUnit('percent')} />
+            </View>
+            <TextInput accessibilityLabel="Discount amount" value={discountText} onChangeText={setDiscountText} keyboardType="decimal-pad" autoFocus style={styles.discountInput} />
+            <Button title={t.completeAction} onPress={applyDiscount} disabled={!discountValid} />
+            <Button title={t.keepEntryAction} variant="outline" onPress={() => setDiscountOpen(false)} />
+          </View>
+        </View>
+      </Modal>
       {usageOpen && <ServiceUsageSheet queueEntryId={entry.id} mode="complete" onClose={() => setUsageOpen(false)} onComplete={() => complete()} />}
     </Card>
   );
@@ -623,6 +664,11 @@ export const LiveQueuePanel = forwardRef<LiveQueuePanelHandle, { salonId: string
 type QueueView = 'active' | 'completed' | 'noShow' | 'history';
 
 const makeStyles = ({ color }: ThemeTokens) => StyleSheet.create({
+  discountBackdrop: { flex: 1, justifyContent: 'center', padding: space[5], backgroundColor: 'rgba(0,0,0,0.5)' },
+  discountBox: { gap: space[3], padding: space[5], borderRadius: radius.sm, backgroundColor: color.surface },
+  discountTitle: { fontFamily: font.bodyBold, color: color.ink, fontSize: fontSize.base },
+  discountUnits: { flexDirection: 'row', gap: space[3] },
+  discountInput: { borderWidth: 1, borderColor: color.border, borderRadius: radius.sm, padding: space[3], color: color.ink, fontSize: fontSize.lg },
   bufferBox: { marginBottom: space[3], gap: space[2] },
   tabRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2], marginBottom: space[3] },
   skeleton: { height: 100, borderRadius: radius.lg, marginBottom: space[3] },

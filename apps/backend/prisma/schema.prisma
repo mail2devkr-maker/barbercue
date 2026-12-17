@@ -2212,6 +2212,9 @@ model ServiceSession {
   startedAt    DateTime             @default(now())
   endedAt      DateTime?
   createdAt    DateTime             @default(now())
+  // Discount the customer was given at completion, and who entered it (owner or barber).
+  discountAmount   Decimal @default(0) @db.Decimal(12, 2)
+  discountByUserId String?
 
   @@index([queueEntryId])
   @@map("service_sessions")

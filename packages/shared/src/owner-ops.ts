@@ -91,6 +91,7 @@ export const OwnerOpsErrorCode = {
   IN_SHOP_DUPLICATE_BOOKING: 'IN_SHOP_DUPLICATE_BOOKING',
   // Live Queue
   NOT_YOUR_SERVICE_SESSION: 'NOT_YOUR_SERVICE_SESSION',
+  DISCOUNT_TOO_LARGE: 'DISCOUNT_TOO_LARGE',
   NO_ELIGIBLE_BARBER: 'NO_ELIGIBLE_BARBER',
   NO_FREE_CHAIR: 'NO_FREE_CHAIR',
   // Assignment vs start of service (corrective mission)
@@ -229,6 +230,12 @@ export function computeInvoiceTotals(
     }
   }
   return { lines: computed, subtotalPaise, discountTotalPaise, taxTotalPaise, totalPaise };
+}
+
+/** "20%" for a ₹50 discount on ₹250: every invoice shows the discount both ways. */
+export function discountPercentLabel(discountTotal: number, subtotal: number): string {
+  if (!(discountTotal > 0) || !(subtotal > 0)) return '';
+  return `${Math.round((discountTotal / subtotal) * 10000) / 100}%`;
 }
 
 function divRoundHalfUp(numerator: number, denominator: number): number {
@@ -1249,3 +1256,16 @@ export interface BookingShopContactDto {
   shopPhone: string | null;
   shopName: string;
 }
+
+/** Body of "complete service". Nothing (or 0) means the customer paid the full amount. The discount
+ * is given either in money or as a percentage of the bill, never both. */
+export const completeServiceSchema = z
+  .object({
+    discountAmount: z.number().min(0).max(1_000_000).optional(),
+    discountPercent: z.number().min(0).max(100).optional(),
+  })
+  .strict()
+  .refine((v) => !(v.discountAmount && v.discountPercent), {
+    message: 'Enter the discount in money or in percent, not both.',
+  });
+export type CompleteServiceInput = z.infer<typeof completeServiceSchema>;

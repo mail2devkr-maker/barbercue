@@ -9,6 +9,7 @@ import {
   QueueEntryStatus,
   QUEUE_PAUSED_MESSAGE,
   QueueErrorCode,
+  type CompleteServiceInput,
   OwnerOpsErrorCode,
   ServiceSessionStatus,
   StaffMemberStatus,
@@ -2663,6 +2664,7 @@ export class QueueService {
   async completeSession(
     userId: string,
     sessionId: string,
+    discount: CompleteServiceInput = {},
   ): Promise<QueueEntryDetailDto> {
     const session = await this.prisma.serviceSession.findUnique({
       where: { id: sessionId },
@@ -2701,10 +2703,21 @@ export class QueueService {
       }
     }
 
+    const discountAmount = await this.resolveDiscount(
+      session.queueEntryId,
+      discount,
+    );
+
     await this.prisma.$transaction(async (tx) => {
       const claim = await tx.serviceSession.updateMany({
         where: { id: sessionId, status: ServiceSessionStatus.ACTIVE },
-        data: { status: ServiceSessionStatus.COMPLETED, endedAt: new Date() },
+        data: {
+          status: ServiceSessionStatus.COMPLETED,
+          endedAt: new Date(),
+          ...(discountAmount > 0
+            ? { discountAmount, discountByUserId: userId }
+            : {}),
+        },
       });
       if (claim.count === 0) {
         throw new AppException(
@@ -2756,6 +2769,58 @@ export class QueueService {
     this.realtime.emitQueueUpdated(session.queueEntry.salonId);
     this.triggerAutoAssign(session.queueEntry.salonId);
     return this.getDetailOrThrow(session.queueEntryId);
+  }
+
+  /** The discount in money. A percentage is taken on what this visit would otherwise be billed,
+   * and a money discount can never be more than that. */
+  private async resolveDiscount(
+    queueEntryId: string,
+    discount: CompleteServiceInput,
+  ): Promise<number> {
+    if (!discount.discountAmount && !discount.discountPercent) return 0;
+    const entry = await this.prisma.queueEntry.findUniqueOrThrow({
+      where: { id: queueEntryId },
+      include: {
+        // A walk-in is billed for the service actually being performed, as on the invoice.
+        serviceSessions: {
+          where: { status: ServiceSessionStatus.ACTIVE },
+          take: 1,
+          select: { service: { select: { price: true } } },
+        },
+        addOns: { select: { price: true } },
+        booking: {
+          include: {
+            service: {
+              select: { name: true, durationMinutes: true, price: true },
+            },
+            services: { orderBy: { sortOrder: 'asc' } },
+          },
+        },
+      },
+    });
+    const booking = entry.booking;
+    const services = booking
+      ? resolveEffectiveBookingServices(booking).reduce(
+          (sum, s) => sum + Number(s.price),
+          0,
+        ) -
+        Number(booking.onlineBookingDiscountAmount ?? 0) -
+        Number(booking.creditsRedeemedAmount ?? 0)
+      : Number(entry.serviceSessions[0]?.service.price ?? 0);
+    const bill =
+      Math.max(0, services) +
+      entry.addOns.reduce((sum, a) => sum + Number(a.price), 0);
+    const discountAmount = discount.discountPercent
+      ? Math.round(bill * discount.discountPercent) / 100
+      : discount.discountAmount!;
+    if (discountAmount > bill + 0.001) {
+      throw new AppException(
+        OwnerOpsErrorCode.DISCOUNT_TOO_LARGE,
+        `The discount cannot be more than the bill (${bill}).`,
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    return discountAmount;
   }
 
   async noShow(userId: string, entryId: string): Promise<QueueEntryDetailDto> {

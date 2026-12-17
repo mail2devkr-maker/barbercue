@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { DASHBOARD_PATHS, SERVICE_BUFFER_CHOICES, StaffMemberStatus, queuePhaseOf } from "@barbercue/shared";
+import { type CompleteServiceInput, DASHBOARD_PATHS, SERVICE_BUFFER_CHOICES, StaffMemberStatus, queuePhaseOf } from "@barbercue/shared";
 import type { QueueEntryPhase } from "@barbercue/shared";
 import type {
   AutoAssignResultDto,
@@ -21,6 +21,7 @@ import { InvoiceAction } from "./InvoiceActions";
 import { AddOnServices, visitServiceLabel } from "./AddOnServices";
 import { NewQueueCustomerDialog } from "./NewQueueCustomerDialog";
 import { ServiceUsageDialog } from "./inventory/ServiceUsageDialog";
+import { CompletePaymentDialog } from "./CompletePaymentDialog";
 import { useOwnerShell, useShopTimeZone } from "./OwnerShell";
 import { Badge, Banner, Btn, BtnLink, Card, Dialog, EmptyState, Field, PageHead, Skeleton, Tabs } from "./parts";
 import { IntakeControls } from "./IntakeControls";
@@ -104,7 +105,9 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   // Inventory Phase 2: "which products did you use?" before a service is completed.
-  const [usageFor, setUsageFor] = useState<{ entryId: string; sessionId: string; who: string } | null>(null);
+  const [usageFor, setUsageFor] = useState<{ entryId: string; sessionId: string; who: string; discount: CompleteServiceInput } | null>(null);
+  // First step of completing: full payment or discount.
+  const [payFor, setPayFor] = useState<{ entryId: string; sessionId: string; who: string } | null>(null);
   const [live, setLive] = useState(true);
   const [freshIds, setFreshIds] = useState<string[]>([]);
   const [skipReasons, setSkipReasons] = useState<Record<string, string>>({});
@@ -574,7 +577,7 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
                     }}
                   />
                   <div className={ui.entryActions}>
-                    <Btn variant="primary" small icon="check" disabled={busy !== null || !entry.activeServiceSessionId} onClick={() => entry.activeServiceSessionId && setUsageFor({ entryId: entry.id, sessionId: entry.activeServiceSessionId, who: whoLabel(entry) })}>
+                    <Btn variant="primary" small icon="check" disabled={busy !== null || !entry.activeServiceSessionId} onClick={() => entry.activeServiceSessionId && setPayFor({ entryId: entry.id, sessionId: entry.activeServiceSessionId, who: whoLabel(entry) })}>
                       Complete service
                     </Btn>
                     <Btn small onClick={() => setAssignFor(assignFor === entry.id ? null : entry.id)}>
@@ -735,12 +738,23 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
         </div>
       </div>
 
+      {payFor && (
+        <CompletePaymentDialog
+          who={payFor.who}
+          onClose={() => setPayFor(null)}
+          onConfirm={(discount) => {
+            setUsageFor({ ...payFor, discount });
+            setPayFor(null);
+          }}
+        />
+      )}
+
       {usageFor && (
         <ServiceUsageDialog
           queueEntryId={usageFor.entryId}
           mode="complete"
           onClose={() => setUsageFor(null)}
-          onComplete={() => run(`done-${usageFor.entryId}`, () => apiFetch(`${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.serviceSessions}/${usageFor.sessionId}/${DASHBOARD_PATHS.complete}`, { method: "POST" }), `${usageFor.who} — service completed.`)}
+          onComplete={() => run(`done-${usageFor.entryId}`, () => apiFetch(`${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.serviceSessions}/${usageFor.sessionId}/${DASHBOARD_PATHS.complete}`, { method: "POST", body: JSON.stringify(usageFor.discount) }), `${usageFor.who} — service completed.`)}
         />
       )}
 
