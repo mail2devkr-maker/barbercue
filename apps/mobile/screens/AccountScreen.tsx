@@ -20,6 +20,7 @@ import { useLanguage } from '../lib/language-context';
 import { color, font, fontSize, lineHeightFor, radius, space } from '../lib/theme';
 import { Screen, SectionHeader, Card, Button } from '../components/ui';
 import { AppearanceCard } from '../components/AppearanceCard';
+import { AskFastQueOnWhatsApp } from '../components/whatsapp/AskOnWhatsApp';
 import { InlineError } from '../components/ui/ErrorState';
 import { OwnerVoiceSettingsCard } from '../components/owner/OwnerVoiceSettingsCard';
 import { AccountDeletionRequestCard } from '../components/account/AccountDeletionRequestCard';
@@ -331,6 +332,7 @@ export default function AccountScreen() {
       {needsRoleAwareDeletionRequest && (
         <AccountDeletionRequestCard />
       )}
+      <AskFastQueOnWhatsApp />
     </Screen>
   );
 }
