@@ -18,6 +18,7 @@ const DEFAULT_PAGE_SIZE = 20;
 // comment in schema.prisma. A type missing here is a bug (the TS types keep this exhaustive since
 // TYPE_CATEGORY is declared as Record<NotificationType, ...>).
 const TYPE_CATEGORY: Record<NotificationType, NotificationCategory> = {
+  'shop.offer': NotificationCategory.PROMOTIONAL,
   'booking.confirmed': NotificationCategory.BOOKING_UPDATES,
   'booking.cancelled': NotificationCategory.BOOKING_UPDATES,
   'booking.no_show': NotificationCategory.BOOKING_UPDATES,

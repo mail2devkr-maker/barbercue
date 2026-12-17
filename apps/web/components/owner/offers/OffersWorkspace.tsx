@@ -39,6 +39,7 @@ import {
 } from "../../../lib/offers";
 import { Badge, Banner, Btn, Card, Dialog, EmptyState, Field, Skeleton } from "../parts";
 import { OfferPromoPanel } from "./OfferPromoPanel";
+import { OfferSendPanel } from "./OfferSendPanel";
 import ui from "../owner.module.css";
 import { useAssistantRefresh } from "../../../lib/assistant-events";
 
@@ -60,6 +61,7 @@ export function OffersWorkspace({ salonId }: { salonId: string }) {
 
   const [timeZone, setTimeZone] = useState<string | null | undefined>(undefined);
   const [services, setServices] = useState<SalonServiceDto[]>([]);
+  const [sendFor, setSendFor] = useState<string | null>(null);
   const [promoFor, setPromoFor] = useState<string | null>(null);
   const [kind, setKind] = useState("");
   const [status, setStatus] = useState("");
@@ -257,9 +259,11 @@ export function OffersWorkspace({ salonId }: { salonId: string }) {
                       <Btn small variant="quiet" onClick={() => void showPreview(offer)}>Preview prices</Btn>
                       <Btn small variant="quiet" onClick={() => void showStats(offer)}>See numbers</Btn>
                       <Btn small variant="quiet" onClick={() => setPromoFor((current) => (current === offer.id ? null : offer.id))}>{promoFor === offer.id ? "Hide post" : "Prepare a post"}</Btn>
+                      {offer.status === "ACTIVE" && <Btn small variant="primary" onClick={() => setSendFor((current) => (current === offer.id ? null : offer.id))}>{sendFor === offer.id ? "Close" : "Send to my customers"}</Btn>}
                     </div>
                     {previewFor?.offerId === offer.id && <PreviewPanel state={previewFor} />}
                     {statsFor?.offerId === offer.id && <StatsPanel state={statsFor} />}
+                    {sendFor === offer.id && offer.status === "ACTIVE" && <OfferSendPanel base={base} offer={offer} />}
                     {promoFor === offer.id && timeZone && <OfferPromoPanel salonId={salonId} offer={offer} services={services} timeZone={timeZone} />}
                   </li>
                 ))}

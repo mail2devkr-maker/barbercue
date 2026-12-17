@@ -115,6 +115,25 @@ export class OffersController {
     return this.offers.pause(actor.id, salonId, offerId);
   }
 
+  @Get(':offerId/recipients')
+  @Header('Cache-Control', 'private, no-store')
+  recipients(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param('salonId', ParseUUIDPipe) salonId: string,
+    @Param('offerId', ParseUUIDPipe) offerId: string,
+  ) {
+    return this.offers.recipients(actor.id, salonId, offerId);
+  }
+
+  @Post(':offerId/send')
+  send(
+    @CurrentUser() actor: AuthenticatedUser,
+    @Param('salonId', ParseUUIDPipe) salonId: string,
+    @Param('offerId', ParseUUIDPipe) offerId: string,
+  ) {
+    return this.offers.send(actor.id, salonId, offerId);
+  }
+
   @Get(':offerId/stats')
   @Header('Cache-Control', 'private, no-store')
   stats(
