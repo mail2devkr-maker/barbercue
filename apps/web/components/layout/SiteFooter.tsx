@@ -66,24 +66,91 @@ function validatedSocialUrl(raw: string | undefined, platform: "instagram" | "fa
   }
 }
 
+// Owner-provided official links (2026-10-08). Environment overrides remain optional.
+// Instagram tracking parameters are intentionally omitted; the account path is canonical.
+// Facebook supplied a share/profile resolver URL, so keep the exact owner-provided URL.
+const instagram = validatedSocialUrl(
+  process.env.NEXT_PUBLIC_FASTQUE_INSTAGRAM_URL || "https://www.instagram.com/fastque_official/",
+  "instagram",
+);
+const facebook = validatedSocialUrl(
+  process.env.NEXT_PUBLIC_FASTQUE_FACEBOOK_URL || "https://www.facebook.com/share/1T6Dab9jNf/?mibextid=wwXIfr",
+  "facebook",
+);
+
+function SocialLinks() {
+  return (
+    <>
+      {instagram && (
+        <a href={instagram} target="_blank" rel="noopener noreferrer" aria-label="FastQue official Instagram profile" className={`${app.pill} ${app.instagram}`}>
+          <InstagramIcon />
+          Instagram
+        </a>
+      )}
+      {facebook && (
+        <a href={facebook} target="_blank" rel="noopener noreferrer" aria-label="FastQue official Facebook page" className={`${app.pill} ${app.facebook}`}>
+          <FacebookIcon />
+          Facebook
+        </a>
+      )}
+    </>
+  );
+}
+
+function PlayLink() {
+  return (
+    <a href={FASTQUE_GOOGLE_PLAY_URL} target="_blank" rel="noopener noreferrer" className={`${app.pill} ${app.play}`}>
+      <PlayIcon />
+      Get it on Google Play
+    </a>
+  );
+}
+
+function FooterNote() {
+  return (
+    <p className={styles.footerNote}>
+      <span>© 2026 Fastque Digital Technology Private Limited. All Rights Reserved.</span>
+      <a className={styles.sitePoweredBy} href="https://dcw.co.in/what-is-dcw" aria-label="Powered By DCW — learn what DCW is">
+        <span className={styles.sitePoweredByText}>Powered By</span>
+        <span className={styles.sitePoweredByDcw}>DCW</span>
+      </a>
+    </p>
+  );
+}
+
+/** The short footer every page except the homepage shows (owner's choice, 16 Dec 2026). */
+export function CompactSiteFooter() {
+  return (
+    <footer id="site-footer" className={`${styles.footer} ${app.compact}`} data-keep-colors>
+      <nav className={app.compactNav} aria-label="Footer">
+        <Link href="/search">Find a barber</Link>
+        <Link href="/delhi-ncr">Salons in Delhi NCR</Link>
+        <Link href="/services">All beauty services</Link>
+        <Link href="/list-your-salon">List your salon</Link>
+      </nav>
+      <nav className={app.compactNav} aria-label="Company and policies">
+        <Link href="/about-us">About</Link>
+        <Link href="/contact-us">Contact</Link>
+        <Link href="/faq">FAQ</Link>
+        <Link href="/privacy-policy">Privacy policy</Link>
+        <CookiePreferencesLink />
+        <Link href="/account-deletion">Account deletion</Link>
+      </nav>
+      <div className={`${app.links} ${app.centered}`}>
+        <SocialLinks />
+        <PlayLink />
+      </div>
+      <FooterNote />
+    </footer>
+  );
+}
+
 /**
  * Canonical FastQue website footer.
  * Uses the same structure and visual treatment as the Home page so customer, auth,
  * public and dashboard surfaces do not drift into separate footer designs.
  */
 export function SiteFooter() {
-  // Owner-provided official links (2026-10-08). Environment overrides remain optional.
-  // Instagram tracking parameters are intentionally omitted; the account path is canonical.
-  // Facebook supplied a share/profile resolver URL, so keep the exact owner-provided URL.
-  const instagram = validatedSocialUrl(
-    process.env.NEXT_PUBLIC_FASTQUE_INSTAGRAM_URL || "https://www.instagram.com/fastque_official/",
-    "instagram",
-  );
-  const facebook = validatedSocialUrl(
-    process.env.NEXT_PUBLIC_FASTQUE_FACEBOOK_URL || "https://www.facebook.com/share/1T6Dab9jNf/?mibextid=wwXIfr",
-    "facebook",
-  );
-
   return (
     <footer id="site-footer" className={styles.footer} data-keep-colors>
       <div className={styles.footerInner}>
@@ -168,10 +235,7 @@ export function SiteFooter() {
                 Scan the QR or tap below to install FastQue from Google Play.
               </p>
               <div className={app.links}>
-                <a href={FASTQUE_GOOGLE_PLAY_URL} target="_blank" rel="noopener noreferrer" className={`${app.pill} ${app.play}`}>
-                  <PlayIcon />
-                  Get it on Google Play
-                </a>
+                <PlayLink />
                 <Link href="/app" className={`${app.pill} ${app.qr}`}>
                   <QrIcon />
                   App details &amp; larger QR
@@ -183,34 +247,13 @@ export function SiteFooter() {
             <div style={{ display: "flex", flexDirection: "column", gap: 9 }}>
               <strong>Follow FastQue</strong>
               <div className={app.links}>
-                {instagram && (
-                  <a href={instagram} target="_blank" rel="noopener noreferrer" aria-label="FastQue official Instagram profile" className={`${app.pill} ${app.instagram}`}>
-                    <InstagramIcon />
-                    Instagram
-                  </a>
-                )}
-                {facebook && (
-                  <a href={facebook} target="_blank" rel="noopener noreferrer" aria-label="FastQue official Facebook page" className={`${app.pill} ${app.facebook}`}>
-                    <FacebookIcon />
-                    Facebook
-                  </a>
-                )}
+                <SocialLinks />
               </div>
             </div>
           )}
         </div>
 
-        <p className={styles.footerNote}>
-          <span>© 2026 Fastque Digital Technology Private Limited. All Rights Reserved.</span>
-          <a
-            className={styles.sitePoweredBy}
-            href="https://dcw.co.in/what-is-dcw"
-            aria-label="Powered By DCW — learn what DCW is"
-          >
-            <span className={styles.sitePoweredByText}>Powered By</span>
-            <span className={styles.sitePoweredByDcw}>DCW</span>
-          </a>
-        </p>
+        <FooterNote />
       </div>
     </footer>
   );
