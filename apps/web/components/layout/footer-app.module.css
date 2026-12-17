@@ -55,3 +55,10 @@
 .facebook {
   background: #1877f2;
 }
+
+/* Short footer (every page but the homepage). */
+.compact { text-align: center; padding: 28px 16px 20px; }
+.compactNav { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 18px; font-size: 0.9rem; }
+.compactNav a, .compactNav button { display: inline-flex; align-items: center; min-height: 40px; color: inherit; font: inherit; text-decoration: none; }
+.compactNav a:hover, .compactNav button:hover { text-decoration: underline; }
+.centered { justify-content: center; margin: 12px 0 0; }
