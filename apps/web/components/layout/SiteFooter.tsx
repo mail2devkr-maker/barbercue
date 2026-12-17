@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { BrandLockup } from "../ui/BrandLockup";
-import { FASTQUE_GOOGLE_PLAY_URL, PlayStoreQr } from "./PlayStoreQr";
+import { AppStoreQr, FASTQUE_APP_STORE_URL, FASTQUE_GOOGLE_PLAY_URL, PlayStoreQr } from "./PlayStoreQr";
 import styles from "../landing/landing.module.css";
 import { CookiePreferencesLink } from "../privacy/ConsentBanner";
 import { marketplacePublicLinksEnabled } from "../../lib/dashboard-flags";
@@ -13,6 +13,17 @@ function PlayIcon() {
       <path fill="#00f076" d="M16.8 8.6 13.4 12 3.6 2.3l.1-.1c.4-.2.9-.2 1.3 0l11.8 6.4Z" />
       <path fill="#ff3a44" d="M16.8 15.4 5 21.8c-.4.2-.9.2-1.3 0l-.1-.1 9.8-9.7 3.4 3.4Z" />
       <path fill="#ffce00" d="m20.4 10.6-3.6-2-3.4 3.4 3.4 3.4 3.6-2c1-.6 1-2.2 0-2.8Z" />
+    </svg>
+  );
+}
+
+function AppleIcon() {
+  return (
+    <svg className={app.icon} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path
+        fill="currentColor"
+        d="M16.4 12.6c0-2.2 1.8-3.3 1.9-3.4-1-1.5-2.6-1.7-3.2-1.7-1.4-.1-2.7.8-3.4.8-.7 0-1.8-.8-3-.8-1.5 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.700 2.4 2.900 2.300 1.200 0 1.600-.7 3-.7s1.800.7 3 .7c1.300 0 2.100-1.100 2.800-2.300.9-1.300 1.300-2.600 1.300-2.700 0 0-2.700-1-2.700-4.100ZM14.200 6.100c.6-.8 1.100-1.900.9-3-.9 0-2.100.6-2.700 1.400-.6.700-1.100 1.800-1 2.900 1.100.1 2.100-.5 2.800-1.300Z"
+      />
     </svg>
   );
 }
@@ -106,6 +117,15 @@ function PlayLink() {
   );
 }
 
+function AppStoreLink() {
+  return (
+    <a href={FASTQUE_APP_STORE_URL} target="_blank" rel="noopener noreferrer" className={`${app.pill} ${app.play}`}>
+      <AppleIcon />
+      Download on the App Store
+    </a>
+  );
+}
+
 function FooterNote() {
   return (
     <p className={styles.footerNote}>
@@ -139,6 +159,7 @@ export function CompactSiteFooter() {
       <div className={`${app.links} ${app.centered}`}>
         <SocialLinks />
         <PlayLink />
+        <AppStoreLink />
       </div>
       <FooterNote />
     </footer>
@@ -240,6 +261,26 @@ export function SiteFooter() {
                   <QrIcon />
                   App details &amp; larger QR
                 </Link>
+              </div>
+            </div>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
+            <a
+              href={FASTQUE_APP_STORE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="QR and link to install FastQue from the App Store"
+              style={{ display: "block", background: "#fff", padding: 8, borderRadius: 11 }}
+            >
+              <AppStoreQr size={116} />
+            </a>
+            <div style={{ maxWidth: 360 }}>
+              <strong style={{ display: "block", marginBottom: 6 }}>FastQue for iPhone</strong>
+              <p style={{ margin: "0 0 6px", lineHeight: 1.5, fontSize: 13, opacity: .78 }}>
+                Scan the QR or tap below to install FastQue from the App Store.
+              </p>
+              <div className={app.links}>
+                <AppStoreLink />
               </div>
             </div>
           </div>
