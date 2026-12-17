@@ -10,7 +10,8 @@
   overflow: hidden;
   isolation: isolate;
   /* Same banner on every screen (owner, 17 Dec): fixed height, capped width, centred. */
-  min-height: 280px;
+  --mw: min(366px, 68%); /* the picture's width: 320px tall x 640/560, never more than 68% of the banner */
+  min-height: 320px;
   width: 100%;
   max-width: 1180px;
   margin-inline: auto;
@@ -29,8 +30,7 @@
   /* The box has the clip's own shape (640 x 560), so on any screen the whole picture shows and
      nothing is cropped; it only narrows on phones, where the text needs the room. */
   height: 100%;
-  aspect-ratio: 640 / 560;
-  max-width: var(--mw);
+  width: var(--mw); /* explicit: an auto width collapsed to 0 and hid the video */
   z-index: 0;
 }
 /* Owner (7 Dec): solid gradient on the left, then the photo fades in. Drawn as a layer above the
@@ -312,13 +312,13 @@
 }
 
 @media (max-width: 900px) {
-  .hero { --mw: min(320px, 58%); } /* narrower screens: keep the photo clear of the greeting text */
+  .hero { --mw: min(366px, 58%); } /* narrower screens: keep the photo clear of the greeting text */
   .quick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .quickCard { min-height: 120px; }
 }
 @media (max-width: 520px) {
   .hero { min-height: 220px; border-radius: 22px; }
-  .hero { --mw: min(320px, 62%); }
+  .hero { --mw: min(251px, 62%); }
   .heroText { max-width: 66%; padding: 20px 16px 28px; }
   .quick { gap: 12px; }
   .quickCard { min-height: 100px; gap: 8px; padding: 10px 42px 10px 8px; border-radius: 20px; }
