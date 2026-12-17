@@ -196,6 +196,65 @@ describe('assistant model providers (gemini now, irish later)', () => {
   });
 });
 
+describe('Groq as the last resort (Gemini, then IRISH, then Groq, then rules)', () => {
+  const env = {
+    ASSISTANT_INTERPRETER: 'gemini',
+    GEMINI_API_KEY: 'gem-key',
+    LOCAL_VISION_MODEL_URL: 'https://irish.example.com',
+    LOCAL_VISION_MODEL_TOKEN: 'x'.repeat(40),
+    GROQ_API_KEY: 'gsk_test',
+  };
+  const ok = (content: string) => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ choices: [{ message: { content } }] }),
+  });
+  afterEach(() => jest.restoreAllMocks());
+
+  it('asks Groq only after Gemini and IRISH both fail, with room for its reasoning', async () => {
+    const calls: string[] = [];
+    let groqBody: Record<string, unknown> = {};
+    jest.spyOn(global, 'fetch').mockImplementation(((url: string, init: { body: string }) => {
+      calls.push(String(url));
+      if (String(url).includes('groq.com')) {
+        groqBody = JSON.parse(init.body);
+        return Promise.resolve(ok('{"action":"insights.today","topic":"revenue"}'));
+      }
+      return Promise.reject(new Error('down'));
+    }) as never);
+    const out = await interpreterFromEnv(env).interpret('aaj kitni kamai hui');
+    expect(out).toMatchObject({ action: AssistantActionId.TODAY_INSIGHTS });
+    expect(calls.map((u) => new URL(u).hostname)).toEqual([
+      'generativelanguage.googleapis.com',
+      'irish.example.com',
+      'api.groq.com',
+    ]);
+    expect(groqBody).toMatchObject({ model: 'openai/gpt-oss-120b', max_tokens: 500, reasoning_effort: 'low' });
+  });
+
+  it('never calls Groq while Gemini answers', async () => {
+    const spy = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValue(ok('{"action":"staff.list"}') as never);
+    await interpreterFromEnv(env).interpret('staff dikhao');
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it('is skipped without a key or with GROQ_LAST_RESORT=false, and the rules still answer', async () => {
+    for (const e of [{ ...env, GROQ_API_KEY: '' }, { ...env, GROQ_LAST_RESORT: 'false' }]) {
+      const calls: string[] = [];
+      jest.spyOn(global, 'fetch').mockImplementation(((url: string) => {
+        calls.push(String(url));
+        return Promise.reject(new Error('down'));
+      }) as never);
+      const out = await interpreterFromEnv(e).interpret('show staff');
+      expect(calls.some((u) => u.includes('groq.com'))).toBe(false);
+      expect(out).toEqual(await new RuleInterpreter().interpret('show staff'));
+      jest.restoreAllMocks();
+    }
+  });
+});
+
 describe('assistant confirmation ledger', () => {
   const original = process.env.JWT_ACCESS_SECRET;
   beforeAll(() => {
