@@ -592,10 +592,9 @@
   position: absolute;
   inset: 0 0 0 auto;
   /* Owner (17 Dec): the picture box has the clip's own shape (640 x 560) at the banner's height, so
-     it is never cropped and looks the same on every screen; it only narrows if the banner is tall. */
+     it looks the same on every screen. Width is explicit: an auto width collapsed to 0 and hid the clip. */
   height: 100%;
-  aspect-ratio: 640 / 560;
-  max-width: 60%;
+  width: min(380px, 60%);
   z-index: 0;
 }
 
@@ -718,7 +717,7 @@
     inset: 0 0 auto 0;
     width: 100%;
     height: auto;
-    max-width: none;
+    aspect-ratio: 640 / 560;
   }
   .introMedia::after {
     background: linear-gradient(180deg, rgba(9, 9, 12, 0.35) 0%, rgba(9, 9, 12, 0.6) 45%, var(--fq-void) 92%);
