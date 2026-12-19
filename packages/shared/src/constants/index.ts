@@ -474,6 +474,7 @@ export const DASHBOARD_PATHS = {
   salons: 'salons',
   queue: 'queue',
   queueEntries: 'queue-entries',
+  subscription: 'subscription',
   serviceSessions: 'service-sessions',
   staff: 'staff',
   call: 'call',

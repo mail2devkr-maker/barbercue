@@ -25,7 +25,7 @@ export class SalonSubscriptionPayable implements PayableResolver {
 
   async quote(input: { referenceId: string; planId?: string }, actor: AuthenticatedUser): Promise<PayableQuote> {
     if (!input.planId) throw planRequired();
-    await this.salonAccess.assertOwnerAccess(actor.id, input.referenceId);
+    await this.salonAccess.assertBillingAccess(actor.id, input.referenceId);
     const [salon, plan] = await Promise.all([
       this.prisma.salon.findUnique({ where: { id: input.referenceId }, select: { id: true, name: true } }),
       this.prisma.plan.findUnique({ where: { id: input.planId } }),
@@ -52,8 +52,14 @@ export class SalonSubscriptionPayable implements PayableResolver {
       where: { salonId: intent.referenceId },
       orderBy: { periodEnd: 'desc' },
     });
-    const now = new Date();
-    const start = last && last.periodEnd > now ? last.periodEnd : now;
+    const salon = await tx.salon.findUnique({
+      where: { id: intent.referenceId },
+      select: { trialEndsAt: true },
+    });
+    // A pack starts after whatever is already running or queued, including the free trial.
+    const start = new Date(
+      Math.max(Date.now(), last?.periodEnd.getTime() ?? 0, salon?.trialEndsAt?.getTime() ?? 0),
+    );
     await tx.paySalonPlanPeriod.create({
       data: {
         salonId: intent.referenceId,

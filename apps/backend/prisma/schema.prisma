@@ -1326,6 +1326,8 @@ model Salon {
   planId                String?
   plan                  Plan?              @relation(fields: [planId], references: [id])
   subscriptionStatus    SubscriptionStatus @default(PILOT)
+  // Set once, when the shop is live and has its first service; never restarted.
+  trialStartedAt        DateTime?
   trialEndsAt           DateTime?
   subscriptionExpiresAt DateTime?
   gracePeriodEndsAt     DateTime?

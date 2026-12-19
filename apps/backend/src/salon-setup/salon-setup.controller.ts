@@ -69,6 +69,7 @@ import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { SalonServicesService } from './salon-services.service';
 import { ServiceCatalogImportService } from './service-catalog-import.service';
 import { SalonChairsService } from './salon-chairs.service';
+import { SalonSubscriptionService } from './salon-subscription.service';
 import { SalonStaffService } from './salon-staff.service';
 import { SalonActivationService } from './salon-activation.service';
 import { SalonOperatingHoursService } from './salon-operating-hours.service';
@@ -105,6 +106,7 @@ export class SalonSetupController {
     private readonly services: SalonServicesService,
     private readonly catalogImports: ServiceCatalogImportService,
     private readonly chairs: SalonChairsService,
+    private readonly subscription: SalonSubscriptionService,
     private readonly staff: SalonStaffService,
     private readonly activation: SalonActivationService,
     private readonly operatingHours: SalonOperatingHoursService,
@@ -525,6 +527,16 @@ export class SalonSetupController {
     @Param('photoId') photoId: string,
   ) {
     return this.photos.remove(user.id, salonId, photoId);
+  }
+
+  // ---------- Subscription (open even when the subscription has ended) ----------
+
+  @Get(`${SALON_SCOPE}/${DASHBOARD_PATHS.subscription}`)
+  getSubscription(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('salonId') salonId: string,
+  ) {
+    return this.subscription.get(user.id, salonId);
   }
 
   // ---------- Chairs ----------

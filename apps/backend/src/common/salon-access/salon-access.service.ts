@@ -7,6 +7,7 @@ import {
 } from '@barbercue/shared';
 import { PrismaService } from '../../prisma/prisma.service';
 import { AppException } from '../exceptions/app.exception';
+import { assertSubscriptionOpen } from './subscription-lock';
 
 export type SalonAccessActor = 'OWNER' | 'PLATFORM_ADMIN' | 'CO_FOUNDER';
 
@@ -30,6 +31,7 @@ export class SalonAccessService {
       Role.SALON_STAFF,
       Role.SALON_OWNER,
     ]);
+    await assertSubscriptionOpen(this.prisma, salonId);
   }
 
   /**
@@ -39,6 +41,21 @@ export class SalonAccessService {
    */
   async assertOwnerAccess(userId: string, salonId: string): Promise<void> {
     await this.assertRoles(userId, salonId, [Role.SALON_OWNER]);
+    await assertSubscriptionOpen(this.prisma, salonId);
+  }
+
+  /** The subscription and payment routes: they must stay open when the subscription has ended. */
+  async assertBillingAccess(userId: string, salonId: string): Promise<void> {
+    const owner = await this.prisma.userRole.findFirst({
+      where: { userId, salonId, role: Role.SALON_OWNER },
+    });
+    if (owner) return;
+    try {
+      await this.assertGlobalAdminAccess(userId, salonId);
+    } catch (err) {
+      if (!(err instanceof AppException) || err.code !== QueueErrorCode.SALON_ACCESS_DENIED) throw err;
+      await this.assertGlobalCoFounderAccess(userId, salonId);
+    }
   }
 
   /**
@@ -64,7 +81,10 @@ export class SalonAccessService {
     const ownerMembership = await this.prisma.userRole.findFirst({
       where: { userId, salonId, role: Role.SALON_OWNER },
     });
-    if (ownerMembership) return 'OWNER';
+    if (ownerMembership) {
+      await assertSubscriptionOpen(this.prisma, salonId);
+      return 'OWNER';
+    }
     try {
       return await this.assertGlobalAdminAccess(userId, salonId);
     } catch (err) {
@@ -92,7 +112,10 @@ export class SalonAccessService {
         role: { in: [Role.SALON_STAFF, Role.SALON_OWNER] },
       },
     });
-    if (membership) return 'STAFF_OR_OWNER';
+    if (membership) {
+      await assertSubscriptionOpen(this.prisma, salonId);
+      return 'STAFF_OR_OWNER';
+    }
     try {
       return await this.assertGlobalAdminOperationalAccess(userId, salonId);
     } catch (err) {
