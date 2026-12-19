@@ -49,7 +49,7 @@ export function SubscriptionPanel({ salonId }: { salonId: string }) {
               <div key={p.id}>
                 <p><strong>{p.name}</strong>: {inr(p.pricePaise)} for {p.days} days</p>
                 {data.paymentsEnabled && (
-                  <PayButton input={{ purpose: "SALON_SUBSCRIPTION", referenceId: salonId, planId: p.id }} label={`Pay ${inr(p.pricePaise)}`} onPaid={load} />
+                  <PayButton input={{ purpose: "SALON_SUBSCRIPTION", kind: "FULL", referenceId: salonId, planId: p.id }} label={`Pay ${inr(p.pricePaise)}`} onPaid={load} />
                 )}
               </div>
             ))}

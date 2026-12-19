@@ -14,6 +14,7 @@ import { payPurposeEnabled } from '../pay/pay-config';
 
 const DAY_MS = 86_400_000;
 const PACK_DAYS = 30;
+const MONTHLY_PLAN = { name: 'FastQue Monthly', priceMonthly: 499 };
 
 @Injectable()
 export class SalonSubscriptionService {
@@ -47,6 +48,12 @@ export class SalonSubscriptionService {
   async get(userId: string, salonId: string): Promise<SalonSubscriptionDto> {
     await this.salonAccess.assertBillingAccess(userId, salonId);
     await this.startDueTrials(salonId);
+    // The monthly pack. "update: {}" keeps a price the platform owner has changed since.
+    await this.prisma.plan.upsert({
+      where: { name: MONTHLY_PLAN.name },
+      create: MONTHLY_PLAN,
+      update: {},
+    });
     const [salon, periods, plans] = await Promise.all([
       this.prisma.salon.findUniqueOrThrow({
         where: { id: salonId },
