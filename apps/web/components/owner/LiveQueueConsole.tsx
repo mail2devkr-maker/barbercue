@@ -502,12 +502,10 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
                         Mark as in the shop
                       </Btn>
                     )}
-                    {entry.arrivedAt === null && (
-                      {data?.noShowEnabled !== false && (
+                    {entry.arrivedAt === null && data?.noShowEnabled !== false && (
                       <Btn small variant="danger" disabled={busy !== null} onClick={() => void run(`noshow-${entry.id}`, () => apiFetch(entryPath(entry.id, DASHBOARD_PATHS.noShow), { method: "POST" }), "Visitor marked NO SHOW.")}>
                         Mark NO SHOW
                       </Btn>
-                      )}
                     )}
                     <Btn small disabled={busy !== null} onClick={() => void run(`call-${entry.id}`, () => apiFetch(entryPath(entry.id, DASHBOARD_PATHS.call), { method: "POST" }), "Customer called.")}>
                       Call

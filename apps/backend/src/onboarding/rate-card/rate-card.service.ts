@@ -293,7 +293,6 @@ export class RateCardService {
         ),
       );
     });
-    await this.autoAddClean(importId, job.applicationId);
   }
 
   /** Reads one import. Safe to call twice: only the caller that claims QUEUED -> RUNNING proceeds. */
@@ -462,6 +461,7 @@ export class RateCardService {
         skipDuplicates: true,
       });
     });
+    await this.autoAddClean(importId, job.applicationId);
   }
 
   /**
