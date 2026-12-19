@@ -163,6 +163,7 @@ maybe('Owner operations (e2e, disposable local database)', () => {
     const owner = await makeUser('owner', null, null);
     const salon = await prisma.salon.create({
       data: {
+        noShowEnabled: true,
         ownerUserId: owner.id,
         name: `Owner Ops Salon ${run}`,
         slug: `owner-ops-${run}`,

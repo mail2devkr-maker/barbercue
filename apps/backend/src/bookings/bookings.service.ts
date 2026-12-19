@@ -271,6 +271,11 @@ export class BookingsService {
         customerId,
         salonId: input.salonId,
         status: LedgerStatus.OUTSTANDING,
+        // With the shop's no-show switch off, an old no-show due must not block a new booking.
+        // The entry itself stays on record; other dues still block.
+        ...(salon.noShowEnabled === false
+          ? { reason: { not: LedgerReason.NO_SHOW_CHARGE } }
+          : {}),
       },
       select: { amount: true, reason: true },
     });

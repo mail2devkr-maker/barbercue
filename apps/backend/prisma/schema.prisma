@@ -1312,6 +1312,8 @@ model Salon {
   // without overwriting any shop with a recorded owner choice (see docs/OWNER_OPERATIONS.md).
   showPhoneToCustomers              Boolean     @default(true)
   queueAutoAssignEnabled            Boolean     @default(true)
+  // Owner switch (19 Dec 2026): no-show marking and charges are off until the owner turns them on.
+  noShowEnabled                     Boolean     @default(false)
   // Live-visit add-on mission (17 Nov 2026). Minutes kept free after every service so an add-on a
   // customer asks for at the chair (beard, head massage...) never delays the next appointment; when
   // nobody adds anything the barber uses it to sanitise tools or take a short break. Applied as a
@@ -1324,6 +1326,8 @@ model Salon {
   planId                String?
   plan                  Plan?              @relation(fields: [planId], references: [id])
   subscriptionStatus    SubscriptionStatus @default(PILOT)
+  // Set once, when the shop is live and has its first service; never restarted.
+  trialStartedAt        DateTime?
   trialEndsAt           DateTime?
   subscriptionExpiresAt DateTime?
   gracePeriodEndsAt     DateTime?

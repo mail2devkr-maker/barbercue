@@ -63,7 +63,9 @@ function EntryRow({
   activeStaff,
   services,
   onAction,
+  noShowEnabled = true,
 }: {
+  noShowEnabled?: boolean;
   entry: QueueEntryDetailDto;
   chairs: ChairOptionDto[];
   activeStaff: StaffStatusDto[];
@@ -247,13 +249,15 @@ function EntryRow({
       {entry.status === 'CALLED' && !assigning && (
         <View style={styles.actionRow}>
           {arrived && <Button title={t.assignAction} onPress={() => setAssigning(true)} style={styles.actionButton} />}
-          <Button
-            title={t.noShowAction}
-            variant="outline"
-            onPress={() => confirmThen(t.confirmNoShowEntryTitle, t.confirmNoShowEntryBody, t.noShowAction, () => void noShow())}
-            loading={submitting === 'noShow'}
-            style={styles.actionButton}
-          />
+          {noShowEnabled && (
+            <Button
+              title={t.noShowAction}
+              variant="outline"
+              onPress={() => confirmThen(t.confirmNoShowEntryTitle, t.confirmNoShowEntryBody, t.noShowAction, () => void noShow())}
+              loading={submitting === 'noShow'}
+              style={styles.actionButton}
+            />
+          )}
           <Button
             title={t.cancelAction}
             variant="outline"
@@ -655,7 +659,7 @@ export const LiveQueuePanel = forwardRef<LiveQueuePanelHandle, { salonId: string
         </View>
       </Modal>
       {activeEntries.map((entry) => (
-        <EntryRow key={entry.id} entry={entry} chairs={data.chairs} activeStaff={activeStaff} services={data.services ?? []} onAction={() => void load(true)} />
+        <EntryRow key={entry.id} entry={entry} chairs={data.chairs} activeStaff={activeStaff} services={data.services ?? []} onAction={() => void load(true)} noShowEnabled={data.noShowEnabled !== false} />
       ))}
     </>
   );

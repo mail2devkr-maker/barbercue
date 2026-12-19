@@ -1,3 +1,5 @@
+import { ModuleRef } from '@nestjs/core';
+import { OnboardingPublishService } from '../onboarding/onboarding-publish.service';
 import {
   HttpStatus,
   Inject,
@@ -150,6 +152,8 @@ export class AuthService {
     // Per-account password lockout. Always provided by AuthModule; optional only so the many
     // positional `new AuthService(...)` test constructions keep compiling.
     @Optional() private readonly loginThrottle?: LoginThrottleService,
+    // Looks up the onboarding publisher at run time: a direct import would make the modules circular.
+    @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
 
   private async withLoginLockout<T>(
@@ -2404,6 +2408,10 @@ export class AuthService {
     }
     if (!accepted) return {};
     await this.notifyOwnerActivated(accepted);
+    await this.moduleRef
+      ?.get(OnboardingPublishService, { strict: false })
+      .publishAfterOwnerPassword(accepted.applicationId)
+      .catch(() => undefined);
     // Owner invitation: tell the owner what to sign in with (email, else the Shop ID).
     if (resetUser?.email) return { loginId: resetUser.email };
     const app = await this.prisma.salonOnboardingApplication.findUnique({

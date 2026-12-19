@@ -110,6 +110,7 @@ maybe('Action Assistant batch 4 (e2e, disposable local database)', () => {
       const owner = await user(`${label}Owner`, Role.SALON_OWNER, null, SessionAudience.STAFF);
       const salon = await prisma.salon.create({
         data: {
+          noShowEnabled: true,
           ownerUserId: owner.id, name: `Asst4 ${label} ${run}`, slug: `asst4-${label}-${run}`, cityId: city.id,
           addressLine: 'Synthetic', timezone: TZ, currency: 'INR', status: SalonStatus.ACTIVE, queueAutoAssignEnabled: false,
         },

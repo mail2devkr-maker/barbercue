@@ -6,6 +6,7 @@ import { SalonSetupController } from './salon-setup.controller';
 import { SalonServicesService } from './salon-services.service';
 import { ServiceCatalogImportService } from './service-catalog-import.service';
 import { SalonChairsService } from './salon-chairs.service';
+import { SalonSubscriptionService } from './salon-subscription.service';
 import { SalonStaffService } from './salon-staff.service';
 import { SalonActivationService } from './salon-activation.service';
 import { SalonOperatingHoursService } from './salon-operating-hours.service';
@@ -44,6 +45,7 @@ import { AssignmentReleaseModule } from '../queue/assignment-release.module';
     SalonServicesService,
     ServiceCatalogImportService,
     SalonChairsService,
+    SalonSubscriptionService,
     SalonStaffService,
     SalonActivationService,
     SalonOperatingHoursService,

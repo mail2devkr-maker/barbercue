@@ -1164,7 +1164,7 @@ export class QueueService {
       }),
       this.prisma.salon.findUnique({
         where: { id: salonId },
-        select: { queueAutoAssignEnabled: true, serviceBufferMinutes: true },
+        select: { queueAutoAssignEnabled: true, serviceBufferMinutes: true, noShowEnabled: true },
       }),
     ]);
     const completedToday = (completedRows ?? []).map((e) =>
@@ -1226,6 +1226,7 @@ export class QueueService {
       },
       autoAssignEnabled: salonFlags?.queueAutoAssignEnabled ?? true,
       serviceBufferMinutes: salonFlags?.serviceBufferMinutes ?? 0,
+      noShowEnabled: salonFlags?.noShowEnabled ?? false,
       staffRoster: staffRoster.map((s, i) => ({
         id: s.id,
         displayName: s.displayName,
@@ -2829,6 +2830,17 @@ export class QueueService {
       userId,
       entry.salonId,
     );
+    const salon = await this.prisma.salon.findUnique({
+      where: { id: entry.salonId },
+      select: { noShowEnabled: true },
+    });
+    if (!salon?.noShowEnabled) {
+      throw new AppException(
+        BookingErrorCode.NO_SHOW_DISABLED,
+        'No-show is switched off for this shop. The owner can switch it on in shop settings.',
+        HttpStatus.CONFLICT,
+      );
+    }
 
     const claim = await this.prisma.queueEntry.updateMany({
       where: {

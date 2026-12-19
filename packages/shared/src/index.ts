@@ -40,6 +40,7 @@ export * from './assistant-voice-check';
 export * from './customer-dashboard';
 export * from './onboarding';
 export * from './rate-card';
+export * from './subscription';
 export * from './crm';
 export * from './partner-agent';
 export * from './work-marketplace';

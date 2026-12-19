@@ -104,7 +104,7 @@ export class SalonActivationService {
     await this.salonAccess.assertOwnerAccess(userId, salonId);
     const salon = await this.prisma.salon.findUnique({
       where: { id: salonId },
-      select: { queuePaused: true, bookingsPaused: true },
+      select: { queuePaused: true, bookingsPaused: true, noShowEnabled: true },
     });
     if (!salon)
       throw new AppException(
@@ -125,7 +125,7 @@ export class SalonActivationService {
     return this.prisma.salon.update({
       where: { id: salonId },
       data: input,
-      select: { queuePaused: true, bookingsPaused: true },
+      select: { queuePaused: true, bookingsPaused: true, noShowEnabled: true },
     });
   }
 

@@ -461,6 +461,50 @@ export class RateCardService {
         skipDuplicates: true,
       });
     });
+    await this.autoAddClean(importId, job.applicationId);
+  }
+
+  /**
+   * Services read without any doubt go straight to the shop, so the owner and customers see what the
+   * admin sees. Doubtful rows (needsReview) and names already listed stay for the reviewer. A failure
+   * here never loses the reading: the rows remain drafts with the "Add services" button.
+   */
+  private async autoAddClean(importId: string, applicationId: string): Promise<void> {
+    try {
+      await this.prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`
+          SELECT id FROM salon_onboarding_applications WHERE id = ${applicationId} FOR UPDATE`;
+        const app = await tx.salonOnboardingApplication.findUnique({
+          where: { id: applicationId },
+          select: { status: true, salonId: true },
+        });
+        // Before approval the application's list is what approval copies; afterwards the salon's.
+        if (!app || (!app.salonId && !ONBOARDING_REVIEWABLE.includes(app.status))) return;
+        const rows = (
+          await tx.rateCardDraftService.findMany({
+            where: { importId, status: 'PENDING', needsReview: false, publishedServiceId: null },
+            orderBy: { sortOrder: 'asc' },
+          })
+        ).filter(isPublishable);
+        if (!rows.length) return;
+        const names = namesFor(rows);
+        if (!app.salonId) {
+          await tx.salonOnboardingService.deleteMany({
+            where: { applicationId, sourceType: 'MANUAL' },
+          });
+        }
+        const done = app.salonId
+          ? await this.addToSalon(tx, app.salonId, rows, names, ['PENDING'])
+          : await this.addToApplication(tx, applicationId, rows, names, ['PENDING']);
+        if (!done.published) return;
+        await tx.salonOnboardingApplication.update({
+          where: { id: applicationId },
+          data: { version: { increment: 1 } },
+        });
+      });
+    } catch (err) {
+      this.logger.warn(`Auto-add after menu reading failed for ${applicationId}: ${String(err)}`);
+    }
   }
 
   /** Every service needs a duration to be bookable; the reviewer sees which ones were filled in. */

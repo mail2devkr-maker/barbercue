@@ -457,9 +457,11 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
                     <Btn small onClick={() => setAssignFor(assignFor === entry.id ? null : entry.id)}>
                       Choose barber &amp; chair
                     </Btn>
+                    {data?.noShowEnabled !== false && (
                     <Btn small variant="danger" disabled={busy !== null} onClick={() => void run(`noshow-${entry.id}`, () => apiFetch(entryPath(entry.id, DASHBOARD_PATHS.noShow), { method: "POST" }))}>
                       Mark no-show
                     </Btn>
+                    )}
                     <Btn small variant="quiet" disabled={busy !== null} onClick={() => void run(`cancel-${entry.id}`, () => apiFetch(entryPath(entry.id, DASHBOARD_PATHS.cancel), { method: "POST" }))}>
                       Cancel
                     </Btn>
@@ -500,7 +502,7 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
                         Mark as in the shop
                       </Btn>
                     )}
-                    {entry.arrivedAt === null && (
+                    {entry.arrivedAt === null && data?.noShowEnabled !== false && (
                       <Btn small variant="danger" disabled={busy !== null} onClick={() => void run(`noshow-${entry.id}`, () => apiFetch(entryPath(entry.id, DASHBOARD_PATHS.noShow), { method: "POST" }), "Visitor marked NO SHOW.")}>
                         Mark NO SHOW
                       </Btn>
@@ -545,9 +547,11 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
                     <Btn small onClick={() => setAssignFor(assignFor === entry.id ? null : entry.id)}>
                       Change barber &amp; chair
                     </Btn>
+                    {data?.noShowEnabled !== false && (
                     <Btn small variant="danger" disabled={busy !== null} onClick={() => void run(`noshow-${entry.id}`, () => apiFetch(entryPath(entry.id, DASHBOARD_PATHS.noShow), { method: "POST" }))}>
                       Mark no-show
                     </Btn>
+                    )}
                     <Btn small variant="quiet" disabled={busy !== null} onClick={() => void run(`cancel-${entry.id}`, () => apiFetch(entryPath(entry.id, DASHBOARD_PATHS.cancel), { method: "POST" }))}>
                       Cancel
                     </Btn>
