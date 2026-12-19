@@ -486,6 +486,25 @@ describe('RateCardService: admin review', () => {
     expect(s.services.rows).toHaveLength(0);
   });
 
+  it('the automatic add keeps hand-typed services and removes only the placeholder', async () => {
+    const s = setup(reader([RATE_CARD]), true);
+    s.appServices.insert({ applicationId: s.app.id, serviceName: 'Services from menu photo', normalizedKey: 'default', sortOrder: 0, sourceType: 'MANUAL' });
+    s.appServices.insert({ applicationId: s.app.id, serviceName: 'Typed by hand', normalizedKey: 'typed', sortOrder: 1, sourceType: 'MANUAL' });
+    await enqueueAndRun(s);
+    expect(s.appServices.rows.map((r) => r.serviceName)).toEqual(['Typed by hand', 'Haircut', 'Hair Spa (Long)']);
+  });
+
+  it('the automatic add holds "(free)" combo offers for a reviewer', async () => {
+    const combo = { service: 'Haircut + Eyebrow (free)', gender: 'WOMEN', isSalonOrSpaService: true, priceKind: 'FIXED', priceText: '200', priceMin: 200, priceMax: null, durationText: '30 min' };
+    const card = JSON.parse(RATE_CARD);
+    const s = setup(reader([JSON.stringify({ ...card, items: [...card.items, combo] })]), true);
+    s.app.salonId = 'salon-1';
+    s.app.status = 'OWNER_INVITED';
+    await enqueueAndRun(s);
+    expect(s.services.rows.map((r) => r.name)).toEqual(['Haircut', 'Hair Spa (Long)']);
+    expect(s.drafts.rows.find((d) => d.serviceName === combo.service)?.status).toBe('PENDING');
+  });
+
   it('with the automatic add off, nothing is published without an explicit publish', async () => {
     const s = setup();
     await enqueueAndRun(s);

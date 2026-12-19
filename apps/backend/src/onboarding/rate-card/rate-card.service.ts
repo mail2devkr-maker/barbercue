@@ -179,6 +179,10 @@ function priceNote(row: DraftRow): string | null {
       : null;
 }
 
+function isFreeCombo(row: Pick<DraftRow, 'serviceName' | 'variant'>): boolean {
+  return /\(\s*free\s*\)/i.test(publishedName(row));
+}
+
 /** Menus often list one service for men and for women; the name then says which one it is. */
 function namesFor(rows: DraftRow[]): Map<string, string> {
   const genders = new Map<string, Set<string>>();
@@ -466,8 +470,9 @@ export class RateCardService {
 
   /**
    * Services read without any doubt go straight to the shop, so the owner and customers see what the
-   * admin sees. Doubtful rows (needsReview) and names already listed stay for the reviewer. A failure
-   * here never loses the reading: the rows remain drafts with the "Add services" button.
+   * admin sees. Doubtful rows (needsReview), "(free)" combo offers (often misread) and names already
+   * listed stay for the reviewer. Nothing a person entered is ever removed here; only the placeholder
+   * row goes. A failure never loses the reading: the rows remain drafts with "Add services".
    */
   private async autoAddClean(importId: string, applicationId: string): Promise<void> {
     try {
@@ -485,18 +490,24 @@ export class RateCardService {
             where: { importId, status: 'PENDING', needsReview: false, publishedServiceId: null },
             orderBy: { sortOrder: 'asc' },
           })
-        ).filter(isPublishable);
+        ).filter((r) => isPublishable(r) && !isFreeCombo(r));
         if (!rows.length) return;
         const names = namesFor(rows);
-        if (!app.salonId) {
-          await tx.salonOnboardingService.deleteMany({
-            where: { applicationId, sourceType: 'MANUAL' },
-          });
-        }
         const done = app.salonId
           ? await this.addToSalon(tx, app.salonId, rows, names, ['PENDING'])
           : await this.addToApplication(tx, applicationId, rows, names, ['PENDING']);
         if (!done.published) return;
+        if (!app.salonId) {
+          const current = await tx.salonOnboardingService.findMany({
+            where: { applicationId },
+            select: { id: true, serviceName: true },
+          });
+          const defaults = current.filter(isOnboardingDefaultService);
+          if (defaults.length)
+            await tx.salonOnboardingService.deleteMany({
+              where: { id: { in: defaults.map((d) => d.id) } },
+            });
+        }
         await tx.salonOnboardingApplication.update({
           where: { id: applicationId },
           data: { version: { increment: 1 } },
