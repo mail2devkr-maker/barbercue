@@ -14,7 +14,7 @@ const services = [
 const textOf = (node) => (typeof node === 'string' ? node : (node.children ?? []).map(textOf).join(''));
 const listedNames = (tree) =>
   tree.root
-    .findAll((n) => n.type === 'button' && n.props['aria-pressed'] !== undefined)
+    .findAll((n) => n.type === 'button' && n.props['aria-pressed'] !== undefined && n.props['data-category-chip'] === undefined)
     .map((b) => textOf(b.findAll((n) => n.type === 'span')[1]));
 
 function renderStep(selectedServiceIds = []) {
@@ -34,6 +34,13 @@ describe('booking service search', () => {
     const { tree } = renderStep();
     expect(listedNames(tree)).toEqual(services.map((s) => s.name));
     expect(textOf(tree.root)).toContain('5 services');
+  });
+
+  it('filters by category chip', () => {
+    const { tree } = renderStep();
+    const chip = tree.root.find((n) => n.type === 'button' && n.props['data-category-chip'] !== undefined && textOf(n).startsWith('Hair'));
+    act(() => chip.props.onClick());
+    expect(listedNames(tree)).toEqual(['Gents Hair Cut']);
   });
 
   it('narrows the list from a few letters and understands synonyms', () => {

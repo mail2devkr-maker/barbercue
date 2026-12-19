@@ -13,6 +13,7 @@ import { AllExceptionsFilter } from '../src/common/filters/all-exceptions.filter
 import { SalonSetupController } from '../src/salon-setup/salon-setup.controller';
 import { SalonServicesService } from '../src/salon-setup/salon-services.service';
 import { SalonChairsService } from '../src/salon-setup/salon-chairs.service';
+import { SalonSubscriptionService } from '../src/salon-setup/salon-subscription.service';
 import { SalonStaffService } from '../src/salon-setup/salon-staff.service';
 import { SalonActivationService } from '../src/salon-setup/salon-activation.service';
 import { SalonOperatingHoursService } from '../src/salon-setup/salon-operating-hours.service';
@@ -126,6 +127,7 @@ describe('Salon setup activation — PATCH dashboard/salons/:salonId/status (e2e
         // a bare stub is enough to satisfy the controller's constructor.
         { provide: SalonServicesService, useValue: {} },
         { provide: SalonChairsService, useValue: {} },
+        { provide: SalonSubscriptionService, useValue: {} },
         { provide: SalonStaffService, useValue: {} },
         { provide: SalonOperatingHoursService, useValue: {} },
         { provide: SalonPhotosService, useValue: {} },

@@ -100,11 +100,11 @@ export function ServiceStep({
           )}
           {categories.length > 1 && (
             <div className={chipStyles.chips} role="group" aria-label="Filter by category">
-              <button type="button" className={chipStyles.chip} aria-pressed={category === null} onClick={() => setCategory(null)}>
+              <button type="button" data-category-chip="" className={chipStyles.chip} aria-pressed={category === null} onClick={() => setCategory(null)}>
                 All ({services.length})
               </button>
               {categories.map((c) => (
-                <button key={c.key || "none"} type="button" className={chipStyles.chip} aria-pressed={category === c.key} onClick={() => setCategory(category === c.key ? null : c.key)}>
+                <button key={c.key || "none"} type="button" data-category-chip="" className={chipStyles.chip} aria-pressed={category === c.key} onClick={() => setCategory(category === c.key ? null : c.key)}>
                   {c.label} ({c.count})
                 </button>
               ))}
