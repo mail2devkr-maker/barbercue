@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { ChairStatus, StaffMemberStatus } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import {
@@ -40,6 +40,8 @@ const PROMOTABLE_CATEGORIES = [
  */
 @Injectable()
 export class OnboardingPublishService {
+  private readonly logger = new Logger(OnboardingPublishService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly admin: AdminOnboardingService,
@@ -162,6 +164,46 @@ export class OnboardingPublishService {
 
   /** Records the authorized publication decision, then opens the salon through the existing
    * admin activation path (which re-runs its own readiness and photo checks). */
+  /**
+   * Owner decision (19 Dec 2026, confirmed twice): an approved salon goes live by itself when its
+   * owner sets the password for the first time. It publishes in the name of the admin who approved
+   * it, through the same checks as the button. A salon that is not ready, not PENDING (so never a
+   * suspended one) or whose approver can no longer decide stays for an admin to publish. Never
+   * throws: setting the password must not fail because of this.
+   */
+  async publishAfterOwnerPassword(id: string): Promise<boolean> {
+    try {
+      const app = await this.prisma.salonOnboardingApplication.findUnique({
+        where: { id },
+        select: {
+          approvedById: true,
+          publishAuthorizedAt: true,
+          salon: { select: { status: true } },
+        },
+      });
+      if (!app?.approvedById || app.publishAuthorizedAt || app.salon?.status !== 'PENDING') {
+        return false;
+      }
+      const roles = await this.prisma.userRole.findMany({
+        where: {
+          userId: app.approvedById,
+          salonId: null,
+          role: { in: ['PLATFORM_ADMIN', 'CO_FOUNDER'] },
+        },
+        select: { role: true },
+      });
+      if (!roles.length) return false;
+      await this.publish(
+        { id: app.approvedById, roles: roles.map((r) => r.role) } as AuthenticatedUser,
+        id,
+      );
+      return true;
+    } catch (err) {
+      this.logger.warn(`Automatic publish skipped for application ${id}: ${String(err)}`);
+      return false;
+    }
+  }
+
   async publish(
     user: AuthenticatedUser,
     id: string,
