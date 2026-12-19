@@ -59,6 +59,7 @@ import {
   type UpdateSalonTimezoneInput,
   type SubmitSalonLocationProposalInput,
   type ServiceTaxonomyNodeInput,
+  ChairStatus,
 } from '@barbercue/shared';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
@@ -529,11 +530,14 @@ export class SalonSetupController {
   // ---------- Chairs ----------
 
   @Get(`${SALON_SCOPE}/${DASHBOARD_PATHS.chairs}`)
-  listChairs(
+  async listChairs(
     @CurrentUser() user: AuthenticatedUser,
     @Param('salonId') salonId: string,
   ) {
-    return this.chairs.list(user.id, salonId);
+    // A removed chair (INACTIVE) stays in the database for visit history but is not shown on any
+    // screen, including already released app versions.
+    const chairs = await this.chairs.list(user.id, salonId);
+    return chairs.filter((c) => c.status !== ChairStatus.INACTIVE);
   }
 
   @Post(`${SALON_SCOPE}/${DASHBOARD_PATHS.chairs}`)

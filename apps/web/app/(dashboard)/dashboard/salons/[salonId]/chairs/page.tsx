@@ -94,10 +94,12 @@ export default function DashboardChairsPage({
         method: "PATCH",
         body: JSON.stringify({ status }),
       });
-      setChairs((prev) => (prev ?? []).map((c) => (c.id === updated.id ? updated : c)));
+      setChairs((prev) =>
+        (prev ?? []).map((c) => (c.id === updated.id ? updated : c)).filter((c) => c.status !== ChairStatus.INACTIVE),
+      );
       setNotice(
         status === ChairStatus.INACTIVE
-          ? `${chair.label} removed from active capacity. Historical visits are unchanged.`
+          ? `${chair.label} removed. Past bookings and visit history are unchanged.`
           : status === ChairStatus.ACTIVE
             ? `${chair.label} restored to active capacity.`
             : `${chair.label} marked under repair.`,
@@ -111,7 +113,7 @@ export default function DashboardChairsPage({
   const [deleting, setDeleting] = useState<SalonChairDto | null>(null);
 
   function removeChair(chair: SalonChairDto) {
-    if (!window.confirm(`Remove ${chair.label} from active capacity? Past bookings and service history will remain intact.`)) return;
+    if (!window.confirm(`Remove ${chair.label}? It will no longer be shown. Past bookings and service history will remain intact.`)) return;
     void changeStatus(chair, ChairStatus.INACTIVE);
   }
 
