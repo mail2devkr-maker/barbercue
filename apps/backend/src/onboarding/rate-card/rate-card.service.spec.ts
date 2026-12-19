@@ -193,7 +193,7 @@ const RATE_CARD = JSON.stringify({
 
 const admin = (id = 'admin-1', roles: Role[] = [Role.PLATFORM_ADMIN]) => ({ id, roles }) as unknown as AuthenticatedUser;
 
-function setup(r: RateCardReader = reader([RATE_CARD])) {
+function setup(r: RateCardReader = reader([RATE_CARD]), autoAdd = false) {
   const ctx = makeDb();
   const app = ctx.apps.insert({ status: 'UNDER_REVIEW', version: 1, salonId: null, createdByUserId: 'emp-user', employeeUserId: 'emp-user' });
   const photo = ctx.media.insert({
@@ -208,6 +208,8 @@ function setup(r: RateCardReader = reader([RATE_CARD])) {
   ctx.media.insert({ applicationId: app.id, category: 'EXTERIOR', sha256: 'b'.repeat(64), storageKey: 'k2', mimeType: 'image/jpeg', deletedAt: null });
   const service = new RateCardService(ctx.db, storage as never, r);
   jest.spyOn(service, 'runInBackground').mockImplementation(() => undefined);
+  // The manual review path is tested with the automatic add switched off.
+  if (!autoAdd) jest.spyOn(service as any, 'autoAddClean').mockResolvedValue(undefined);
   return { ...ctx, app, photo, service };
 }
 
@@ -467,7 +469,24 @@ describe('RateCardService: admin review', () => {
     expect(s.appServices.rows).toHaveLength(0);
   });
 
-  it('nothing is published without an explicit publish', async () => {
+  it('puts cleanly read services on a live shop by itself, and leaves doubtful ones as drafts', async () => {
+    const s = setup(reader([RATE_CARD]), true);
+    s.app.status = 'OWNER_INVITED';
+    s.app.salonId = 'salon-1';
+    s.services.insert({ salonId: 'salon-1', name: 'haircut' });
+    await enqueueAndRun(s);
+    expect(s.services.rows.map((r) => r.name)).toEqual(['haircut', 'Hair Spa (Long)']);
+    expect(s.drafts.rows.map((d) => d.status)).toEqual(['PENDING', 'PUBLISHED', 'PENDING']);
+  });
+
+  it('before approval puts cleanly read services on the application by itself', async () => {
+    const s = setup(reader([RATE_CARD]), true);
+    await enqueueAndRun(s);
+    expect(s.appServices.rows.map((r) => r.serviceName)).toEqual(['Haircut', 'Hair Spa (Long)']);
+    expect(s.services.rows).toHaveLength(0);
+  });
+
+  it('with the automatic add off, nothing is published without an explicit publish', async () => {
     const s = setup();
     await enqueueAndRun(s);
     s.app.salonId = 'salon-1';
