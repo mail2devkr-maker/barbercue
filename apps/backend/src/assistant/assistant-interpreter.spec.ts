@@ -73,6 +73,29 @@ describe('assistant interpreter selection', () => {
     expect(body.messages[1].content).toContain('haircut');
   });
 
+  it('treats a field the model left out as null, and invents nothing required', async () => {
+    const ask = (content: string) =>
+      new LocalModelInterpreter(
+        'http://127.0.0.1:11434',
+        'm',
+        new RuleInterpreter(),
+        reply(content) as never,
+      );
+    expect(
+      await ask('{"action":"salons.search","city":"Nagpur"}').interpret(
+        'find a salon in Nagpur',
+        'customer',
+      ),
+    ).toEqual({
+      action: AssistantActionId.SALON_SEARCH,
+      serviceQuery: null,
+      city: 'Nagpur',
+    });
+    expect(
+      await ask('{"action":"insights.today"}').interpret('qqq zzz'),
+    ).toBeNull();
+  });
+
   it('drops anything outside the allowlist and falls back to the rules', async () => {
     const injected = reply(
       '{"action":"admin.grantRole","role":"PLATFORM_ADMIN","salonId":"other"}',
