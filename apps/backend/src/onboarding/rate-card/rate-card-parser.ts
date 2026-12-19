@@ -85,6 +85,20 @@ export const RATE_CARD_RESPONSE_SCHEMA = {
   required: ['isRateCard', 'businessType', 'items'],
 } as const;
 
+const CATEGORY_WORDS: Array<[string, RegExp]> = [
+  ['Hair Colour', /colou?r|highlight|henna|mehndi|global|root touch/i],
+  ['Beard & Grooming', /beard|shave|shaving|moustache|mustache|trim/i],
+  ['Haircut', /hair ?cut|cutting/i],
+  ['Hair Styling', /styl|blow ?dry|straight|keratin|smooth|rebond|perm|hair ?spa|hair/i],
+  ['Facial', /facial|clean ?up/i],
+  ['Skin Care', /bleach|d-?tan|wax|thread|skin|manicure|pedicure/i],
+  ['Massage', /massage|champi/i],
+];
+
+export function categoryFromName(name: string): string {
+  return CATEGORY_WORDS.find(([, words]) => words.test(name))?.[0] ?? 'Other Services';
+}
+
 export interface ParsedRateCardItem {
   itemKey: string;
   serviceName: string;
@@ -395,7 +409,8 @@ export function parseRateCardJson(text: string): ParsedRateCard {
       itemKey,
       serviceName,
       variant,
-      category: str(r.category, 80),
+      // The menu heading wins; a service under no heading gets a common category from its name.
+      category: str(r.category, 80) ?? categoryFromName(serviceName),
       gender,
       priceKind: price.kind,
       priceMin: price.min,

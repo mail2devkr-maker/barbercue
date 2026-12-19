@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { DISCOVERY_PATHS, SHOP_CLOSED_TODAY_MESSAGE, VERIFICATION_BADGE_CAPTION, formatMoney, summarizeServiceNames } from '@barbercue/shared';
+import { DISCOVERY_PATHS, SHOP_CLOSED_TODAY_MESSAGE, VERIFICATION_BADGE_CAPTION, formatMoney, searchSalonServices, summarizeServiceNames } from '@barbercue/shared';
 import type { PublicSalonStatusDto, SalonProfileDto, ServiceDto } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../lib/api';
 import { useRecordSalonView } from '../lib/record-salon-view';
@@ -66,6 +66,9 @@ export default function SalonProfileScreen({ route, navigation }: Props) {
   // shape carried forward as SelectedServiceParam[] through the rest of the booking wizard — the
   // backend independently re-derives combined duration/price from these ids, this is display-only.
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
+  // Finding a service in a long menu: name search plus category chips. Selections stay when hidden.
+  const [serviceQuery, setServiceQuery] = useState('');
+  const [serviceCategory, setServiceCategory] = useState<string | null>(null);
 
   function toggleService(id: string) {
     setSelectedServiceIds((current) =>
@@ -224,7 +227,42 @@ export default function SalonProfileScreen({ route, navigation }: Props) {
         )}
 
         <Text style={styles.sectionTitle}>{t.servicesLabel}</Text>
-        {salon.services.map((item) => {
+        {salon.services.length > 5 && (
+          <TextInput
+            style={styles.serviceSearch}
+            value={serviceQuery}
+            onChangeText={setServiceQuery}
+            placeholder={t.servicesLabel + ' 🔍'}
+            placeholderTextColor={color.muted}
+            accessibilityLabel="Search services"
+            autoCorrect={false}
+          />
+        )}
+        {(() => {
+          const names = [...new Set(salon.services.map((s) => (s.category ?? '').trim()).filter(Boolean))].sort();
+          if (names.length < 2) return null;
+          return (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryRow}>
+              {[null, ...names].map((name) => {
+                const on = serviceCategory === name;
+                return (
+                  <Pressable
+                    key={name ?? 'all'}
+                    style={[styles.categoryChip, on && styles.categoryChipOn]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                    onPress={() => setServiceCategory(on ? null : name)}
+                  >
+                    <Text style={[styles.categoryChipText, on && styles.categoryChipTextOn]}>{name ?? '✓ All'}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          );
+        })()}
+        {searchSalonServices(salon.services, serviceQuery)
+          .filter((s) => serviceCategory === null || (s.category ?? '').trim() === serviceCategory)
+          .map((item) => {
           const isSelected = selectedServiceIds.includes(item.id);
           return (
             <Pressable
@@ -351,6 +389,12 @@ export default function SalonProfileScreen({ route, navigation }: Props) {
 }
 
 const makeStyles = ({ color, fastQue }: ThemeTokens) => StyleSheet.create({
+  serviceSearch: { borderWidth: 1, borderColor: color.muted, borderRadius: radius.lg, paddingHorizontal: space[3], paddingVertical: space[2], marginBottom: space[2], color: fastQue.text },
+  categoryRow: { marginBottom: space[2] },
+  categoryChip: { borderWidth: 1, borderColor: color.muted, borderRadius: radius.lg, paddingHorizontal: space[3], paddingVertical: space[2], marginRight: space[2] },
+  categoryChipOn: { backgroundColor: fastQue.text, borderColor: fastQue.text },
+  categoryChipText: { fontFamily: font.bodySemiBold, fontSize: fontSize.sm, color: fastQue.text },
+  categoryChipTextOn: { color: fastQue.background },
   screenContent: { paddingHorizontal: space[4] },
   scrollContent: { paddingBottom: space[8] },
   heroSkeleton: { height: 180, borderRadius: radius.lg, marginBottom: space[4] },
