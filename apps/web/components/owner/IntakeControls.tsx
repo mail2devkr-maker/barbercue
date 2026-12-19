@@ -9,6 +9,7 @@ import ui from "./owner.module.css";
 const ROWS = [
   { key: "queuePaused", label: "Live queue", on: "Customers can join the live queue.", off: "Closed: customers cannot join. People already waiting keep their place, and you can still add customers yourself." },
   { key: "bookingsPaused", label: "Online booking", on: "Customers can book appointments online.", off: "Closed: no new online bookings. Existing bookings stay, and you can still add in-shop appointments." },
+  { key: "noShowEnabled", label: "No-show", on: "You can mark a customer who did not arrive as a no-show. Your shop's no-show charge applies.", off: "Off: nobody can be marked no-show and no no-show charge applies. Bookings work as usual." },
 ] as const;
 
 /** Stop new queue joins or online bookings while the shop stays open. The server is the source of truth. */
@@ -42,15 +43,16 @@ export function IntakeControls({ salonId }: { salonId: string }) {
   }
 
   return (
-    <Card title="Open or close queue and booking" sub="Your shop stays open and visible to customers">
+    <Card title="Queue, booking and no-show" sub="Your shop stays open and visible to customers">
       {error && <Banner tone="error">{error}</Banner>}
       {ROWS.map((r) => {
-        const accepting = data ? !data[r.key] : false;
+        // The first two keys mean "paused"; no-show means "enabled".
+        const accepting = data ? (r.key === "noShowEnabled" ? data[r.key] : !data[r.key]) : false;
         return (
           <div key={r.key} className={ui.toggleRow}>
             <div>
               <div className={ui.listTitle} style={{ whiteSpace: "normal" }}>
-                {r.label}: {data ? (accepting ? "Open" : "Closed") : "…"}
+                {r.label}: {data ? (r.key === "noShowEnabled" ? (accepting ? "On" : "Off") : accepting ? "Open" : "Closed") : "…"}
               </div>
               <div className={ui.cardSub}>{data ? (accepting ? r.on : r.off) : "Loading…"}</div>
             </div>
@@ -58,7 +60,7 @@ export function IntakeControls({ salonId }: { salonId: string }) {
               type="button"
               role="switch"
               aria-checked={accepting}
-              aria-label={`${r.label} open for customers`}
+              aria-label={r.key === "noShowEnabled" ? "Use no-show" : `${r.label} open for customers`}
               className={`${ui.switch} ${accepting ? ui.switchOn : ""}`}
               disabled={!data || busy}
               onClick={() => void toggle(r.key)}

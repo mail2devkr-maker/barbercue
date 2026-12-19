@@ -120,6 +120,7 @@ maybe('Action Assistant Phase 2 (e2e, disposable local database)', () => {
       });
       const salon = await prisma.salon.create({
         data: {
+          noShowEnabled: true,
           ownerUserId: owner.id,
           name: `Asst2 ${label} ${run}`,
           slug: `asst2-${label}-${run}`,

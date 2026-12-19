@@ -1026,6 +1026,7 @@ export interface ArrivalAlertDto {
   // Only meaningful once graceExpired is true (the amount a MARK NO SHOW action would actually
   // charge, per this salon's live CancellationPolicy) — null beforehand so the client never shows
   // a premature/guessed figure.
+  noShowEnabled?: boolean;
   noShowChargePreview: number | null;
   currency: string | null;
 }
@@ -1417,6 +1418,8 @@ export interface DashboardQueueDto {
     historyToday: number;
   };
   autoAssignEnabled?: boolean;
+  /** Owner switch; false hides the no-show actions. Absent on older servers. */
+  noShowEnabled?: boolean;
   /** Live-visit add-on mission: minutes kept free after every service (Salon.serviceBufferMinutes). */
   serviceBufferMinutes?: number;
 }
@@ -1900,6 +1903,7 @@ export interface StaffInviteResultDto {
 export interface SalonIntakeDto {
   queuePaused: boolean;
   bookingsPaused: boolean;
+  noShowEnabled: boolean;
 }
 
 /** GET cities/pincode/:pin - what India Post lists for a PIN, plus the matching FastQue city. */

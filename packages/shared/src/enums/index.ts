@@ -491,6 +491,7 @@ export const BookingErrorCode = {
   // elapsed yet. Replaces the removed automatic sweep's silent skip with an explicit, actionable
   // rejection for the operator who tried to act too early/on the wrong booking.
   NO_SHOW_NOT_ELIGIBLE: 'NO_SHOW_NOT_ELIGIBLE',
+  NO_SHOW_DISABLED: 'NO_SHOW_DISABLED',
   // P0 arrival-alert mission — BookingNoShowService.correctToCompleted's gate: only a currently
   // NO_SHOW booking can be corrected this way.
   BOOKING_NOT_NO_SHOW: 'BOOKING_NOT_NO_SHOW',
