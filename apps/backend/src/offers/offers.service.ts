@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable, Optional } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 import {
   BookingSource,
   OfferErrorCode,
@@ -74,6 +74,8 @@ export interface LockedOfferApplication {
 
 @Injectable()
 export class OffersService {
+  private readonly logger = new Logger(OffersService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly salonAccess: SalonAccessService,
@@ -506,6 +508,7 @@ export class OffersService {
       actorUserId,
       salonId,
     );
+    let wentLive = false;
     const row = await this.prisma.$transaction(async (tx) => {
       const current = await this.lockOffer(tx, salonId, offerId);
       const now = new Date();
@@ -542,6 +545,7 @@ export class OffersService {
         where: { id: offerId },
         data: { status: 'ACTIVE' },
       });
+      wentLive = true;
       await this.audit(tx, actorUserId, 'OFFER_PUBLISHED', offerId, {
         salonId,
         actedAs,
@@ -551,7 +555,31 @@ export class OffersService {
       });
       return this.getOffer(tx, salonId, offerId);
     });
+    if (wentLive) await this.announce(actorUserId, salonId, offerId);
     return this.toDto(row!);
+  }
+
+  /** The first time an offer goes live the shop's customers are told at once. Publishing it again
+   * after a pause sends nothing; the owner can still press Send. A failure here never undoes the
+   * publish. */
+  private async announce(
+    actorUserId: string,
+    salonId: string,
+    offerId: string,
+  ): Promise<void> {
+    try {
+      if (await this.lastSend(this.prisma, offerId)) return;
+      const { recipients } = await this.offerAudience(salonId, offerId);
+      // With nobody to tell, leave the manual Send free for later.
+      if (!recipients.length) return;
+      await this.send(actorUserId, salonId, offerId);
+    } catch (error) {
+      this.logger.warn(
+        `Offer ${offerId} was published but customers were not notified: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
   }
 
   async pause(

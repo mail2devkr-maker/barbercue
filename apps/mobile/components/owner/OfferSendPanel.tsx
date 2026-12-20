@@ -49,7 +49,7 @@ export function OfferSendPanel({ base, offer }: { base: string; offer: OfferDto 
       {!data && !error && <Text style={styles.muted}>{hi ? 'ग्राहक खोज रहे हैं…' : 'Finding your customers…'}</Text>}
       {data && (
         <>
-          <Text style={styles.muted}>{hi ? `${data.total} ग्राहक। हर ऑफ़र दिन में एक बार।` : `${data.total} customers. Once a day per offer.`}</Text>
+          <Text style={styles.muted}>{hi ? `${data.total} ग्राहक। पहली बार प्रकाशित करने पर अपने आप जाता है; दिन में एक बार दोबारा भेज सकते हैं।` : `${data.total} customers. Sent automatically when first published; you can send again once a day.`}</Text>
           {!!notice && <Text style={styles.muted}>{notice}</Text>}
           <Button title={busy ? '…' : hi ? `सभी ${data.total} को भेजें` : `Send offer to all ${data.total}`} disabled={busy || data.total === 0 || notice !== null} onPress={() => void send()} />
           {data.recipients.filter((r) => whatsappNumber(r.phone)).map((r) => (
