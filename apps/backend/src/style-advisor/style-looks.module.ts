@@ -9,5 +9,6 @@ import { StyleLooksService } from './style-looks.service';
   imports: [StorageModule, SalonAccessModule],
   controllers: [StyleLooksController, SalonStyleLooksController],
   providers: [StyleLooksService],
+  exports: [StyleLooksService],
 })
 export class StyleLooksModule {}

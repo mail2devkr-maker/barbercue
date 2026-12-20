@@ -24,6 +24,7 @@ export const TYPE_LABEL: Record<string, string> = {
   "owner.booking.expired": "Unpaid booking expired",
   "owner.walk_in.joined": "New Live Queue customer",
   "shop.offer": "Offer from your shop",
+  "style.look.ready": "Your new look is ready",
   "staff.assigned": "You were assigned a customer",
   "owner.booking.arrival_check": "Appointment arrival check",
   "booking.cancelled_by_shop": "Appointment cancelled by the shop",
