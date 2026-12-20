@@ -138,3 +138,21 @@ describe('menu extraction adapter', () => {
     expect(() => parseExtractorJson('not json')).toThrow();
   });
 });
+
+describe('menu extraction with IRISH first', () => {
+  const env = {
+    ONBOARDING_MENU_EXTRACTION_ENABLED: 'true',
+    ONBOARDING_MENU_EXTRACTION_PROVIDER: 'local',
+    LOCAL_VISION_MODEL_URL: 'http://127.0.0.1:8091',
+  };
+  it('keeps Gemini as the backup only when a key exists and the fallback is on', () => {
+    expect(menuExtractorFromEnv(env).provider).toBe('irish-vision');
+    expect(menuExtractorFromEnv(env)).not.toBeInstanceOf(FallbackMenuExtractor);
+    const withKey = { ...env, GEMINI_API_KEY: 'synthetic-not-a-key' };
+    expect(menuExtractorFromEnv(withKey)).toBeInstanceOf(FallbackMenuExtractor);
+    expect(menuExtractorFromEnv(withKey).provider).toBe('irish-vision');
+    expect(menuExtractorFromEnv({ ...withKey, GEMINI_IRISH_FALLBACK: 'false' })).not.toBeInstanceOf(
+      FallbackMenuExtractor,
+    );
+  });
+});

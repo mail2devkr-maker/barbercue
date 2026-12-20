@@ -288,7 +288,7 @@ export interface AssistantAccessDto {
 
 export interface AssistantCapabilitiesDto {
   /** Which reader understood the words: fixed rules, or a model (private local, Google Gemini, or FastQue IRISH). */
-  interpreter: "rules" | "local" | "gemini" | "irish";
+  interpreter: "rules" | "local" | "gemini" | "irish" | "groq" | "race";
   voice: AssistantVoiceOptionsDto;
   actions: AssistantCapabilityDto[];
 }

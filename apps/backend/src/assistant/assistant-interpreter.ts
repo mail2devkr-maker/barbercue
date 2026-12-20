@@ -29,19 +29,23 @@ import { geminiIrishFallbackEnabled } from '../common/gemini-fallback';
  * the shop or an existing record - the executor resolves and re-authorizes those itself.
  */
 export type Surface = 'shop' | 'customer' | 'admin' | 'employee';
-export type InterpreterName = 'rules' | 'local' | 'gemini' | 'irish';
-export type ModelProvider = Exclude<InterpreterName, 'rules'>;
+export type InterpreterName = 'rules' | 'local' | 'gemini' | 'irish' | 'groq' | 'race';
+export type ModelProvider = Exclude<InterpreterName, 'rules' | 'race'>;
 
 /** Where a model provider is reached. `token` is sent as a Bearer header when present. */
 export interface ModelEndpoint {
   provider: ModelProvider;
   chatUrl: string;
   token: string | null;
+  /** Provider-specific request fields. */
+  extra?: Record<string, unknown>;
 }
 
 export const GEMINI_OPENAI_CHAT_URL =
   'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
 export const ASSISTANT_GEMINI_MODEL_DEFAULT = 'gemini-3.5-flash-lite';
+export const GROQ_OPENAI_CHAT_URL = 'https://api.groq.com/openai/v1/chat/completions';
+export const ASSISTANT_GROQ_MODEL_DEFAULT = 'openai/gpt-oss-20b';
 
 export interface IntentInterpreter {
   readonly name: InterpreterName;
@@ -272,6 +276,7 @@ export class LocalModelInterpreter implements IntentInterpreter {
               { role: 'system', content: SYSTEM_PROMPT },
               { role: 'user', content: text },
             ],
+            ...this.endpoint.extra,
           }),
         });
       if (!res.ok) throw new Error(`status ${res.status}`);
@@ -314,6 +319,69 @@ export class LocalModelInterpreter implements IntentInterpreter {
   }
 }
 
+/** Stands in as the "next step" of a racing model, so that a model with no usable answer loses. */
+const NO_ANSWER: IntentInterpreter = {
+  name: 'rules',
+  interpret: () => Promise.reject(new Error('no usable answer')),
+};
+
+/**
+ * Owner decision (20 Dec 2026): every configured model is asked at the same time and the first
+ * USABLE answer wins. A reply that is unreadable, outside the allowlist or an error does not count.
+ * When no model has a usable answer the rules decide.
+ */
+export class RaceInterpreter implements IntentInterpreter {
+  readonly name = 'race' as const;
+
+  constructor(
+    private readonly runners: readonly IntentInterpreter[],
+    private readonly rules: IntentInterpreter = new RuleInterpreter(),
+  ) {}
+
+  async interpret(
+    text: string,
+    surface: Surface = 'shop',
+  ): Promise<ParsedIntent | null> {
+    try {
+      return await Promise.any(this.runners.map((r) => r.interpret(text, surface)));
+    } catch {
+      return this.rules.interpret(text, surface);
+    }
+  }
+}
+
+function raceFromEnv(
+  env: NodeJS.ProcessEnv,
+  timeout: (fallbackMs: number) => number,
+): IntentInterpreter {
+  const runners: IntentInterpreter[] = [];
+  const add = (model: string, ms: number, endpoint: ModelEndpoint) =>
+    runners.push(new LocalModelInterpreter('', model, NO_ANSWER, fetch, ms, endpoint));
+  const geminiKey = env.GEMINI_API_KEY?.trim();
+  if (geminiKey)
+    add(env.ASSISTANT_GEMINI_MODEL?.trim() || ASSISTANT_GEMINI_MODEL_DEFAULT, timeout(4000), {
+      provider: 'gemini',
+      chatUrl: GEMINI_OPENAI_CHAT_URL,
+      token: geminiKey,
+    });
+  const groqKey = env.GROQ_API_KEY?.trim();
+  if (groqKey)
+    add(env.ASSISTANT_GROQ_MODEL?.trim() || ASSISTANT_GROQ_MODEL_DEFAULT, timeout(4000), {
+      provider: 'groq',
+      chatUrl: GROQ_OPENAI_CHAT_URL,
+      token: groqKey,
+      extra: { reasoning_effort: 'low', max_tokens: 600 },
+    });
+  const irish = localVisionEndpoint(env);
+  if (!('error' in irish))
+    add(
+      env.ASSISTANT_IRISH_MODEL?.trim() || env.LOCAL_VISION_MODEL?.trim() || 'irish-vision',
+      timeout(20_000),
+      { provider: 'irish', chatUrl: `${irish.url}/v1/chat/completions`, token: irish.token },
+    );
+  return runners.length ? new RaceInterpreter(runners) : new RuleInterpreter();
+}
+
 export function interpreterFromEnv(
   env: NodeJS.ProcessEnv = process.env,
 ): IntentInterpreter {
@@ -323,6 +391,7 @@ export function interpreterFromEnv(
     const n = Number(env.ASSISTANT_MODEL_TIMEOUT_MS);
     return Number.isFinite(n) && n >= 500 && n <= 120_000 ? n : fallbackMs;
   };
+  if (mode === 'race') return raceFromEnv(env, timeout);
   if (mode === 'gemini') {
     const key = env.GEMINI_API_KEY?.trim();
     if (!key) {
@@ -367,7 +436,21 @@ export function interpreterFromEnv(
       env.ASSISTANT_IRISH_MODEL?.trim() ||
       env.LOCAL_VISION_MODEL?.trim() ||
       'irish-vision';
-    return new LocalModelInterpreter('', model, undefined, fetch, timeout(20_000), {
+    // Owner decision (20 Dec 2026): IRISH answers first. If it cannot (laptop off, timeout,
+    // unreadable reply), Gemini tries next when it is configured, then the rules.
+    const geminiKey = env.GEMINI_API_KEY?.trim();
+    const backup =
+      geminiKey && geminiIrishFallbackEnabled(env)
+        ? new LocalModelInterpreter(
+            '',
+            env.ASSISTANT_GEMINI_MODEL?.trim() || ASSISTANT_GEMINI_MODEL_DEFAULT,
+            undefined,
+            fetch,
+            timeout(4000),
+            { provider: 'gemini', chatUrl: GEMINI_OPENAI_CHAT_URL, token: geminiKey },
+          )
+        : undefined;
+    return new LocalModelInterpreter('', model, backup, fetch, timeout(20_000), {
       provider: 'irish',
       chatUrl: `${endpoint.url}/v1/chat/completions`,
       token: endpoint.token,

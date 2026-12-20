@@ -2,6 +2,7 @@ import { AssistantActionId } from '@barbercue/shared';
 import {
   GEMINI_OPENAI_CHAT_URL,
   LocalModelInterpreter,
+  RaceInterpreter,
   RuleInterpreter,
   interpreterFromEnv,
   isPrivateModelUrl,
@@ -260,5 +261,39 @@ describe('assistant confirmation ledger', () => {
     expect(ledger.open(`${forged}.${sig}`, 'u1')).toBe('INVALID');
     now += 121_000;
     expect(ledger.open(token, 'u1')).toBe('EXPIRED');
+  });
+});
+
+describe('racing the assistant models', () => {
+  const answer = (action: AssistantActionId | null, ms: number) => ({
+    name: 'irish' as const,
+    interpret: () =>
+      new Promise<{ action: typeof AssistantActionId.STAFF_LIST } | null>((resolve, reject) =>
+        setTimeout(
+          () => (action ? resolve({ action: action as typeof AssistantActionId.STAFF_LIST }) : reject(new Error('bad'))),
+          ms,
+        ),
+      ),
+  });
+
+  it('takes the first usable answer, ignoring a faster failure', async () => {
+    const race = new RaceInterpreter([
+      answer(null, 1),
+      answer(AssistantActionId.STAFF_LIST, 10),
+      answer(AssistantActionId.STAFF_LIST, 200),
+    ]);
+    expect(await race.interpret('x')).toEqual({ action: AssistantActionId.STAFF_LIST });
+  });
+
+  it('uses the rules when no model answers', async () => {
+    const race = new RaceInterpreter([answer(null, 1), answer(null, 2)]);
+    expect(await race.interpret('aaj ki queue dikhao')).toEqual({
+      action: AssistantActionId.QUEUE_STATUS,
+    });
+  });
+
+  it('is built from whichever models are configured', () => {
+    expect(interpreterFromEnv({ ASSISTANT_INTERPRETER: 'race' }).name).toBe('rules');
+    expect(interpreterFromEnv({ ASSISTANT_INTERPRETER: 'race', GROQ_API_KEY: 'k' }).name).toBe('race');
   });
 });
