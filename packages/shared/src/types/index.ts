@@ -807,6 +807,16 @@ export interface StyleAdvisorResultDto {
   results: HairstylePreviewDto[];
   /** Free looks left today after this request (null when a Premium credit paid for it). */
   freeLeftToday?: number | null;
+  /** Set when the picture is being made later; it will appear in My Looks. */
+  jobId?: string;
+}
+
+export type StyleJobState = "queued" | "working" | "done" | "failed";
+
+export interface StyleJobDto {
+  id: string;
+  state: StyleJobState;
+  lookId: string | null;
 }
 
 /** GET style-advisor/allowance: what the customer can make right now. */
@@ -817,6 +827,8 @@ export interface StyleAdvisorAllowanceDto {
   freeLeftToday: number;
   /** Pictures one Advisor run makes (a gallery try-on makes one). */
   advisorRunImages: number;
+  /** True when pictures are made later on FastQue's own computer, not in the reply. */
+  queued?: boolean;
 }
 
 /** AI Style Gallery: one look picture in the customer's own gallery (bytes via .../image). */
@@ -1488,6 +1500,7 @@ export const NOTIFICATION_TYPES = [
   "staff.assigned",
   // A shop sent one of its published offers to its own customers. Respects the PROMOTIONAL preference.
   "shop.offer",
+  "style.look.ready",
   // P0 arrival-alert mission — the T-5-minute "has this customer arrived?" nudge, distinct from
   // 'owner.booking.no_show' (a terminal, financially-consequential state) and from
   // 'booking.reminder' (customer-facing, much larger lead window).
@@ -1542,6 +1555,7 @@ export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 // operations, Work and stock alerts stay in the full Notifications page and the admin consoles.
 const CUSTOMER_ACTIVITY_TYPES: ReadonlySet<NotificationType> = new Set<NotificationType>([
   "shop.offer",
+  "style.look.ready",
   "booking.confirmed",
   "booking.cancelled",
   "booking.no_show",

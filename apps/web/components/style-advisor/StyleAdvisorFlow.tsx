@@ -8,6 +8,7 @@ import { Button, LinkButton } from "../ui/Button";
 import { SalonImage } from "../ui/SalonImage";
 import { VoicePrompt } from "./VoicePrompt";
 import { PhotoPicker } from "./PhotoPicker";
+import { QueuedLook } from "./QueuedLook";
 import styles from "./style-advisor.module.css";
 
 const suggestions = [
@@ -27,6 +28,7 @@ export function StyleAdvisorFlow() {
   const [error, setError] = useState<string | null>(null);
   const [results, setResults] = useState<HairstylePreviewDto[]>([]);
   const [kept, setKept] = useState<string | null>(null);
+  const [jobId, setJobId] = useState<string | null>(null);
   const [keeping, setKeeping] = useState<string | null>(null);
 
   useEffect(() => {
@@ -40,6 +42,7 @@ export function StyleAdvisorFlow() {
     setKept(null);
     try {
       const out = await makeLooks(file, undefined, prompt.trim() || undefined);
+      setJobId(out.jobId ?? null);
       setResults(out.results);
       if (allowance && typeof out.freeLeftToday === "number") setAllowance({ ...allowance, freeLeftToday: out.freeLeftToday });
     } catch (err) {
@@ -64,6 +67,17 @@ export function StyleAdvisorFlow() {
 
   const required = prompt.trim() ? 1 : (allowance?.advisorRunImages ?? 3);
   const enough = !!allowance?.available && allowance.freeLeftToday >= required;
+
+  if (jobId) {
+    return (
+      <div>
+        <QueuedLook jobId={jobId} />
+        <div className={styles.startOverWrap}>
+          <Button type="button" variant="outline" onClick={() => setJobId(null)}>Back</Button>
+        </div>
+      </div>
+    );
+  }
 
   if (results.length > 0) {
     return (

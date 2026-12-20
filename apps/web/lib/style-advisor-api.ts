@@ -4,6 +4,7 @@ import {
   STYLE_ADVISOR_PATHS,
   type StyleAdvisorAllowanceDto,
   type StyleAdvisorResultDto,
+  type StyleJobDto,
 } from "@barbercue/shared";
 import { apiFetch, ApiError } from "./api";
 import { saveLook, setLookForNextVisit } from "./style-looks";
@@ -13,12 +14,17 @@ export const PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 export const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 export function getAllowance(): Promise<StyleAdvisorAllowanceDto> {
-  return apiFetch<StyleAdvisorAllowanceDto>(`${BASE}/${STYLE_ADVISOR_PATHS.allowance}`);
+  return apiFetch<StyleAdvisorAllowanceDto>(`${BASE}/${STYLE_ADVISOR_PATHS.allowance}?queued=1`);
+}
+
+export function getStyleJob(id: string): Promise<StyleJobDto> {
+  return apiFetch<StyleJobDto>(`${BASE}/jobs/${id}`);
 }
 
 export function makeLooks(photo: File, styleId?: string, prompt?: string): Promise<StyleAdvisorResultDto> {
   const form = new FormData();
   form.append("image", photo);
+  form.append("queued", "1");
   if (styleId) form.append("styleId", styleId);
   if (prompt) form.append("prompt", prompt);
   return apiFetch<StyleAdvisorResultDto>(`${BASE}/${STYLE_ADVISOR_PATHS.generate}`, { method: "POST", body: form });
