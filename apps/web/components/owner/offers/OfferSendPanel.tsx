@@ -44,7 +44,7 @@ export function OfferSendPanel({ base, offer }: { base: string; offer: OfferDto 
   return (
     <div className={ui.mt12}>
       <p className={ui.hint}>
-        {data.total} customer{data.total === 1 ? "" : "s"} of your shop can get this offer. Once a day per offer.
+        {data.total} customer{data.total === 1 ? "" : "s"} of your shop can get this offer. It is sent automatically when first published; you can send it again once a day.
       </p>
       {notice && <Banner tone="info">{notice}</Banner>}
       {error && <Banner tone="error">{error}</Banner>}

@@ -283,7 +283,7 @@ describe("OffersWorkspace publish, pause and edit", () => {
     install();
     const r = await mount();
     await act(async () => { r.root.findAllByType("li")[0].findAllByType("button").find((b) => /Publish/.test(collect(b.props.children))).props.onClick(); });
-    expect(text(r)).toContain("takes no payment and sends no message");
+    expect(text(r)).toContain("customers who qualify get a notification");
     expect(mutations()).toHaveLength(0);
     await act(async () => { dialogButton(r, "^\\s*Publish\\s*$").props.onClick(); });
     await flush();

@@ -284,7 +284,7 @@ export function OffersWorkspace({ salonId }: { salonId: string }) {
         <Dialog title={confirm.action === "publish" ? "Publish this offer?" : "Pause this offer?"} onClose={() => (busy ? undefined : setConfirm(null))}>
           <p>
             {confirm.action === "publish"
-              ? `“${confirm.offer.title}” becomes visible to customers who qualify, and they can use it when booking online during its dates. It takes no payment and sends no message.`
+              ? `“${confirm.offer.title}” becomes visible to customers who qualify, and they can use it when booking online during its dates. The first time you publish it, your shop’s customers who qualify get a notification. It takes no payment.`
               : `Nobody can use “${confirm.offer.title}” until you publish it again. Bookings that already used it keep their price.`}
           </p>
           <div className={`${ui.rowWrap} ${ui.mt12}`}>
