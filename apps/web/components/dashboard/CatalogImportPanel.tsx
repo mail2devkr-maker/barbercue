@@ -124,7 +124,7 @@ export function CatalogImportPanel(props: {
     const irishPhotosOnly = photoProvider === "irish" && !files.some((file) => /\.pdf$/i.test(file.name));
     if (needsExternalProcessing && !useDeviceOcr && !window.confirm(irishPhotosOnly
       ? "Photo catalogs are read by FastQue AI (IRISH), FastQue's own AI server. " +
-        "No outside AI company receives them and there is no charge. " +
+        "If FastQue AI cannot be reached, they are sent to Google Gemini instead. " +
         "Do you agree to send the selected photos?"
       : "PDF and photo catalogs are sent to Google Gemini for AI extraction. " +
         "An external provider will process these files, and provider charges may apply. " +

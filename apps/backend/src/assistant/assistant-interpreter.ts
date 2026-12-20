@@ -367,7 +367,21 @@ export function interpreterFromEnv(
       env.ASSISTANT_IRISH_MODEL?.trim() ||
       env.LOCAL_VISION_MODEL?.trim() ||
       'irish-vision';
-    return new LocalModelInterpreter('', model, undefined, fetch, timeout(20_000), {
+    // Owner decision (20 Dec 2026): IRISH answers first. If it cannot (laptop off, timeout,
+    // unreadable reply), Gemini tries next when it is configured, then the rules.
+    const geminiKey = env.GEMINI_API_KEY?.trim();
+    const backup =
+      geminiKey && geminiIrishFallbackEnabled(env)
+        ? new LocalModelInterpreter(
+            '',
+            env.ASSISTANT_GEMINI_MODEL?.trim() || ASSISTANT_GEMINI_MODEL_DEFAULT,
+            undefined,
+            fetch,
+            timeout(4000),
+            { provider: 'gemini', chatUrl: GEMINI_OPENAI_CHAT_URL, token: geminiKey },
+          )
+        : undefined;
+    return new LocalModelInterpreter('', model, backup, fetch, timeout(20_000), {
       provider: 'irish',
       chatUrl: `${endpoint.url}/v1/chat/completions`,
       token: endpoint.token,

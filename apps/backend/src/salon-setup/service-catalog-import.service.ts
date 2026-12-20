@@ -8,6 +8,7 @@ import { AppException } from '../common/exceptions/app.exception';
 import { ensureServiceTaxonomy } from './service-taxonomy';
 import { localVisionEndpoint, parseMenuRows, readMenuRowsWithIrish } from '../common/local-vision';
 import { geminiTextModel } from '../common/gemini-model';
+import { geminiIrishFallbackEnabled } from '../common/gemini-fallback';
 
 export interface CatalogCandidate {
   name: string;
@@ -272,10 +273,16 @@ export class ServiceCatalogImportService {
           ? 'Confirm use of FastQue AI (IRISH) to read your photo.'
           : 'Confirm use of Google Gemini to read your PDF/photo.');
       }
+      // IRISH first; Gemini (when configured) only if IRISH cannot be reached.
+      let text: string | null = null;
       if (irish) {
-        let text = '';
         try { text = (await readMenuRowsWithIrish(irish, file.buffer)).text; }
-        catch { failure('CATALOG_OCR_FAILED', 'Could not read this photo. Please retry or enter services manually.', HttpStatus.BAD_GATEWAY); }
+        catch {
+          if (!process.env.GEMINI_API_KEY?.trim() || !geminiIrishFallbackEnabled())
+            failure('CATALOG_OCR_FAILED', 'Could not read this photo. Please retry or enter services manually.', HttpStatus.BAD_GATEWAY);
+        }
+      }
+      if (text !== null) {
         try {
           services = fromAi({ services: parseMenuRows(text).map((r) => ({
             name: r.name, category: '', subcategory: '', description: '',
