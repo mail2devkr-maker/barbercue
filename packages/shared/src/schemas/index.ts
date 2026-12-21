@@ -1488,6 +1488,13 @@ export const createReviewSchema = z.object({
 });
 export type CreateReviewInput = z.infer<typeof createReviewSchema>;
 
+// POST queue-entries/:id/feedback and /guest-feedback — feedback for a COMPLETED Live Queue visit.
+export const queueFeedbackSchema = z.object({
+  rating: z.number().int().min(1).max(5),
+  comment: z.string().trim().max(1000).optional(),
+});
+export type QueueFeedbackInput = z.infer<typeof queueFeedbackSchema>;
+
 // PUT users/me/profile — every field optional; null/empty clears it. Gender is a closed list.
 export const USER_GENDERS = ["MALE", "FEMALE", "OTHER", "PREFER_NOT_TO_SAY"] as const;
 export type UserGender = (typeof USER_GENDERS)[number];
@@ -1516,12 +1523,6 @@ export const updateUserProfileSchema = z.object({
 });
 export type UpdateUserProfileInput = z.infer<typeof updateUserProfileSchema>;
 export const USER_AVATAR_MAX_BYTES = 2 * 1024 * 1024;
-// POST queue-entries/:id/feedback and /guest-feedback — feedback for a COMPLETED Live Queue visit.
-export const queueFeedbackSchema = z.object({
-  rating: z.number().int().min(1).max(5),
-  comment: z.string().trim().max(1000).optional(),
-});
-export type QueueFeedbackInput = z.infer<typeof queueFeedbackSchema>;
 
 // PATCH reviews/:id — both fields optional (edit just the rating, or just the comment), but at
 // least one must actually change something, same convention as updateSalonStaffSchema above.

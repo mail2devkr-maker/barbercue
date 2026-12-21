@@ -474,6 +474,10 @@ export interface ReviewDetailDto {
   updatedAt: string;
 }
 
+// GET dashboard/salons/:salonId/reviews — adds the operational context an owner needs to respond
+// (which contact this review even came from) on top of ReviewDetailDto, same "extend the base DTO"
+// pattern as OwnerBookingDetailDto extending BookingDetailDto. No customer display-name for the
+// same schema-gap reason as ReviewSummaryDto above.
 // GET/PUT users/me/profile. signInEmail/signInPhone are read-only (they are the sign-in identity).
 export interface UserProfileDto {
   displayName: string | null;
@@ -503,10 +507,6 @@ export interface OwnerQueueFeedbackDto extends QueueFeedbackDto {
   customerName: string | null;
 }
 
-// GET dashboard/salons/:salonId/reviews — adds the operational context an owner needs to respond
-// (which contact this review even came from) on top of ReviewDetailDto, same "extend the base DTO"
-// pattern as OwnerBookingDetailDto extending BookingDetailDto. No customer display-name for the
-// same schema-gap reason as ReviewSummaryDto above.
 export interface OwnerReviewDto extends ReviewDetailDto {
   source: ReviewSource;
   customerPhone: string | null;

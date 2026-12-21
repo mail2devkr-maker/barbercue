@@ -2316,6 +2316,27 @@ model Review {
   @@map("reviews")
 }
 
+// Feedback for a Live Queue visit (no Booking exists, and a QR guest may have no account), so it
+// cannot live in Review (bookingId/customerId are required there). One per queue entry. Written
+// only for a COMPLETED entry by the entry's own customer, or by the holder of the entry's guest
+// capability token. Read by the owner dashboard; additive table, no existing row is touched.
+model QueueFeedback {
+  id            String     @id @default(uuid())
+  queueEntryId  String     @unique
+  queueEntry    QueueEntry @relation(fields: [queueEntryId], references: [id], onDelete: Cascade)
+  salonId       String
+  salon         Salon      @relation(fields: [salonId], references: [id])
+  customerId    String?
+  rating        Int
+  comment       String?    @db.VarChar(1000)
+  ownerResponse String?    @db.VarChar(1000)
+  createdAt     DateTime   @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime   @updatedAt @db.Timestamptz(6)
+
+  @@index([salonId, createdAt])
+  @@map("queue_feedback")
+}
+
 // Self-service "My Profile" for any signed-in account (customer, owner, staff). Kept out of User on
 // purpose: User holds identity and authentication; this is optional personal detail the person
 // chooses to share. contactEmail is NOT a sign-in identity (changing the sign-in email needs
@@ -2336,27 +2357,6 @@ model UserProfile {
   updatedAt    DateTime @updatedAt @db.Timestamptz(6)
 
   @@map("user_profiles")
-}
-
-// Feedback for a Live Queue visit (no Booking exists, and a QR guest may have no account), so it
-// cannot live in Review (bookingId/customerId are required there). One per queue entry. Written
-// only for a COMPLETED entry by the entry's own customer, or by the holder of the entry's guest
-// capability token. Read by the owner dashboard; additive table, no existing row is touched.
-model QueueFeedback {
-  id            String     @id @default(uuid())
-  queueEntryId  String     @unique
-  queueEntry    QueueEntry @relation(fields: [queueEntryId], references: [id], onDelete: Cascade)
-  salonId       String
-  salon         Salon      @relation(fields: [salonId], references: [id])
-  customerId    String?
-  rating        Int
-  comment       String?    @db.VarChar(1000)
-  ownerResponse String?    @db.VarChar(1000)
-  createdAt     DateTime   @default(now()) @db.Timestamptz(6)
-  updatedAt     DateTime   @updatedAt @db.Timestamptz(6)
-
-  @@index([salonId, createdAt])
-  @@map("queue_feedback")
 }
 
 // Owner-maintained links to external review profiles. No external provider data is mirrored or
