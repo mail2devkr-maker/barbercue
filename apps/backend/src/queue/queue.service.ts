@@ -360,15 +360,42 @@ export class QueueService {
     };
   }
 
+  /** Validates the barber a customer asked for at join time (soft request, honoured by auto-assign). */
+  private async resolvePreferredStaff(
+    salonId: string,
+    preferredStaffId: string | undefined,
+    selection: string | string[] | undefined,
+  ): Promise<string | null> {
+    if (!preferredStaffId) return null;
+    const staff = await this.prisma.salonStaff.findFirst({
+      where: { id: preferredStaffId, salonId, accessRevokedAt: null },
+      select: { id: true },
+    });
+    if (!staff) {
+      throw new AppException(
+        BookingErrorCode.STAFF_NOT_FOUND,
+        'Staff member not found.',
+        HttpStatus.NOT_FOUND,
+      );
+    }
+    const ids = Array.isArray(selection) ? selection : selection ? [selection] : [];
+    if (ids.length) {
+      await this.availability.assertStaffQualifiedForServices(salonId, ids, preferredStaffId);
+    }
+    return preferredStaffId;
+  }
+
   async joinWalkIn(
     customerId: string,
     salonId: string,
     selection?: string | string[],
     contact?: { name?: string; phone?: string },
+    preferredStaffId?: string,
   ): Promise<QueueEntryDetailDto> {
     const salon = await this.availability.getSalonOrThrow(salonId);
     this.assertQueueNotPaused(salon);
     const services = await this.resolveWalkInServices(salonId, selection);
+    const preferredStaff = await this.resolvePreferredStaff(salonId, preferredStaffId, selection);
     await this.assertNotAlreadyInQueue(customerId);
     // Live-visit add-on mission: never accept a join outside opening hours, or one the shop
     // cannot finish before today's closing time.
@@ -406,6 +433,7 @@ export class QueueService {
             salonId,
             customerId,
             ...services.entryData,
+            preferredStaffId: preferredStaff,
             source: QueueEntrySource.WALK_IN,
             tokenNumber,
             status: QueueEntryStatus.WAITING,
@@ -456,10 +484,12 @@ export class QueueService {
     selection: string | string[],
     contactName: string,
     contactPhone: string,
+    preferredStaffId?: string,
   ): Promise<QueueEntryDetailDto & { guestAccessToken: string }> {
     const salon = await this.availability.getSalonOrThrow(salonId);
     this.assertQueueNotPaused(salon);
     const services = await this.resolveWalkInServices(salonId, selection);
+    const preferredStaff = await this.resolvePreferredStaff(salonId, preferredStaffId, selection);
     // Live-visit add-on mission: same opening-hours / closing-time rule as an account join.
     await this.assertQueueAcceptingJoins(salonId, services.totalMinutes, {
       projectFinish: true,
@@ -496,6 +526,7 @@ export class QueueService {
         data: {
           salonId,
           ...services.entryData,
+          preferredStaffId: preferredStaff,
           source: QueueEntrySource.WALK_IN,
           tokenNumber,
           status: QueueEntryStatus.WAITING,
@@ -1173,6 +1204,14 @@ export class QueueService {
     const historyToday = (terminalRows ?? []).map((e) =>
       this.toDetailDto(e, null),
     );
+    // A barber the customer asked for when joining is stored as a plain id on the entry; show the
+    // name the shop already knows from its own roster.
+    const rosterNames = new Map(staffRoster.map((s) => [s.id, s.displayName]));
+    for (const e of detailed) {
+      if (e.preferredStaffId && !e.preferredStaffName) {
+        e.preferredStaffName = rosterNames.get(e.preferredStaffId) ?? null;
+      }
+    }
     const waiting = detailed.filter(
       (e) => e.status === QueueEntryStatus.WAITING,
     );
@@ -3346,7 +3385,7 @@ export class QueueService {
       customerArrivalResponse: entry.customerArrivalResponse,
       assignedStaffName: entry.assignedStaff?.displayName ?? null,
       assignedChairLabel: entry.assignedChair?.label ?? null,
-      preferredStaffId: entry.booking?.preferredStaffId ?? null,
+      preferredStaffId: entry.booking?.preferredStaffId ?? entry.preferredStaffId ?? null,
       preferredStaffName: entry.booking?.preferredStaff?.displayName ?? null,
       styleLookId: entry.styleLookId ?? entry.booking?.styleLookId ?? null,
       activeServiceSessionId: entry.serviceSessions[0]?.id ?? null,

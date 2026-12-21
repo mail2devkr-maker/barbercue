@@ -7,9 +7,11 @@ import {
   QueueEntryStatus,
   Role,
   SalonStatus,
-  joinQueueSchema,
+  joinWalkInSchema,
+  guestWalkInSchema,
   type AuthenticatedUser,
-  type JoinQueueInput,
+  type GuestWalkInInput,
+  type JoinWalkInInput,
   type PublicQueueInfoDto,
   type PublicQueueQrDto,
 } from '@barbercue/shared';
@@ -69,7 +71,7 @@ export class PublicQueueController {
     if (salon.status === SalonStatus.PENDING) return comingSoonInfo(salon.name);
 
     const queueAvailable = this.tokenService.isQueueAvailable(salon);
-    const [services, waitingCount] = await Promise.all([
+    const [services, waitingCount, staff] = await Promise.all([
       this.prisma.service.findMany({
         where: { salonId: salon.id, isActive: true },
         orderBy: { name: 'asc' },
@@ -78,12 +80,34 @@ export class PublicQueueController {
       this.prisma.queueEntry.count({
         where: { salonId: salon.id, status: QueueEntryStatus.WAITING },
       }),
+      // Barbers the customer may ask for (names only). Login-revoked staff are never offered.
+      this.prisma.salonStaff.findMany({
+        where: { salonId: salon.id, accessRevokedAt: null },
+        orderBy: { displayName: 'asc' },
+        select: { id: true, displayName: true, services: { select: { serviceId: true } } },
+      }),
     ]);
+    // Same rule as AvailabilityService: a service is restricted only when ANY barber is mapped to
+    // it; an unrestricted service can be done by every barber.
+    const restricted = new Set(
+      staff.flatMap((s) => s.services.map((x) => x.serviceId)),
+    );
+    const staffOptions = staff.map((s) => {
+      const mine = new Set(s.services.map((x) => x.serviceId));
+      return {
+        id: s.id,
+        displayName: s.displayName,
+        serviceIds: services
+          .filter((svc) => !restricted.has(svc.id) || mine.has(svc.id))
+          .map((svc) => svc.id),
+      };
+    });
 
     return {
       salonName: salon.name,
       queueAvailable,
       services,
+      staff: staffOptions,
       waitingCount,
       // Deliberately not the full estimateWaitMinutes algorithm here (that's QueueService's own,
       // staff/chair-derived computation) — the public pre-join page only needs a coarse waiting
@@ -107,7 +131,7 @@ export class PublicQueueController {
   async join(
     @CurrentUser() user: AuthenticatedUser,
     @Param('token') token: string,
-    @Body(new ZodValidationPipe(joinQueueSchema)) body: JoinQueueInput,
+    @Body(new ZodValidationPipe(joinWalkInSchema)) body: JoinWalkInInput,
   ) {
     const salon = await this.tokenService.resolveToken(token);
     if (!salon) {
@@ -117,10 +141,13 @@ export class PublicQueueController {
         HttpStatus.NOT_FOUND,
       );
     }
-    return this.queueService.joinWalkIn(user.id, salon.id, body.serviceId, {
-      name: body.contactName,
-      phone: body.contactPhone,
-    });
+    return this.queueService.joinWalkIn(
+      user.id,
+      salon.id,
+      body.serviceIds ?? body.serviceId,
+      { name: body.contactName, phone: body.contactPhone },
+      body.preferredStaffId,
+    );
   }
 
   // QR guest entry requires only name, mobile and service. The queue ticket returned
@@ -131,8 +158,8 @@ export class PublicQueueController {
   @Post(`${PUBLIC_QUEUE_PATHS.publicQueue}/:token/guest-join`)
   async guestJoin(
     @Param('token') token: string,
-    @Body(new ZodValidationPipe(joinQueueSchema.required()))
-    body: Required<JoinQueueInput>,
+    @Body(new ZodValidationPipe(guestWalkInSchema))
+    body: GuestWalkInInput,
   ) {
     const salon = await this.tokenService.resolveToken(token);
     if (!salon || !this.tokenService.isQueueAvailable(salon)) {
@@ -144,9 +171,10 @@ export class PublicQueueController {
     }
     return this.queueService.joinGuestWalkIn(
       salon.id,
-      body.serviceId,
+      (body.serviceIds ?? body.serviceId) as string | string[],
       body.contactName,
       body.contactPhone,
+      body.preferredStaffId,
     );
   }
 

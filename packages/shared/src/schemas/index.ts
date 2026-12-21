@@ -207,6 +207,8 @@ export const MAX_WALK_IN_SERVICES = MAX_QUEUE_ADD_ONS + 1;
 
 const walkInSelectionSchema = joinQueueSchema.extend({
   serviceIds: serviceIdsSchema.max(MAX_WALK_IN_SERVICES).optional(),
+  /** Optional soft request for a particular barber; the automatic allocator honours it. */
+  preferredStaffId: z.string().uuid().optional(),
 });
 export const joinWalkInSchema = walkInSelectionSchema.superRefine((value, ctx) => {
   if (value.serviceIds) checkServiceSelection(value, ctx);

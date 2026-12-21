@@ -37,7 +37,7 @@ export class QueueGuestController {
     @Body(new ZodValidationPipe(guestJoinSchema)) body: GuestWalkInInput,
   ) {
     return this.queueService.joinGuestWalkIn(
-      salonId, body.serviceIds ?? body.serviceId!, body.contactName, body.contactPhone,
+      salonId, body.serviceIds ?? body.serviceId!, body.contactName, body.contactPhone, body.preferredStaffId,
     );
   }
 

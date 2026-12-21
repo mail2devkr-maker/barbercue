@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { PUBLIC_QUEUE_PATHS, QUEUE_ENTRIES_PATH, type PublicQueueInfoDto, type QueueEntryDetailDto } from "@barbercue/shared";
+import { useEffect, useMemo, useState } from "react";
+import { MAX_WALK_IN_SERVICES, PUBLIC_QUEUE_PATHS, QUEUE_ENTRIES_PATH, type PublicQueueInfoDto, type QueueEntryDetailDto } from "@barbercue/shared";
 import { apiFetch, ApiError } from "../../lib/api";
 import { useAuth } from "../../lib/auth-context";
 import { newIdempotencyKey } from "../../lib/idempotency";
@@ -9,6 +9,7 @@ import { Button } from "../ui/Button";
 import { BrandLockup } from "../ui/BrandLockup";
 import { QueueStatusPanel } from "./QueueStatusPanel";
 import { QueueContactFields, resolveContactInput } from "./QueueContactFields";
+import { QueueStaffPicker } from "./QueueStaffPicker";
 import styles from "./queue.module.css";
 
 /**
@@ -21,7 +22,8 @@ export function PublicQueueJoinFlow({ token }: { token: string }) {
   const [info, setInfo] = useState<PublicQueueInfoDto | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedServiceId, setSelectedServiceId] = useState("");
+  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
+  const [preferredStaffId, setPreferredStaffId] = useState("");
   const [contactName, setContactName] = useState("");
   const [contactPhone, setContactPhone] = useState(user?.phone ?? "");
   const [entry, setEntry] = useState<QueueEntryDetailDto | null>(null);
@@ -36,6 +38,21 @@ export function PublicQueueJoinFlow({ token }: { token: string }) {
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [token]);
+
+  // Only barbers who can do every chosen service are offered; a stale choice is dropped.
+  const staffChoices = useMemo(
+    () => (info?.staff ?? []).filter((member) => selectedServiceIds.every((id) => member.serviceIds.includes(id))),
+    [info, selectedServiceIds],
+  );
+  useEffect(() => {
+    if (preferredStaffId && !staffChoices.some((member) => member.id === preferredStaffId)) setPreferredStaffId("");
+  }, [staffChoices, preferredStaffId]);
+
+  function toggleService(id: string) {
+    setSelectedServiceIds((current) => current.includes(id)
+      ? current.filter((item) => item !== id)
+      : current.length >= MAX_WALK_IN_SERVICES ? current : [...current, id]);
+  }
 
   useEffect(() => {
     if (user?.phone) setContactPhone((current) => current || (user.phone as string));
@@ -63,7 +80,7 @@ export function PublicQueueJoinFlow({ token }: { token: string }) {
     if (submitting) return;
     const contact = resolveContactInput(contactName, contactPhone);
     if (!contact.ok) { setError(contact.error); return; }
-    if (!selectedServiceId) { setError("Please choose a service."); return; }
+    if (selectedServiceIds.length === 0) { setError("Please choose at least one service."); return; }
     setSubmitting(true);
     setError(null);
     try {
@@ -72,7 +89,11 @@ export function PublicQueueJoinFlow({ token }: { token: string }) {
       const row = await apiFetch<QueueEntryDetailDto & { guestAccessToken?: string }>(url, {
         method: "POST",
         headers: { "Idempotency-Key": newIdempotencyKey() },
-        body: JSON.stringify({ serviceId: selectedServiceId, ...contact.contact }),
+        body: JSON.stringify({
+          serviceIds: selectedServiceIds,
+          ...(preferredStaffId ? { preferredStaffId } : {}),
+          ...contact.contact,
+        }),
       });
       if (row.guestAccessToken) {
         setGuestAccessToken(row.guestAccessToken);
@@ -104,14 +125,18 @@ export function PublicQueueJoinFlow({ token }: { token: string }) {
         ) : (
           <>
             <p className={styles.publicIntro}>Name, mobile number and service are all you need. No Google login.</p>
-            <label className={styles.fieldLabel} htmlFor="qr-livequeue-service">Choose a service</label>
-            <select id="qr-livequeue-service" value={selectedServiceId}
-              onChange={(event) => setSelectedServiceId(event.target.value)} className={styles.select}>
-              <option value="">Select service</option>
+            <fieldset className={styles.serviceFieldset}>
+              <legend className={styles.fieldLabel}>Choose service(s) — you can pick more than one</legend>
               {info.services.map((service) => (
-                <option key={service.id} value={service.id}>{service.name} ({service.durationMinutes} min)</option>
+                <label key={service.id} className={styles.serviceCheck}>
+                  <input type="checkbox" checked={selectedServiceIds.includes(service.id)}
+                    onChange={() => toggleService(service.id)} disabled={submitting} />
+                  <span>{service.name} ({service.durationMinutes} min)</span>
+                </label>
               ))}
-            </select>
+            </fieldset>
+            <QueueStaffPicker idPrefix="qr-livequeue" staff={staffChoices} value={preferredStaffId}
+              onChange={setPreferredStaffId} disabled={submitting} />
             <QueueContactFields idPrefix="qr-livequeue" name={contactName} phone={contactPhone}
               onNameChange={setContactName} onPhoneChange={setContactPhone} />
             {error && <p className={styles.errorText} role="alert">{error}</p>}

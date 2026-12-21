@@ -1793,8 +1793,17 @@ export interface PublicQueueInfoDto {
   // but unpublished). services is then empty and the page shows "coming soon".
   comingSoon?: boolean;
   services: PublicQueueServiceOptionDto[];
+  /** Barbers the customer may ask for when joining (optional; absent on older servers). */
+  staff?: PublicQueueStaffOptionDto[];
   waitingCount: number;
   estimatedWaitMinutes: number | null;
+}
+
+export interface PublicQueueStaffOptionDto {
+  id: string;
+  displayName: string;
+  /** Services this barber can perform (so the page can offer only suitable barbers). */
+  serviceIds: string[];
 }
 
 // GET dashboard/salons/:salonId/queue-qr response — authenticated, owner/staff-only. The frontend
