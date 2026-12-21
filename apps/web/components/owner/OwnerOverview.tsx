@@ -251,6 +251,8 @@ export function OwnerOverview({ salonId }: { salonId: string }) {
         <GlanceCard label="Barbers available" value={k.availableBarbers} foot="On duty and free" icon="team" tone="ok" />
         <GlanceCard label="Barbers busy" value={k.busyBarbers} foot="With a customer" icon="scissors" tone="warn" />
         <GlanceCard label="Services completed" value={k.completedServicesToday} foot="Today" icon="check" tone="ok" />
+        <GlanceCard label="Live Queue services" value={k.completedLiveQueueToday ?? "—"} foot="Completed today from Live Queue" icon="queue" tone="info" />
+        <GlanceCard label="Booking services" value={k.completedBookingToday ?? "—"} foot="Completed today from bookings" icon="calendar" tone="info" />
         <GlanceCard label="Cancelled today" value={k.cancelledToday} foot="Bookings cancelled" icon="alert" tone="warn" href={`/dashboard/salons/${salonId}/cancellations`} />
       </div>
 

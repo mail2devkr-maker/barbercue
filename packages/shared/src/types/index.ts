@@ -1143,6 +1143,27 @@ export interface OwnerCustomerDirectoryItemDto {
   isExisting: boolean;
 }
 
+// Customers who joined this shop's Live Queue WITHOUT an account (QR guest, or added by the shop at the
+// counter). They cannot appear in the account-based directory, so they are listed by the phone they gave.
+export interface OwnerGuestCustomerDto {
+  phone: string;
+  name: string | null;
+  totalVisits: number;
+  completedVisits: number;
+  firstVisitAt: string;
+  lastVisitAt: string;
+  segment: CustomerSegment | null;
+  /** QR_GUEST joined by scanning the shop QR; ADDED_BY_SHOP was entered by shop staff. */
+  joinedVia: "QR_GUEST" | "ADDED_BY_SHOP";
+}
+
+export interface OwnerGuestCustomersDto {
+  salonId: string;
+  items: OwnerGuestCustomerDto[];
+  /** True when more guests exist than the (newest-first) list returns. */
+  truncated: boolean;
+}
+
 export interface OwnerCustomerDirectoryPageDto {
   salonId: string;
   currency: string | null;
