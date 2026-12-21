@@ -4,11 +4,12 @@ import { QueueFeedbackService } from './queue-feedback.service';
 const TOKEN = 'a'.repeat(43);
 const HASH = createHash('sha256').update(TOKEN).digest('hex');
 
-function make(entry: unknown, createImpl?: () => unknown) {
+function make(entry: unknown, createImpl?: (a: { data: Record<string, unknown> }) => unknown) {
   const findFirst = jest.fn().mockResolvedValue(entry);
-  const create = jest.fn(createImpl ?? (async (a: { data: Record<string, unknown> }) => ({
+  const defaultImpl = async (a: { data: Record<string, unknown> }) => ({
     id: 'f1', createdAt: new Date('2026-12-21T00:00:00Z'), comment: null, ...a.data,
-  })));
+  });
+  const create = jest.fn().mockImplementation(createImpl ?? defaultImpl);
   const prisma = { queueEntry: { findFirst }, queueFeedback: { create, findUnique: jest.fn() } };
   return { svc: new QueueFeedbackService(prisma as never), findFirst, create };
 }
