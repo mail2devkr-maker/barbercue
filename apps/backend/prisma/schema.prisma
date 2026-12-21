@@ -643,6 +643,7 @@ model User {
   roles                         UserRole[]
   authIdentities                AuthIdentity[]
   accountDeletionRequest AccountDeletionRequest?
+  profile                       UserProfile?
   refreshTokens                 RefreshToken[]
   passwordResetTokens           PasswordResetToken[]
   ownedSalons                   Salon[]                  @relation("SalonOwner")
@@ -2311,6 +2312,28 @@ model Review {
   updatedAt     DateTime @updatedAt
 
   @@map("reviews")
+}
+
+// Self-service "My Profile" for any signed-in account (customer, owner, staff). Kept out of User on
+// purpose: User holds identity and authentication; this is optional personal detail the person
+// chooses to share. contactEmail is NOT a sign-in identity (changing the sign-in email needs
+// verification and is a separate flow). The avatar is a private object served only to its owner.
+// Deleted with the account (see AuthService account deletion).
+model UserProfile {
+  userId       String   @id
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  displayName  String?  @db.VarChar(80)
+  gender       String?  @db.VarChar(20)
+  contactEmail String?  @db.VarChar(254)
+  addressLine  String?  @db.VarChar(200)
+  city         String?  @db.VarChar(80)
+  postalCode   String?  @db.VarChar(12)
+  avatarKey    String?  @db.VarChar(200)
+  avatarMime   String?  @db.VarChar(20)
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(6)
+
+  @@map("user_profiles")
 }
 
 // Owner-maintained links to external review profiles. No external provider data is mirrored or

@@ -1488,6 +1488,35 @@ export const createReviewSchema = z.object({
 });
 export type CreateReviewInput = z.infer<typeof createReviewSchema>;
 
+// PUT users/me/profile — every field optional; null/empty clears it. Gender is a closed list.
+export const USER_GENDERS = ["MALE", "FEMALE", "OTHER", "PREFER_NOT_TO_SAY"] as const;
+export type UserGender = (typeof USER_GENDERS)[number];
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullish()
+    .transform((v) => (v ? v : null));
+export const updateUserProfileSchema = z.object({
+  displayName: optionalText(80).optional(),
+  gender: z.enum(USER_GENDERS).nullish().optional(),
+  contactEmail: z
+    .string()
+    .trim()
+    .max(254)
+    .email()
+    .nullish()
+    .or(z.literal(""))
+    .transform((v) => (v ? v : null))
+    .optional(),
+  addressLine: optionalText(200).optional(),
+  city: optionalText(80).optional(),
+  postalCode: optionalText(12).optional(),
+});
+export type UpdateUserProfileInput = z.infer<typeof updateUserProfileSchema>;
+export const USER_AVATAR_MAX_BYTES = 2 * 1024 * 1024;
+
 // PATCH reviews/:id — both fields optional (edit just the rating, or just the comment), but at
 // least one must actually change something, same convention as updateSalonStaffSchema above.
 export const updateReviewSchema = z
