@@ -69,7 +69,7 @@ export function PublicQueueJoinFlow({ token }: { token: string }) {
       apiFetch<QueueEntryDetailDto>(`${QUEUE_ENTRIES_PATH}/${data.id}/guest-status`, {
         headers: { "X-Queue-Guest-Token": data.token },
       }).then((row) => {
-        if (row.status === "WAITING" || row.status === "CALLED" || row.status === "IN_SERVICE") {
+        if (row.status === "WAITING" || row.status === "CALLED" || row.status === "IN_SERVICE" || row.status === "COMPLETED") {
           setEntry(row); setGuestAccessToken(data.token);
         }
       }).catch(() => sessionStorage.removeItem(key));

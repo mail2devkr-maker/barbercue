@@ -1,11 +1,12 @@
 import { BadRequestException, Body, Controller, Get, Headers, Param, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import {
-  guestWalkInSchema, type GuestWalkInInput,
+  guestWalkInSchema, queueFeedbackSchema, type GuestWalkInInput, type QueueFeedbackInput,
 } from '@barbercue/shared';
 import { Public } from '../auth/decorators/public.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { QueueService } from './queue.service';
+import { QueueFeedbackService } from './queue-feedback.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 // Production traffic reaches this API through shared proxies (the website's Next.js rewrite and Railway's edge), so a per-client-address
@@ -28,6 +29,7 @@ export class QueueGuestController {
   constructor(
     private readonly queueService: QueueService,
     private readonly prisma: PrismaService,
+    private readonly feedback: QueueFeedbackService,
   ) {}
 
   @Post('salons/:salonId/queue/guest-join')
@@ -48,6 +50,22 @@ export class QueueGuestController {
     @Headers('x-queue-guest-token') guestToken: string,
   ) {
     return this.queueService.getGuestEntry(id, guestToken ?? '');
+  }
+
+  @Get('queue-entries/:id/guest-feedback')
+  @Throttle(GUEST_READ_LIMIT)
+  getFeedback(@Param('id') id: string, @Headers('x-queue-guest-token') guestToken: string) {
+    return this.feedback.get(id, { guestToken: guestToken ?? '' });
+  }
+
+  @Post('queue-entries/:id/guest-feedback')
+  @Throttle(GUEST_MUTATION_LIMIT)
+  submitFeedback(
+    @Param('id') id: string,
+    @Headers('x-queue-guest-token') guestToken: string,
+    @Body(new ZodValidationPipe(queueFeedbackSchema)) body: QueueFeedbackInput,
+  ) {
+    return this.feedback.submit(id, { guestToken: guestToken ?? '' }, body);
   }
 
   @Post('queue-entries/:id/guest-cancel')

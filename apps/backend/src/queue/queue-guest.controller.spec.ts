@@ -10,6 +10,7 @@ describe('No-Google queue guest entry', () => {
   const controller = new QueueGuestController(
     { joinGuestWalkIn, getGuestEntry, cancelGuestEntry, respondArrival, registerGuestPush } as never,
     { salon: { findUnique: jest.fn() } } as never,
+    {} as never,
   );
 
   it('requires all three fields and validates every ID and mobile number', () => {

@@ -4,6 +4,7 @@ import {
   ReviewErrorCode,
   ReviewSource,
   ReviewSourceState,
+  type OwnerQueueFeedbackDto,
   type OwnerReviewDto,
   type OwnerReviewsResponseDto,
   type ReviewProfilesResponseDto,
@@ -178,6 +179,40 @@ export class DashboardReviewsService {
       });
     }
     return this.toOwnerDto(updated);
+  }
+
+  /**
+   * Feedback left for Live Queue visits (no booking exists, so these are not in Review). Newest
+   * first, capped; carries the token number and first name only - no phone/email.
+   */
+  async listQueueFeedback(userId: string, salonId: string): Promise<{ items: OwnerQueueFeedbackDto[] }> {
+    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId);
+    const rows = await this.prisma.queueFeedback.findMany({
+      where: { salonId },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+      include: {
+        queueEntry: {
+          select: {
+            tokenNumber: true,
+            contactName: true,
+            service: { select: { name: true } },
+          },
+        },
+      },
+    });
+    return {
+      items: rows.map((r) => ({
+        id: r.id,
+        queueEntryId: r.queueEntryId,
+        rating: r.rating,
+        comment: r.comment,
+        createdAt: r.createdAt.toISOString(),
+        tokenNumber: r.queueEntry.tokenNumber,
+        serviceName: r.queueEntry.service?.name ?? null,
+        customerName: r.queueEntry.contactName?.split(' ')[0] ?? null,
+      })),
+    };
   }
 
   private resolveLimit(limitRaw: string | undefined): number {
