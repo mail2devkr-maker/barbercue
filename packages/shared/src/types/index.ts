@@ -478,6 +478,19 @@ export interface ReviewDetailDto {
 // (which contact this review even came from) on top of ReviewDetailDto, same "extend the base DTO"
 // pattern as OwnerBookingDetailDto extending BookingDetailDto. No customer display-name for the
 // same schema-gap reason as ReviewSummaryDto above.
+// GET/PUT users/me/profile. signInEmail/signInPhone are read-only (they are the sign-in identity).
+export interface UserProfileDto {
+  displayName: string | null;
+  gender: "MALE" | "FEMALE" | "OTHER" | "PREFER_NOT_TO_SAY" | null;
+  contactEmail: string | null;
+  addressLine: string | null;
+  city: string | null;
+  postalCode: string | null;
+  hasAvatar: boolean;
+  signInEmail: string | null;
+  signInPhone: string | null;
+}
+
 // Feedback for a Live Queue visit (see QueueFeedback in the Prisma schema).
 export interface QueueFeedbackDto {
   id: string;

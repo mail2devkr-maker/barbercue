@@ -14,6 +14,7 @@ import { apiFetch, ApiError } from "../../../../lib/api";
 import { useAuth } from "../../../../lib/auth-context";
 import { Button } from "../../../../components/ui/Button";
 import { Card } from "../../../../components/ui/Card";
+import { MyProfileCard } from "../../../../components/profile/MyProfileCard";
 import { CustomerPhoneLinkPanel } from "../../../../components/auth/CustomerPhoneLinkPanel";
 import { LocationSettings, PrivacySettings } from "../../../../components/customer-dashboard/SettingsExtras";
 import styles from "./profile.module.css";
@@ -132,6 +133,16 @@ export default function ProfilePage() {
           Review the contact details connected to FastQue and manage where your account is signed in.
         </p>
       </header>
+
+      <section className={styles.section}>
+        <div className={styles.sectionHeader}>
+          <h2 className={styles.sectionTitle}>My Profile</h2>
+          <p>Your name, picture, gender and address. Only you can see these details.</p>
+        </div>
+        <Card className={styles.profileCard}>
+          <MyProfileCard />
+        </Card>
+      </section>
 
       <section className={styles.section}>
         <div className={styles.sectionHeader}>

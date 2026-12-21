@@ -98,6 +98,7 @@ export const NAV_ITEMS: ReadonlyArray<NavItem> = [
   // Help is a public page, so it opens in a NEW tab: ordinary dashboard navigation never leaves the
   // signed-in owner area. (There is deliberately no "Account settings" link into /account: that area
   // is the customer's, gated to customer accounts, and would bounce an owner to the customer login.)
+  { id: "my-profile", label: "My Profile", icon: "users", group: "OTHER", audience: "both", path: "my-profile", keywords: ["profile", "name", "photo", "picture", "address", "gender", "email"] },
   { id: "help", label: "Help & Support", icon: "help", group: "OTHER", audience: "both", href: "/contact-us", newTab: true, keywords: ["contact", "faq"] },
   { id: "report-problem", label: "Issue DropBox", icon: "help", group: "OTHER", audience: "both", href: "/issue-dropbox", newTab: true, keywords: ["bug", "issue", "problem", "screenshot", "report", "dropbox"] },
 ];

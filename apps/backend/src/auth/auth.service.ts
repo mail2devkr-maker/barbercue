@@ -28,6 +28,7 @@ import {
   SHOP_ID_LOGIN_PATTERN,
 } from '@barbercue/shared';
 import { PrismaService } from '../prisma/prisma.service';
+import { PrivateObjectStorageService } from '../storage/private-object-storage.service';
 import { AppException } from '../common/exceptions/app.exception';
 import { PasswordService } from './services/password.service';
 import { TokenService } from './services/token.service';
@@ -2066,6 +2067,7 @@ export class AuthService {
       }
     }
 
+    let avatarKeyToPurge = null as string | null;
     await this.prisma.$transaction(async (tx) => {
       const user = await tx.user.findUnique({
         where: { id: userId },
@@ -2095,6 +2097,9 @@ export class AuthService {
       // A review owns optional customer-written content and the attached owner response. Neither
       // is needed to preserve its booking, so deleting the review row removes both safely.
       await tx.review.deleteMany({ where: { customerId: userId } });
+      // Name, gender, address and contact email the person chose to share: personal data, gone with the account.
+      avatarKeyToPurge = (await tx.userProfile.findUnique({ where: { userId }, select: { avatarKey: true } }))?.avatarKey ?? null;
+      await tx.userProfile.deleteMany({ where: { userId } });
       // Live Queue feedback keeps the rating/comment (shop-owned history) but drops the account link.
       await tx.queueFeedback.updateMany({
         where: { customerId: userId },
@@ -2137,6 +2142,15 @@ export class AuthService {
         },
       });
     });
+
+    // The picture is a private object: remove it too (best effort, never blocks the completed deletion).
+    if (avatarKeyToPurge) {
+      try {
+        await this.moduleRef?.get(PrivateObjectStorageService, { strict: false })?.delete(avatarKeyToPurge);
+      } catch {
+        /* the row is already gone; a leftover object is unreachable */
+      }
+    }
 
     return { success: true, appleRevocation };
   }
