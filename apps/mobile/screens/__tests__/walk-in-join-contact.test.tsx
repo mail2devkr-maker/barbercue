@@ -139,6 +139,31 @@ it('keeps the optional service selection alongside the contact details', async (
   expect(postBody()).toEqual({ serviceId: 'sv1', contactName: 'Ravi', contactPhone: '+919811122233' });
 });
 
+it('offers the barbers able to do the chosen service and sends the chosen one', async () => {
+  (apiFetch as jest.Mock).mockImplementation(async (path: string, init?: { method?: string }) => {
+    if (init?.method === 'POST') return { id: 'q1', salonId: 's1', tokenNumber: 1 };
+    if (path.includes('/staff?serviceIds=sv1')) return [{ id: 'st1', displayName: 'Mukeesh', photoUrl: null, bio: null, yearsExperience: null }];
+    return null;
+  });
+  await render();
+  const press = async (text: string) => {
+    const label = (tree!.root as unknown as { findAll: (p: (n: Node) => boolean) => Node[] }).findAll(
+      (n) => Array.isArray(n.children) && n.children[0] === text,
+    )[0];
+    let option: Node | null = label;
+    while (option && typeof option.props?.onPress !== 'function') option = option.parent;
+    await act(async () => option!.props.onPress());
+  };
+  await press('Beard');
+  await act(async () => { await Promise.resolve(); });
+  expect(screenText()).toContain('Choose a barber (optional)');
+  await press('Mukeesh');
+  await type(0, 'Ravi');
+  await type(1, '9811122233');
+  await join();
+  expect(postBody()).toEqual({ serviceId: 'sv1', preferredStaffId: 'st1', contactName: 'Ravi', contactPhone: '+919811122233' });
+});
+
 it('shows name and mobile fields to a guest without requiring Google login', async () => {
   mockAuth.status = 'unauthenticated';
   await render();

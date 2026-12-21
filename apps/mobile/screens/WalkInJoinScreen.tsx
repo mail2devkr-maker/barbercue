@@ -2,11 +2,13 @@ import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
+  MAX_WALK_IN_SERVICES,
   QUEUE_ENTRIES_PATH,
   SALON_QUEUE_PATHS,
   normalizeContactName,
   normalizeContactPhone,
   type QueueEntryDetailDto,
+  type StaffOptionDto,
 } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../lib/api';
 import { newIdempotencyKey } from '../lib/idempotency';
@@ -27,7 +29,10 @@ export default function WalkInJoinScreen({ route }: Props) {
   const { salonId, services } = route.params;
   const { status, user } = useAuth();
   const { t } = useLanguage();
-  const [selectedServiceId, setSelectedServiceId] = useState<string | null>(null);
+  // Several services may be chosen (empty = any service). Barber is an optional request.
+  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
+  const [staffChoices, setStaffChoices] = useState<StaffOptionDto[]>([]);
+  const [preferredStaffId, setPreferredStaffId] = useState<string | null>(null);
   // The shop needs to know who is in its queue and how to reach them. FastQue stores no customer
   // name, and a Google-sign-in account has no phone, so both are collected per join. The phone is
   // prefilled from the account when it has one.
@@ -78,6 +83,38 @@ export default function WalkInJoinScreen({ route }: Props) {
     };
   }, [status]);
 
+  // Barbers who can do every chosen service (public endpoint). A failure just hides the choice.
+  useEffect(() => {
+    if (selectedServiceIds.length === 0) {
+      setStaffChoices([]);
+      setPreferredStaffId(null);
+      return undefined;
+    }
+    let cancelled = false;
+    apiFetch<StaffOptionDto[]>(`salons/${salonId}/staff?serviceIds=${selectedServiceIds.join(',')}`)
+      .then((list) => {
+        if (cancelled) return;
+        const rows = Array.isArray(list) ? list : [];
+        setStaffChoices(rows);
+        setPreferredStaffId((current) => (rows.some((r) => r.id === current) ? current : null));
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setStaffChoices([]);
+          setPreferredStaffId(null);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [salonId, selectedServiceIds]);
+
+  function toggleService(id: string) {
+    setSelectedServiceIds((current) => (current.includes(id)
+      ? current.filter((item) => item !== id)
+      : current.length >= MAX_WALK_IN_SERVICES ? current : [...current, id]));
+  }
+
   useEffect(() => {
     if (user?.phone) setContactPhone((current) => current || (user.phone as string));
   }, [user?.phone]);
@@ -93,7 +130,7 @@ export default function WalkInJoinScreen({ route }: Props) {
       setError(t.contactPhoneInvalidError);
       return;
     }
-    if (status !== 'authenticated' && !selectedServiceId) {
+    if (status !== 'authenticated' && selectedServiceIds.length === 0) {
       setError('Please choose a service before joining the Live Queue.');
       return;
     }
@@ -106,7 +143,10 @@ export default function WalkInJoinScreen({ route }: Props) {
         method: 'POST',
         headers: { 'Idempotency-Key': newIdempotencyKey() },
         body: JSON.stringify({
-          ...(selectedServiceId ? { serviceId: selectedServiceId } : {}),
+          // One service keeps the original single-service field (older servers); several use serviceIds.
+          ...(selectedServiceIds.length === 1 ? { serviceId: selectedServiceIds[0] } : {}),
+          ...(selectedServiceIds.length > 1 ? { serviceIds: selectedServiceIds } : {}),
+          ...(preferredStaffId ? { preferredStaffId } : {}),
           contactName: name,
           contactPhone: phone,
         }),
@@ -160,16 +200,16 @@ export default function WalkInJoinScreen({ route }: Props) {
       <SectionHeader eyebrow={t.liveQueue} title={t.joinTheQueueTitle} subtitle={t.serviceOptional} />
       <View style={styles.serviceList}>
         <Pressable
-          style={[styles.serviceOption, selectedServiceId === null && styles.serviceOptionSelected]}
-          onPress={() => setSelectedServiceId(null)}
+          style={[styles.serviceOption, selectedServiceIds.length === 0 && styles.serviceOptionSelected]}
+          onPress={() => setSelectedServiceIds([])}
         >
           <Text style={styles.serviceOptionText}>{t.anyServiceOption}</Text>
         </Pressable>
         {services.map((s) => (
           <Pressable
             key={s.id}
-            style={[styles.serviceOption, selectedServiceId === s.id && styles.serviceOptionSelected]}
-            onPress={() => setSelectedServiceId(s.id)}
+            style={[styles.serviceOption, selectedServiceIds.includes(s.id) && styles.serviceOptionSelected]}
+            onPress={() => toggleService(s.id)}
           >
             <Text style={styles.serviceOptionText}>
               {s.name} ({s.durationMinutes} {t.minutesAbbrev})
@@ -177,6 +217,27 @@ export default function WalkInJoinScreen({ route }: Props) {
           </Pressable>
         ))}
       </View>
+
+      {staffChoices.length > 0 && (
+        <View style={styles.serviceList}>
+          <Text style={styles.fieldLabel}>Choose a barber (optional)</Text>
+          <Pressable
+            style={[styles.serviceOption, preferredStaffId === null && styles.serviceOptionSelected]}
+            onPress={() => setPreferredStaffId(null)}
+          >
+            <Text style={styles.serviceOptionText}>Any available barber</Text>
+          </Pressable>
+          {staffChoices.map((member) => (
+            <Pressable
+              key={member.id}
+              style={[styles.serviceOption, preferredStaffId === member.id && styles.serviceOptionSelected]}
+              onPress={() => setPreferredStaffId(member.id)}
+            >
+              <Text style={styles.serviceOptionText}>{member.displayName}</Text>
+            </Pressable>
+          ))}
+        </View>
+      )}
 
       {(
         <View style={styles.contactBlock}>
