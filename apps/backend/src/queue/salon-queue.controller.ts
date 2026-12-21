@@ -43,6 +43,6 @@ export class SalonQueueController {
     return this.queueService.joinWalkIn(user.id, salonId, body.serviceIds ?? body.serviceId, {
       name: body.contactName,
       phone: body.contactPhone,
-    });
+    }, body.preferredStaffId);
   }
 }

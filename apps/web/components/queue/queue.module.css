@@ -529,3 +529,27 @@
   cursor: pointer;
   text-decoration: underline;
 }
+
+.serviceFieldset {
+  border: 0;
+  margin: 0 0 var(--bc-space-3);
+  padding: 0;
+}
+
+.serviceCheck {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 6px;
+  border: 1px solid var(--bc-border);
+  border-radius: var(--bc-radius-sm);
+  color: var(--bc-ink);
+  font-size: var(--bc-text-base);
+  cursor: pointer;
+}
+
+.serviceCheck input {
+  width: 18px;
+  height: 18px;
+}

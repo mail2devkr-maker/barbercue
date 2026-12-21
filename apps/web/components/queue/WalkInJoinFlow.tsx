@@ -7,6 +7,7 @@ import {
   SALON_QUEUE_PATHS,
   type QueueEntryDetailDto,
   type ServiceDto,
+  type StaffOptionDto,
 } from "@barbercue/shared";
 import { apiFetch, ApiError } from "../../lib/api";
 import { newIdempotencyKey } from "../../lib/idempotency";
@@ -15,6 +16,7 @@ import { Button } from "../ui/Button";
 import { ServiceStep } from "../booking/ServiceStep";
 import { QueueStatusPanel } from "./QueueStatusPanel";
 import { QueueContactFields, resolveContactInput } from "./QueueContactFields";
+import { QueueStaffPicker } from "./QueueStaffPicker";
 import styles from "./queue.module.css";
 
 // Issue #13 Mission E: service selection is visible and usable with no login wall at all — only
@@ -31,6 +33,8 @@ export function WalkInJoinFlow({ salonId, services, currency = null, countryCode
 }) {
   const { status: authStatus, user } = useAuth();
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
+  const [staffChoices, setStaffChoices] = useState<StaffOptionDto[]>([]);
+  const [preferredStaffId, setPreferredStaffId] = useState("");
   const [contactName, setContactName] = useState("");
   const [contactPhone, setContactPhone] = useState(user?.phone ?? "");
   const [submitting, setSubmitting] = useState(false);
@@ -83,6 +87,20 @@ export function WalkInJoinFlow({ salonId, services, currency = null, countryCode
     if (user?.phone) setContactPhone((current) => current || (user.phone as string));
   }, [user?.phone]);
 
+  // Barbers able to do every chosen service (public endpoint); failure just hides the picker.
+  useEffect(() => {
+    if (selectedServiceIds.length === 0) { setStaffChoices([]); setPreferredStaffId(""); return undefined; }
+    let cancelled = false;
+    apiFetch<StaffOptionDto[]>(`salons/${salonId}/staff?serviceIds=${selectedServiceIds.join(",")}`)
+      .then((list) => {
+        if (cancelled) return;
+        setStaffChoices(list);
+        setPreferredStaffId((current) => (list.some((member) => member.id === current) ? current : ""));
+      })
+      .catch(() => { if (!cancelled) { setStaffChoices([]); setPreferredStaffId(""); } });
+    return () => { cancelled = true; };
+  }, [salonId, selectedServiceIds]);
+
   async function handleJoin() {
     const resolved = resolveContactInput(contactName, contactPhone);
     if (!resolved.ok) {
@@ -103,6 +121,7 @@ export function WalkInJoinFlow({ salonId, services, currency = null, countryCode
         headers: { "Idempotency-Key": newIdempotencyKey() },
         body: JSON.stringify({
           serviceIds: selectedServiceIds,
+          ...(preferredStaffId ? { preferredStaffId } : {}),
           ...resolved.contact,
         }),
       });
@@ -152,6 +171,9 @@ export function WalkInJoinFlow({ salonId, services, currency = null, countryCode
         disabled={submitting}
         onContinue={() => document.getElementById("walkin-name")?.focus()}
       />
+
+      <QueueStaffPicker idPrefix="walkin" staff={staffChoices} value={preferredStaffId}
+        onChange={setPreferredStaffId} disabled={submitting} />
 
       {(
         <QueueContactFields
