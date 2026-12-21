@@ -146,6 +146,27 @@ export class OwnerOverviewService {
       this.branchSummaries(userId, salonId),
     ]);
 
+    // Split today's completed services by how the customer came in: a booking (the queue entry
+    // came from an appointment check-in) or the Live Queue (walk-in / QR token, no booking).
+    const [completedBookingToday, completedLiveQueueToday] = await Promise.all([
+      this.prisma.serviceSession.count({
+        where: {
+          status: ServiceSessionStatus.COMPLETED,
+          endedAt: { gte: dayWindow.start, lt: dayWindow.end },
+          chair: { salonId },
+          queueEntry: { bookingId: { not: null } },
+        },
+      }),
+      this.prisma.serviceSession.count({
+        where: {
+          status: ServiceSessionStatus.COMPLETED,
+          endedAt: { gte: dayWindow.start, lt: dayWindow.end },
+          chair: { salonId },
+          queueEntry: { bookingId: null },
+        },
+      }),
+    ]);
+
     const busyIds = new Set(activeSessions.map((s) => s.staffId));
     // A barber with a customer ASSIGNED (service not started) is spoken for: neither available nor
     // "in service". They count as busy here but never as a service in progress.
@@ -193,6 +214,8 @@ export class OwnerOverviewService {
         ).length,
         activeStaff: onDuty.length,
         completedServicesToday: completedSessionsToday,
+        completedLiveQueueToday,
+        completedBookingToday,
         cancelledToday,
         recordedRevenueToday: revenue.today.current,
         recordedPaymentsToday: await this.paymentsRecordedCount(
