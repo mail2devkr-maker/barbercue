@@ -2100,6 +2100,11 @@ export class AuthService {
       // Name, gender, address and contact email the person chose to share: personal data, gone with the account.
       avatarKeyToPurge = (await tx.userProfile.findUnique({ where: { userId }, select: { avatarKey: true } }))?.avatarKey ?? null;
       await tx.userProfile.deleteMany({ where: { userId } });
+      // Live Queue feedback keeps the rating/comment (shop-owned history) but drops the account link.
+      await tx.queueFeedback.updateMany({
+        where: { customerId: userId },
+        data: { customerId: null },
+      });
       // Queue membership is not an accounting record. Clearing this optional relation prevents
       // an operational queue from carrying a deleted customer's stable account identifier.
       await tx.queueEntry.updateMany({

@@ -46,6 +46,15 @@ export class DashboardCustomersController {
     return this.customerDirectory.directory(user.id, salonId, query);
   }
 
+  @Get(`${DASHBOARD_PATHS.salons}/:salonId/${DASHBOARD_PATHS.customers}/guests`)
+  @Header('Cache-Control', 'private, no-store')
+  guests(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('salonId') salonId: string,
+  ) {
+    return this.customerDirectory.guests(user.id, salonId);
+  }
+
   @Get(`${DASHBOARD_PATHS.salons}/:salonId/${DASHBOARD_PATHS.customers}`)
   @Header('Cache-Control', 'private, no-store')
   list(

@@ -489,6 +489,20 @@ export interface UserProfileDto {
   hasAvatar: boolean;
   signInEmail: string | null;
   signInPhone: string | null;
+// Feedback for a Live Queue visit (see QueueFeedback in the Prisma schema).
+export interface QueueFeedbackDto {
+  id: string;
+  queueEntryId: string;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+}
+
+// Owner dashboard row: feedback plus which token it was for (no customer contact details).
+export interface OwnerQueueFeedbackDto extends QueueFeedbackDto {
+  tokenNumber: number;
+  serviceName: string | null;
+  customerName: string | null;
 }
 
 export interface OwnerReviewDto extends ReviewDetailDto {
@@ -1138,6 +1152,27 @@ export interface OwnerCustomerDirectoryItemDto {
   segment: CustomerSegment | null;
   /** True when this customer's number is on the shop's own list of customers it had before FastQue. */
   isExisting: boolean;
+}
+
+// Customers who joined this shop's Live Queue WITHOUT an account (QR guest, or added by the shop at the
+// counter). They cannot appear in the account-based directory, so they are listed by the phone they gave.
+export interface OwnerGuestCustomerDto {
+  phone: string;
+  name: string | null;
+  totalVisits: number;
+  completedVisits: number;
+  firstVisitAt: string;
+  lastVisitAt: string;
+  segment: CustomerSegment | null;
+  /** QR_GUEST joined by scanning the shop QR; ADDED_BY_SHOP was entered by shop staff. */
+  joinedVia: "QR_GUEST" | "ADDED_BY_SHOP";
+}
+
+export interface OwnerGuestCustomersDto {
+  salonId: string;
+  items: OwnerGuestCustomerDto[];
+  /** True when more guests exist than the (newest-first) list returns. */
+  truncated: boolean;
 }
 
 export interface OwnerCustomerDirectoryPageDto {

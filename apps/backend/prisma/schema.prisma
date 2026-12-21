@@ -1353,6 +1353,7 @@ model Salon {
   operatingHours              OperatingHours[]
   photos                      Photo[]
   locationProposals           SalonLocationProposal[]
+  queueFeedbacks              QueueFeedback[]
   reviews                     Review[]
   ledgerEntries               CustomerLedgerEntry[]
   staffChairAssignments       StaffChairAssignment[]
@@ -2167,6 +2168,7 @@ model QueueEntry {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  queueFeedback   QueueFeedback?
   serviceSessions ServiceSession[]
   serviceUsages   ServiceUsage[]
   // Live-visit add-on mission: services the customer added at the shop after joining/check-in.
@@ -2334,6 +2336,27 @@ model UserProfile {
   updatedAt    DateTime @updatedAt @db.Timestamptz(6)
 
   @@map("user_profiles")
+}
+
+// Feedback for a Live Queue visit (no Booking exists, and a QR guest may have no account), so it
+// cannot live in Review (bookingId/customerId are required there). One per queue entry. Written
+// only for a COMPLETED entry by the entry's own customer, or by the holder of the entry's guest
+// capability token. Read by the owner dashboard; additive table, no existing row is touched.
+model QueueFeedback {
+  id            String     @id @default(uuid())
+  queueEntryId  String     @unique
+  queueEntry    QueueEntry @relation(fields: [queueEntryId], references: [id], onDelete: Cascade)
+  salonId       String
+  salon         Salon      @relation(fields: [salonId], references: [id])
+  customerId    String?
+  rating        Int
+  comment       String?    @db.VarChar(1000)
+  ownerResponse String?    @db.VarChar(1000)
+  createdAt     DateTime   @default(now()) @db.Timestamptz(6)
+  updatedAt     DateTime   @updatedAt @db.Timestamptz(6)
+
+  @@index([salonId, createdAt])
+  @@map("queue_feedback")
 }
 
 // Owner-maintained links to external review profiles. No external provider data is mirrored or
