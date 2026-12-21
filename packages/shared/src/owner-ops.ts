@@ -775,6 +775,9 @@ export interface OwnerOverviewKpisDto {
   busyBarbers: number;
   activeStaff: number;
   completedServicesToday: number;
+  /** Of today's completed services: from a Live Queue (walk-in/QR) token vs from a booking/appointment. */
+  completedLiveQueueToday?: number;
+  completedBookingToday?: number;
   cancelledToday: number;
   /** Shop-recorded payments (net of recorded refunds) received today. */
   recordedRevenueToday: number;
