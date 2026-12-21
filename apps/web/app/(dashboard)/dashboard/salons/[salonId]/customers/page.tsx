@@ -2,6 +2,7 @@
 
 import { use, useState } from "react";
 import { CustomerDirectory } from "../../../../../../components/dashboard/CustomerDirectory";
+import { GuestCustomersPanel } from "../../../../../../components/dashboard/GuestCustomersPanel";
 import { KnownCustomersPanel } from "../../../../../../components/dashboard/KnownCustomersPanel";
 import { LegacyCustomerList } from "../../../../../../components/dashboard/LegacyCustomerList";
 import { OwnerOnly } from "../../../../../../components/owner/OwnerOnly";
@@ -27,6 +28,7 @@ export default function DashboardCustomersPage({ params }: { params: Promise<{ s
       </p>
       <KnownCustomersPanel salonId={salonId} onChanged={() => setListVersion((v) => v + 1)} />
       {legacy ? <LegacyCustomerList salonId={salonId} /> : <CustomerDirectory key={listVersion} salonId={salonId} onRouteMissing={() => setLegacy(true)} />}
+      <GuestCustomersPanel salonId={salonId} />
     </main>
     </OwnerOnly>
   );
