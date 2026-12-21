@@ -2,7 +2,7 @@
 
 import { use, useCallback, useEffect, useState } from "react";
 import { DASHBOARD_PATHS } from "@barbercue/shared";
-import type { OwnerReviewDto, OwnerReviewsResponseDto, ReviewSource, ReviewSourceDto } from "@barbercue/shared";
+import type { OwnerQueueFeedbackDto, OwnerReviewDto, OwnerReviewsResponseDto, ReviewSource, ReviewSourceDto } from "@barbercue/shared";
 import { apiFetch, ApiError } from "../../../../../../lib/api";
 import { useAssistantRefresh } from "../../../../../../lib/assistant-events";
 import { Button } from "../../../../../../components/ui/Button";
@@ -134,6 +134,15 @@ export default function DashboardReviewsPage({
   // Review sources (FastQue, and links to Google, Facebook and Instagram). null when this server does not report them.
   const [source, setSource] = useState<ReviewSource>("FASTQUE");
   const [sources, setSources] = useState<ReviewSourceDto[] | null>(null);
+  // Feedback left for Live Queue visits (these have no booking, so they are not in `items`).
+  const [queueFeedback, setQueueFeedback] = useState<OwnerQueueFeedbackDto[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    apiFetch<{ items: OwnerQueueFeedbackDto[] }>(`${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.salons}/${salonId}/queue-feedback`)
+      .then((r) => { if (!cancelled) setQueueFeedback(r.items); })
+      .catch(() => { if (!cancelled) setQueueFeedback([]); });
+    return () => { cancelled = true; };
+  }, [salonId]);
 
   const loadPage = useCallback(
     (cursor: string | undefined, append: boolean) => {
@@ -195,6 +204,23 @@ export default function DashboardReviewsPage({
             <ReviewRow key={r.id} review={r} salonId={salonId} onResponded={handleResponded} />
           ))}
         </ul>
+      )}
+
+      {source === "FASTQUE" && queueFeedback.length > 0 && (
+        <section aria-label="Live Queue feedback" style={{ margin: "24px 0" }}>
+          <h2 className={styles.pageTitle} style={{ fontSize: 20 }}>Live Queue feedback</h2>
+          <ul className={styles.rowList} style={{ margin: "12px 0" }}>
+            {queueFeedback.map((f) => (
+              <li key={f.id} className={styles.row} style={{ flexDirection: "column", alignItems: "stretch", gap: 4 }}>
+                <Stars rating={f.rating} />
+                <span style={{ marginLeft: 8, fontSize: 13 }}>
+                  Token #{f.tokenNumber}{f.customerName ? ` · ${f.customerName}` : ""}{f.serviceName ? ` · ${f.serviceName}` : ""} · {new Date(f.createdAt).toLocaleDateString()}
+                </span>
+                {f.comment && <p style={{ margin: "6px 0 0" }}>{f.comment}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {nextCursor && (

@@ -15,6 +15,7 @@ import { useAuth } from "../../lib/auth-context";
 import { Button } from "../ui/Button";
 import { ServiceStep } from "../booking/ServiceStep";
 import { QueueStatusPanel } from "./QueueStatusPanel";
+import { QueueFeedbackCard } from "./QueueFeedbackCard";
 import { QueueContactFields, resolveContactInput } from "./QueueContactFields";
 import { QueueStaffPicker } from "./QueueStaffPicker";
 import styles from "./queue.module.css";
@@ -60,6 +61,17 @@ export function WalkInJoinFlow({ salonId, services, currency = null, countryCode
     };
   }, [authStatus]);
 
+  // After a visit completes, `mine/active` is empty: ask for feedback on the latest finished visit.
+  const [pendingFeedbackId, setPendingFeedbackId] = useState<string | null>(null);
+  useEffect(() => {
+    if (authStatus !== "authenticated" || entry) return;
+    let cancelled = false;
+    apiFetch<{ id: string } | null>(`${QUEUE_ENTRIES_PATH}/mine/feedback-pending`)
+      .then((row) => { if (!cancelled) setPendingFeedbackId(row?.id ?? null); })
+      .catch(() => { if (!cancelled) setPendingFeedbackId(null); });
+    return () => { cancelled = true; };
+  }, [authStatus, entry]);
+
   // Restore only this browser session's unguessable ticket, never an account identity.
   useEffect(() => {
     if (authStatus === "loading" || authStatus === "authenticated") return;
@@ -72,7 +84,7 @@ export function WalkInJoinFlow({ salonId, services, currency = null, countryCode
       apiFetch<QueueEntryDetailDto>(`${QUEUE_ENTRIES_PATH}/${data.id}/guest-status`, {
         headers: { "X-Queue-Guest-Token": data.token },
       }).then((row) => {
-        if (row.salonId === salonId && ["WAITING", "CALLED", "IN_SERVICE"].includes(row.status)) {
+        if (row.salonId === salonId && ["WAITING", "CALLED", "IN_SERVICE", "COMPLETED"].includes(row.status)) {
           setGuestAccessToken(data.token);
           setEntry(row);
         } else {
@@ -158,6 +170,7 @@ export function WalkInJoinFlow({ salonId, services, currency = null, countryCode
 
   return (
     <div className={styles.joinCard}>
+      {pendingFeedbackId && <QueueFeedbackCard entryId={pendingFeedbackId} />}
       <ServiceStep
         services={services}
         selectedServiceIds={selectedServiceIds}

@@ -2095,6 +2095,11 @@ export class AuthService {
       // A review owns optional customer-written content and the attached owner response. Neither
       // is needed to preserve its booking, so deleting the review row removes both safely.
       await tx.review.deleteMany({ where: { customerId: userId } });
+      // Live Queue feedback keeps the rating/comment (shop-owned history) but drops the account link.
+      await tx.queueFeedback.updateMany({
+        where: { customerId: userId },
+        data: { customerId: null },
+      });
       // Queue membership is not an accounting record. Clearing this optional relation prevents
       // an operational queue from carrying a deleted customer's stable account identifier.
       await tx.queueEntry.updateMany({

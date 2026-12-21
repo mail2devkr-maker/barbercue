@@ -478,6 +478,22 @@ export interface ReviewDetailDto {
 // (which contact this review even came from) on top of ReviewDetailDto, same "extend the base DTO"
 // pattern as OwnerBookingDetailDto extending BookingDetailDto. No customer display-name for the
 // same schema-gap reason as ReviewSummaryDto above.
+// Feedback for a Live Queue visit (see QueueFeedback in the Prisma schema).
+export interface QueueFeedbackDto {
+  id: string;
+  queueEntryId: string;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+}
+
+// Owner dashboard row: feedback plus which token it was for (no customer contact details).
+export interface OwnerQueueFeedbackDto extends QueueFeedbackDto {
+  tokenNumber: number;
+  serviceName: string | null;
+  customerName: string | null;
+}
+
 export interface OwnerReviewDto extends ReviewDetailDto {
   source: ReviewSource;
   customerPhone: string | null;

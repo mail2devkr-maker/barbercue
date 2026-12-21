@@ -1,6 +1,7 @@
 "use client";
 
 import { ChatWithSalonButton } from "../connect/ChatWithSalonButton";
+import { QueueFeedbackCard } from "./QueueFeedbackCard";
 import { useEffect, useRef, useState } from "react";
 import { QUEUE_ENTRIES_PATH, queuePhaseOf, type QueueEntryDetailDto } from "@barbercue/shared";
 import { apiFetch, ApiError } from "../../lib/api";
@@ -292,6 +293,8 @@ export function QueueStatusPanel({
         </div>
       )}
       {cancelError && <p className={styles.errorText} role="alert">{cancelError}</p>}
+      {entry.status === "COMPLETED" && <QueueFeedbackCard entryId={entry.id} guestAccessToken={guestAccessToken} />}
+      {entry.status === "COMPLETED" && guestMode && (<p className={styles.ticketDetail}><button type="button" onClick={() => onEntryChange(null)}>Join the queue again</button></p>)}
       {ACTIVE_STATUSES.has(entry.status) && (
         <p className={styles.ticketReassure}>
           This updates automatically — no need to refresh.
