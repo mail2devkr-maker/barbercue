@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { QUEUE_ENTRIES_HISTORY_PATH, QUEUE_ENTRIES_PATH, formatZonedDateTime } from "@barbercue/shared";
 import type { CustomerQueueHistoryItemDto } from "@barbercue/shared";
 import { apiFetch, ApiError } from "../../lib/api";
+import { QueueFeedbackCard } from "./QueueFeedbackCard";
 
 const STATUS_LABEL: Record<string, string> = {
   WAITING: "Waiting",
@@ -14,6 +15,20 @@ const STATUS_LABEL: Record<string, string> = {
   NO_SHOW: "Missed",
   EXPIRED: "Expired",
 };
+
+/** "Rate your visit" for a COMPLETED Live Queue visit: opens the same feedback card the ticket shows
+ * (it also tells a customer who already rated that feedback was received). Works long after the visit. */
+function RateVisit({ entryId }: { entryId: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} data-testid="rate-visit-button">
+        {open ? "Close" : "⭐ Rate your visit"}
+      </button>
+      {open ? <QueueFeedbackCard entryId={entryId} /> : null}
+    </div>
+  );
+}
 
 /**
  * Owner report (14 Nov): a signed-in customer had no Live Queue history. Lists the customer's own
@@ -70,6 +85,7 @@ export function QueueHistorySection({ className, titleClassName, rowClassName, m
               minute: "2-digit",
             })}
           </p>
+        {visit.status === "COMPLETED" ? <RateVisit entryId={visit.id} /> : null}
         </article>
       ))}
     </section>
