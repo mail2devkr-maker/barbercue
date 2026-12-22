@@ -118,7 +118,7 @@ export default function SalonProfileScreen({ route, navigation }: Props) {
   useEffect(() => {
     if (intent !== 'join' || joinIntentHandled.current || !salon || salon.isClosedForToday) return;
     joinIntentHandled.current = true;
-    navigation.navigate('WalkInJoin', { salonId: salon.id, salonName: salon.name, services: salon.services, currency: salon.currency, countryCode: salon.countryCode });
+    navigation.navigate('WalkInJoin', { salonId: salon.id, salonName: salon.name, services: salon.services, currency: salon.currency ?? undefined, countryCode: salon.countryCode ?? undefined });
   }, [intent, salon, navigation]);
 
   // Signed-in customers: remember this salon under Recently viewed (website parity).
@@ -231,7 +231,7 @@ export default function SalonProfileScreen({ route, navigation }: Props) {
           <PremiumButton
             title={t.joinQueueNow}
             variant="secondary"
-            onPress={() => navigation.navigate('WalkInJoin', { salonId: salon.id, salonName: salon.name, services: salon.services, currency: salon.currency, countryCode: salon.countryCode })}
+            onPress={() => navigation.navigate('WalkInJoin', { salonId: salon.id, salonName: salon.name, services: salon.services, currency: salon.currency ?? undefined, countryCode: salon.countryCode ?? undefined })}
             style={styles.queueButton}
           />
         )}
