@@ -8,6 +8,7 @@ import { useLanguage } from '../lib/language-context';
 import { getRealtimeSocket, joinSalonRoom, onReconnect } from '../lib/realtime';
 import { fastQue, font, fontSize, premiumShadow, radius, space } from '../lib/theme';
 import { useThemedStyles, type ThemeTokens, useThemeTokens } from '../lib/theme-mode';
+import { QueueFeedbackCard } from './queue/QueueFeedbackCard';
 import { queueShareWhatsAppText, whatsappLink, whatsappNumber } from '../lib/whatsapp';
 
 const ACTIVE_STATUSES = new Set(['WAITING', 'CALLED', 'IN_SERVICE']);
@@ -282,6 +283,7 @@ export function QueueStatusPanel({
         </Pressable>
       )}
       {cancelError && <Text accessibilityRole="alert" style={styles.cancelError}>{cancelError}</Text>}
+      {entry.status === 'COMPLETED' && <QueueFeedbackCard entryId={entry.id} guestAccessToken={guestAccessToken} />}
     </View>
   );
 }

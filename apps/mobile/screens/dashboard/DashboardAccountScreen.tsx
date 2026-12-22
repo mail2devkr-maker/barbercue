@@ -89,6 +89,7 @@ export default function DashboardAccountScreen() {
       </View>
 
       <AssistantEntry onPress={() => navigation.navigate('Assistant', { salonId: selectedSalonId ?? undefined })} />
+      <Button title={language === 'HI' ? 'मेरी प्रोफ़ाइल' : 'My profile'} variant="outline" onPress={() => navigation.navigate('MyProfile')} />
       <Button title="Issue DropBox — report a problem" variant="outline" onPress={() => navigation.navigate('IssueDropBox')} />
 
       <AppearanceCard />

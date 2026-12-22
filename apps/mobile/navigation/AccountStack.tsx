@@ -6,6 +6,7 @@ import NotificationsScreen from '../screens/NotificationsScreen';
 import CustomerDashboardScreen from '../screens/CustomerDashboardScreen';
 import RecentlyViewedScreen from '../screens/RecentlyViewedScreen';
 import MyReviewsScreen from '../screens/MyReviewsScreen';
+import MyProfileScreen from '../screens/MyProfileScreen';
 import CreditsHistoryScreen from '../screens/CreditsHistoryScreen';
 import RegisterShopScreen from '../screens/RegisterShopScreen';
 import AssistantScreen from '../screens/AssistantScreen';
@@ -45,6 +46,7 @@ export default function AccountStack() {
       <Stack.Screen name="Notifications" component={CustomerNotificationsScreen} options={{ title: t.notifications }} />
       <Stack.Screen name="CustomerDashboard" component={CustomerDashboardScreen} options={{ title: t.tabAccount === 'Account' ? 'Dashboard' : t.tabAccount }} />
       <Stack.Screen name="RecentlyViewed" component={RecentlyViewedScreen} options={{ title: 'Recently viewed' }} />
+      <Stack.Screen name="MyProfile" component={MyProfileScreen} options={{ title: 'My profile' }} />
       <Stack.Screen name="MyReviews" component={MyReviewsScreen} options={{ title: 'My reviews' }} />
       <Stack.Screen name="IssueDropBox" component={IssueDropBoxScreen} options={{ title: 'Issue DropBox' }} />
       {/* Google Play release gate (see lib/feature-flags.ts): the route itself is unregistered in
