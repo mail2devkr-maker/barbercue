@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { FlatList, Image, Linking, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { QueueFeedbackCard } from '../components/queue/QueueFeedbackCard';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { BOOKING_PATHS, Language, QUEUE_ENTRIES_HISTORY_PATH, QUEUE_ENTRIES_PATH, formatBookingArrivalTime, formatMoney, formatZonedDateTime, isCustomerBookingActionable, telHrefFor } from '@barbercue/shared';
 import type { BookingDetailDto, CustomerQueueHistoryItemDto, PaginatedResult } from '@barbercue/shared';
@@ -60,6 +61,7 @@ function queueStatusColors(color: LightTokens, status: string): { fg: string; bg
 
 /** One Live Queue visit (owner report 14 Nov: customers had no Live Queue history). */
 function QueueVisitCard({ visit }: { visit: CustomerQueueHistoryItemDto }) {
+  const [rating, setRating] = useState(false);
   const { color } = useThemeTokens();
   const styles = useThemedStyles(makeStyles);
   const { language } = useLanguage();
@@ -85,6 +87,20 @@ function QueueVisitCard({ visit }: { visit: CustomerQueueHistoryItemDto }) {
       <Text style={styles.cardSalon}>{visit.salonName}</Text>
       {visit.serviceName ? <Text style={styles.cardMeta}>{visit.serviceName}</Text> : null}
       <Text style={styles.cardMeta}>{(hi ? 'कतार में जुड़े: ' : 'Joined: ') + joined}</Text>
+      {visit.status === 'COMPLETED' ? (
+        <>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ expanded: rating }}
+            onPress={() => setRating((v) => !v)}
+            style={styles.rateVisitButton}
+            testID="rate-visit-button"
+          >
+            <Text style={styles.rateVisitText}>{rating ? (hi ? 'बंद करें' : 'Close') : hi ? '⭐ अपनी विज़िट को रेट करें' : '⭐ Rate your visit'}</Text>
+          </Pressable>
+          {rating ? <QueueFeedbackCard entryId={visit.id} /> : null}
+        </>
+      ) : null}
     </View>
   );
 }
@@ -455,6 +471,8 @@ const makeStyles = ({ color, surface }: ThemeTokens) => StyleSheet.create({
   statusPill: { minHeight: 22, justifyContent: 'center', paddingVertical: 3, paddingHorizontal: space[2], borderRadius: radius.pill },
   statusPillText: { fontFamily: font.bodyBold, fontSize: 10, lineHeight: lineHeightFor(10), letterSpacing: 0.4, textTransform: 'uppercase' },
   cardSalon: { fontFamily: font.bodySemiBold, fontSize: fontSize.sm, lineHeight: lineHeightFor(fontSize.sm), color: color.ink, marginTop: space[2] },
+  rateVisitButton: { alignSelf: 'flex-start', marginTop: 10, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: color.accent },
+  rateVisitText: { fontFamily: font.bodySemiBold, fontSize: fontSize.sm, color: color.accent },
   cardMeta: { fontFamily: font.bodyRegular, fontSize: fontSize.xs, lineHeight: lineHeightFor(fontSize.xs), color: color.muted, marginTop: 2 },
   cardMetaWarn: { fontFamily: font.bodyMedium, fontSize: fontSize.xs, lineHeight: lineHeightFor(fontSize.xs), color: color.accent, marginTop: 2 },
   quickActionsRow: { flexDirection: 'row', gap: space[2], marginTop: space[3] },
