@@ -6,6 +6,7 @@ import { Language, QUEUE_ENTRIES_PATH, type QueueEntryDetailDto, type SalonListI
 import { apiFetch } from '../lib/api';
 import { Skeleton, ErrorState, PremiumScreen } from '../components/ui';
 import { QueueStatusPanel } from '../components/QueueStatusPanel';
+import { QueueFeedbackCard } from '../components/queue/QueueFeedbackCard';
 import { useLanguage } from '../lib/language-context';
 import { font, space } from '../lib/theme';
 import type { TabParamList } from '../navigation/types';
@@ -21,6 +22,8 @@ export default function QueueScreen() {
   const { t, language } = useLanguage();
   const hi = language === Language.HI;
   const [entry, setEntry] = useState<QueueEntryDetailDto | null>(null);
+  // A just-finished Live Queue visit that still has no feedback: `mine/active` is empty after completion.
+  const [pendingFeedbackId, setPendingFeedbackId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,6 +38,12 @@ export default function QueueScreen() {
     try {
       const active = await apiFetch<QueueEntryDetailDto | null>(`${QUEUE_ENTRIES_PATH}/mine/active`);
       setEntry(active && ACTIVE_QUEUE_STATUSES.has(active.status) ? active : null);
+      if (active && ACTIVE_QUEUE_STATUSES.has(active.status)) {
+        setPendingFeedbackId(null);
+      } else {
+        const pending = await apiFetch<{ id: string } | null>(`${QUEUE_ENTRIES_PATH}/mine/feedback-pending`).catch(() => null);
+        setPendingFeedbackId(pending?.id ?? null);
+      }
     } catch {
       setError(t.couldNotLoadQueueStatus);
     } finally {
@@ -107,6 +116,7 @@ export default function QueueScreen() {
           </View>
         </View>
       )}
+      {!loading && !error && !entry && pendingFeedbackId && <QueueFeedbackCard entryId={pendingFeedbackId} />}
       {!loading && !error && !entry && (
         <Text style={[styles.noQueue, muted]}>{hi ? 'आप अभी किसी कतार में नहीं हैं। नीचे से कोई सैलून चुनें।' : "You're not in a queue right now. Pick a shop below."}</Text>
       )}

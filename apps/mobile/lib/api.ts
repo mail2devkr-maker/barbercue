@@ -286,6 +286,7 @@ async function nativeMultipartUpload(
   path: string,
   file: { uri: string; name: string; type: string },
   parameters: Record<string, string>,
+  fieldName = 'image',
 ): Promise<FileSystem.FileSystemUploadResult> {
   const headers: Record<string, string> = {};
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
@@ -294,7 +295,7 @@ async function nativeMultipartUpload(
     const result = await FileSystem.uploadAsync(`${API_BASE_URL}/${path}`, file.uri, {
       httpMethod: 'POST',
       uploadType: FileSystem.FileSystemUploadType.MULTIPART,
-      fieldName: 'image',
+      fieldName,
       mimeType: file.type,
       parameters,
       headers,
@@ -323,12 +324,13 @@ export async function apiUploadImage<T>(
   path: string,
   file: { uri: string; name: string; type: string },
   parameters: Record<string, string> = {},
+  fieldName = 'image',
 ): Promise<T> {
-  let result = await nativeMultipartUpload(path, file, parameters);
+  let result = await nativeMultipartUpload(path, file, parameters, fieldName);
 
   if (result.status === 401 && path !== REFRESH_PATH) {
     const refreshed = await tryRefresh();
-    if (refreshed) result = await nativeMultipartUpload(path, file, parameters);
+    if (refreshed) result = await nativeMultipartUpload(path, file, parameters, fieldName);
   }
 
   return parseApiPayload<T>(result.status, result.body);

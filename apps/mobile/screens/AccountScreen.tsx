@@ -222,6 +222,10 @@ export default function AccountScreen() {
           <Icon3D glyph="👀" tone="blue" size={38} style={styles.shortcutIcon} />
           <Text style={styles.shortcutTitle}>{language === 'HI' ? 'हाल में देखे गए' : 'Recently viewed'}</Text>
         </Pressable>
+        <Pressable style={styles.shortcutCard} onPress={() => navigation.navigate('MyProfile')} accessibilityRole="button">
+          <Icon3D glyph="👤" tone="blue" size={38} style={styles.shortcutIcon} />
+          <Text style={styles.shortcutTitle}>{language === 'HI' ? 'मेरी प्रोफ़ाइल' : 'My profile'}</Text>
+        </Pressable>
         <Pressable style={styles.shortcutCard} onPress={() => navigation.navigate('IssueDropBox')} accessibilityRole="button">
           <Icon3D glyph="📮" tone="gold" size={38} style={styles.shortcutIcon} />
           <Text style={styles.shortcutTitle}>Issue DropBox</Text>

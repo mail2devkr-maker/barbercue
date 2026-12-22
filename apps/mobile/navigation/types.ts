@@ -119,6 +119,7 @@ export type AccountStackParamList = {
   CustomerDashboard: undefined;
   RecentlyViewed: undefined;
   MyReviews: undefined;
+  MyProfile: undefined;
   // Mobile Shop Owner Onboarding mission — reachable directly from Account ("List your shop") and
   // via the pending-intent replay from the signed-out CTAs (see shop-registration-intent.ts).
   RegisterShop: undefined;
