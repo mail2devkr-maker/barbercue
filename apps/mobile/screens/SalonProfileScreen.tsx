@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { DISCOVERY_PATHS, SHOP_CLOSED_TODAY_MESSAGE, VERIFICATION_BADGE_CAPTION, formatMoney, searchSalonServices, summarizeServiceNames } from '@barbercue/shared';
+import { DISCOVERY_PATHS, SHOP_CLOSED_TODAY_MESSAGE, VERIFICATION_BADGE_CAPTION, formatMoney, salonOfferHeadline, searchSalonServices, summarizeServiceNames } from '@barbercue/shared';
 import type { PublicSalonStatusDto, SalonProfileDto, ServiceDto } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../lib/api';
 import { useRecordSalonView } from '../lib/record-salon-view';
@@ -55,6 +55,16 @@ export default function SalonProfileScreen({ route, navigation }: Props) {
   const { t } = useLanguage();
   const { countryCode, citySlug, salonSlug, selectedStyleName, offerId, offerTitle, intent } = route.params;
   const joinIntentHandled = useRef(false);
+  // The offer sent with the booking: the one the customer opened, else (automatically) the shop offer
+  // that gives every selected service a certain discount. FastQue still revalidates it when booking.
+  const appliedOffer = (serviceIds: string[]): { offerId?: string; offerTitle?: string } => {
+    if (offerId) return { offerId, offerTitle };
+    const deals = serviceIds.map((id) => salon?.serviceOffers?.find((o) => o.serviceId === id));
+    if (serviceIds.length === 0 || deals.some((deal) => !deal)) return {};
+    const common = deals[0]!.offerId;
+    if (!deals.every((deal) => deal!.offerId === common)) return {};
+    return { offerId: common, offerTitle: salon?.offers?.find((o) => o.id === common)?.title };
+  };
   const [salon, setSalon] = useState<SalonProfileDto | null>(null);
   const [publicStatus, setPublicStatus] = useState<PublicSalonStatusDto | null>(null);
   const [loading, setLoading] = useState(true);
@@ -226,6 +236,12 @@ export default function SalonProfileScreen({ route, navigation }: Props) {
           />
         )}
 
+        {salonOfferHeadline(salon, (amount) => formatMoney(amount, salon.currency, salon.countryCode)) ? (
+          <Text style={styles.offerBanner}>
+            {'🏷 ' + salonOfferHeadline(salon, (amount) => formatMoney(amount, salon.currency, salon.countryCode))}
+            {salon.offers?.[0]?.title ? ` · ${salon.offers[0].title}` : ''}
+          </Text>
+        ) : null}
         <Text style={styles.sectionTitle}>{t.servicesLabel}</Text>
         {salon.services.length > 5 && (
           <TextInput
@@ -280,7 +296,17 @@ export default function SalonProfileScreen({ route, navigation }: Props) {
                   </View>
                   <Text style={styles.cardTitle}>{item.name}</Text>
                 </View>
-                <Text style={styles.cardTitle}>{formatMoney(item.price, salon.currency, salon.countryCode)}</Text>
+                {(() => {
+                  const deal = salon.serviceOffers?.find((o) => o.serviceId === item.id);
+                  return deal ? (
+                    <Text style={styles.cardTitle}>
+                      <Text style={styles.strikePrice}>{formatMoney(item.price, salon.currency, salon.countryCode)}</Text>
+                      {'  '}{formatMoney(deal.offerPrice, salon.currency, salon.countryCode)}
+                    </Text>
+                  ) : (
+                    <Text style={styles.cardTitle}>{formatMoney(item.price, salon.currency, salon.countryCode)}</Text>
+                  );
+                })()}
               </View>
               <Text style={styles.cardSubtitle}>{item.durationMinutes} {t.minutesAbbrev}</Text>
             </Pressable>
@@ -320,8 +346,7 @@ export default function SalonProfileScreen({ route, navigation }: Props) {
                     operatingHours: salon.operatingHours,
                     salonTimezone: salon.salonTimezone,
                     selectedStyleName,
-                    offerId,
-                    offerTitle,
+                    ...appliedOffer(selectedServices.map((s) => s.id)),
                   })
                 }
                 style={styles.continueButton}
@@ -458,6 +483,8 @@ const makeStyles = ({ color, fastQue }: ThemeTokens) => StyleSheet.create({
   cardRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   cardTitleRow: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
   cardTitle: { fontFamily: font.bodySemiBold, fontSize: fontSize.base, color: fastQue.text },
+  strikePrice: { textDecorationLine: 'line-through', color: fastQue.textMuted },
+  offerBanner: { fontFamily: font.bodySemiBold, fontSize: fontSize.sm, color: color.accent, marginBottom: space[1] },
   cardSubtitle: { fontFamily: font.bodyRegular, fontSize: fontSize.xs, color: fastQue.textMuted, marginTop: space[1] },
   checkbox: {
     width: 20,

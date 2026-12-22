@@ -87,6 +87,7 @@ export function BookingFlow({
   campaignKey,
   offerId,
   offerCity,
+  serviceOffers,
 }: {
   salonId: string;
   services: ServiceDto[];
@@ -120,6 +121,9 @@ export function BookingFlow({
   // offer on a server that has no lookup by id.
   offerId?: string;
   offerCity?: string;
+  // The shop's own certain discounts per service (profile `serviceOffers`). With no offer chosen by link, the
+  // offer that gives every selected service a discount is applied automatically; the server still decides.
+  serviceOffers?: Array<{ serviceId: string; offerId: string }>;
 }) {
   const { status: authStatus, user, googleLogin } = useAuth();
   const isCustomerSession = hasCustomerBookingSession(authStatus, user);
@@ -129,18 +133,34 @@ export function BookingFlow({
   const [offerDropped, setOfferDropped] = useState(false);
   const [offerRefused, setOfferRefused] = useState(false);
   const activeOffer = offer && !offerDropped ? offer : null;
+  // Offer id the flow works with: the one from the link, else the shop offer covering every selected service.
+  const autoOfferId = (() => {
+    if (offerId || !serviceOffers?.length || selectedServiceIds.length === 0) return undefined;
+    const deals = selectedServiceIds.map((id) => serviceOffers.find((o) => o.serviceId === id));
+    if (deals.some((deal) => !deal)) return undefined;
+    const common = deals[0]!.offerId;
+    return deals.every((deal) => deal!.offerId === common) ? common : undefined;
+  })();
+  const effectiveOfferId = offerId ?? autoOfferId;
 
   useEffect(() => {
-    if (!offerId) return;
     let cancelled = false;
+    if (!effectiveOfferId) {
+      void Promise.resolve().then(() => {
+        if (!cancelled) setOffer(null);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
     void Promise.resolve().then(async () => {
       // No offer is applied when it cannot be read; the booking itself is unaffected.
       const found = await lookupPublicOffer(
         (id) => apiFetch<PublicOfferDto>(`offers/${encodeURIComponent(id)}`),
-        offerCity
+        offerId && offerCity
           ? (cursor) => apiFetch<{ items: PublicOfferDto[]; nextCursor: string | null }>(`offers?${new URLSearchParams({ city: offerCity, limit: "50", ...(cursor ? { cursor } : {}) }).toString()}`)
           : null,
-        offerId,
+        effectiveOfferId,
       );
       if (cancelled) return;
       // The offer must belong to the shop being booked: another shop's offer is never shown or sent.
@@ -150,7 +170,7 @@ export function BookingFlow({
     return () => {
       cancelled = true;
     };
-  }, [offerId, offerCity, salonId]);
+  }, [effectiveOfferId, offerId, offerCity, salonId]);
   const [selectedStaffId, setSelectedStaffId] = useState<string | null | undefined>(initialStaffId);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [selectedSlot, setSelectedSlot] = useState<AvailabilitySlotDto | null>(null);

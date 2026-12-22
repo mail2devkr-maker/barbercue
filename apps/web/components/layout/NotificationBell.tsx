@@ -25,6 +25,7 @@ export const TYPE_LABEL: Record<string, string> = {
   "owner.walk_in.joined": "New Live Queue customer",
   "shop.offer": "Offer from your shop",
   "style.look.ready": "Your new look is ready",
+  "queue.feedback_request": "How was your visit? Rate it",
   "staff.assigned": "You were assigned a customer",
   "owner.booking.arrival_check": "Appointment arrival check",
   "booking.cancelled_by_shop": "Appointment cancelled by the shop",

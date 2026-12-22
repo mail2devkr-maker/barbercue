@@ -1544,6 +1544,8 @@ export const NOTIFICATION_TYPES = [
   "booking.corrected",
   "queue.turn_approaching",
   "queue.arrival_check",
+  // Told to a signed-in customer when a Live Queue service is completed: rate this visit.
+  "queue.feedback_request",
   "owner.booking.created",
   "owner.booking.cancelled",
   "owner.booking.no_show",
@@ -1618,6 +1620,7 @@ const CUSTOMER_ACTIVITY_TYPES: ReadonlySet<NotificationType> = new Set<Notificat
   "booking.rescheduled_by_shop",
   "queue.turn_approaching",
   "queue.arrival_check",
+  "queue.feedback_request",
   "home.booking.update",
   "commerce.order.updated",
   "commerce.return.updated",

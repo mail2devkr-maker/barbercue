@@ -797,6 +797,56 @@ export class SalonsService {
     return { items, nextCursor: hasMore ? page[page.length - 1].id : null };
   }
 
+  /**
+   * The shop's current published offers for its public profile (same summaries and wording as the
+   * search card): best first, the headline, and each service's own best certain discount. Display
+   * only — the booking flow always recalculates and revalidates on the server.
+   */
+  private async profileOffers(
+    salonId: string,
+    services: PricedService[],
+  ): Promise<
+    Pick<SalonProfileDto, 'offers' | 'offerHeadline' | 'serviceOffers'>
+  > {
+    const now = new Date();
+    const rows = await this.prisma.offer.findMany({
+      where: {
+        salonId,
+        status: 'ACTIVE',
+        validFrom: { lte: now },
+        validTo: { gt: now },
+      },
+      include: { services: { select: { serviceId: true } } },
+      orderBy: [{ validTo: 'asc' }, { id: 'asc' }],
+    });
+    const offerRows: OfferRow[] = rows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      description: row.description,
+      discountType: row.discountType,
+      discountValue: row.discountValue,
+      validTo: row.validTo,
+      audience: row.audience,
+      applicableDays: [],
+      dailyStartTime: null,
+      dailyEndTime: null,
+      minimumBookingAmount: null,
+      maximumDiscountAmount: null,
+      serviceIds: row.services.map((s) => s.serviceId),
+    }));
+    const summaries = summarizeOffers(offerRows, services, undefined);
+    return {
+      offers: summaries.slice(0, 5),
+      offerHeadline: offerHeadline(summaries),
+      serviceOffers: services
+        .map((service) => {
+          const best = bestCertainOfferFor(offerRows, service);
+          return best ? { serviceId: service.id, ...best } : null;
+        })
+        .filter((entry) => entry !== null),
+    };
+  }
+
   async getProfile(
     countryCode: string,
     citySlug: string,
@@ -838,8 +888,17 @@ export class SalonsService {
 
     const { ratingAverage, ratingCount, priceMin, priceMax } =
       await this.aggregate(salon.id);
+    const profileOffers = await this.profileOffers(
+      salon.id,
+      salon.services.map((s) => ({
+        id: s.id,
+        name: s.name,
+        price: Number(s.price),
+      })),
+    );
 
     return {
+      ...profileOffers,
       id: salon.id,
       publicId: salon.publicId,
       name: salon.name,
