@@ -4,6 +4,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
   MAX_WALK_IN_SERVICES,
   QUEUE_ENTRIES_PATH,
+  formatMoney,
   SALON_QUEUE_PATHS,
   normalizeContactName,
   normalizeContactPhone,
@@ -26,7 +27,7 @@ type Props = NativeStackScreenProps<SearchStackParamList, 'WalkInJoin'>;
 
 export default function WalkInJoinScreen({ route }: Props) {
   const styles = useThemedStyles(makeStyles);
-  const { salonId, services } = route.params;
+  const { salonId, services, currency, countryCode } = route.params;
   const { status, user } = useAuth();
   const { t } = useLanguage();
   // Several services may be chosen (empty = any service). Barber is an optional request.
@@ -212,11 +213,20 @@ export default function WalkInJoinScreen({ route }: Props) {
             onPress={() => toggleService(s.id)}
           >
             <Text style={styles.serviceOptionText}>
-              {s.name} ({s.durationMinutes} {t.minutesAbbrev})
+              {s.name} ({s.durationMinutes} {t.minutesAbbrev}){currency ? ` · ${formatMoney(s.price, currency, countryCode)}` : ''}
             </Text>
           </Pressable>
         ))}
       </View>
+      {currency && selectedServiceIds.length > 0 && (
+        <Text style={styles.serviceOptionText}>
+          Total: {formatMoney(
+            services.filter((s) => selectedServiceIds.includes(s.id)).reduce((sum, s) => sum + s.price, 0),
+            currency,
+            countryCode,
+          )}
+        </Text>
+      )}
 
       {staffChoices.length > 0 && (
         <View style={styles.serviceList}>

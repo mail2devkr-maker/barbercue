@@ -54,6 +54,7 @@ describe('PublicQueueController', () => {
         salonName: 'Fresh Cuts',
         queueAvailable: true,
         services: [],
+        currency: null,
         staff: [],
         waitingCount: 0,
         estimatedWaitMinutes: null,

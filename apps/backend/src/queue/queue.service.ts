@@ -1073,6 +1073,7 @@ export class QueueService {
   async getDashboardQueue(
     userId: string,
     salonId: string,
+    date?: string,
   ): Promise<DashboardQueueDto> {
     // Part 2 — delegated shop management. Read-only: no AuditLog write for a successful delegated
     // read, unlike the mutation methods below.
@@ -1163,15 +1164,26 @@ export class QueueService {
     // moment they leave the active states. "Today" is the salon's own calendar day (24h fallback
     // when no trustworthy timezone exists, never a guess at IST).
     const timeZone = await this.availability.getSalonTimeZone(salonId);
-    const dayBounds = timeZone ? zonedDayBounds(new Date(), timeZone) : null;
+    // Owner date picker: an explicit YYYY-MM-DD (salon-local) shows that day's finished and
+    // cancelled/expired/no-show visits, bounded on both sides. Without it the behaviour is the
+    // original "from the start of today" with no upper bound.
+    const pickedDate =
+      date && /^\d{4}-\d{2}-\d{2}$/.test(date) && timeZone ? date : null;
+    const pickedReference = pickedDate
+      ? zonedWallTimeToUtc(pickedDate, '12:00', timeZone as string)
+      : null;
+    const dayBounds = timeZone
+      ? zonedDayBounds(pickedReference ?? new Date(), timeZone)
+      : null;
     const dayStart =
       dayBounds?.start ?? new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const dayEnd = pickedReference && dayBounds ? dayBounds.end : null;
     const [completedRows, terminalRows, salonFlags] = await Promise.all([
       this.prisma.queueEntry.findMany({
         where: {
           salonId,
           status: QueueEntryStatus.COMPLETED,
-          serviceCompletedAt: { gte: dayStart },
+          serviceCompletedAt: { gte: dayStart, ...(dayEnd ? { lt: dayEnd } : {}) },
         },
         include: queueEntryDetailInclude,
         orderBy: { serviceCompletedAt: 'desc' },
@@ -1187,7 +1199,7 @@ export class QueueService {
               QueueEntryStatus.NO_SHOW,
             ],
           },
-          updatedAt: { gte: dayStart },
+          updatedAt: { gte: dayStart, ...(dayEnd ? { lt: dayEnd } : {}) },
         },
         include: queueEntryDetailInclude,
         orderBy: { updatedAt: 'desc' },
@@ -1247,6 +1259,7 @@ export class QueueService {
       entries: detailed,
       revision,
       serverTime: new Date(revision).toISOString(),
+      selectedDate: dayBounds?.date ?? null,
       sections: {
         waiting,
         called,

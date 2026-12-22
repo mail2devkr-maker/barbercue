@@ -327,3 +327,67 @@ export interface OfferSendResultDto {
   sent: number;
   total: number;
 }
+
+// ---------- Offer service picker: services grouped by category ----------
+
+export interface OfferServiceGroup<T extends { id: string; name: string; category?: string | null }> {
+  /** The shop's category label; services without one are grouped under "Other services". */
+  category: string;
+  services: T[];
+}
+
+/**
+ * Group services by their category label so a shop can build an offer category by category
+ * ("all Haircut services") instead of ticking every service one by one. Categories are sorted by
+ * name with the uncategorised group last; services keep their own order inside a group.
+ */
+export function groupServicesByCategory<T extends { id: string; name: string; category?: string | null }>(
+  services: readonly T[],
+  otherLabel = 'Other services',
+): OfferServiceGroup<T>[] {
+  const groups = new Map<string, T[]>();
+  for (const service of services) {
+    const label = service.category?.trim() || '';
+    const list = groups.get(label);
+    if (list) list.push(service);
+    else groups.set(label, [service]);
+  }
+  const named = [...groups.entries()]
+    .filter(([label]) => label !== '')
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([category, list]) => ({ category, services: list }));
+  const other = groups.get('');
+  return other ? [...named, { category: otherLabel, services: other }] : named;
+}
+
+/** Tick every service of a category, or untick them all when they were already all ticked. */
+export function toggleServiceCategory(selectedIds: readonly string[], categoryServiceIds: readonly string[]): string[] {
+  const allSelected = categoryServiceIds.length > 0 && categoryServiceIds.every((id) => selectedIds.includes(id));
+  if (allSelected) return selectedIds.filter((id) => !categoryServiceIds.includes(id));
+  return [...selectedIds, ...categoryServiceIds.filter((id) => !selectedIds.includes(id))];
+}
+
+// ---------- Search / profile offer badge (same wording on web and app) ----------
+
+/** "30% OFF" or "Flat ₹100 OFF" for one published offer (SalonOfferSummaryDto). */
+export function salonOfferBadgeText(
+  offer: { discountType: 'PERCENT' | 'FLAT'; discountValue: number },
+  formatAmount: (amount: number) => string,
+): string {
+  return offer.discountType === 'PERCENT' ? `${offer.discountValue}% OFF` : `Flat ${formatAmount(offer.discountValue)} OFF`;
+}
+
+/** Headline for all of a shop's offers together ("Up to 30% OFF"), or the single offer's own text. */
+export function salonOfferHeadline(
+  salon: {
+    offers?: Array<{ discountType: 'PERCENT' | 'FLAT'; discountValue: number }>;
+    offerHeadline?: { count: number; maxPercent: number | null; maxSaving: number } | null;
+  },
+  formatAmount: (amount: number) => string,
+): string | null {
+  const offer = salon.offers?.[0];
+  if (!offer) return null;
+  const headline = salon.offerHeadline;
+  if (!headline || headline.count <= 1) return salonOfferBadgeText(offer, formatAmount);
+  return headline.maxPercent !== null ? `Up to ${headline.maxPercent}% OFF` : `Up to ${formatAmount(headline.maxSaving)} OFF`;
+}

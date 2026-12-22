@@ -1467,6 +1467,8 @@ export interface DashboardQueueDto {
    */
   revision?: number;
   serverTime?: string;
+  /** Salon-local YYYY-MM-DD the Completed / Cancelled sections are for (absent on older servers). */
+  selectedDate?: string | null;
   /** Server-authoritative sections: every entry appears in exactly ONE of these. */
   sections?: DashboardQueueSectionsDto;
   counts?: {
@@ -1830,6 +1832,8 @@ export interface PublicQueueServiceOptionDto {
   id: string;
   name: string;
   durationMinutes: number;
+  /** List price (absent on older servers). */
+  price?: number;
 }
 
 // GET public-queue/:token response. Never includes Salon.id, ownerUserId, or anything not needed
@@ -1843,6 +1847,8 @@ export interface PublicQueueInfoDto {
   // but unpublished). services is then empty and the page shows "coming soon".
   comingSoon?: boolean;
   services: PublicQueueServiceOptionDto[];
+  /** ISO currency of the service prices (absent on older servers). */
+  currency?: string | null;
   /** Barbers the customer may ask for when joining (optional; absent on older servers). */
   staff?: PublicQueueStaffOptionDto[];
   waitingCount: number;

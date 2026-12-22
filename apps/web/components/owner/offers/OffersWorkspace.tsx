@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { DASHBOARD_PATHS } from "@barbercue/shared";
+import { DASHBOARD_PATHS, groupServicesByCategory, toggleServiceCategory } from "@barbercue/shared";
 import type { OfferDto, OfferPreviewDto, OfferRedemptionStatsDto, SalonServiceDto, SalonTimezoneResultDto } from "@barbercue/shared";
 import { apiFetch, ApiError } from "../../../lib/api";
 import { isUsable, unavailableMessage } from "../../../lib/capabilities";
@@ -412,6 +412,8 @@ function OfferEditor({
 
   const toggleDay = (day: number) => set({ applicableDays: form.applicableDays.includes(day) ? form.applicableDays.filter((d) => d !== day) : [...form.applicableDays, day] });
   const toggleService = (id: string) => set({ serviceIds: form.serviceIds.includes(id) ? form.serviceIds.filter((x) => x !== id) : [...form.serviceIds, id] });
+  const toggleCategory = (ids: string[]) => set({ serviceIds: toggleServiceCategory(form.serviceIds, ids) });
+  const serviceGroups = groupServicesByCategory(services);
 
   return (
     <div className={ui.mt16}>
@@ -490,13 +492,32 @@ function OfferEditor({
             {services.length === 0 ? (
               <div className={ui.hint}>You have no active services yet.</div>
             ) : (
-              <div className={ui.rowWrap} style={{ marginTop: 8 }}>
-                {services.map((s) => (
-                  <label key={s.id} style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
-                    <input type="checkbox" checked={form.serviceIds.includes(s.id)} onChange={() => toggleService(s.id)} />
-                    {s.name}
-                  </label>
-                ))}
+              <div style={{ marginTop: 8, display: "grid", gap: 12 }}>
+                {serviceGroups.map((group) => {
+                  const ids = group.services.map((s) => s.id);
+                  const picked = ids.filter((id) => form.serviceIds.includes(id)).length;
+                  return (
+                    <div key={group.category}>
+                      <label style={{ display: "inline-flex", gap: 6, alignItems: "center", fontWeight: 700 }}>
+                        <input
+                          type="checkbox"
+                          checked={picked === ids.length}
+                          ref={(el) => { if (el) el.indeterminate = picked > 0 && picked < ids.length; }}
+                          onChange={() => toggleCategory(ids)}
+                        />
+                        {group.category} <span className={ui.hint}>({picked}/{ids.length})</span>
+                      </label>
+                      <div className={ui.rowWrap} style={{ marginTop: 6, marginLeft: 22 }}>
+                        {group.services.map((s) => (
+                          <label key={s.id} style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+                            <input type="checkbox" checked={form.serviceIds.includes(s.id)} onChange={() => toggleService(s.id)} />
+                            {s.name}
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </fieldset>

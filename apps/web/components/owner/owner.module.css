@@ -2481,3 +2481,30 @@
 }
 
 :global(html[data-theme="light"]) .tabActive .tabCount { background: rgba(255, 255, 255, 0.88); color: #1d1721; }
+
+.queueDatePicker {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.queueDatePicker label {
+  font-weight: 600;
+}
+.queueDatePicker input[type="date"] {
+  min-height: 2.5rem;
+  padding: 0 0.6rem;
+  border-radius: 0.6rem;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+}
+.queueDatePicker button {
+  min-height: 2.5rem;
+  padding: 0 0.9rem;
+  border-radius: 0.6rem;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}

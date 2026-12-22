@@ -53,8 +53,9 @@ export class DashboardQueueController {
   getQueue(
     @CurrentUser() user: AuthenticatedUser,
     @Param('salonId') salonId: string,
+    @Query('date') date?: string,
   ) {
-    return this.queueService.getDashboardQueue(user.id, salonId);
+    return this.queueService.getDashboardQueue(user.id, salonId, date);
   }
 
   // Bookings combines appointment records with standalone Live Queue visits. The queue's normal

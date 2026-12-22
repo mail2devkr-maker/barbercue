@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { MAX_WALK_IN_SERVICES, PUBLIC_QUEUE_PATHS, QUEUE_ENTRIES_PATH, type PublicQueueInfoDto, type QueueEntryDetailDto } from "@barbercue/shared";
+import { MAX_WALK_IN_SERVICES, PUBLIC_QUEUE_PATHS, formatMoney, QUEUE_ENTRIES_PATH, type PublicQueueInfoDto, type QueueEntryDetailDto } from "@barbercue/shared";
 import { apiFetch, ApiError } from "../../lib/api";
 import { useAuth } from "../../lib/auth-context";
 import { newIdempotencyKey } from "../../lib/idempotency";
@@ -131,9 +131,17 @@ export function PublicQueueJoinFlow({ token }: { token: string }) {
                 <label key={service.id} className={styles.serviceCheck}>
                   <input type="checkbox" checked={selectedServiceIds.includes(service.id)}
                     onChange={() => toggleService(service.id)} disabled={submitting} />
-                  <span>{service.name} ({service.durationMinutes} min)</span>
+                  <span>{service.name} ({service.durationMinutes} min){service.price !== undefined ? ` · ${formatMoney(service.price, info.currency)}` : ""}</span>
                 </label>
               ))}
+              {selectedServiceIds.length > 0 && info.services.every((service) => service.price !== undefined) && (
+                <p className={styles.serviceTotal}>
+                  Total: {formatMoney(
+                    info.services.filter((service) => selectedServiceIds.includes(service.id)).reduce((sum, service) => sum + (service.price ?? 0), 0),
+                    info.currency,
+                  )}
+                </p>
+              )}
             </fieldset>
             <QueueStaffPicker idPrefix="qr-livequeue" staff={staffChoices} value={preferredStaffId}
               onChange={setPreferredStaffId} disabled={submitting} />

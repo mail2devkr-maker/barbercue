@@ -28,6 +28,13 @@ import { ChairModeRow, type ChairOccupancy } from './ChairModeRow';
 import { AddOnServicesRow, visitServiceLabel } from './AddOnServicesRow';
 import { useThemedStyles, useThemeTokens, type ThemeTokens } from '../../lib/theme-mode';
 
+// Shift a YYYY-MM-DD by whole days (pure calendar maths, no time zone involved).
+function shiftDate(date: string, days: number): string {
+  const [y, m, d] = date.split('-').map(Number);
+  const moved = new Date(Date.UTC(y, m - 1, d + days));
+  return moved.toISOString().slice(0, 10);
+}
+
 function dashboardBase(salonId: string): string {
   return `${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.salons}/${salonId}/${DASHBOARD_PATHS.queue}`;
 }
@@ -368,6 +375,9 @@ export const LiveQueuePanel = forwardRef<LiveQueuePanelHandle, { salonId: string
   const hi = language === Language.HI;
   const [data, setData] = useState<DashboardQueueDto | null>(null);
   const [view, setView] = useState<QueueView>('active');
+  // Date picker for the finished / cancelled views ('' = today in the shop's own time zone).
+  const [pickedDate, setPickedDate] = useState('');
+  const todayRef = useRef('');
   const [autoBusy, setAutoBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -391,9 +401,10 @@ export const LiveQueuePanel = forwardRef<LiveQueuePanelHandle, { salonId: string
         setLoading(true);
         setError(null);
       }
-      return apiFetch<DashboardQueueDto>(dashboardBase(salonId))
+      return apiFetch<DashboardQueueDto>(`${dashboardBase(salonId)}${pickedDate ? `?date=${pickedDate}` : ''}`)
         .then((next) => {
           hasDataRef.current = true;
+          if (!pickedDate && next.selectedDate) todayRef.current = next.selectedDate;
           setData(next);
           setError(null);
         })
@@ -406,7 +417,7 @@ export const LiveQueuePanel = forwardRef<LiveQueuePanelHandle, { salonId: string
           if (!silent) setLoading(false);
         });
     },
-    [salonId, t],
+    [salonId, t, pickedDate],
   );
 
   useImperativeHandle(ref, () => ({ refresh: () => load() }), [load]);
@@ -532,11 +543,34 @@ export const LiveQueuePanel = forwardRef<LiveQueuePanelHandle, { salonId: string
     }
   }
 
+  const shownDate = pickedDate || data.selectedDate || '';
+  const dateRow = shownDate ? (
+    <View style={styles.tabRow}>
+      <Pressable accessibilityRole="button" onPress={() => setPickedDate(shiftDate(shownDate, -1))} style={styles.chip}>
+        <Text style={styles.chipText}>{'◀'}</Text>
+      </Pressable>
+      <Text style={styles.chipText}>{`${hi ? 'तारीख' : 'Date'}: ${shownDate}`}</Text>
+      <Pressable accessibilityRole="button" disabled={!pickedDate} onPress={() => {
+        const next = shiftDate(pickedDate, 1);
+        setPickedDate(todayRef.current && next >= todayRef.current ? '' : next);
+      }} style={[styles.chip, !pickedDate && { opacity: 0.4 }]}>
+        <Text style={styles.chipText}>{'▶'}</Text>
+      </Pressable>
+      {pickedDate ? (
+        <Pressable accessibilityRole="button" onPress={() => setPickedDate('')} style={styles.chip}>
+          <Text style={styles.chipText}>{hi ? 'आज' : 'Today'}</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  ) : null;
+
   const tabs = (
+    <View>
+    {dateRow}
     <View style={styles.tabRow}>
       {([
         ['active', hi ? 'कतार' : 'Queue', activeEntries.length],
-        ['completed', hi ? 'आज पूरे' : 'Completed today', completed.length],
+        ['completed', pickedDate ? (hi ? 'पूरे' : 'Completed') : (hi ? 'आज पूरे' : 'Completed today'), completed.length],
         ['noShow', hi ? 'नहीं आए' : 'No-show', noShows.length],
         ['history', hi ? 'इतिहास' : 'History', history.length],
       ] as const).map(([id, label, count]) => (
@@ -544,6 +578,7 @@ export const LiveQueuePanel = forwardRef<LiveQueuePanelHandle, { salonId: string
           <Text style={[styles.chipText, view === id && styles.chipTextActive]}>{`${label} (${count})`}</Text>
         </Pressable>
       ))}
+    </View>
     </View>
   );
 

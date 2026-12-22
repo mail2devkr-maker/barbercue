@@ -75,7 +75,7 @@ export class PublicQueueController {
       this.prisma.service.findMany({
         where: { salonId: salon.id, isActive: true },
         orderBy: { name: 'asc' },
-        select: { id: true, name: true, durationMinutes: true },
+        select: { id: true, name: true, durationMinutes: true, price: true },
       }),
       this.prisma.queueEntry.count({
         where: { salonId: salon.id, status: QueueEntryStatus.WAITING },
@@ -92,6 +92,12 @@ export class PublicQueueController {
     const restricted = new Set(
       staff.flatMap((s) => s.services.map((x) => x.serviceId)),
     );
+    const serviceOptions = services.map((svc) => ({
+      id: svc.id,
+      name: svc.name,
+      durationMinutes: svc.durationMinutes,
+      price: Number(svc.price),
+    }));
     const staffOptions = staff.map((s) => {
       const mine = new Set(s.services.map((x) => x.serviceId));
       return {
@@ -106,7 +112,8 @@ export class PublicQueueController {
     return {
       salonName: salon.name,
       queueAvailable,
-      services,
+      services: serviceOptions,
+      currency: salon.currency ?? null,
       staff: staffOptions,
       waitingCount,
       // Deliberately not the full estimateWaitMinutes algorithm here (that's QueueService's own,
