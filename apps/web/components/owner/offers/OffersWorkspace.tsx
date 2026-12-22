@@ -414,6 +414,8 @@ function OfferEditor({
   const toggleService = (id: string) => set({ serviceIds: form.serviceIds.includes(id) ? form.serviceIds.filter((x) => x !== id) : [...form.serviceIds, id] });
   const toggleCategory = (ids: string[]) => set({ serviceIds: toggleServiceCategory(form.serviceIds, ids) });
   const serviceGroups = groupServicesByCategory(services);
+  // A shop with no categories keeps the plain list (no category checkbox to confuse it).
+  const hasCategories = services.some((s) => Boolean(s.category?.trim()));
 
   return (
     <div className={ui.mt16}>
@@ -498,16 +500,18 @@ function OfferEditor({
                   const picked = ids.filter((id) => form.serviceIds.includes(id)).length;
                   return (
                     <div key={group.category}>
-                      <label style={{ display: "inline-flex", gap: 6, alignItems: "center", fontWeight: 700 }}>
-                        <input
-                          type="checkbox"
-                          checked={picked === ids.length}
-                          ref={(el) => { if (el) el.indeterminate = picked > 0 && picked < ids.length; }}
-                          onChange={() => toggleCategory(ids)}
-                        />
-                        {group.category} <span className={ui.hint}>({picked}/{ids.length})</span>
-                      </label>
-                      <div className={ui.rowWrap} style={{ marginTop: 6, marginLeft: 22 }}>
+                      {hasCategories && (
+                        <label style={{ display: "inline-flex", gap: 6, alignItems: "center", fontWeight: 700 }}>
+                          <input
+                            type="checkbox"
+                            checked={picked === ids.length}
+                            ref={(el) => { if (el) el.indeterminate = picked > 0 && picked < ids.length; }}
+                            onChange={() => toggleCategory(ids)}
+                          />
+                          {group.category} <span className={ui.hint}>({picked}/{ids.length})</span>
+                        </label>
+                      )}
+                      <div className={ui.rowWrap} style={{ marginTop: hasCategories ? 6 : 0, marginLeft: hasCategories ? 22 : 0 }}>
                         {group.services.map((s) => (
                           <label key={s.id} style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
                             <input type="checkbox" checked={form.serviceIds.includes(s.id)} onChange={() => toggleService(s.id)} />
