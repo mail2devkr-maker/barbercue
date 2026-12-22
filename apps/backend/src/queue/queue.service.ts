@@ -1,4 +1,5 @@
 import { BadRequestException, HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
+import { bestCertainOfferFor, toOfferRow } from '../salons/offer-summary';
 import { Prisma } from '@prisma/client';
 import { createHash, randomBytes } from 'node:crypto';
 import {
@@ -2756,10 +2757,24 @@ export class QueueService {
       }
     }
 
-    const discountAmount = await this.resolveDiscount(
+    let discountAmount = await this.resolveDiscount(
       session.queueEntryId,
       discount,
     );
+    // No discount typed by the owner on a walk-in: the shop's own published offer for this service
+    // applies by itself, so the price the customer saw is the price they pay (Live Queue has no
+    // booking, so it cannot hold an offer redemption; the discount rides on the visit instead).
+    if (
+      discountAmount === 0 &&
+      !discount.discountAmount &&
+      !discount.discountPercent &&
+      !session.queueEntry.bookingId
+    ) {
+      discountAmount = await this.walkInOfferSaving(
+        session.queueEntry.salonId,
+        session.serviceId,
+      );
+    }
 
     await this.prisma.$transaction(async (tx) => {
       const claim = await tx.serviceSession.updateMany({
@@ -2822,6 +2837,46 @@ export class QueueService {
     this.realtime.emitQueueUpdated(session.queueEntry.salonId);
     this.triggerAutoAssign(session.queueEntry.salonId);
     return this.getDetailOrThrow(session.queueEntryId);
+  }
+
+  /**
+   * What the shop's best plain, currently published offer takes off one service, or 0. Fail-open: an
+   * offer lookup problem must never stop a service from being completed.
+   */
+  private async walkInOfferSaving(
+    salonId: string,
+    serviceId: string,
+  ): Promise<number> {
+    try {
+      const now = new Date();
+      const [svc, offers] = await Promise.all([
+        this.prisma.service.findUnique({
+          where: { id: serviceId },
+          select: { id: true, name: true, price: true },
+        }),
+        this.prisma.offer.findMany({
+          where: {
+            salonId,
+            status: 'ACTIVE',
+            validFrom: { lte: now },
+            validTo: { gt: now },
+          },
+          include: { services: { select: { serviceId: true } } },
+        }),
+      ]);
+      if (!svc || offers.length === 0) return 0;
+      const best = bestCertainOfferFor(offers.map(toOfferRow), {
+        id: svc.id,
+        name: svc.name,
+        price: Number(svc.price),
+      });
+      return best?.saving ?? 0;
+    } catch (err) {
+      this.logger.warn(
+        `Offer lookup failed while completing a service: ${err instanceof Error ? err.message : 'unknown error'}`,
+      );
+      return 0;
+    }
   }
 
   /** The discount in money. A percentage is taken on what this visit would otherwise be billed,

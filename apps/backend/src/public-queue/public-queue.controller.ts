@@ -1,3 +1,4 @@
+import { bestCertainOfferFor, toOfferRow } from '../salons/offer-summary';
 import { Body, Controller, Get, HttpStatus, Param, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import {
@@ -71,7 +72,8 @@ export class PublicQueueController {
     if (salon.status === SalonStatus.PENDING) return comingSoonInfo(salon.name);
 
     const queueAvailable = this.tokenService.isQueueAvailable(salon);
-    const [services, waitingCount, staff] = await Promise.all([
+    const now = new Date();
+    const [services, waitingCount, staff, offerRows] = await Promise.all([
       this.prisma.service.findMany({
         where: { salonId: salon.id, isActive: true },
         orderBy: { name: 'asc' },
@@ -86,18 +88,29 @@ export class PublicQueueController {
         orderBy: { displayName: 'asc' },
         select: { id: true, displayName: true, services: { select: { serviceId: true } } },
       }),
+      // The shop's published offers, so the join page can show what each service costs after the offer.
+      this.prisma.offer.findMany({
+        where: { salonId: salon.id, status: 'ACTIVE', validFrom: { lte: now }, validTo: { gt: now } },
+        include: { services: { select: { serviceId: true } } },
+      }),
     ]);
+    const offers = offerRows.map(toOfferRow);
     // Same rule as AvailabilityService: a service is restricted only when ANY barber is mapped to
     // it; an unrestricted service can be done by every barber.
     const restricted = new Set(
       staff.flatMap((s) => s.services.map((x) => x.serviceId)),
     );
-    const serviceOptions = services.map((svc) => ({
-      id: svc.id,
-      name: svc.name,
-      durationMinutes: svc.durationMinutes,
-      price: Number(svc.price),
-    }));
+    const serviceOptions = services.map((svc) => {
+      const price = Number(svc.price);
+      const deal = bestCertainOfferFor(offers, { id: svc.id, name: svc.name, price });
+      return {
+        id: svc.id,
+        name: svc.name,
+        durationMinutes: svc.durationMinutes,
+        price,
+        ...(deal ? { offerPrice: deal.offerPrice } : {}),
+      };
+    });
     const staffOptions = staff.map((s) => {
       const mine = new Set(s.services.map((x) => x.serviceId));
       return {

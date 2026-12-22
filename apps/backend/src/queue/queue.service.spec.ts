@@ -91,7 +91,9 @@ interface PrismaMock {
     // Booking/queue resource-reservation mission — assign()/reassign() now fetch the trusted
     // server-side duration for the reservation-window guard.
     findFirst: jest.Mock<Promise<unknown>, [unknown]>;
+    findUnique: jest.Mock<Promise<unknown>, [unknown]>;
   };
+  offer: { findMany: jest.Mock<Promise<unknown[]>, [unknown]> };
   booking: {
     findFirst: jest.Mock<Promise<unknown>, [unknown]>;
     findMany: jest.Mock<Promise<unknown[]>, [unknown]>;
@@ -216,6 +218,12 @@ describe('QueueService', () => {
         findFirst: jest
           .fn<Promise<unknown>, [unknown]>()
           .mockResolvedValue({ durationMinutes: 30 }),
+        findUnique: jest
+          .fn<Promise<unknown>, [unknown]>()
+          .mockResolvedValue({ id: 'svc1', name: 'Haircut', price: 300 }),
+      },
+      offer: {
+        findMany: jest.fn<Promise<unknown[]>, [unknown]>().mockResolvedValue([]),
       },
       booking: {
         findFirst: jest.fn<Promise<unknown>, [unknown]>(),
@@ -1359,6 +1367,55 @@ describe('QueueService', () => {
       await service.completeSession('owner-user', 'sess1');
       expect(prisma.salonStaff.findUnique).not.toHaveBeenCalled();
       expect(prisma.serviceSession.updateMany).toHaveBeenCalled();
+    });
+
+    describe('shop offer applies by itself on a walk-in (item 8)', () => {
+      const walkIn = () => ({
+        id: 'sess1',
+        queueEntryId: 'q1',
+        staffId: 'staff-row-1',
+        serviceId: 'svc1',
+        queueEntry: makeRawEntry({ bookingId: null }),
+      });
+      const tenPercent = {
+        id: 'o1', title: '10% off', description: null, discountType: 'PERCENT', discountValue: 10,
+        validTo: new Date('2030-01-01'), audience: 'ALL', services: [],
+      };
+
+      it('records the offer saving as the visit discount when the owner typed none', async () => {
+        prisma.serviceSession.findUnique.mockResolvedValueOnce(walkIn());
+        prisma.offer.findMany.mockResolvedValueOnce([tenPercent]);
+        await service.completeSession('owner-user', 'sess1');
+        expect(prisma.serviceSession.updateMany).toHaveBeenCalledWith(
+          expect.objectContaining({ data: expect.objectContaining({ discountAmount: 30, discountByUserId: 'owner-user' }) }),
+        );
+      });
+
+      it('leaves a discount the owner typed alone (no offer lookup)', async () => {
+        prisma.serviceSession.findUnique.mockResolvedValueOnce(walkIn());
+        prisma.offer.findMany.mockResolvedValueOnce([tenPercent]);
+        prisma.queueEntry.findUniqueOrThrow.mockResolvedValueOnce({
+          serviceSessions: [{ service: { price: 300 } }], addOns: [], booking: null,
+        });
+        await service.completeSession('owner-user', 'sess1', { discountAmount: 20 });
+        expect(prisma.offer.findMany).not.toHaveBeenCalled();
+        expect(prisma.serviceSession.updateMany).toHaveBeenCalledWith(
+          expect.objectContaining({ data: expect.objectContaining({ discountAmount: 20 }) }),
+        );
+      });
+
+      it('does not double-discount a visit that came from a booking', async () => {
+        prisma.serviceSession.findUnique.mockResolvedValueOnce({ ...walkIn(), queueEntry: makeRawEntry({ bookingId: 'b1' }) });
+        await service.completeSession('owner-user', 'sess1');
+        expect(prisma.offer.findMany).not.toHaveBeenCalled();
+      });
+
+      it('still completes the service when the offer lookup fails', async () => {
+        prisma.serviceSession.findUnique.mockResolvedValueOnce(walkIn());
+        prisma.offer.findMany.mockRejectedValueOnce(new Error('db down'));
+        await service.completeSession('owner-user', 'sess1');
+        expect(prisma.serviceSession.updateMany).toHaveBeenCalled();
+      });
     });
 
     it('lets a delegated platform admin complete any service', async () => {

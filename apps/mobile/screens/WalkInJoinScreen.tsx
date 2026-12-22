@@ -27,7 +27,8 @@ type Props = NativeStackScreenProps<SearchStackParamList, 'WalkInJoin'>;
 
 export default function WalkInJoinScreen({ route }: Props) {
   const styles = useThemedStyles(makeStyles);
-  const { salonId, services, currency, countryCode } = route.params;
+  const { salonId, services, currency, countryCode, serviceOffers } = route.params;
+  const offerPriceOf = (id: string) => serviceOffers?.find((o) => o.serviceId === id)?.offerPrice;
   const { status, user } = useAuth();
   const { t } = useLanguage();
   // Several services may be chosen (empty = any service). Barber is an optional request.
@@ -213,7 +214,12 @@ export default function WalkInJoinScreen({ route }: Props) {
             onPress={() => toggleService(s.id)}
           >
             <Text style={styles.serviceOptionText}>
-              {s.name} ({s.durationMinutes} {t.minutesAbbrev}){currency ? ` · ${formatMoney(s.price, currency, countryCode)}` : ''}
+              {s.name} ({s.durationMinutes} {t.minutesAbbrev})
+              {currency
+                ? offerPriceOf(s.id) !== undefined
+                  ? ` · ${formatMoney(s.price, currency, countryCode)} → ${formatMoney(offerPriceOf(s.id)!, currency, countryCode)} (shop offer)`
+                  : ` · ${formatMoney(s.price, currency, countryCode)}`
+                : ''}
             </Text>
           </Pressable>
         ))}
@@ -221,10 +227,11 @@ export default function WalkInJoinScreen({ route }: Props) {
       {currency && selectedServiceIds.length > 0 && (
         <Text style={styles.serviceOptionText}>
           Total: {formatMoney(
-            services.filter((s) => selectedServiceIds.includes(s.id)).reduce((sum, s) => sum + s.price, 0),
+            services.filter((s) => selectedServiceIds.includes(s.id)).reduce((sum, s) => sum + (offerPriceOf(s.id) ?? s.price), 0),
             currency,
             countryCode,
           )}
+          {services.some((s) => selectedServiceIds.includes(s.id) && offerPriceOf(s.id) !== undefined) ? ' after the shop offer, applied at the shop' : ''}
         </Text>
       )}
 

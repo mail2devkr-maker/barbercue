@@ -27,6 +27,35 @@ export interface OfferRow {
   serviceIds: string[];
 }
 
+/** An offer as stored (with its linked services) → the display/pricing shape. Booking rules not in the
+ * production schema yet (schedules, minimum spend, caps) are left empty, so only plain offers count. */
+export function toOfferRow(row: {
+  id: string;
+  title: string;
+  description: string | null;
+  discountType: 'PERCENT' | 'FLAT';
+  discountValue: { toString(): string } | number;
+  validTo: Date;
+  audience: 'ALL' | 'NEW' | 'REPEAT' | 'INACTIVE';
+  services: Array<{ serviceId: string }>;
+}): OfferRow {
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    discountType: row.discountType,
+    discountValue: row.discountValue,
+    validTo: row.validTo,
+    audience: row.audience,
+    applicableDays: [],
+    dailyStartTime: null,
+    dailyEndTime: null,
+    minimumBookingAmount: null,
+    maximumDiscountAmount: null,
+    serviceIds: row.services.map((s) => s.serviceId),
+  };
+}
+
 export interface PricedService {
   id: string;
   name: string;

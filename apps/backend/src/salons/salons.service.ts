@@ -47,6 +47,7 @@ import {
 import { estimateQueueWait } from './queue-wait';
 import {
   bestCertainOfferFor,
+  toOfferRow,
   offerHeadline,
   summarizeOffers,
   type OfferRow,
@@ -819,21 +820,7 @@ export class SalonsService {
       include: { services: { select: { serviceId: true } } },
       orderBy: [{ validTo: 'asc' }, { id: 'asc' }],
     });
-    const offerRows: OfferRow[] = rows.map((row) => ({
-      id: row.id,
-      title: row.title,
-      description: row.description,
-      discountType: row.discountType,
-      discountValue: row.discountValue,
-      validTo: row.validTo,
-      audience: row.audience,
-      applicableDays: [],
-      dailyStartTime: null,
-      dailyEndTime: null,
-      minimumBookingAmount: null,
-      maximumDiscountAmount: null,
-      serviceIds: row.services.map((s) => s.serviceId),
-    }));
+    const offerRows: OfferRow[] = rows.map(toOfferRow);
     const summaries = summarizeOffers(offerRows, services, undefined);
     return {
       offers: summaries.slice(0, 5),

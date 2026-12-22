@@ -1837,6 +1837,8 @@ export interface PublicQueueServiceOptionDto {
   durationMinutes: number;
   /** List price (absent on older servers). */
   price?: number;
+  /** Price after the shop's published offer, present only when one applies. */
+  offerPrice?: number;
 }
 
 // GET public-queue/:token response. Never includes Salon.id, ownerUserId, or anything not needed

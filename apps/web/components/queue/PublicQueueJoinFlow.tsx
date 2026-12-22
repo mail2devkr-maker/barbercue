@@ -131,15 +131,21 @@ export function PublicQueueJoinFlow({ token }: { token: string }) {
                 <label key={service.id} className={styles.serviceCheck}>
                   <input type="checkbox" checked={selectedServiceIds.includes(service.id)}
                     onChange={() => toggleService(service.id)} disabled={submitting} />
-                  <span>{service.name} ({service.durationMinutes} min){service.price !== undefined ? ` · ${formatMoney(service.price, info.currency)}` : ""}</span>
+                  <span>
+                    {service.name} ({service.durationMinutes} min)
+                    {service.price !== undefined && service.offerPrice !== undefined ? (
+                      <> · <s>{formatMoney(service.price, info.currency)}</s> <strong>{formatMoney(service.offerPrice, info.currency)}</strong> (shop offer)</>
+                    ) : service.price !== undefined ? ` · ${formatMoney(service.price, info.currency)}` : ""}
+                  </span>
                 </label>
               ))}
               {selectedServiceIds.length > 0 && info.services.every((service) => service.price !== undefined) && (
                 <p className={styles.serviceTotal}>
                   Total: {formatMoney(
-                    info.services.filter((service) => selectedServiceIds.includes(service.id)).reduce((sum, service) => sum + (service.price ?? 0), 0),
+                    info.services.filter((service) => selectedServiceIds.includes(service.id)).reduce((sum, service) => sum + (service.offerPrice ?? service.price ?? 0), 0),
                     info.currency,
                   )}
+                  {info.services.some((service) => selectedServiceIds.includes(service.id) && service.offerPrice !== undefined) && " after the shop offer, applied at the shop"}
                 </p>
               )}
             </fieldset>

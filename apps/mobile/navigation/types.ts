@@ -85,7 +85,7 @@ export type SearchStackParamList = {
     offerId?: string;
     offerTitle?: string;
   };
-  WalkInJoin: { salonId: string; salonName: string; services: ServiceDto[]; currency?: string; countryCode?: string };
+  WalkInJoin: { salonId: string; salonName: string; services: ServiceDto[]; currency?: string; countryCode?: string; serviceOffers?: Array<{ serviceId: string; offerId: string; offerPrice: number; saving: number }> };
 };
 
 export type HomeStackParamList = {
