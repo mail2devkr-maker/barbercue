@@ -1288,6 +1288,9 @@ model Salon {
   // NEW online bookings only; existing bookings, the current queue and entries the shop adds itself
   // are untouched.
   queuePaused                       Boolean     @default(false)
+  // "Closed for today": the live queue takes no new customer joins before this moment (the end of the
+  // shop's working day, in its own time zone). In the past or NULL = no effect. See queue-closure.ts.
+  queueClosedUntil                  DateTime?
   bookingsPaused                    Boolean     @default(false)
   // Owner-selected service audience used to filter onboarding presets. Existing salons default to
   // UNISEX so the migration is backwards-compatible and never hides already-configured services.

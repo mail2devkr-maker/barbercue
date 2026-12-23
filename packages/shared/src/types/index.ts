@@ -568,6 +568,8 @@ export interface SalonListItemDto extends SalonSummary {
   isClosedForToday?: boolean;
   /** Owner intake pauses: the shop is open but takes no NEW queue joins / online bookings. */
   queuePaused?: boolean;
+  /** True when queuePaused is only for today (the queue opens again by itself). */
+  queueClosedToday?: boolean;
   bookingsPaused?: boolean;
   ratingAverage: number | null; // null when the salon has zero reviews yet
   ratingCount: number;
@@ -1480,6 +1482,8 @@ export interface DashboardQueueDto {
     historyToday: number;
   };
   autoAssignEnabled?: boolean;
+  /** New customer joins are refused right now: for today only, or until the owner reopens. */
+  queueClosed?: 'TODAY' | 'UNTIL_REOPENED' | null;
   /** Owner switch; false hides the no-show actions. Absent on older servers. */
   noShowEnabled?: boolean;
   /** Live-visit add-on mission: minutes kept free after every service (Salon.serviceBufferMinutes). */
@@ -1839,6 +1843,8 @@ export interface PublicQueueServiceOptionDto {
 export interface PublicQueueInfoDto {
   salonName: string;
   queueAvailable: boolean;
+  /** Why a live shop's queue takes no new customers right now, in words for the customer. */
+  unavailableMessage?: string;
   // True when the QR belongs to a shop that is not live yet (onboarding submitted, or approved
   // but unpublished). services is then empty and the page shows "coming soon".
   comingSoon?: boolean;
@@ -1974,7 +1980,10 @@ export interface StaffInviteResultDto {
 }
 
 export interface SalonIntakeDto {
+  /** Closed until the owner opens it again. */
   queuePaused: boolean;
+  /** Closed for the rest of the shop's working day; ends by itself. */
+  queueClosedToday: boolean;
   bookingsPaused: boolean;
   noShowEnabled: boolean;
 }

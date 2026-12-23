@@ -6,6 +6,7 @@ import {
   PUBLIC_QUEUE_PATHS,
   QueueEntryStatus,
   Role,
+  SHOP_CLOSED_TODAY_MESSAGE,
   SalonStatus,
   joinWalkInSchema,
   guestWalkInSchema,
@@ -16,6 +17,7 @@ import {
   type PublicQueueQrDto,
 } from '@barbercue/shared';
 import { AppException } from '../common/exceptions/app.exception';
+import { queueClosureMessage } from '../common/queue-closure';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -71,6 +73,12 @@ export class PublicQueueController {
     if (salon.status === SalonStatus.PENDING) return comingSoonInfo(salon.name);
 
     const queueAvailable = this.tokenService.isQueueAvailable(salon);
+    const unavailableMessage =
+      salon.status !== SalonStatus.ACTIVE
+        ? null
+        : salon.isClosedForToday
+          ? SHOP_CLOSED_TODAY_MESSAGE
+          : queueClosureMessage(salon);
     const [services, waitingCount, staff] = await Promise.all([
       this.prisma.service.findMany({
         where: { salonId: salon.id, isActive: true },
@@ -106,6 +114,7 @@ export class PublicQueueController {
     return {
       salonName: salon.name,
       queueAvailable,
+      ...(unavailableMessage ? { unavailableMessage } : {}),
       services,
       staff: staffOptions,
       waitingCount,
@@ -162,7 +171,9 @@ export class PublicQueueController {
     body: GuestWalkInInput,
   ) {
     const salon = await this.tokenService.resolveToken(token);
-    if (!salon || !this.tokenService.isQueueAvailable(salon)) {
+    // A live shop that closed for today, or closed only its queue, goes on to QueueService, which
+    // refuses with the real reason instead of a misleading "link no longer available".
+    if (!salon || salon.status !== SalonStatus.ACTIVE) {
       throw new AppException(
         BookingErrorCode.SALON_NOT_FOUND,
         'This queue link is no longer available.',

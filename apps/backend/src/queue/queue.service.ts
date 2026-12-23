@@ -7,7 +7,6 @@ import {
   ChairStatus,
   QueueEntrySource,
   QueueEntryStatus,
-  QUEUE_PAUSED_MESSAGE,
   QueueErrorCode,
   type CompleteServiceInput,
   OwnerOpsErrorCode,
@@ -35,6 +34,11 @@ import {
 } from '@barbercue/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { AppException } from '../common/exceptions/app.exception';
+import {
+  isQueueClosedToday,
+  queueClosureMessage,
+  type QueueClosureFields,
+} from '../common/queue-closure';
 import { SalonAccessService } from '../common/salon-access/salon-access.service';
 import { AvailabilityService } from '../bookings/availability.service';
 import { ReservationService } from '../bookings/reservation.service';
@@ -393,7 +397,7 @@ export class QueueService {
     preferredStaffId?: string,
   ): Promise<QueueEntryDetailDto> {
     const salon = await this.availability.getSalonOrThrow(salonId);
-    this.assertQueueNotPaused(salon);
+    this.assertQueueTakesJoins(salon);
     const services = await this.resolveWalkInServices(salonId, selection);
     const preferredStaff = await this.resolvePreferredStaff(salonId, preferredStaffId, selection);
     await this.assertNotAlreadyInQueue(customerId);
@@ -487,7 +491,7 @@ export class QueueService {
     preferredStaffId?: string,
   ): Promise<QueueEntryDetailDto & { guestAccessToken: string }> {
     const salon = await this.availability.getSalonOrThrow(salonId);
-    this.assertQueueNotPaused(salon);
+    this.assertQueueTakesJoins(salon);
     const services = await this.resolveWalkInServices(salonId, selection);
     const preferredStaff = await this.resolvePreferredStaff(salonId, preferredStaffId, selection);
     // Live-visit add-on mission: same opening-hours / closing-time rule as an account join.
@@ -930,12 +934,13 @@ export class QueueService {
     return { waitingCount, estimatedWaitMinutes };
   }
 
-  /** Owner paused NEW customer joins while the shop is open (staff can still add people). */
-  private assertQueueNotPaused(salon: { queuePaused?: boolean }): void {
-    if (salon.queuePaused)
+  /** Owner closed the queue to NEW customer joins, for today or until reopened (staff can still add people). */
+  private assertQueueTakesJoins(salon: QueueClosureFields): void {
+    const message = queueClosureMessage(salon);
+    if (message)
       throw new AppException(
         QueueErrorCode.QUEUE_CLOSED,
-        QUEUE_PAUSED_MESSAGE,
+        message,
         HttpStatus.CONFLICT,
       );
   }
@@ -1195,7 +1200,7 @@ export class QueueService {
       }),
       this.prisma.salon.findUnique({
         where: { id: salonId },
-        select: { queueAutoAssignEnabled: true, serviceBufferMinutes: true, noShowEnabled: true },
+        select: { queueAutoAssignEnabled: true, serviceBufferMinutes: true, noShowEnabled: true, queuePaused: true, queueClosedUntil: true },
       }),
     ]);
     const completedToday = (completedRows ?? []).map((e) =>
@@ -1264,6 +1269,11 @@ export class QueueService {
         historyToday: historyToday.length,
       },
       autoAssignEnabled: salonFlags?.queueAutoAssignEnabled ?? true,
+      queueClosed: salonFlags?.queuePaused
+        ? 'UNTIL_REOPENED'
+        : salonFlags && isQueueClosedToday(salonFlags)
+          ? 'TODAY'
+          : null,
       serviceBufferMinutes: salonFlags?.serviceBufferMinutes ?? 0,
       noShowEnabled: salonFlags?.noShowEnabled ?? false,
       staffRoster: staffRoster.map((s, i) => ({

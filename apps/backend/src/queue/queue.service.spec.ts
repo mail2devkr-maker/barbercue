@@ -448,6 +448,30 @@ describe('QueueService', () => {
     });
   });
 
+  describe('queue closed by the owner', () => {
+    const closeUntil = (queueClosedUntil: Date | null, queuePaused = false) =>
+      availability.getSalonOrThrow.mockResolvedValue({ id: 's1', status: 'ACTIVE', ownerUserId: 'owner1', queuePaused, queueClosedUntil });
+    const later = () => new Date(Date.now() + 60_000);
+    const refused = { code: 'QUEUE_CLOSED', message: expect.stringContaining('closed its live queue for today') as string };
+
+    it('refuses signed-in and guest joins while closed for today, creating nothing', async () => {
+      closeUntil(later());
+      await expect(service.joinWalkIn('c1', 's1', 'sv1')).rejects.toMatchObject(refused);
+      await expect(service.joinGuestWalkIn('s1', 'sv1', 'Ravi', '+919811122233')).rejects.toMatchObject(refused);
+      expect(prisma.queueEntry.create).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['once the closing moment has passed (the next day)', () => new Date(Date.now() - 1)],
+      ['after the owner reopened the same day', () => null],
+    ])('accepts joins %s', async (_when, until) => {
+      closeUntil(until());
+      prisma.queueEntry.findFirst.mockResolvedValue(null);
+      prisma.queueEntry.create.mockResolvedValue({ id: 'q1' });
+      await expect(service.joinWalkIn('c1', 's1', 'sv1')).resolves.toBeTruthy();
+    });
+  });
+
   describe('joinWalkIn', () => {
     it('creates one queue ticket with all selected services and their extra duration', async () => {
       availability.getServicesOrThrow.mockResolvedValue([
