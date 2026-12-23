@@ -2,6 +2,7 @@ import React, { act } from "react";
 import TestRenderer from "react-test-renderer";
 import { Role } from "@barbercue/shared";
 import { OwnerShell } from "../OwnerShell";
+import { navItemsFor } from "../owner-nav";
 import { BrandLockup } from "../../ui/BrandLockup";
 import { useAuth } from "../../../lib/auth-context";
 import { apiFetch } from "../../../lib/api";
@@ -81,6 +82,8 @@ async function renderShell({ workplaces, roles = [Role.SALON_OWNER], user = { id
 const anchors = (tree) => tree.root.findAllByType("a");
 const textOf = (node) => (typeof node === "string" ? node : (node.children ?? []).map(textOf).join(""));
 const labelOf = (a) => textOf(a);
+/** What the sidebar itself lists (not the rail, bottom bar or account menu). */
+const sidebarLabels = (tree) => tree.root.findByProps({ id: "owner-sidebar" }).findAllByType("a").map((a) => labelOf(a).replace(/\d+$/, "")); // without the count badge
 const hrefs = (tree) => anchors(tree).map((a) => a.props.href);
 
 let store;
@@ -133,7 +136,44 @@ describe("owner shell navigation", () => {
     expect(hrefs(tree).filter((h) => String(h).startsWith("/account"))).toEqual([]);
   });
 
+  it("the sidebar lists only the selected section: Team shows just its three pages", async () => {
+    pathname = "/dashboard/salons/s1/staff";
+    const tree = await renderShell({ workplaces: [shop("s1", "Alpha")] });
+    expect(sidebarLabels(tree)).toEqual(["Staff / Barbers", "Staff Schedule", "Staff Performance"]);
+    const rail = tree.root.findByProps({ "aria-label": "Sections" }).findAllByType("a");
+    expect(rail.filter((a) => a.props["aria-current"] === "true").map(labelOf)).toEqual(["Team"]);
+  });
+
+  it("the drawer's section tabs reach every entry of the menu without leaving the page (phones have no rail)", async () => {
+    pathname = "/dashboard/salons/s1/staff";
+    const tree = await renderShell({ workplaces: [shop("s1", "Alpha")] });
+    const tabs = () => tree.root.findByProps({ "aria-label": "Menu sections" }).findAllByType("button");
+    expect(tabs().filter((b) => b.props["aria-pressed"]).map(textOf)).toEqual(["Team"]);
+    const seen = [];
+    for (let i = 0; i < tabs().length; i += 1) {
+      await act(async () => tabs()[i].props.onClick());
+      seen.push(...sidebarLabels(tree));
+    }
+    const expected = navItemsFor("owner").map((i) => (i.newTab ? `${i.label} (opens in a new tab)` : i.label));
+    expect([...seen].sort()).toEqual([...expected].sort());
+    expect(push).not.toHaveBeenCalled();
+    // the last tab ("More") also holds Log out
+    expect(tree.root.findByProps({ id: "owner-sidebar" }).findAllByType("button").some((b) => textOf(b) === "Log out")).toBe(true);
+  });
+
+  it("closing the drawer forgets the section that was only being looked through", async () => {
+    pathname = "/dashboard/salons/s1/staff";
+    const tree = await renderShell({ workplaces: [shop("s1", "Alpha")] });
+    const button = (label) => tree.root.findAllByType("button").find((b) => b.props["aria-label"] === label);
+    await act(async () => button("Open navigation").props.onClick());
+    await act(async () => tree.root.findByProps({ "aria-label": "Menu sections" }).findAllByType("button")[0].props.onClick());
+    expect(sidebarLabels(tree)).toEqual(["Dashboard"]);
+    await act(async () => button("Open navigation").props.onClick());
+    expect(sidebarLabels(tree)).toEqual(["Staff / Barbers", "Staff Schedule", "Staff Performance"]);
+  });
+
   it("opens public Help pages in a new tab, safely, so the dashboard stays where it is", async () => {
+    pathname = "/dashboard/salons/s1/my-profile"; // the "More" section, where Help is listed
     const tree = await renderShell({ workplaces: [shop("s1", "Alpha")] });
     const avatar = tree.root.findAllByType("button").find((b) => b.props["aria-label"] === "Account menu");
     await act(async () => avatar.props.onClick());
@@ -180,6 +220,9 @@ describe("owner shell navigation", () => {
       roles: [Role.CO_FOUNDER],
       user: { id: "founder-1", email: "founder@example.test", roles: [Role.CO_FOUNDER] },
     });
+    // The owner's Shop section, settings included (the sidebar lists one section at a time).
+    const shopTab = tree.root.findByProps({ "aria-label": "Menu sections" }).findAllByType("button").find((b) => textOf(b) === "Shop");
+    await act(async () => shopTab.props.onClick());
     expect(replace).not.toHaveBeenCalled();
     expect(JSON.stringify(tree.toJSON())).toContain("Managing as Co-Founder");
     expect(hrefs(tree)).toContain("/dashboard/salons/s1");

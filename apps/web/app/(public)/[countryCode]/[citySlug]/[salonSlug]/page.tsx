@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { DISCOVERY_PATHS, BOOKINGS_PAUSED_MESSAGE, QUEUE_PAUSED_MESSAGE, SHOP_CLOSED_TODAY_MESSAGE, VERIFICATION_BADGE_CAPTION } from "@barbercue/shared";
+import { DISCOVERY_PATHS, BOOKINGS_PAUSED_MESSAGE, SHOP_CLOSED_TODAY_MESSAGE, VERIFICATION_BADGE_CAPTION } from "@barbercue/shared";
+import { queueClosedMessage } from "../../../../../lib/queue-closure";
 import type { CityDto, LocalityDto, PublicSalonStatusDto, SalonProfileDto } from "@barbercue/shared";
 import { fetchDiscoveryOrNull } from "../../../../../lib/discovery-api";
 import { absoluteUrl, DISCOVERY_REVALIDATE_SECONDS, SITE_URL } from "../../../../../lib/seo";
@@ -197,7 +198,7 @@ export default async function SalonPage({
                 )}
               </div>
               {salon.bookingsPaused && <p className={styles.closedToday} role="status">{BOOKINGS_PAUSED_MESSAGE}</p>}
-              {salon.queuePaused && <p className={styles.closedToday} role="status">{QUEUE_PAUSED_MESSAGE}</p>}
+              {salon.queuePaused && <p className={styles.closedToday} role="status">{queueClosedMessage(salon)}</p>}
               <p className={styles.assurance}>Availability and queue details are confirmed in the next step.</p>
             </>
           )}

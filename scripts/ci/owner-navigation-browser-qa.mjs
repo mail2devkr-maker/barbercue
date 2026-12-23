@@ -76,7 +76,10 @@ const measure = async () => evaluate(`(() => {
     side:asRect(side), rail:asRect(rail), main:asRect(main),
     sideComputed:{position:getComputedStyle(side).position, visibility:getComputedStyle(side).visibility, overflowY:getComputedStyle(side).overflowY},
     sideScrollHeight:side.scrollHeight, sideClientHeight:side.clientHeight,
-    navItems:side.querySelectorAll('a').length, lastItem:(side.querySelector('li:last-child')?.innerText||'').trim().slice(0,50)
+    navItems:side.querySelectorAll('a').length,
+    navPages:[...side.querySelectorAll('a')].map(a => { const u=new URL(a.href); return u.pathname.replace(/^\\/dashboard\\/salons\\/[^/]+/, '')+u.search; }),
+    railSections:[...rail.querySelectorAll('a[title]')].map(a => a.title).slice(1),
+    lastItem:(side.querySelector('li:last-child')?.innerText||'').trim().slice(0,50)
   };
 })()`);
 const metrics = [];
@@ -116,7 +119,25 @@ try {
     { width: 1440, height: 900 }, { width: 1740, height: 900 },
     { width: 1440, height: 600 },
   ];
-  const routes = ['', '/staff', '/analytics', '/settings'];
+  // The sidebar lists ONE section at a time: the one the open page belongs to.
+  // `only` is that section's complete list; `has` are pages it must include (feature switches may add more).
+  const sections = {
+    '': { only: [''] },
+    '/staff': { only: ['/staff', '/team?tab=schedule', '/team?tab=performance'] },
+    '/analytics': { has: ['/analytics', '/revenue', '/payments', '/invoices', '/reviews'] },
+    '/settings': { has: ['/settings', '/services', '/hours', '/chairs', '/notifications'] },
+  };
+  const routes = Object.keys(sections);
+  // Every page that identifies a section, so a leak from another section is caught.
+  const sectionPages = Object.fromEntries(routes.map(r => [r, sections[r].only ?? sections[r].has]));
+  const assertSection = (route, pages) => {
+    const { only, has } = sections[route];
+    const shown = JSON.stringify(pages);
+    if (only) assert(shown === JSON.stringify(only), 'Sidebar must list only its own section on "' + route + '": ' + shown);
+    else assert(has.every(p => pages.includes(p)), 'Sidebar section is missing pages on "' + route + '": ' + shown);
+    const foreign = routes.filter(r => r !== route).flatMap(r => sectionPages[r]).filter(p => pages.includes(p));
+    assert(foreign.length === 0, 'Sidebar lists pages of another section on "' + route + '": ' + JSON.stringify(foreign));
+  };
   for (const { width, height } of cases) {
     await cmd('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 768 });
     for (const route of routes) {
@@ -131,7 +152,9 @@ try {
         await evaluate(`window.scrollTo(0, ${portion === 'top' ? 0 : portion === 'middle' ? 'document.documentElement.scrollHeight/2' : 'document.documentElement.scrollHeight'});`);
         await delay(100);
         const m = await measure();
-        assert(m && m.navItems > 5, 'Owner navigation missing or empty');
+        assert(m && m.navItems > 0, 'Owner navigation missing or empty');
+        assertSection(route, m.navPages);
+        assert(m.railSections.join() === 'Home,Operations,Team,Business,Shop,More', 'A section is unreachable from the rail: ' + m.railSections.join());
         assert(m.documentOverflowX <= 2, 'Unexpected horizontal document overflow at width ' + width);
         assert(Math.abs(m.side.top) <= 2 && Math.abs(m.side.height - height) <= 2, 'Sidebar is not viewport anchored (' + width + '/' + height + '/' + portion + '): ' + JSON.stringify(m.side));
         if (width > 1180) {

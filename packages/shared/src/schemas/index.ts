@@ -523,11 +523,12 @@ export const citySearchQuerySchema = z.object({
 });
 export type CitySearchQueryInput = z.infer<typeof citySearchQuerySchema>;
 
-/** PATCH dashboard/salons/:salonId/intake - stop NEW queue joins / online bookings while open. */
+/** PATCH dashboard/salons/:salonId/intake - stop NEW queue joins / online bookings while open.
+ * queueClosedToday closes the live queue for the rest of the shop's working day only. */
 export const salonIntakeSchema = z
-  .object({ queuePaused: z.boolean().optional(), bookingsPaused: z.boolean().optional(), noShowEnabled: z.boolean().optional() })
+  .object({ queuePaused: z.boolean().optional(), queueClosedToday: z.boolean().optional(), bookingsPaused: z.boolean().optional(), noShowEnabled: z.boolean().optional() })
   .strict()
-  .refine((v) => v.queuePaused !== undefined || v.bookingsPaused !== undefined || v.noShowEnabled !== undefined, "Choose what to change.");
+  .refine((v) => v.queuePaused !== undefined || v.queueClosedToday !== undefined || v.bookingsPaused !== undefined || v.noShowEnabled !== undefined, "Choose what to change.");
 export type SalonIntakeInput = z.infer<typeof salonIntakeSchema>;
 
 export const otpRequestSchema = z.object({
