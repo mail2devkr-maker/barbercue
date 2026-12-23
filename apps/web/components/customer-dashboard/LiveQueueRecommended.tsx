@@ -15,7 +15,7 @@ import styles from "./liveQueue.module.css";
 type Load = { state: "loading" } | { state: "error" } | { state: "ready"; data: SalonListItemDto[] };
 
 /** The visitor's position, but only when location is ALREADY allowed — this page never prompts. */
-async function coordsIfAllowed(): Promise<{ lat: number; lng: number } | null> {
+export async function coordsIfAllowed(): Promise<{ lat: number; lng: number } | null> {
   try {
     if (typeof navigator === "undefined" || !navigator.permissions || !navigator.geolocation) return null;
     const status = await navigator.permissions.query({ name: "geolocation" as PermissionName });

@@ -218,6 +218,9 @@ export const DISCOVERY_PATHS = {
   // salons/service-suggestions?q=... — public distinct active service names for the service-only
   // customer search typeahead. Never returns shop names.
   serviceSuggestions: 'service-suggestions',
+  // Service-first booking: every service on offer in a city, and the salons that offer the chosen ones.
+  serviceCatalogue: 'service-catalogue',
+  serviceMatches: 'service-matches',
   // Owner-scoped reads under salons/mine[/...] — literal 'mine' segment, registered before the
   // :citySlug/:salonSlug wildcard route in SalonsController so it can never be shadowed by it.
   mine: 'mine',
@@ -245,6 +248,7 @@ export const SALON_BOOKING_INFO_PATHS = {
   cancellationPolicy: 'cancellation-policy',
   // Public, read-only shop payment capability for the customer booking review/confirmation UI.
   paymentInfo: 'payment-info',
+  popularServices: 'popular-services',
 } as const;
 
 // BookingsController's `@Controller('bookings')` prefix.

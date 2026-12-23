@@ -430,6 +430,23 @@ export const salonSearchQuerySchema = z
   );
 export type SalonSearchQueryInput = z.infer<typeof salonSearchQuerySchema>;
 
+// GET /salons/service-catalogue and /salons/service-matches. Prices are only comparable within one
+// country, so the scope is always a country (India unless stated), optionally one city.
+export const serviceCatalogueQuerySchema = z.object({
+  city: z.string().trim().min(1).max(80).optional(),
+  countryCode: z.string().trim().length(2).toUpperCase().default("IN"),
+});
+export type ServiceCatalogueQueryInput = z.infer<typeof serviceCatalogueQuerySchema>;
+
+export const serviceMatchesQuerySchema = serviceCatalogueQuerySchema.extend({
+  keys: z
+    .string()
+    .max(3000)
+    .transform((value) => [...new Set(value.split(",").map((key) => key.trim()).filter(Boolean))])
+    .pipe(z.array(z.string().regex(/^(MEN|WOMEN|UNISEX|KIDS):.+$/).max(200)).min(1).max(MAX_SERVICES_PER_BOOKING)),
+});
+export type ServiceMatchesQueryInput = z.infer<typeof serviceMatchesQuerySchema>;
+
 // POST /assistant/search — deterministic retrieval only. `date` is a salon-local calendar day;
 // the backend returns only real bookable slots from AvailabilityService and never creates a
 // booking. Real-calendar validation prevents dates such as 2026-02-31 from silently normalizing.

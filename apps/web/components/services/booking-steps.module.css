@@ -1,0 +1,20 @@
+.steps { display: flex; align-items: center; gap: 10px; margin: 0; padding: 0; list-style: none; min-width: 0; }
+.step { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--bc-muted); font-size: var(--bc-text-sm); font-weight: 600; }
+.step + .step::before { content: ""; width: clamp(12px, 5vw, 56px); height: 1.5px; background: var(--bc-border); }
+.dot {
+  flex: none; width: 30px; height: 30px; display: grid; place-items: center;
+  border: 1.5px solid var(--bc-border); border-radius: 50%;
+  background: var(--tv-bg-ffffff, #fff); color: var(--bc-ink); font-size: 0.82rem; font-weight: 700;
+}
+.label { white-space: nowrap; }
+.step[data-state="done"] .dot { border-color: transparent; background: var(--bc-brand-navy); color: #fff; }
+.step[data-state="done"] { color: var(--bc-ink); }
+.step[data-state="current"] { color: var(--bc-ink); }
+.step[data-state="current"] .dot { border-color: transparent; background: var(--bc-brand-gradient); color: #fff; box-shadow: 0 4px 12px rgba(242, 84, 45, 0.35); }
+@media (max-width: 560px) {
+  .steps { justify-content: space-between; gap: 6px; }
+  .step { gap: 6px; font-size: 0.78rem; }
+  .dot { width: 26px; height: 26px; }
+  /* Only the current step is spelled out on a phone; the others stay readable to screen readers. */
+  .step:not([data-state="current"]) .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
