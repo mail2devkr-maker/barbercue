@@ -4,6 +4,7 @@ import { SERVICE_CATALOG, type ServiceCatalogItem } from '../lib/service-catalog
 import { fastQue, font, fontSize, lineHeightFor, radius, space } from '../lib/theme';
 import { SafeImage } from './ui';
 import { useThemedStyles, type ThemeTokens } from '../lib/theme-mode';
+import { hiText } from '../lib/hi-text';
 
 /**
  * Owner report (14 Nov): "View all" under Popular Services jumped straight to search. It now opens
@@ -28,7 +29,7 @@ export function AllServicesModal({
   const tile = Math.floor((width - space[4] * 2 - gap * (columns - 1)) / columns);
 
   const renderItem = ({ item }: { item: ServiceCatalogItem }) => {
-    const label = hindi ? item.hi : item.en;
+    const label = hindi ? hiText(item.hi) : item.en;
     return (
       <Pressable
         accessibilityRole="button"
@@ -49,8 +50,8 @@ export function AllServicesModal({
     <Modal visible={visible} animationType="slide" onRequestClose={onClose} presentationStyle="fullScreen">
       <View style={[styles.root, { paddingTop: insets.top + space[2] }]}>
         <View style={styles.header}>
-          <Text style={styles.title}>{hindi ? 'सभी सेवाएं' : 'All services'}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel={hindi ? 'बंद करें' : 'Close'} onPress={onClose} hitSlop={12}>
+          <Text style={styles.title}>{hindi ? hiText('सभी सेवाएं') : 'All services'}</Text>
+          <Pressable accessibilityRole="button" accessibilityLabel={hindi ? hiText('बंद करें') : 'Close'} onPress={onClose} hitSlop={12}>
             <Text style={styles.close}>✕</Text>
           </Pressable>
         </View>

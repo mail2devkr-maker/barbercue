@@ -10,6 +10,7 @@ import { Candidates, Find, Overview, Vacancies, VacancyForm, type Go, type HireT
 import { Assisted, Board, HiringLists } from '../../components/owner/hire/Hiring';
 import { EmployerInstant } from '../../components/owner/hire/Instant';
 import { EmployerAnalytics, EmployerPlans, EmployerTrust } from '../../components/owner/hire/Trust';
+import { hiText } from '../../lib/hi-text';
 
 const TABS: { id: HireTab; key: TalentCopyKey }[] = [
   { id: 'overview', key: 'overview' }, { id: 'post', key: 'postJob' }, { id: 'vacancies', key: 'myVacancies' }, { id: 'find', key: 'findPros' }, { id: 'applications', key: 'applications' },
@@ -21,7 +22,7 @@ const TABS: { id: HireTab; key: TalentCopyKey }[] = [
 export default function OwnerHireStaffScreen() {
   const { selectedSalonId } = useSalon();
   const { hi } = useTalentCopy();
-  if (!selectedSalonId) return <Screen edges={['bottom']} contentStyle={base.page}><EmptyState title={hi ? 'दुकान चुनें' : 'Select a shop'} /></Screen>;
+  if (!selectedSalonId) return <Screen edges={['bottom']} contentStyle={base.page}><EmptyState title={hi ? hiText('दुकान चुनें') : 'Select a shop'} /></Screen>;
   return <Employer key={selectedSalonId} salonId={selectedSalonId} />;
 }
 /** Finds or creates the shop's hiring account from the details already on file. */
@@ -50,7 +51,7 @@ function Workspace({ id }: { id: string }) {
       <View style={base.gap}>
         <Split><View style={base.grow}><Txt kind="muted">{e.displayName} · {e.city}</Txt></View><Chip tone={e.status === 'APPROVED' ? 'ok' : 'hot'} text={word(e.status, hi)} /></Split>
         <Badges list={e.badges} />
-        {e.status === 'PENDING' ? <Note text={hi ? 'FastQue आपके व्यवसाय की समीक्षा करेगा। तब तक आप ड्राफ़्ट बना सकते हैं।' : 'FastQue will review your business. You can prepare drafts meanwhile.'} /> : e.status !== 'APPROVED' && !!e.reviewNote && <Note text={e.reviewNote} />}
+        {e.status === 'PENDING' ? <Note text={hi ? hiText('FastQue आपके व्यवसाय की समीक्षा करेगा। तब तक आप ड्राफ़्ट बना सकते हैं।') : 'FastQue will review your business. You can prepare drafts meanwhile.'} /> : e.status !== 'APPROVED' && !!e.reviewNote && <Note text={e.reviewNote} />}
         <Tabs label={t('hireStaff')} tabs={TABS.map((x) => ({ id: x.id, label: t(x.key) }))} value={tab} onChange={(x) => go(x)} />
         {tab === 'overview' && <Overview e={e} go={go} />}
         {tab === 'post' && <VacancyForm key={at.edit ?? 'new'} e={e} editId={at.edit} done={() => go('vacancies')} />}

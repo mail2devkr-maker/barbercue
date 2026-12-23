@@ -14,6 +14,7 @@ import {
   formatMoney,
   type SalonSortOption,
   type SalonTypeFilter,
+  readsHindi,
 } from '@barbercue/shared';
 import type { PaginatedResult, SalonListItemDto, ServiceSuggestionDto } from '@barbercue/shared';
 import { withViewerDistance } from '@barbercue/shared';
@@ -44,6 +45,7 @@ import { findCityForDeviceLocation, buildCityFallbackQuery, appendCityMatchesToN
 import type { SearchStackParamList } from '../navigation/types';
 import { useThemedStyles, useThemeTokens, type ThemeTokens } from '../lib/theme-mode';
 import { Icon3D } from '../components/dashboard/Icon3D';
+import { hiText } from '../lib/hi-text';
 
 type Props = NativeStackScreenProps<SearchStackParamList, 'SalonSearch'>;
 
@@ -249,8 +251,8 @@ export default function SalonSearchScreen({ navigation, route }: Props) {
             const combined = appendCityMatchesToNearby(result.items, byCity.items, coords);
             if (combined.length > result.items.length) {
               setResults(combined);
-              setNotice(language === Language.HI
-                ? `${city.name} के अन्य सैलून दिखाए गए हैं। बिना मैप पिन वाले सैलून की दूरी उपलब्ध नहीं है।`
+              setNotice(readsHindi(language)
+                ? hiText(`${city.name} के अन्य सैलून दिखाए गए हैं। बिना मैप पिन वाले सैलून की दूरी उपलब्ध नहीं है।`)
                 : `Showing other ${city.name} shops. Distance is unavailable for shops without map pins.`);
             }
           } catch {
@@ -493,7 +495,7 @@ export default function SalonSearchScreen({ navigation, route }: Props) {
   const serviceValueLabel = activeServiceCategory
     ? t[SERVICE_CATEGORY_LABEL_KEYS[activeServiceCategory.id]] ?? activeServiceCategory.label
     : t.serviceFilterAll;
-  const hi = language === 'HI';
+  const hi = readsHindi(language);
   // The badge on the one Filters button: every active search option.
   const activeFilterCount = [
     q.trim(),
@@ -534,17 +536,17 @@ export default function SalonSearchScreen({ navigation, route }: Props) {
         <View style={styles.topRow}>
           <View style={styles.titleWrap}>
             <Icon3D glyph="🔍" tone="blue" size={40} />
-            <Text style={styles.pageTitle} accessibilityRole="header">{hi ? 'सैलून खोजें' : 'Find a salon'}</Text>
+            <Text style={styles.pageTitle} accessibilityRole="header">{hi ? hiText('सैलून खोजें') : 'Find a salon'}</Text>
           </View>
           <Pressable
             style={styles.cityChip}
             onPress={() => setLocationPickerOpen(true)}
             accessibilityRole="button"
-            accessibilityLabel={hi ? 'शहर / लोकेशन बदलें' : 'Change city / location'}
+            accessibilityLabel={hi ? hiText('शहर / लोकेशन बदलें') : 'Change city / location'}
           >
             <Text style={styles.cityChipPin}>📍</Text>
             <Text style={styles.cityChipText} numberOfLines={1}>
-              {locationChoiceLabel(locationChoice) ?? (hi ? 'सभी शहर' : 'All cities')}
+              {locationChoiceLabel(locationChoice) ?? (hi ? hiText('सभी शहर') : 'All cities')}
             </Text>
             <Text style={styles.cityChipCaret}>▾</Text>
           </Pressable>
@@ -559,7 +561,7 @@ export default function SalonSearchScreen({ navigation, route }: Props) {
           <Text style={styles.searchGlyph} accessible={false}>⌕</Text>
           <TextInput
             style={styles.searchInput}
-            placeholder={hi ? 'सर्विस या सैलून खोजें' : 'Search services or salons'}
+            placeholder={hi ? hiText('सर्विस या सैलून खोजें') : 'Search services or salons'}
             placeholderTextColor={fastQue.textMuted}
             value={q}
             onChangeText={(value) => {
@@ -571,7 +573,7 @@ export default function SalonSearchScreen({ navigation, route }: Props) {
               void handleSearch();
             }}
             returnKeyType="search"
-            accessibilityLabel={hi ? 'सर्विस या सैलून खोजें' : 'Search services or salons'}
+            accessibilityLabel={hi ? hiText('सर्विस या सैलून खोजें') : 'Search services or salons'}
             testID="search-input"
           />
           {q.length > 0 ? (
@@ -583,7 +585,7 @@ export default function SalonSearchScreen({ navigation, route }: Props) {
               }}
               hitSlop={10}
               accessibilityRole="button"
-              accessibilityLabel={hi ? 'खोज साफ़ करें' : 'Clear search'}
+              accessibilityLabel={hi ? hiText('खोज साफ़ करें') : 'Clear search'}
             >
               <Text style={styles.searchClear}>✕</Text>
             </Pressable>
@@ -613,7 +615,7 @@ export default function SalonSearchScreen({ navigation, route }: Props) {
         )}
 
         <PremiumButton
-          title={hi ? 'सैलून खोजें' : 'Search salons'}
+          title={hi ? hiText('सैलून खोजें') : 'Search salons'}
           onPress={() => {
             setSuggestionsOpen(false);
             void handleSearch();
@@ -652,12 +654,12 @@ export default function SalonSearchScreen({ navigation, route }: Props) {
             style={[styles.quickChip, activeFilterCount > 0 && styles.quickChipOn]}
             onPress={() => setFiltersOpen(true)}
             accessibilityRole="button"
-            accessibilityLabel={`${hi ? 'फ़िल्टर' : 'Filters'}${activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}`}
+            accessibilityLabel={`${hi ? hiText('फ़िल्टर') : 'Filters'}${activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}`}
             testID="chip-filters"
           >
             <Icon3D glyph="🎚️" tone="purple" size={24} />
             <Text style={[styles.quickChipText, activeFilterCount > 0 && styles.quickChipTextOn]} numberOfLines={1}>
-              {hi ? 'फ़िल्टर' : 'Filters'}
+              {hi ? hiText('फ़िल्टर') : 'Filters'}
             </Text>
             {activeFilterCount > 0 ? (
               <View style={styles.filtersBadge}>
@@ -697,7 +699,7 @@ export default function SalonSearchScreen({ navigation, route }: Props) {
 
         <View style={styles.resultsHeader}>
           <Text style={styles.sectionTitleInline}>
-            {nearMe ? (hi ? 'आपके पास के सैलून' : 'Salons near you') : hi ? 'सैलून' : 'Salons'}
+            {nearMe ? (hi ? hiText('आपके पास के सैलून') : 'Salons near you') : hi ? hiText('सैलून') : 'Salons'}
           </Text>
           <View style={styles.sortSlot}>
             <FilterDropdown
@@ -720,7 +722,7 @@ export default function SalonSearchScreen({ navigation, route }: Props) {
 
         <TwoPaneFilters
           visible={filtersOpen}
-          title={hi ? 'फ़िल्टर' : 'Filters'}
+          title={hi ? hiText('फ़िल्टर') : 'Filters'}
           onClose={() => setFiltersOpen(false)}
           onClear={clearAllFilters}
           onApply={() => {
@@ -728,8 +730,8 @@ export default function SalonSearchScreen({ navigation, route }: Props) {
             void handleSearch();
           }}
           applying={loading}
-          clearLabel={hi ? 'सब हटाएं' : 'Clear all'}
-          applyLabel={hi ? 'नतीजे देखें' : 'Show results'}
+          clearLabel={hi ? hiText('सब हटाएं') : 'Clear all'}
+          applyLabel={hi ? hiText('नतीजे देखें') : 'Show results'}
           closeLabel={t.closeFilterMenu}
           tabs={[
             {
@@ -754,12 +756,12 @@ export default function SalonSearchScreen({ navigation, route }: Props) {
             },
             {
               id: 'location',
-              label: hi ? 'शहर / लोकेशन' : 'City / location',
+              label: hi ? hiText('शहर / लोकेशन') : 'City / location',
               active: !!locationChoice,
               content: (
                 <>
                   <FilterOption
-                    label={`📍 ${locationChoiceLabel(locationChoice) ?? (hi ? 'सभी शहर' : 'All cities')}`}
+                    label={`📍 ${locationChoiceLabel(locationChoice) ?? (hi ? hiText('सभी शहर') : 'All cities')}`}
                     selected={!!locationChoice && locationChoice.kind !== 'gps'}
                     onPress={() => setLocationPickerOpen(true)}
                   />
@@ -829,23 +831,23 @@ export default function SalonSearchScreen({ navigation, route }: Props) {
             },
             {
               id: 'shop',
-              label: hi ? 'दुकान' : 'Shop name',
+              label: hi ? hiText('दुकान') : 'Shop name',
               active: shopName.trim().length > 0,
               content: (
                 <PremiumTextField
                   style={styles.input}
-                  placeholder={hi ? 'दुकान का नाम लिखें…' : 'Type a shop name…'}
+                  placeholder={hi ? hiText('दुकान का नाम लिखें…') : 'Type a shop name…'}
                   placeholderTextColor={fastQue.textMuted}
                   value={shopName}
                   onChangeText={setShopName}
                   returnKeyType="search"
-                  accessibilityLabel={hi ? 'दुकान से फ़िल्टर करें' : 'Filter by shop'}
+                  accessibilityLabel={hi ? hiText('दुकान से फ़िल्टर करें') : 'Filter by shop'}
                 />
               ),
             },
             {
               id: 'more',
-              label: hi ? 'और' : 'More',
+              label: hi ? hiText('और') : 'More',
               active: discovery.openNow || discovery.favoritesOnly,
               content: [
                 { key: 'openNow' as const, label: t.openNowLabel },
@@ -864,7 +866,7 @@ export default function SalonSearchScreen({ navigation, route }: Props) {
         />
         {!nearMe && !viewerKnown && results.some((item) => item.lat != null && item.lng != null) ? (
           <PremiumButton
-            title={language === 'HI' ? '📍 हर दुकान की दूरी देखें' : '📍 Show how far each shop is'}
+            title={readsHindi(language) ? hiText('📍 हर दुकान की दूरी देखें') : '📍 Show how far each shop is'}
             variant="quiet"
             onPress={() => void handleShowDistance()}
             loading={locating}
@@ -958,7 +960,7 @@ export default function SalonSearchScreen({ navigation, route }: Props) {
               )}
               {nearMe && (item.lat == null || item.lng == null) && (
                 <Text style={styles.cardMeta}>
-                  {language === Language.HI ? 'दूरी उपलब्ध नहीं (मैप पिन बाकी)' : 'Distance unavailable (shop pin missing)'}
+                  {readsHindi(language) ? hiText('दूरी उपलब्ध नहीं (मैप पिन बाकी)') : 'Distance unavailable (shop pin missing)'}
                 </Text>
               )}
               {/* Owner video (3 Dec): act straight from the list — Book opens the booking page,
@@ -967,28 +969,28 @@ export default function SalonSearchScreen({ navigation, route }: Props) {
                 <Pressable
                   style={({ pressed }) => [styles.cardAction, styles.cardActionPrimary, pressed && styles.cardActionPressed]}
                   accessibilityRole="button"
-                  accessibilityLabel={`${language === Language.HI ? 'बुक करें' : 'Book'}: ${item.name}`}
+                  accessibilityLabel={`${readsHindi(language) ? hiText('बुक करें') : 'Book'}: ${item.name}`}
                   onPress={() => navigation.navigate('SalonProfile', { countryCode: item.countryCode, citySlug: item.citySlug, salonSlug: item.slug, selectedStyleName, intent: 'book' })}
                 >
-                  <Text style={styles.cardActionPrimaryText}>{language === Language.HI ? 'बुक' : 'Book'}</Text>
+                  <Text style={styles.cardActionPrimaryText}>{readsHindi(language) ? hiText('बुक') : 'Book'}</Text>
                 </Pressable>
                 {!item.isClosedForToday && (
                   <Pressable
                     style={({ pressed }) => [styles.cardAction, pressed && styles.cardActionPressed]}
                     accessibilityRole="button"
-                    accessibilityLabel={`${language === Language.HI ? 'क्यू में जुड़ें' : 'Join Queue'}: ${item.name}`}
+                    accessibilityLabel={`${readsHindi(language) ? hiText('क्यू में जुड़ें') : 'Join Queue'}: ${item.name}`}
                     onPress={() => navigation.navigate('SalonProfile', { countryCode: item.countryCode, citySlug: item.citySlug, salonSlug: item.slug, selectedStyleName, intent: 'join' })}
                   >
-                    <Text style={styles.cardActionText}>{language === Language.HI ? 'क्यू' : 'Join Queue'}</Text>
+                    <Text style={styles.cardActionText}>{readsHindi(language) ? hiText('क्यू') : 'Join Queue'}</Text>
                   </Pressable>
                 )}
                 <Pressable
                   style={({ pressed }) => [styles.cardAction, pressed && styles.cardActionPressed]}
                   accessibilityRole="link"
-                  accessibilityLabel={`${language === Language.HI ? 'रास्ता' : 'Directions'}: ${item.name}`}
+                  accessibilityLabel={`${readsHindi(language) ? hiText('रास्ता') : 'Directions'}: ${item.name}`}
                   onPress={() => void Linking.openURL(directionsUrl({ salonLat: item.lat ?? null, salonLng: item.lng ?? null, salonAddress: item.addressLine, salonName: item.name }))}
                 >
-                  <Text style={styles.cardActionText}>{language === Language.HI ? 'रास्ता' : 'Directions'}</Text>
+                  <Text style={styles.cardActionText}>{readsHindi(language) ? hiText('रास्ता') : 'Directions'}</Text>
                 </Pressable>
               </View>
             </View>

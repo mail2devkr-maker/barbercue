@@ -6,6 +6,7 @@ import {
   MAX_QUEUE_ADD_ONS,
   type QueueEntryDetailDto,
   type ServiceOptionDto,
+  readsHindi,
 } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../../lib/api';
 import { newIdempotencyKey } from '../../lib/idempotency';
@@ -13,6 +14,7 @@ import { useLanguage } from '../../lib/language-context';
 import { color, font, fontSize, radius, space } from '../../lib/theme';
 import { Button, InlineError } from '../ui';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
+import { hiText } from '../../lib/hi-text';
 
 /**
  * Live-visit add-on mission (17 Nov 2026) — Android and iOS share this exact component (no Platform
@@ -31,7 +33,7 @@ export function AddOnServicesRow({
 }) {
   const styles = useThemedStyles(makeStyles);
   const { language } = useLanguage();
-  const hi = language === Language.HI;
+  const hi = readsHindi(language);
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,7 +56,7 @@ export function AddOnServicesRow({
       setPicking(false);
       onChanged();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : hi ? 'सेवा नहीं जोड़ी जा सकी।' : 'Could not add this service.');
+      setError(err instanceof ApiError ? err.message : hi ? hiText('सेवा नहीं जोड़ी जा सकी।') : 'Could not add this service.');
       if (err instanceof ApiError && (err.status === 409 || err.status === 404)) onChanged();
     } finally {
       setBusy(false);
@@ -63,11 +65,11 @@ export function AddOnServicesRow({
 
   function confirmRemove(serviceId: string, name: string) {
     Alert.alert(
-      hi ? 'सेवा हटाएँ?' : 'Remove this service?',
-      hi ? `${name} इस विज़िट से हटा दी जाएगी।` : `${name} will be removed from this visit.`,
+      hi ? hiText('सेवा हटाएँ?') : 'Remove this service?',
+      hi ? hiText(`${name} इस विज़िट से हटा दी जाएगी।`) : `${name} will be removed from this visit.`,
       [
-        { text: hi ? 'रहने दें' : 'Keep', style: 'cancel' },
-        { text: hi ? 'हटाएँ' : 'Remove', style: 'destructive', onPress: () => void remove(serviceId) },
+        { text: hi ? hiText('रहने दें') : 'Keep', style: 'cancel' },
+        { text: hi ? hiText('हटाएँ') : 'Remove', style: 'destructive', onPress: () => void remove(serviceId) },
       ],
     );
   }
@@ -80,7 +82,7 @@ export function AddOnServicesRow({
       await apiFetch(`${path}/${serviceId}`, { method: 'DELETE' });
       onChanged();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : hi ? 'सेवा नहीं हटाई जा सकी।' : 'Could not remove this service.');
+      setError(err instanceof ApiError ? err.message : hi ? hiText('सेवा नहीं हटाई जा सकी।') : 'Could not remove this service.');
     } finally {
       setBusy(false);
     }
@@ -89,12 +91,12 @@ export function AddOnServicesRow({
   return (
     <View style={styles.wrap}>
       {addOns.length > 0 && (
-        <View style={styles.chipRow} accessibilityLabel={hi ? 'दुकान पर जोड़ी गई सेवाएँ' : 'Services added at the shop'}>
+        <View style={styles.chipRow} accessibilityLabel={hi ? hiText('दुकान पर जोड़ी गई सेवाएँ') : 'Services added at the shop'}>
           {addOns.map((a) => (
             <Pressable
               key={a.serviceId}
               accessibilityRole="button"
-              accessibilityLabel={hi ? `${a.name} हटाएँ` : `Remove ${a.name}`}
+              accessibilityLabel={hi ? hiText(`${a.name} हटाएँ`) : `Remove ${a.name}`}
               disabled={busy}
               onPress={() => confirmRemove(a.serviceId, a.name)}
               style={styles.addOnChip}
@@ -106,13 +108,13 @@ export function AddOnServicesRow({
       )}
       {picking ? (
         <View>
-          <Text style={styles.label}>{hi ? 'कौन-सी सेवा जोड़ें?' : 'Which service to add?'}</Text>
+          <Text style={styles.label}>{hi ? hiText('कौन-सी सेवा जोड़ें?') : 'Which service to add?'}</Text>
           <View style={styles.chipRow}>
             {choices.map((s) => (
               <Pressable
                 key={s.id}
                 accessibilityRole="button"
-                accessibilityLabel={hi ? `${s.name} जोड़ें` : `Add ${s.name}`}
+                accessibilityLabel={hi ? hiText(`${s.name} जोड़ें`) : `Add ${s.name}`}
                 disabled={busy}
                 onPress={() => void add(s.id)}
                 style={styles.choiceChip}
@@ -125,11 +127,11 @@ export function AddOnServicesRow({
               </Pressable>
             ))}
           </View>
-          <Button title={hi ? 'बंद करें' : 'Close'} variant="outline" onPress={() => setPicking(false)} style={styles.button} />
+          <Button title={hi ? hiText('बंद करें') : 'Close'} variant="outline" onPress={() => setPicking(false)} style={styles.button} />
         </View>
       ) : (
         <Button
-          title={hi ? '+ सेवा जोड़ें' : '+ Add service'}
+          title={hi ? hiText('+ सेवा जोड़ें') : '+ Add service'}
           variant="outline"
           loading={busy}
           disabled={atLimit || choices.length === 0}

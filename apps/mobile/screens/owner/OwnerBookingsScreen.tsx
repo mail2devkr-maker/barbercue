@@ -13,6 +13,7 @@ import {
   type PaginatedResult,
   type SalonTimezoneResultDto,
   type UiStrings,
+  readsHindi,
 } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../../lib/api';
 import { dateLocaleFor } from '../../lib/date-locale';
@@ -33,6 +34,7 @@ import type { OwnerTabParamList } from '../../navigation/OwnerNavigator';
 import type { OwnerShopStackParamList } from '../../navigation/OwnerShopStack';
 import { TabBackButton } from '../../components/TabBackButton';
 import { ON_ACCENT, useThemedStyles, useThemeTokens, type ThemeTokens } from '../../lib/theme-mode';
+import { hiText } from '../../lib/hi-text';
 
 type Props = BottomTabScreenProps<OwnerTabParamList, 'OwnerBookingsTab'>;
 
@@ -373,13 +375,13 @@ export default function OwnerBookingsScreen({ route, navigation }: Props) {
       <View style={styles.viewToggle}>
         {(['list', 'day'] as const).map((v) => (
           <Pressable key={v} accessibilityRole="button" accessibilityState={{ selected: view === v }} onPress={() => setView(v)} style={[styles.filterChip, view === v && styles.filterChipActive]}>
-            <Text style={[styles.filterChipText, view === v && styles.filterChipTextActive]}>{v === 'list' ? (language === 'HI' ? 'सूची' : 'List view') : (language === 'HI' ? 'दिन का शेड्यूल' : 'Day schedule')}</Text>
+            <Text style={[styles.filterChipText, view === v && styles.filterChipTextActive]}>{v === 'list' ? (readsHindi(language) ? hiText('सूची') : 'List view') : (readsHindi(language) ? hiText('दिन का शेड्यूल') : 'Day schedule')}</Text>
           </Pressable>
         ))}
       </View>
       {view === 'day' && (shopZone
         ? <ScrollView showsVerticalScrollIndicator={false}><DaySchedule salonId={selectedSalonId} timeZone={shopZone} language={language} onOpenInvoice={openInvoice} /></ScrollView>
-        : <InlineError message={language === 'HI' ? 'दिन का शेड्यूल दिखाने के लिए सेटिंग में दुकान का समय क्षेत्र सेट करें।' : 'Set the shop time zone in Settings to see the day schedule.'} />)}
+        : <InlineError message={readsHindi(language) ? hiText('दिन का शेड्यूल दिखाने के लिए सेटिंग में दुकान का समय क्षेत्र सेट करें।') : 'Set the shop time zone in Settings to see the day schedule.'} />)}
       {view === 'list' && (<>
 
       {outcome && (

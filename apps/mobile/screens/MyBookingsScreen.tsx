@@ -3,7 +3,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { FlatList, Image, Linking, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { QueueFeedbackCard } from '../components/queue/QueueFeedbackCard';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { BOOKING_PATHS, Language, QUEUE_ENTRIES_HISTORY_PATH, QUEUE_ENTRIES_PATH, formatBookingArrivalTime, formatMoney, formatZonedDateTime, isCustomerBookingActionable, telHrefFor } from '@barbercue/shared';
+import { BOOKING_PATHS, Language, QUEUE_ENTRIES_HISTORY_PATH, QUEUE_ENTRIES_PATH, formatBookingArrivalTime, formatMoney, formatZonedDateTime, isCustomerBookingActionable, telHrefFor, readsHindi } from '@barbercue/shared';
 import type { BookingDetailDto, CustomerQueueHistoryItemDto, PaginatedResult } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../lib/api';
 import { openDirections } from '../lib/booking-actions';
@@ -18,6 +18,7 @@ import { Screen, SectionHeader, Skeleton, EmptyState, InlineError, Button } from
 import type { UiStrings } from '@barbercue/shared';
 import type { BookingsStackParamList } from '../navigation/types';
 import { useThemedStyles, useThemeTokens, type ThemeTokens, type LightTokens } from '../lib/theme-mode';
+import { hiText } from '../lib/hi-text';
 
 type Props = NativeStackScreenProps<BookingsStackParamList, 'MyBookings'>;
 
@@ -50,7 +51,7 @@ function queueStatusLabel(status: string, hi: boolean): string {
     EXPIRED: ['Expired', 'समय समाप्त'],
   };
   const pair = labels[status];
-  return pair ? pair[hi ? 1 : 0] : status;
+  return pair ? hiText(pair[hi ? 1 : 0]) : status;
 }
 
 function queueStatusColors(color: LightTokens, status: string): { fg: string; bg: string } {
@@ -65,7 +66,7 @@ function QueueVisitCard({ visit }: { visit: CustomerQueueHistoryItemDto }) {
   const { color } = useThemeTokens();
   const styles = useThemedStyles(makeStyles);
   const { language } = useLanguage();
-  const hi = language === Language.HI;
+  const hi = readsHindi(language);
   const colors = queueStatusColors(color, visit.status);
   const joined = formatZonedDateTime(visit.joinedAt, visit.salonTimezone ?? 'Asia/Kolkata', dateLocaleFor(language), {
     day: 'numeric',
@@ -78,7 +79,7 @@ function QueueVisitCard({ visit }: { visit: CustomerQueueHistoryItemDto }) {
     <View style={styles.card} testID="queue-history-item">
       <View style={styles.cardRow}>
         <Text style={styles.cardTitle} numberOfLines={1}>
-          {(hi ? 'टोकन #' : 'Token #') + visit.tokenNumber}
+          {(hi ? hiText('टोकन #') : 'Token #') + visit.tokenNumber}
         </Text>
         <View style={[styles.statusPill, { backgroundColor: colors.bg }]}>
           <Text style={[styles.statusPillText, { color: colors.fg }]}>{queueStatusLabel(visit.status, hi)}</Text>
@@ -86,7 +87,7 @@ function QueueVisitCard({ visit }: { visit: CustomerQueueHistoryItemDto }) {
       </View>
       <Text style={styles.cardSalon}>{visit.salonName}</Text>
       {visit.serviceName ? <Text style={styles.cardMeta}>{visit.serviceName}</Text> : null}
-      <Text style={styles.cardMeta}>{(hi ? 'कतार में जुड़े: ' : 'Joined: ') + joined}</Text>
+      <Text style={styles.cardMeta}>{(hi ? hiText('कतार में जुड़े: ') : 'Joined: ') + joined}</Text>
       {visit.status === 'COMPLETED' ? (
         <>
           <Pressable
@@ -96,7 +97,7 @@ function QueueVisitCard({ visit }: { visit: CustomerQueueHistoryItemDto }) {
             style={styles.rateVisitButton}
             testID="rate-visit-button"
           >
-            <Text style={styles.rateVisitText}>{rating ? (hi ? 'बंद करें' : 'Close') : hi ? '⭐ अपनी विज़िट को रेट करें' : '⭐ Rate your visit'}</Text>
+            <Text style={styles.rateVisitText}>{rating ? (hi ? hiText('बंद करें') : 'Close') : hi ? hiText('⭐ अपनी विज़िट को रेट करें') : '⭐ Rate your visit'}</Text>
           </Pressable>
           {rating ? <QueueFeedbackCard entryId={visit.id} /> : null}
         </>
@@ -171,7 +172,7 @@ function BookingCard({
   rebooking: boolean;
 }) {
   const { t, language } = useLanguage();
-  const hi = language === Language.HI;
+  const hi = readsHindi(language);
   // Part 5 (show arrival time after booking): converted through the salon's own timezone, never
   // the device's — a customer booking a shop outside their own city/timezone must never be shown
   // a silently-wrong arrival time.
@@ -230,12 +231,12 @@ function BookingCard({
       <View style={cardStyles.btnGrid}>
         <CardButton title={t.getDirections} icon="pin" variant="light" onPress={() => void openDirections(booking)} />
         {shopTel ? (
-          <CardButton title={hi ? 'दुकान को कॉल' : 'Call Shop'} icon="phone" variant="pink" onPress={() => void Linking.openURL(shopTel).catch(() => undefined)} />
+          <CardButton title={hi ? hiText('दुकान को कॉल') : 'Call Shop'} icon="phone" variant="pink" onPress={() => void Linking.openURL(shopTel).catch(() => undefined)} />
         ) : null}
-        <CardButton title={hi ? 'नई बुकिंग' : 'New Booking'} icon="repeat" variant="sunset" onPress={onRebook} loading={rebooking} />
+        <CardButton title={hi ? hiText('नई बुकिंग') : 'New Booking'} icon="repeat" variant="sunset" onPress={onRebook} loading={rebooking} />
         {actionable ? (
           <>
-            <CardButton title={hi ? 'बुकिंग रद्द करें' : 'Cancel Booking'} icon="cancel" variant="dark" onPress={onCancel} />
+            <CardButton title={hi ? hiText('बुकिंग रद्द करें') : 'Cancel Booking'} icon="cancel" variant="dark" onPress={onCancel} />
             <CardButton title={t.rescheduleAction} icon="calendar" variant="purple" onPress={onReschedule} />
           </>
         ) : null}
@@ -307,7 +308,7 @@ export default function MyBookingsScreen({ navigation }: Props) {
   const { color } = useThemeTokens();
   const styles = useThemedStyles(makeStyles);
   const { t, language } = useLanguage();
-  const hi = language === Language.HI;
+  const hi = readsHindi(language);
   const { rebook, rebookingId, rebookError } = useRebook();
   const [view, setView] = useState<HistoryView>('bookings');
   const [visits, setVisits] = useState<CustomerQueueHistoryItemDto[]>([]);
@@ -340,7 +341,7 @@ export default function MyBookingsScreen({ navigation }: Props) {
     return apiFetch<CustomerQueueHistoryItemDto[]>(`${QUEUE_ENTRIES_PATH}/${QUEUE_ENTRIES_HISTORY_PATH}?limit=50`)
       .then((items) => setVisits(Array.isArray(items) ? items : []))
       .catch((err: unknown) =>
-        setVisitsError(err instanceof ApiError ? err.message : hi ? 'Live Queue इतिहास लोड नहीं हो सका।' : 'Could not load your Live Queue history.'),
+        setVisitsError(err instanceof ApiError ? err.message : hi ? hiText('Live Queue इतिहास लोड नहीं हो सका।') : 'Could not load your Live Queue history.'),
       )
       .finally(() => {
         setVisitsLoading(false);
@@ -383,13 +384,13 @@ export default function MyBookingsScreen({ navigation }: Props) {
             {view === option ? (
               <GradientView colors={['#ff2e93', '#ff7a45']} style={styles.segmentFill}>
                 <Text style={[styles.segmentText, styles.segmentTextActive]}>
-                  {option === 'bookings' ? (hi ? 'बुकिंग' : 'Bookings') : 'Live Queue'}
+                  {option === 'bookings' ? (hi ? hiText('बुकिंग') : 'Bookings') : 'Live Queue'}
                 </Text>
                 <Icon3D art={option === 'bookings' ? DASHBOARD_ART.calendar : DASHBOARD_ART.live} tone="pink" size={30} />
               </GradientView>
             ) : (
               <View style={styles.segmentFill}>
-                <Text style={styles.segmentText}>{option === 'bookings' ? (hi ? 'बुकिंग' : 'Bookings') : 'Live Queue'}</Text>
+                <Text style={styles.segmentText}>{option === 'bookings' ? (hi ? hiText('बुकिंग') : 'Bookings') : 'Live Queue'}</Text>
                 <Icon3D art={option === 'bookings' ? DASHBOARD_ART.calendar : DASHBOARD_ART.live} tone="purple" size={30} />
               </View>
             )}
@@ -406,8 +407,8 @@ export default function MyBookingsScreen({ navigation }: Props) {
           <InlineError message={visitsError} />
         ) : visits.length === 0 ? (
           <EmptyState
-            title={hi ? 'अभी कोई Live Queue इतिहास नहीं' : 'No Live Queue visits yet'}
-            message={hi ? 'जब आप किसी दुकान की Live Queue में जुड़ेंगे, वह यहां दिखेगा।' : 'When you join a shop’s Live Queue, it will show here.'}
+            title={hi ? hiText('अभी कोई Live Queue इतिहास नहीं') : 'No Live Queue visits yet'}
+            message={hi ? hiText('जब आप किसी दुकान की Live Queue में जुड़ेंगे, वह यहां दिखेगा।') : 'When you join a shop’s Live Queue, it will show here.'}
           />
         ) : (
           <FlatList

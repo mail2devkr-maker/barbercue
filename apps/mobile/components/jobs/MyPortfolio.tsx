@@ -8,6 +8,7 @@ import { uploadImageAsset } from '../../lib/image-upload';
 import { talentError, talentSend, useTalentCopy } from '../../lib/talent';
 import { base, Box, Btn, Check, confirmAction, Input, Note, Row, Select, Txt } from '../owner/kit';
 import { Empty, Media } from '../owner/hire/Profile';
+import { hiText } from '../../lib/hi-text';
 
 export type ProfileAct = (job: Promise<TalentProfileDto>) => Promise<boolean>;
 const KIND: Record<TalentFileKind, [string, string]> = {
@@ -29,7 +30,7 @@ export function MyPortfolio({ p, act }: { p: TalentProfileDto; act: ProfileAct }
     setError(null);
     try {
       if (!(await ImagePicker.requestMediaLibraryPermissionsAsync()).granted) {
-        setError(hi ? 'फ़ोन की सेटिंग में फ़ोटो की अनुमति दें।' : 'Allow photo access in your phone settings to choose a file.');
+        setError(hi ? hiText('फ़ोन की सेटिंग में फ़ोटो की अनुमति दें।') : 'Allow photo access in your phone settings to choose a file.');
         return;
       }
       const video = kind === 'VIDEO';
@@ -39,7 +40,7 @@ export function MyPortfolio({ p, act }: { p: TalentProfileDto; act: ProfileAct }
       const name = a.fileName ?? (video ? 'video.mp4' : 'photo.jpg');
       setFile({ name, send: (fields) => (video ? upload(fields)({ uri: a.uri, name, type: a.mimeType ?? 'video/mp4' }) : uploadImageAsset(a, 'photo.jpg', upload(fields))) });
     } catch {
-      setError(hi ? 'फ़ाइल नहीं खुली।' : 'That file could not be opened.');
+      setError(hi ? hiText('फ़ाइल नहीं खुली।') : 'That file could not be opened.');
     }
   };
   const choosePdf = async () => {
@@ -70,10 +71,10 @@ export function MyPortfolio({ p, act }: { p: TalentProfileDto; act: ProfileAct }
   return (
     <View style={base.gap}>
       <Box>
-        <Select label={t('upload')} value={kind} options={TALENT_FILE_KINDS.map((k) => ({ id: k, label: KIND[k][hi ? 1 : 0] }))} onChange={(k) => { setKind(k as TalentFileKind); setFile(null); }} />
+        <Select label={t('upload')} value={kind} options={TALENT_FILE_KINDS.map((k) => ({ id: k, label: hiText(KIND[k][hi ? 1 : 0]) }))} onChange={(k) => { setKind(k as TalentFileKind); setFile(null); }} />
         <Row>
-          <Btn label={kind === 'VIDEO' ? (hi ? 'वीडियो चुनें' : 'Choose a video') : hi ? 'फ़ोटो चुनें' : 'Choose a photo'} disabled={busy} onPress={() => void choose()} />
-          {kind === 'CERTIFICATE' && canPickPdf() && <Btn label={hi ? 'PDF चुनें' : 'Choose a PDF'} disabled={busy} onPress={() => void choosePdf()} />}
+          <Btn label={kind === 'VIDEO' ? (hi ? hiText('वीडियो चुनें') : 'Choose a video') : hi ? hiText('फ़ोटो चुनें') : 'Choose a photo'} disabled={busy} onPress={() => void choose()} />
+          {kind === 'CERTIFICATE' && canPickPdf() && <Btn label={hi ? hiText('PDF चुनें') : 'Choose a PDF'} disabled={busy} onPress={() => void choosePdf()} />}
         </Row>
         {file && <Txt kind="muted">✓ {file.name}</Txt>}
         <Input label={t('caption')} value={f.caption} max={200} onChange={(caption) => setF({ ...f, caption })} />
@@ -86,7 +87,7 @@ export function MyPortfolio({ p, act }: { p: TalentProfileDto; act: ProfileAct }
       {p.files.map((x) => (
         <Box key={x.id}>
           <Media f={x} />
-          <Txt kind="muted">{KIND[x.kind][hi ? 1 : 0]}</Txt>
+          <Txt kind="muted">{hiText(KIND[x.kind][hi ? 1 : 0])}</Txt>
           {!isPrivate(x.kind) && <Check label={t('customerOk')} checked={x.customerConsent} onChange={(on) => patch(x.id, { caption: x.caption, skill: x.skill, customerConsent: on, isPublic: on && x.isPublic })} />}
           {!isPrivate(x.kind) && x.customerConsent && <Check label={t('showPublicly')} checked={x.isPublic} onChange={(on) => patch(x.id, { caption: x.caption, skill: x.skill, customerConsent: true, isPublic: on })} />}
           <Btn kind="danger" label={t('remove')} onPress={() => confirmAction(`${t('remove')}?`, () => void act(talentSend(`me/files/${x.id}`, undefined, 'DELETE')), t('confirm'), t('back'))} />

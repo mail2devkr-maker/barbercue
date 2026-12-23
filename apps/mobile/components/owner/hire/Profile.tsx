@@ -8,18 +8,19 @@ import { date, experience, rupees, talentError, useTalentCopy, word } from '../.
 import { font, radius } from '../../../lib/theme';
 import { useThemedStyles, type ThemeTokens } from '../../../lib/theme-mode';
 import { base, Box, Btn, Chip, Facts, Note, Row, Split, Txt, type Option } from '../kit';
+import { hiText } from '../../../lib/hi-text';
 
 /** Candidate pictures are private: only a signed-in employer who may see them gets the file. */
 const privateSource = (path: string) => ({ uri: `${getApiBaseUrl()}/${path}`, headers: { Authorization: `Bearer ${getAccessToken() ?? ''}` } });
-export const checkLabel = (k: string, hi = false) => TALENT_CHECK_LABEL[k as TalentCheckType]?.[hi ? 1 : 0] ?? k;
-export const professionOptions = (hi: boolean): Option[] => TALENT_PROFESSIONS.map((p) => ({ id: p[0], label: hi ? p[2] : p[1] }));
+export const checkLabel = (k: string, hi = false) => hiText(TALENT_CHECK_LABEL[k as TalentCheckType]?.[hi ? 1 : 0]) ?? k;
+export const professionOptions = (hi: boolean): Option[] => TALENT_PROFESSIONS.map((p) => ({ id: p[0], label: hi ? hiText(p[2]) : p[1] }));
 export const wordOptions = (ids: readonly string[], hi: boolean): Option[] => ids.map((id) => ({ id, label: word(id, hi) }));
-export const payOptions = (hi: boolean): Option[] => [{ id: 'MONTH', label: hi ? 'महीना' : 'Month' }, { id: 'DAY', label: hi ? 'दिन' : 'Day' }, { id: 'HOUR', label: hi ? 'घंटा' : 'Hour' }];
+export const payOptions = (hi: boolean): Option[] => [{ id: 'MONTH', label: hi ? hiText('महीना') : 'Month' }, { id: 'DAY', label: hi ? hiText('दिन') : 'Day' }, { id: 'HOUR', label: hi ? hiText('घंटा') : 'Hour' }];
 export const num = (v: string) => Number(v) || 0;
 /** The website's browser checks required fields; here the labels still missing are listed instead. */
 export function missing(rows: [string, boolean][], hi: boolean): string | null {
   const left = rows.filter((r) => !r[1]).map((r) => r[0]);
-  return left.length ? `${hi ? 'यह सही से भरें' : 'Please complete'}: ${left.join(', ')}` : null;
+  return left.length ? `${hi ? hiText('यह सही से भरें') : 'Please complete'}: ${left.join(', ')}` : null;
 }
 
 export function ErrorNote({ error, retry }: { error: unknown; retry?: () => void }) {
@@ -64,7 +65,7 @@ export function ProCard({ p, children, onOpen }: { p: TalentPublicProfile; child
         {p.skills.slice(0, 6).map((k) => <SkillChip key={k.name} skill={k} />)}
       </Row>
       {children}
-      {onOpen && <Btn label={hi ? 'प्रोफ़ाइल देखें' : 'View profile'} a11y={`${hi ? 'प्रोफ़ाइल देखें' : 'View profile'}: ${p.fullName}`} onPress={onOpen} />}
+      {onOpen && <Btn label={hi ? hiText('प्रोफ़ाइल देखें') : 'View profile'} a11y={`${hi ? hiText('प्रोफ़ाइल देखें') : 'View profile'}: ${p.fullName}`} onPress={onOpen} />}
     </Box>
   );
 }
@@ -83,7 +84,7 @@ export function ProfileBody({ p, compact }: { p: TalentPublicProfile; compact?: 
       {!!p.bio && <Txt>{p.bio}</Txt>}
       <Facts rows={[[t('salary'), p.expectedSalaryPaise ? rupees(p.expectedSalaryPaise) : null], [t('daily'), p.dailyRatePaise ? rupees(p.dailyRatePaise) : null], [t('hourly'), p.hourlyRatePaise ? rupees(p.hourlyRatePaise) : null]]} />
       {(p.skills.length > 0 || p.specializations.length > 0) && <><Txt kind="h2">{t('skills')}</Txt><Row>{p.skills.map((k) => <SkillChip key={k.name} skill={k} />)}{p.specializations.map((x) => <Chip key={`s${x}`} text={x} />)}</Row></>}
-      {p.certificates.length > 0 && <><Txt kind="h2">{t('selfDeclared')}: {hi ? 'सर्टिफ़िकेट' : 'certificates'}</Txt><Row>{p.certificates.map((c) => <Chip key={c} text={c} />)}</Row></>}
+      {p.certificates.length > 0 && <><Txt kind="h2">{t('selfDeclared')}: {hi ? hiText('सर्टिफ़िकेट') : 'certificates'}</Txt><Row>{p.certificates.map((c) => <Chip key={c} text={c} />)}</Row></>}
       {p.history.length > 0 && <><Txt kind="h2">{t('history')}</Txt>{p.history.map((h) => <Box key={h.id}><Txt kind="strong">{h.title}</Txt><Txt kind="muted">{h.employerName} · {h.fromMonth} – {h.toMonth ?? '…'} · {t('selfDeclared')}</Txt>{!!h.description && <Txt>{h.description}</Txt>}</Box>)}</>}
       {p.files.length > 0 && <><Txt kind="h2">{t('portfolio')}</Txt>{p.files.map((f) => <Media key={f.id} f={f} />)}</>}
     </View>

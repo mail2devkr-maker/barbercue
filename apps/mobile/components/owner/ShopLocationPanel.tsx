@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Linking, StyleSheet, Text, TextInput, View } from 'react-native';
 import * as Location from 'expo-location';
-import { DASHBOARD_PATHS, Language } from '@barbercue/shared';
+import { DASHBOARD_PATHS, Language, readsHindi } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../../lib/api';
 import {
   decisionConsequence,
@@ -20,6 +20,7 @@ import {
 import { color, font, fontSize, radius, space } from '../../lib/theme';
 import { Button, Card, InlineError } from '../ui';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
+import { hiText } from '../../lib/hi-text';
 
 /**
  * Website parity for apps/web/components/owner/ShopLocation.tsx: what customers see now, the last
@@ -31,7 +32,7 @@ const GPS_TIMEOUT_MS = 15_000;
 
 export function ShopLocationPanel({ salonId, language }: { salonId: string; language: Language }) {
   const styles = useThemedStyles(makeStyles);
-  const hi = language === Language.HI;
+  const hi = readsHindi(language);
   const path = `${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.salons}/${salonId}/${DASHBOARD_PATHS.location}`;
   const [view, setView] = useState<LocationView | null>(null);
   const [loading, setLoading] = useState(true);
@@ -70,7 +71,7 @@ export function ShopLocationPanel({ salonId, language }: { salonId: string; lang
     try {
       const permission = await Location.requestForegroundPermissionsAsync();
       if (permission.status !== 'granted') {
-        setGeoError(hi ? 'स्थान की अनुमति नहीं मिली। निर्देशांक हाथ से लिखें।' : 'Location permission was not given. Type the coordinates instead.');
+        setGeoError(hi ? hiText('स्थान की अनुमति नहीं मिली। निर्देशांक हाथ से लिखें।') : 'Location permission was not given. Type the coordinates instead.');
         return;
       }
       // Bounded: a GPS fix that never arrives indoors must not leave the button spinning forever.
@@ -79,7 +80,7 @@ export function ShopLocationPanel({ salonId, language }: { salonId: string; lang
         new Promise<null>((resolve) => setTimeout(() => resolve(null), GPS_TIMEOUT_MS)),
       ]);
       if (!position) {
-        setGeoError(hi ? 'स्थान समय पर नहीं मिला। खुले में फिर कोशिश करें या निर्देशांक लिखें।' : 'Your location could not be found in time. Try again outdoors, or type the coordinates.');
+        setGeoError(hi ? hiText('स्थान समय पर नहीं मिला। खुले में फिर कोशिश करें या निर्देशांक लिखें।') : 'Your location could not be found in time. Try again outdoors, or type the coordinates.');
         return;
       }
       setLatText(String(round6(position.coords.latitude)));
@@ -88,7 +89,7 @@ export function ShopLocationPanel({ salonId, language }: { salonId: string; lang
       setSource('GPS');
       setErrors({});
     } catch {
-      setGeoError(hi ? 'इस फ़ोन से स्थान नहीं मिल सका। निर्देशांक लिखें।' : 'This phone could not share a location. Type the coordinates instead.');
+      setGeoError(hi ? hiText('इस फ़ोन से स्थान नहीं मिल सका। निर्देशांक लिखें।') : 'This phone could not share a location. Type the coordinates instead.');
     } finally {
       setLocating(false);
     }
@@ -111,7 +112,7 @@ export function ShopLocationPanel({ salonId, language }: { salonId: string; lang
     setSubmitting(true);
     try {
       await apiFetch<unknown>(path, { method: 'PATCH', body: JSON.stringify({ latitude: value.latitude, longitude: value.longitude, source }) });
-      setNotice(hi ? 'समीक्षा के लिए भेजा गया। FastQue की मंज़ूरी तक आपका सार्वजनिक स्थान नहीं बदलेगा।' : 'Sent for review. Your public location does not change until FastQue approves it.');
+      setNotice(hi ? hiText('समीक्षा के लिए भेजा गया। FastQue की मंज़ूरी तक आपका सार्वजनिक स्थान नहीं बदलेगा।') : 'Sent for review. Your public location does not change until FastQue approves it.');
       await load();
     } catch (err) {
       setSubmitError(err instanceof ApiError ? err.message : 'Could not send the proposal. Nothing was changed.');
@@ -131,54 +132,54 @@ export function ShopLocationPanel({ salonId, language }: { salonId: string; lang
       {!!loadError && <InlineError message={loadError} />}
       {view && current && (
         <Card>
-          <Text style={styles.heading}>{hi ? 'ग्राहक अभी क्या देखते हैं' : 'What customers see now'}</Text>
+          <Text style={styles.heading}>{hi ? hiText('ग्राहक अभी क्या देखते हैं') : 'What customers see now'}</Text>
           {current.latitude !== null && current.longitude !== null ? (
             <>
-              <Text style={styles.strong}>{`${formatCoordinates(current.latitude, current.longitude)} · ${current.verified ? (hi ? 'सत्यापित' : 'Verified') : (hi ? 'अभी सत्यापित नहीं' : 'Not verified yet')}`}</Text>
-              {current.verified && current.verifiedAt ? <Text style={styles.muted}>{`${hi ? 'सत्यापित' : 'Verified on'} ${formatReviewTime(current.verifiedAt)}`}</Text> : null}
-              <Button title={hi ? 'नक्शे पर देखें' : 'Check on a map'} variant="outline" onPress={() => openMap(current.latitude as number, current.longitude as number)} />
+              <Text style={styles.strong}>{`${formatCoordinates(current.latitude, current.longitude)} · ${current.verified ? (hi ? hiText('सत्यापित') : 'Verified') : (hi ? hiText('अभी सत्यापित नहीं') : 'Not verified yet')}`}</Text>
+              {current.verified && current.verifiedAt ? <Text style={styles.muted}>{`${hi ? hiText('सत्यापित') : 'Verified on'} ${formatReviewTime(current.verifiedAt)}`}</Text> : null}
+              <Button title={hi ? hiText('नक्शे पर देखें') : 'Check on a map'} variant="outline" onPress={() => openMap(current.latitude as number, current.longitude as number)} />
             </>
-          ) : <Text style={styles.muted}>{hi ? 'अभी कोई स्थान सेट नहीं। इसके बिना ग्राहक दूरी नहीं देख पाते।' : 'No location is set for your shop yet. Without one, customers cannot see how far you are.'}</Text>}
+          ) : <Text style={styles.muted}>{hi ? hiText('अभी कोई स्थान सेट नहीं। इसके बिना ग्राहक दूरी नहीं देख पाते।') : 'No location is set for your shop yet. Without one, customers cannot see how far you are.'}</Text>}
         </Card>
       )}
       {view?.lastDecision && (
         <Card>
-          <Text style={styles.heading}>{hi ? 'पिछली समीक्षा' : 'Last review'}</Text>
+          <Text style={styles.heading}>{hi ? hiText('पिछली समीक्षा') : 'Last review'}</Text>
           <Text style={styles.strong}>{`${proposalStatusLabel(view.lastDecision.status)}${view.lastDecision.reviewedAt ? ` · ${formatReviewTime(view.lastDecision.reviewedAt)}` : ''}`}</Text>
-          <Text style={styles.muted}>{view.lastDecision.reviewNote ? `${hi ? 'समीक्षक का नोट' : 'Reviewer note'}: ${view.lastDecision.reviewNote}` : (hi ? 'समीक्षक ने नोट नहीं छोड़ा।' : 'The reviewer did not leave a note.')}</Text>
+          <Text style={styles.muted}>{view.lastDecision.reviewNote ? `${hi ? hiText('समीक्षक का नोट') : 'Reviewer note'}: ${view.lastDecision.reviewNote}` : (hi ? hiText('समीक्षक ने नोट नहीं छोड़ा।') : 'The reviewer did not leave a note.')}</Text>
           <Text style={styles.muted}>{`${decisionConsequence(view.lastDecision)}${pending ? ' A newer proposal of yours is waiting for review.' : ''}`}</Text>
         </Card>
       )}
       {pending && (
         <Card>
-          <Text style={styles.heading}>{hi ? 'आपका प्रस्ताव' : 'Your proposal'}</Text>
+          <Text style={styles.heading}>{hi ? hiText('आपका प्रस्ताव') : 'Your proposal'}</Text>
           <Text style={styles.strong}>{`${formatCoordinates(pending.latitude, pending.longitude)} · ${proposalStatusLabel(pending.status)}`}</Text>
-          <Text style={styles.muted}>{`${sourceLabel(pending.source)} · ${hi ? 'भेजा' : 'sent'} ${formatReviewTime(pending.submittedAt)}`}</Text>
-          <Button title={hi ? 'नक्शे पर देखें' : 'Check on a map'} variant="outline" onPress={() => openMap(pending.latitude, pending.longitude)} />
+          <Text style={styles.muted}>{`${sourceLabel(pending.source)} · ${hi ? hiText('भेजा') : 'sent'} ${formatReviewTime(pending.submittedAt)}`}</Text>
+          <Button title={hi ? hiText('नक्शे पर देखें') : 'Check on a map'} variant="outline" onPress={() => openMap(pending.latitude, pending.longitude)} />
         </Card>
       )}
       <Card>
-        <Text style={styles.heading}>{hi ? 'दुकान का स्थान प्रस्तावित करें' : "Propose your shop's location"}</Text>
-        <Text style={styles.muted}>{hi ? 'दुकान पर खड़े होकर फ़ोन का स्थान उपयोग करें, या निर्देशांक लिखें। हर प्रस्ताव की समीक्षा होती है।' : 'Stand at your shop and use the phone location, or type the coordinates. FastQue reviews every proposal before customers see it.'}</Text>
-        <Button title={locating ? (hi ? 'स्थान खोजा जा रहा है…' : 'Finding your location…') : (hi ? 'फ़ोन का स्थान उपयोग करें' : 'Use my phone location')} onPress={() => void useDeviceLocation()} disabled={locating || submitting} />
+        <Text style={styles.heading}>{hi ? hiText('दुकान का स्थान प्रस्तावित करें') : "Propose your shop's location"}</Text>
+        <Text style={styles.muted}>{hi ? hiText('दुकान पर खड़े होकर फ़ोन का स्थान उपयोग करें, या निर्देशांक लिखें। हर प्रस्ताव की समीक्षा होती है।') : 'Stand at your shop and use the phone location, or type the coordinates. FastQue reviews every proposal before customers see it.'}</Text>
+        <Button title={locating ? (hi ? hiText('स्थान खोजा जा रहा है…') : 'Finding your location…') : (hi ? hiText('फ़ोन का स्थान उपयोग करें') : 'Use my phone location')} onPress={() => void useDeviceLocation()} disabled={locating || submitting} />
         {!!geoError && <Text style={styles.warn}>{geoError}</Text>}
-        {source === 'GPS' && accuracy !== null && <Text style={styles.muted}>{hi ? `लगभग ${accuracy} मीटर तक सटीक। भेजने से पहले नक्शे पर जाँचें।` : `Phone location found, accurate to about ${accuracy} m. Check the point on a map before you send it.`}</Text>}
+        {source === 'GPS' && accuracy !== null && <Text style={styles.muted}>{hi ? hiText(`लगभग ${accuracy} मीटर तक सटीक। भेजने से पहले नक्शे पर जाँचें।`) : `Phone location found, accurate to about ${accuracy} m. Check the point on a map before you send it.`}</Text>}
         <View style={styles.row}>
           <View style={styles.flex}>
-            <Text style={styles.label}>{hi ? 'अक्षांश' : 'Latitude'}</Text>
+            <Text style={styles.label}>{hi ? hiText('अक्षांश') : 'Latitude'}</Text>
             <TextInput accessibilityLabel="Latitude" value={latText} onChangeText={edited(setLatText)} keyboardType="numbers-and-punctuation" style={styles.input} />
             {!!errors.latitude && <Text style={styles.warn}>{errors.latitude}</Text>}
           </View>
           <View style={styles.flex}>
-            <Text style={styles.label}>{hi ? 'देशांतर' : 'Longitude'}</Text>
+            <Text style={styles.label}>{hi ? hiText('देशांतर') : 'Longitude'}</Text>
             <TextInput accessibilityLabel="Longitude" value={lngText} onChangeText={edited(setLngText)} keyboardType="numbers-and-punctuation" style={styles.input} />
             {!!errors.longitude && <Text style={styles.warn}>{errors.longitude}</Text>}
           </View>
         </View>
-        {preview && <Button title={hi ? 'यह बिंदु नक्शे पर देखें' : 'Check this point on a map'} variant="outline" onPress={() => openMap(preview.latitude, preview.longitude)} />}
+        {preview && <Button title={hi ? hiText('यह बिंदु नक्शे पर देखें') : 'Check this point on a map'} variant="outline" onPress={() => openMap(preview.latitude, preview.longitude)} />}
         {!!submitError && <InlineError message={submitError} />}
         {!!notice && <Text style={styles.ok}>{notice}</Text>}
-        <Button title={submitting ? (hi ? 'भेजा जा रहा है…' : 'Sending…') : (hi ? 'समीक्षा के लिए भेजें' : 'Send for review')} onPress={() => void submit()} disabled={submitting || locating} />
+        <Button title={submitting ? (hi ? hiText('भेजा जा रहा है…') : 'Sending…') : (hi ? hiText('समीक्षा के लिए भेजें') : 'Send for review')} onPress={() => void submit()} disabled={submitting || locating} />
       </Card>
     </View>
   );

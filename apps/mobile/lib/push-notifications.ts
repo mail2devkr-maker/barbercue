@@ -1,9 +1,10 @@
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
-import { Language, Role, type MeResponse } from '@barbercue/shared';
+import { Language, Role, type MeResponse, readsHindi } from '@barbercue/shared';
 import { apiFetch } from './api';
 import { deleteItem, getItem, setItem } from './secure-storage';
+import { hiText } from './hi-text';
 
 const PUSH_DEVICE_STORAGE_KEY = 'barbercue_expo_push_device';
 export const ANDROID_BOOKING_CHANNEL_ID = 'booking-updates';
@@ -65,18 +66,18 @@ export async function ensureBookingNotificationChannel(): Promise<void> {
  */
 export async function ensureArrivalCheckNotificationCategory(language: Language | null | undefined): Promise<void> {
   if (!isNativePlatform()) return;
-  const isHindi = language === Language.HI;
+  const isHindi = readsHindi(language);
   await Notifications.setNotificationCategoryAsync(
     ARRIVAL_CHECK_CATEGORY_ID,
     [
       {
         identifier: ARRIVAL_ACTION_ARRIVED,
-        buttonTitle: isHindi ? 'आ गए' : 'Arrived',
+        buttonTitle: isHindi ? hiText('आ गए') : 'Arrived',
         options: { opensAppToForeground: true },
       },
       {
         identifier: ARRIVAL_ACTION_NOT_ARRIVED,
-        buttonTitle: isHindi ? 'अभी नहीं आए' : 'Not arrived',
+        buttonTitle: isHindi ? hiText('अभी नहीं आए') : 'Not arrived',
         options: { opensAppToForeground: true },
       },
     ],

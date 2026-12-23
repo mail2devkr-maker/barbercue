@@ -7,12 +7,14 @@ import {
   type OwnerBookingDetailDto,
   type PaginatedResult,
   type SalonStaffDto,
+  readsHindi,
 } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../../lib/api';
 import { color, font, fontSize, radius, space } from '../../lib/theme';
 import { Button, Card, InlineError } from '../ui';
 import { BookingActions, nextDays, shopDay } from './BookingActions';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
+import { hiText } from '../../lib/hi-text';
 
 /**
  * Website parity for apps/web/components/dashboard/DayScheduler.tsx, laid out for a phone: ONE day of
@@ -51,7 +53,7 @@ export function DaySchedule({ salonId, timeZone, language, onOpenInvoice }: {
   onOpenInvoice: (invoice: InvoiceDetailDto) => void;
 }) {
   const styles = useThemedStyles(makeStyles);
-  const hi = language === Language.HI;
+  const hi = readsHindi(language);
   const [date, setDate] = useState(() => shopDay(new Date(), timeZone));
   const [staff, setStaff] = useState<SalonStaffDto[]>([]);
   const [bookings, setBookings] = useState<OwnerBookingDetailDto[] | null>(null);
@@ -72,7 +74,7 @@ export function DaySchedule({ salonId, timeZone, language, onOpenInvoice }: {
     setError(null);
     fetchDay(salonId, date)
       .then((items) => { if (!cancelled) setBookings(items); })
-      .catch((err) => { if (!cancelled) { setBookings([]); setError(err instanceof ApiError ? err.message : hi ? 'इस दिन का शेड्यूल लोड नहीं हो सका।' : 'Could not load the schedule for this day.'); } });
+      .catch((err) => { if (!cancelled) { setBookings([]); setError(err instanceof ApiError ? err.message : hi ? hiText('इस दिन का शेड्यूल लोड नहीं हो सका।') : 'Could not load the schedule for this day.'); } });
     return () => { cancelled = true; };
   }, [salonId, date, tick, hi]);
 
@@ -88,10 +90,10 @@ export function DaySchedule({ salonId, timeZone, language, onOpenInvoice }: {
     for (const key of map.keys()) {
       if (key !== UNASSIGNED && !named.some((n) => n.key === key)) {
         const b = map.get(key)![0];
-        named.push({ key, label: b.assignedStaffName ?? b.preferredStaffName ?? (hi ? 'कर्मचारी' : 'Staff') });
+        named.push({ key, label: b.assignedStaffName ?? b.preferredStaffName ?? (hi ? hiText('कर्मचारी') : 'Staff') });
       }
     }
-    return [...named, { key: UNASSIGNED, label: hi ? 'कोई पसंद नहीं' : 'No preference' }].map((lane) => ({ ...lane, items: map.get(lane.key) ?? [] }));
+    return [...named, { key: UNASSIGNED, label: hi ? hiText('कोई पसंद नहीं') : 'No preference' }].map((lane) => ({ ...lane, items: map.get(lane.key) ?? [] }));
   }, [bookings, staff, hi]);
 
   const today = shopDay(new Date(), timeZone);
@@ -106,20 +108,20 @@ export function DaySchedule({ salonId, timeZone, language, onOpenInvoice }: {
   return (
     <View>
       <View style={styles.toolbar}>
-        <Button title={hi ? '← पिछला' : '← Previous'} variant="outline" onPress={previous} style={styles.navBtn} />
+        <Button title={hi ? hiText('← पिछला') : '← Previous'} variant="outline" onPress={previous} style={styles.navBtn} />
         <View style={styles.dateBox}>
           <Text style={styles.date}>{label}</Text>
-          {date !== today && <Pressable accessibilityRole="button" onPress={() => { setSelected(null); setDate(today); }}><Text style={styles.link}>{hi ? 'आज' : 'Today'}</Text></Pressable>}
+          {date !== today && <Pressable accessibilityRole="button" onPress={() => { setSelected(null); setDate(today); }}><Text style={styles.link}>{hi ? hiText('आज') : 'Today'}</Text></Pressable>}
         </View>
-        <Button title={hi ? 'अगला →' : 'Next →'} variant="outline" onPress={next} style={styles.navBtn} />
+        <Button title={hi ? hiText('अगला →') : 'Next →'} variant="outline" onPress={next} style={styles.navBtn} />
       </View>
-      <Text style={styles.muted}>{hi ? `समय दुकान के समय क्षेत्र (${timeZone}) में।` : `Times are in the shop's time zone (${timeZone}). Columns show a customer's barber preference until check-in assigns one.`}</Text>
+      <Text style={styles.muted}>{hi ? hiText(`समय दुकान के समय क्षेत्र (${timeZone}) में।`) : `Times are in the shop's time zone (${timeZone}). Columns show a customer's barber preference until check-in assigns one.`}</Text>
       {!!error && <InlineError message={error} />}
       {!!notice && <Text style={styles.notice}>{notice}</Text>}
-      {bookings === null ? <Text style={styles.muted}>{hi ? 'लोड हो रहा है…' : 'Loading…'}</Text> : lanes.map((lane) => (
+      {bookings === null ? <Text style={styles.muted}>{hi ? hiText('लोड हो रहा है…') : 'Loading…'}</Text> : lanes.map((lane) => (
         <Card key={lane.key} style={styles.lane}>
           <Text style={styles.laneTitle}>{`${lane.label} (${lane.items.length})`}</Text>
-          {lane.items.length === 0 ? <Text style={styles.muted}>{hi ? 'इस दिन कोई बुकिंग नहीं' : 'No bookings this day'}</Text> : lane.items.map((b) => {
+          {lane.items.length === 0 ? <Text style={styles.muted}>{hi ? hiText('इस दिन कोई बुकिंग नहीं') : 'No bookings this day'}</Text> : lane.items.map((b) => {
             const open = selected === b.id;
             const preferenceOnly = !b.assignedStaffId && !!b.preferredStaffId;
             return (
@@ -127,7 +129,7 @@ export function DaySchedule({ salonId, timeZone, language, onOpenInvoice }: {
                 <Pressable accessibilityRole="button" accessibilityLabel={`${clock(b.slotStart, timeZone)} ${b.serviceName}`} onPress={() => setSelected(open ? null : b.id)} style={[styles.block, b.status === 'COMPLETED' ? styles.done : b.status === 'CONFIRMED' || b.status === 'PENDING_PAYMENT' ? styles.live : styles.off]}>
                   <Text style={styles.time}>{`${clock(b.slotStart, timeZone)} – ${clock(b.slotEnd, timeZone)}`}</Text>
                   <Text style={styles.service}>{b.serviceName}</Text>
-                  <Text style={styles.muted}>{`${(STATUS[b.status] ?? { en: b.status, hi: b.status })[hi ? 'hi' : 'en']}${preferenceOnly ? (hi ? ' · पसंद' : ' · preference') : ''}${b.customerPhone ?? b.guestPhone ? ` · ${b.customerPhone ?? b.guestPhone}` : ''}`}</Text>
+                  <Text style={styles.muted}>{`${hiText((STATUS[b.status] ?? { en: b.status, hi: b.status })[hi ? 'hi' : 'en'])}${preferenceOnly ? (hi ? hiText(' · पसंद') : ' · preference') : ''}${b.customerPhone ?? b.guestPhone ? ` · ${b.customerPhone ?? b.guestPhone}` : ''}`}</Text>
                 </Pressable>
                 {open && <BookingActions booking={b} language={language} onOpenInvoice={onOpenInvoice} onChanged={(m) => { setNotice(m); setSelected(null); setTick((n) => n + 1); }} />}
               </View>

@@ -25,6 +25,8 @@ import { EDITORIAL_ASSET_URL } from '../lib/editorial';
 import { AllServicesModal } from '../components/AllServicesModal';
 import type { AuthStackParamList } from '../navigation/AuthStack';
 import { ON_ACCENT, useThemedStyles, useThemeTokens, type ThemeTokens } from '../lib/theme-mode';
+import { hiText } from '../lib/hi-text';
+import { readsHindi } from '@barbercue/shared';
 
 type Props = NativeStackScreenProps<AuthStackParamList, 'RoleSelect'>;
 
@@ -69,17 +71,17 @@ export default function RoleSelectScreen({ navigation }: Props) {
   const [locationPickerOpen, setLocationPickerOpen] = useState(false);
   const locating = false;
 
-  const savedLabel = language === 'HI' ? 'सहेजे गए' : 'Saved';
-  const profileLabel = language === 'HI' ? 'प्रोफ़ाइल' : 'Profile';
+  const savedLabel = readsHindi(language) ? hiText('सहेजे गए') : 'Saved';
+  const profileLabel = readsHindi(language) ? hiText('प्रोफ़ाइल') : 'Profile';
   // Keep labels readable rather than clipping a long phrase inside half a segmented control on
   // very narrow Android handsets. The full approved labels resume as soon as they fit.
   const compactCopy = windowWidth < 420;
   const compactHeader = windowWidth < 365;
-  const barberModeLabel = compactCopy ? (language === 'HI' ? 'बार्बर' : 'Find barber') : t.searchModeBarber;
-  const salonModeLabel = compactCopy ? (language === 'HI' ? 'सैलून' : 'Salon & more') : t.searchModeSalon;
+  const barberModeLabel = compactCopy ? (readsHindi(language) ? hiText('बार्बर') : 'Find barber') : t.searchModeBarber;
+  const salonModeLabel = compactCopy ? (readsHindi(language) ? hiText('सैलून') : 'Salon & more') : t.searchModeSalon;
   const searchPlaceholder = compactCopy
-    ? language === 'HI'
-      ? 'हेयरकट, फेड, बियर्ड…'
+    ? readsHindi(language)
+      ? hiText('हेयरकट, फेड, बियर्ड…')
       : 'Haircut, fade, beard…'
     : t.shopOrServiceExample;
 
@@ -135,7 +137,7 @@ export default function RoleSelectScreen({ navigation }: Props) {
 
   return (
     <View style={styles.root}>
-      <LocationPickerModal visible={locationPickerOpen} onClose={() => setLocationPickerOpen(false)} hindi={language === 'HI'} />
+      <LocationPickerModal visible={locationPickerOpen} onClose={() => setLocationPickerOpen(false)} hindi={readsHindi(language)} />
       <View style={[styles.header, compactHeader && styles.headerCompact, { paddingTop: insets.top + 8 }]}>
         <BrandLockup compact={compactHeader} markOnly={compactHeader} style={styles.brandLockup} />
 
@@ -411,7 +413,7 @@ export default function RoleSelectScreen({ navigation }: Props) {
       </View>
       <AllServicesModal
         visible={allServicesOpen}
-        hindi={language === 'HI'}
+        hindi={readsHindi(language)}
         onClose={() => setAllServicesOpen(false)}
         onPick={(value) => {
           setAllServicesOpen(false);

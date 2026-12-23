@@ -4,6 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import {
   createSalonPhotoSchema, DASHBOARD_PATHS, PhotoType, SALON_PHOTO_UPLOAD, SALON_VIDEO_UPLOAD, type PhotoDto, type SalonPhotoActivationReadinessDto, type SalonVideoDto,
+  readsHindi,
 } from '@barbercue/shared';
 import { apiFetch, ApiError, apiUploadImage, NativeUploadError } from '../../lib/api';
 import { ImageUploadPreparationError, uploadImageAsset } from '../../lib/image-upload';
@@ -12,6 +13,7 @@ import { useLanguage } from '../../lib/language-context';
 import { radius, space } from '../../lib/theme';
 import { EmptyState, SafeImage, Screen } from '../../components/ui';
 import { base, Btn, Box, Chip, confirmAction, Input, Loading, Note, NoteHost, Row, Split, TopNote, Txt } from '../../components/owner/kit';
+import { hiText } from '../../lib/hi-text';
 
 type Asset = ImagePicker.ImagePickerAsset;
 type QueueItem = { id: string; asset: Asset; status: 'pending' | 'uploading' | 'error'; problem: string | null; blocked: boolean };
@@ -46,7 +48,7 @@ export default function OwnerPhotosVideosScreen() {
   const { selectedSalonId } = useSalon();
   const { language } = useLanguage();
   const [round, setRound] = useState(0);
-  if (!selectedSalonId) return <Screen edges={['bottom']} contentStyle={base.page}><EmptyState title={language === 'HI' ? 'दुकान चुनें' : 'Select a shop'} /></Screen>;
+  if (!selectedSalonId) return <Screen edges={['bottom']} contentStyle={base.page}><EmptyState title={readsHindi(language) ? hiText('दुकान चुनें') : 'Select a shop'} /></Screen>;
   return (
     <NoteHost>
     <Screen scroll edges={['bottom']} contentStyle={base.page} refreshing={false} onRefresh={() => setRound((n) => n + 1)}>
@@ -79,7 +81,7 @@ function Readiness({ salonId, count }: { salonId: string; count: number }) {
 
 function Photos({ salonId }: { salonId: string }) {
   const { language } = useLanguage();
-  const hi = language === 'HI';
+  const hi = readsHindi(language);
   const path = `${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.salons}/${salonId}/${DASHBOARD_PATHS.photos}`;
   const [photos, setPhotos] = useState<PhotoDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -217,7 +219,7 @@ function Photos({ salonId }: { salonId: string }) {
       <TopNote text={error ?? done} tone={error ? 'bad' : 'good'} />
       <Readiness salonId={salonId} count={photos?.length ?? 0} />
       <Box>
-        <Txt kind="h2">{hi ? 'कवर फ़ोटो' : 'Cover photo'}</Txt>
+        <Txt kind="h2">{hi ? hiText('कवर फ़ोटो') : 'Cover photo'}</Txt>
         <Txt kind="muted">One photo, shown first everywhere your shop appears. Uploading a new one replaces it.</Txt>
         <SafeImage url={cover?.uri ?? now?.url ?? null} alt={cover ? 'Preview of the photo you selected' : now?.altText ?? "Your shop's cover photo"} style={s.cover} />
         <Row>
@@ -239,7 +241,7 @@ function Photos({ salonId }: { salonId: string }) {
       </Box>
 
       <Box>
-        <Txt kind="h2">{hi ? 'गैलरी' : 'Gallery'}</Txt>
+        <Txt kind="h2">{hi ? hiText('गैलरी') : 'Gallery'}</Txt>
         <Txt kind="muted">Add up to {SALON_PHOTO_UPLOAD.maxBatchCount} photos at once — from your phone or straight from the camera — review them below, then upload the batch.</Txt>
         <Row>
           <Btn label="Choose photos" disabled={busy || full} onPress={() => void addToQueue('library')} />
@@ -265,7 +267,7 @@ function Photos({ salonId }: { salonId: string }) {
 
       <Txt kind="muted">Photos from Instagram or Facebook? FastQue is not connected to your social accounts, so it cannot import them for you. Save the photo to your phone, then choose it above. Only photos you own or have permission to use should be added.</Txt>
 
-      <Txt kind="h2">{hi ? 'आपकी फ़ोटो' : 'Your photos'}</Txt>
+      <Txt kind="h2">{hi ? hiText('आपकी फ़ोटो') : 'Your photos'}</Txt>
       {photos === null && !error && <Loading />}
       {photos?.length === 0 && <Txt kind="muted">No photos yet. Set your cover photo above.</Txt>}
       <View style={s.grid}>
@@ -343,7 +345,7 @@ function Videos({ salonId }: { salonId: string }) {
 
   return (
     <Box>
-      <Txt kind="h2">{language === 'HI' ? 'वीडियो' : 'Videos'}</Txt>
+      <Txt kind="h2">{readsHindi(language) ? hiText('वीडियो') : 'Videos'}</Txt>
       <Txt kind="muted">Add up to {maxPerSalon} short videos, {MAX_VIDEO_MB} MB in total. MP4, MOV or WebM. Customers see them on your public shop page.</Txt>
       <TopNote text={error ?? done} tone={error ? 'bad' : 'good'} />
       {videos === null && !error && <Loading />}

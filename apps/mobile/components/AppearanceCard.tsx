@@ -3,6 +3,8 @@ import { font, fontSize, lineHeightFor, radius, space } from '../lib/theme';
 import { useLanguage } from '../lib/language-context';
 import { useThemeChoice, useThemedStyles, type ThemeChoice, type ThemeTokens } from '../lib/theme-mode';
 import { Card } from './ui';
+import { hiText } from '../lib/hi-text';
+import { readsHindi } from '@barbercue/shared';
 
 const OPTIONS: Array<{ id: ThemeChoice; en: string; hi: string; hintEn: string; hiHint: string }> = [
   { id: 'designed', en: 'As designed', hi: 'जैसा डिज़ाइन है', hintEn: 'FastQue colours', hiHint: 'FastQue के रंग' },
@@ -14,12 +16,12 @@ const OPTIONS: Array<{ id: ThemeChoice; en: string; hi: string; hintEn: string; 
 /** Owner request: switch the app between Light and Dark (saved on this phone). Android and iOS identical. */
 export function AppearanceCard() {
   const { language } = useLanguage();
-  const hi = language === 'HI';
+  const hi = readsHindi(language);
   const { choice, setChoice } = useThemeChoice();
   const styles = useThemedStyles(makeStyles);
   return (
     <Card style={styles.card}>
-      <Text style={styles.title}>{hi ? 'दिखावट (थीम)' : 'Appearance'}</Text>
+      <Text style={styles.title}>{hi ? hiText('दिखावट (थीम)') : 'Appearance'}</Text>
       <View style={styles.options} accessibilityRole="radiogroup">
         {OPTIONS.map((option) => {
           const selected = choice === option.id;
@@ -29,11 +31,11 @@ export function AppearanceCard() {
               onPress={() => setChoice(option.id)}
               accessibilityRole="radio"
               accessibilityState={{ checked: selected }}
-              accessibilityLabel={hi ? option.hi : option.en}
+              accessibilityLabel={hi ? hiText(option.hi) : option.en}
               style={[styles.option, selected && styles.optionSelected]}
             >
-              <Text style={[styles.optionText, selected && styles.optionTextSelected]}>{hi ? option.hi : option.en}</Text>
-              <Text style={styles.hint}>{hi ? option.hiHint : option.hintEn}</Text>
+              <Text style={[styles.optionText, selected && styles.optionTextSelected]}>{hi ? hiText(option.hi) : option.en}</Text>
+              <Text style={styles.hint}>{hi ? hiText(option.hiHint) : option.hintEn}</Text>
             </Pressable>
           );
         })}

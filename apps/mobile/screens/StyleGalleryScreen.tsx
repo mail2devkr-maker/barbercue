@@ -4,7 +4,7 @@ import type { CompositeScreenProps } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type * as ImagePicker from 'expo-image-picker';
-import { Language, STYLE_GALLERY_CATALOG } from '@barbercue/shared';
+import { Language, STYLE_GALLERY_CATALOG, readsHindi } from '@barbercue/shared';
 import type { HairstylePreviewDto, StyleAdvisorAllowanceDto } from '@barbercue/shared';
 import { useLanguage } from '../lib/language-context';
 import { font, fontSize, radius, space } from '../lib/theme';
@@ -12,6 +12,7 @@ import { Screen, SectionHeader, Card, Button, InlineError, SafeImage } from '../
 import type { HomeStackParamList, TabParamList } from '../navigation/types';
 import { useThemedStyles, type ThemeTokens } from '../lib/theme-mode';
 import { galleryImageUrl, getAllowance, lookError, makeLooks, pickPhoto } from '../lib/style-looks-api';
+import { hiText } from '../lib/hi-text';
 
 type Props = CompositeScreenProps<NativeStackScreenProps<HomeStackParamList, 'StyleGallery'>, BottomTabScreenProps<TabParamList>>;
 type Kind = 'hair' | 'beard';
@@ -22,8 +23,8 @@ type Look = (typeof STYLE_GALLERY_CATALOG)[number];
 export default function StyleGalleryScreen({ navigation }: Props) {
   const styles = useThemedStyles(makeStyles);
   const { t, language } = useLanguage();
-  const hi = language === Language.HI;
-  const L = (en: string, hin: string) => (hi ? hin : en);
+  const hi = readsHindi(language);
+  const L = (en: string, hin: string) => (hi ? hiText(hin) : en);
   const [kind, setKind] = useState<Kind>('hair');
   const [chosen, setChosen] = useState<Look | null>(null);
   const [asset, setAsset] = useState<ImagePicker.ImagePickerAsset | null>(null);

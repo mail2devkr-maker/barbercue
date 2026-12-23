@@ -7,6 +7,7 @@ import {
   type OwnerRevenueReportDto,
   type OwnerRevenueReportMetricDto,
   type SalonTimezoneResultDto,
+  readsHindi,
 } from '@barbercue/shared';
 import { apiDownloadFile, apiFetch, ApiError } from '../../lib/api';
 import {
@@ -32,6 +33,7 @@ import { sourceLabel } from '../../lib/booking-sources';
 import { color, font, fontSize, radius, space } from '../../lib/theme';
 import { Button, Card, EmptyState, InlineError } from '../ui';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
+import { hiText } from '../../lib/hi-text';
 
 /**
  * Website parity for apps/web/components/owner/RevenueReport.tsx: a revenue report for ANY date range
@@ -60,7 +62,7 @@ function money(value: number, currency: string | null): string {
 
 export function RevenueReportPanel({ salonId, language }: { salonId: string; language: Language }) {
   const styles = useThemedStyles(makeStyles);
-  const hi = language === Language.HI;
+  const hi = readsHindi(language);
   const base = `${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.salons}/${salonId}`;
   const [zone, setZone] = useState<string | null>(null);
   const [from, setFrom] = useState('');
@@ -86,7 +88,7 @@ export function RevenueReportPanel({ salonId, language }: { salonId: string; lan
       const report = await apiFetch<OwnerRevenueReportDto>(`${base}/revenue/report?${reportQueryString(query)}`);
       if (id === seq.current) setData({ query, report });
     } catch (err) {
-      if (id === seq.current) setError(err instanceof ApiError ? err.message : hi ? 'रिपोर्ट लोड नहीं हो सकी।' : 'Could not load the report.');
+      if (id === seq.current) setError(err instanceof ApiError ? err.message : hi ? hiText('रिपोर्ट लोड नहीं हो सकी।') : 'Could not load the report.');
     } finally {
       if (id === seq.current) setLoading(false);
     }
@@ -99,7 +101,7 @@ export function RevenueReportPanel({ salonId, language }: { salonId: string; lan
       .then((result) => {
         if (cancelled) return;
         const tz = result.timezone ?? result.suggestion?.timezone ?? (result.countryCode === 'IN' ? 'Asia/Kolkata' : null);
-        if (!tz) { setLoading(false); setError(hi ? 'दुकान का समय क्षेत्र सेट नहीं है।' : 'Set the shop time zone first (Settings).'); return; }
+        if (!tz) { setLoading(false); setError(hi ? hiText('दुकान का समय क्षेत्र सेट नहीं है।') : 'Set the shop time zone first (Settings).'); return; }
         setZone(tz);
         const range = presetRange('last30', todayInZone(tz));
         setFrom(range.from);
@@ -123,9 +125,9 @@ export function RevenueReportPanel({ salonId, language }: { salonId: string; lan
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(uri, { mimeType: kind === 'csv' ? 'text/csv' : 'application/vnd.ms-excel', dialogTitle: name });
       }
-      setNotice(kind === 'csv' ? (hi ? 'रिपोर्ट तैयार है।' : 'Report ready to save or share.') : (hi ? 'Excel रिपोर्ट तैयार है।' : 'Excel-compatible report ready. Open it with Excel.'));
+      setNotice(kind === 'csv' ? (hi ? hiText('रिपोर्ट तैयार है।') : 'Report ready to save or share.') : (hi ? hiText('Excel रिपोर्ट तैयार है।') : 'Excel-compatible report ready. Open it with Excel.'));
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : hi ? 'रिपोर्ट डाउनलोड नहीं हो सकी।' : 'Could not download the report.');
+      setError(err instanceof ApiError ? err.message : hi ? hiText('रिपोर्ट डाउनलोड नहीं हो सकी।') : 'Could not download the report.');
     } finally {
       setDownloading(null);
     }
@@ -144,10 +146,10 @@ export function RevenueReportPanel({ salonId, language }: { salonId: string; lan
   return (
     <>
       <Card>
-        <Text style={styles.heading}>{hi ? 'राजस्व रिपोर्ट' : 'Revenue report'}</Text>
-        <Text style={styles.muted}>{hi ? 'किसी भी तारीख सीमा के लिए, दुकान के समय क्षेत्र में।' : `Any date range, in the shop's time zone${zone ? ` (${zone})` : ''}.`}</Text>
+        <Text style={styles.heading}>{hi ? hiText('राजस्व रिपोर्ट') : 'Revenue report'}</Text>
+        <Text style={styles.muted}>{hi ? hiText('किसी भी तारीख सीमा के लिए, दुकान के समय क्षेत्र में।') : `Any date range, in the shop's time zone${zone ? ` (${zone})` : ''}.`}</Text>
         <View style={styles.chips}>
-          {PRESETS.map((p) => chip(false, hi ? p.hi : p.en, () => {
+          {PRESETS.map((p) => chip(false, hi ? hiText(p.hi) : p.en, () => {
             if (!zone) return;
             const range = presetRange(p.id, todayInZone(zone));
             setFrom(range.from); setTo(range.to);
@@ -156,61 +158,61 @@ export function RevenueReportPanel({ salonId, language }: { salonId: string; lan
         </View>
         <View style={styles.dates}>
           <View style={styles.flex}>
-            <Text style={styles.label}>{hi ? 'से (YYYY-MM-DD)' : 'From (YYYY-MM-DD)'}</Text>
+            <Text style={styles.label}>{hi ? hiText('से (YYYY-MM-DD)') : 'From (YYYY-MM-DD)'}</Text>
             <TextInput accessibilityLabel="From" value={from} onChangeText={setFrom} placeholder="2026-11-01" maxLength={10} style={styles.input} />
           </View>
           <View style={styles.flex}>
-            <Text style={styles.label}>{hi ? 'तक (YYYY-MM-DD)' : 'To (YYYY-MM-DD)'}</Text>
+            <Text style={styles.label}>{hi ? hiText('तक (YYYY-MM-DD)') : 'To (YYYY-MM-DD)'}</Text>
             <TextInput accessibilityLabel="To" value={to} onChangeText={setTo} placeholder="2026-11-30" maxLength={10} style={styles.input} />
           </View>
         </View>
-        <Text style={styles.label}>{hi ? 'बुकिंग स्रोत' : 'Booking source'}</Text>
+        <Text style={styles.label}>{hi ? hiText('बुकिंग स्रोत') : 'Booking source'}</Text>
         <View style={styles.chips}>
           {SOURCE_FILTERS.map((s) => chip(source === s.value, s.label, () => { setSource(s.value); void run({ ...current(), source: s.value }); }, s.value || 'all'))}
         </View>
-        <Button title={loading ? (hi ? 'लोड हो रहा है…' : 'Loading…') : (hi ? 'रिपोर्ट दिखाएँ' : 'Show report')} onPress={() => void run(current())} disabled={loading} />
+        <Button title={loading ? (hi ? hiText('लोड हो रहा है…') : 'Loading…') : (hi ? hiText('रिपोर्ट दिखाएँ') : 'Show report')} onPress={() => void run(current())} disabled={loading} />
       </Card>
 
       {!!error && <InlineError message={error} />}
       {!!notice && <Text style={styles.ok}>{notice}</Text>}
 
       {report && t && (isEmptyReport(report) ? (
-        <EmptyState title={hi ? 'इस सीमा में कोई गतिविधि नहीं' : 'No activity in this range'} message={hi ? 'बड़ी तारीख सीमा चुनें।' : `No completed services, invoices or recorded payments were found for these dates${source ? ' and this source' : ''}. Try a wider range.`} />
+        <EmptyState title={hi ? hiText('इस सीमा में कोई गतिविधि नहीं') : 'No activity in this range'} message={hi ? hiText('बड़ी तारीख सीमा चुनें।') : `No completed services, invoices or recorded payments were found for these dates${source ? ' and this source' : ''}. Try a wider range.`} />
       ) : (
         <>
           <Card>
-            <Line title={hi ? 'प्राप्त' : 'Collected'} value={money(t.recordedCollections, cur)} />
-            <Line title={hi ? 'लौटाया' : 'Refunded'} value={money(t.refunds, cur)} />
-            <Line title={hi ? 'शुद्ध प्राप्त' : 'Net collected'} value={money(t.netRecordedCollections, cur)} strong />
-            <Line title={`${hi ? 'इनवॉइस' : 'Invoiced'} (${t.invoiceCount})`} value={money(t.invoicedAmount, cur)} />
-            <Line title={hi ? 'इनवॉइस छूट' : 'Discounts on invoices'} value={money(t.invoiceDiscounts, cur)} />
-            <Line title={hi ? 'अनुमानित सेवा मूल्य' : 'Estimated service value'} value={money(t.estimatedServiceValue, cur)} />
-            <Line title={hi ? 'पूरी सेवाएँ' : 'Completed services'} value={String(t.completedVisits)} />
+            <Line title={hi ? hiText('प्राप्त') : 'Collected'} value={money(t.recordedCollections, cur)} />
+            <Line title={hi ? hiText('लौटाया') : 'Refunded'} value={money(t.refunds, cur)} />
+            <Line title={hi ? hiText('शुद्ध प्राप्त') : 'Net collected'} value={money(t.netRecordedCollections, cur)} strong />
+            <Line title={`${hi ? hiText('इनवॉइस') : 'Invoiced'} (${t.invoiceCount})`} value={money(t.invoicedAmount, cur)} />
+            <Line title={hi ? hiText('इनवॉइस छूट') : 'Discounts on invoices'} value={money(t.invoiceDiscounts, cur)} />
+            <Line title={hi ? hiText('अनुमानित सेवा मूल्य') : 'Estimated service value'} value={money(t.estimatedServiceValue, cur)} />
+            <Line title={hi ? hiText('पूरी सेवाएँ') : 'Completed services'} value={String(t.completedVisits)} />
           </Card>
 
           <Card>
-            <Text style={styles.heading}>{hi ? 'अवधि के अनुसार' : 'By period'}</Text>
+            <Text style={styles.heading}>{hi ? hiText('अवधि के अनुसार') : 'By period'}</Text>
             <View style={styles.chips}>
-              {(['day', 'week', 'month'] as const).map((g) => chip(granularity === g, g === 'day' ? (hi ? 'दैनिक' : 'Daily') : g === 'week' ? (hi ? 'साप्ताहिक' : 'Weekly') : (hi ? 'मासिक' : 'Monthly'), () => { setGranularity(g); void run({ ...data!.query, groupBy: g }); }, g))}
+              {(['day', 'week', 'month'] as const).map((g) => chip(granularity === g, g === 'day' ? (hi ? hiText('दैनिक') : 'Daily') : g === 'week' ? (hi ? hiText('साप्ताहिक') : 'Weekly') : (hi ? hiText('मासिक') : 'Monthly'), () => { setGranularity(g); void run({ ...data!.query, groupBy: g }); }, g))}
             </View>
             <Text style={styles.muted}>{`${report.from} → ${report.to} (${report.timeZone})`}</Text>
             {report.periods.map((p) => (
-              <Line key={p.period} title={periodLabel(p.period, report.groupBy)} value={money(p.netRecordedCollections, cur)} note={`${hi ? 'अनुमान' : 'Estimated'} ${money(p.estimatedServiceValue, cur)} · ${p.completedVisits} ${hi ? 'सेवाएँ' : 'services'}`} />
+              <Line key={p.period} title={periodLabel(p.period, report.groupBy)} value={money(p.netRecordedCollections, cur)} note={`${hi ? hiText('अनुमान') : 'Estimated'} ${money(p.estimatedServiceValue, cur)} · ${p.completedVisits} ${hi ? hiText('सेवाएँ') : 'services'}`} />
             ))}
             <View style={styles.chips}>
-              <Button title={downloading === 'csv' ? '…' : hi ? 'CSV डाउनलोड' : 'Download CSV'} variant="outline" onPress={() => void download('csv')} disabled={downloading !== null || loading} style={styles.flex} />
-              <Button title={downloading === 'excel' ? '…' : hi ? 'Excel डाउनलोड' : 'Download Excel'} variant="outline" onPress={() => void download('excel')} disabled={downloading !== null || loading} style={styles.flex} />
+              <Button title={downloading === 'csv' ? '…' : hi ? hiText('CSV डाउनलोड') : 'Download CSV'} variant="outline" onPress={() => void download('csv')} disabled={downloading !== null || loading} style={styles.flex} />
+              <Button title={downloading === 'excel' ? '…' : hi ? hiText('Excel डाउनलोड') : 'Download Excel'} variant="outline" onPress={() => void download('excel')} disabled={downloading !== null || loading} style={styles.flex} />
             </View>
             <Text style={styles.muted}>{EXCEL_EXPORT_NOTE}</Text>
           </Card>
 
-          <TextInput accessibilityLabel={hi ? 'खोजें' : 'Search services, staff or customers'} placeholder={hi ? 'सेवा, कर्मचारी या ग्राहक खोजें' : 'Search services, staff or customers'} value={search} onChangeText={setSearch} style={styles.input} />
-          <Breakdown title={hi ? 'सेवा के अनुसार' : 'By service'} rows={sortByValue(filterByLabel(report.byService, search))} cur={cur} hi={hi} />
-          <Breakdown title={hi ? 'कर्मचारी के अनुसार' : 'By staff'} rows={sortByValue(filterByLabel(report.byStaff, search))} cur={cur} hi={hi} />
-          <Breakdown title={hi ? 'स्रोत के अनुसार' : 'By source'} rows={(report.bySource ?? []).map((s) => ({ ...s, label: sourceLabel(s.source) }))} cur={cur} hi={hi} />
-          <Breakdown title={hi ? 'ग्राहक के अनुसार' : 'By customer'} rows={sortByValue(filterByLabel(report.byCustomer, search))} cur={cur} hi={hi} />
+          <TextInput accessibilityLabel={hi ? hiText('खोजें') : 'Search services, staff or customers'} placeholder={hi ? hiText('सेवा, कर्मचारी या ग्राहक खोजें') : 'Search services, staff or customers'} value={search} onChangeText={setSearch} style={styles.input} />
+          <Breakdown title={hi ? hiText('सेवा के अनुसार') : 'By service'} rows={sortByValue(filterByLabel(report.byService, search))} cur={cur} hi={hi} />
+          <Breakdown title={hi ? hiText('कर्मचारी के अनुसार') : 'By staff'} rows={sortByValue(filterByLabel(report.byStaff, search))} cur={cur} hi={hi} />
+          <Breakdown title={hi ? hiText('स्रोत के अनुसार') : 'By source'} rows={(report.bySource ?? []).map((s) => ({ ...s, label: sourceLabel(s.source) }))} cur={cur} hi={hi} />
+          <Breakdown title={hi ? hiText('ग्राहक के अनुसार') : 'By customer'} rows={sortByValue(filterByLabel(report.byCustomer, search))} cur={cur} hi={hi} />
           <Card>
-            <Text style={styles.heading}>{hi ? 'ये आँकड़े कैसे बनते हैं' : 'How these numbers are made'}</Text>
+            <Text style={styles.heading}>{hi ? hiText('ये आँकड़े कैसे बनते हैं') : 'How these numbers are made'}</Text>
             {describeSemantics(report.dataSemantics).map((line) => <Text key={line} style={styles.muted}>{`• ${line}`}</Text>)}
           </Card>
         </>
@@ -224,10 +226,10 @@ function Breakdown({ title, rows, cur, hi }: { title: string; rows: ReadonlyArra
   return (
     <Card>
       <Text style={styles.heading}>{title}</Text>
-      {rows.length === 0 ? <Text style={styles.muted}>{hi ? 'कुछ नहीं' : 'Nothing in this range'}</Text> : rows.slice(0, ROW_LIMIT).map((r, i) => (
-        <Line key={r.key ?? `${r.label}-${i}`} title={r.label} value={money(r.netRecordedCollections, cur)} note={`${r.completedVisits} ${hi ? 'सेवाएँ' : 'done'} · ${hi ? 'अनुमान' : 'est.'} ${money(r.estimatedServiceValue, cur)}`} />
+      {rows.length === 0 ? <Text style={styles.muted}>{hi ? hiText('कुछ नहीं') : 'Nothing in this range'}</Text> : rows.slice(0, ROW_LIMIT).map((r, i) => (
+        <Line key={r.key ?? `${r.label}-${i}`} title={r.label} value={money(r.netRecordedCollections, cur)} note={`${r.completedVisits} ${hi ? hiText('सेवाएँ') : 'done'} · ${hi ? hiText('अनुमान') : 'est.'} ${money(r.estimatedServiceValue, cur)}`} />
       ))}
-      {rows.length > ROW_LIMIT && <Text style={styles.muted}>{hi ? `पहली ${ROW_LIMIT} पंक्तियाँ; पूरी सूची CSV/Excel में।` : `First ${ROW_LIMIT} rows; the full list is in the CSV/Excel download.`}</Text>}
+      {rows.length > ROW_LIMIT && <Text style={styles.muted}>{hi ? hiText(`पहली ${ROW_LIMIT} पंक्तियाँ; पूरी सूची CSV/Excel में।`) : `First ${ROW_LIMIT} rows; the full list is in the CSV/Excel download.`}</Text>}
     </Card>
   );
 }

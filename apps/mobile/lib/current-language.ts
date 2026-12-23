@@ -14,3 +14,7 @@ export function setCurrentLanguage(language: Language): void {
 export function getCurrentUiStrings(): UiStrings {
   return uiStringsFor(currentLanguage);
 }
+
+export function getCurrentLanguage(): Language {
+  return currentLanguage;
+}

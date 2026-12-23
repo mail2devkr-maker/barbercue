@@ -1,5 +1,5 @@
 import * as Speech from 'expo-speech';
-import { Language, SPEECH_LOCALE, voiceAnnouncementsFor } from '@barbercue/shared';
+import { Language, readsHindi, SPEECH_LOCALE, voiceAnnouncementsFor } from '@barbercue/shared';
 
 /**
  * Android-specific speech implementation for Expo SDK 57.
@@ -295,7 +295,7 @@ export function speakBooking(
           : t.bookingCancelled();
   const requestedLocale = SPEECH_LOCALE[params.language] ?? SPEECH_LOCALE[Language.EN];
 
-  if (params.language === Language.HI) {
+  if (readsHindi(params.language)) {
     speakHindi({
       text,
       event: params.event,

@@ -2,13 +2,14 @@ import { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Language, USER_GENDERS, type UpdateUserProfileInput, type UserGender, type UserProfileDto } from '@barbercue/shared';
+import { Language, USER_GENDERS, type UpdateUserProfileInput, type UserGender, type UserProfileDto, readsHindi } from '@barbercue/shared';
 import { apiFetch, apiUploadImage, ApiError, getAccessToken, getApiBaseUrl, NativeUploadError } from '../lib/api';
 import { IMAGE_UPLOAD_PREPARATION_MESSAGE, ImageUploadPreparationError, uploadImageAsset } from '../lib/image-upload';
 import { useLanguage } from '../lib/language-context';
 import { font, fontSize, radius, space } from '../lib/theme';
 import { Button, Card, InlineError, Screen, SectionHeader, Skeleton } from '../components/ui';
 import { useThemedStyles, useThemeTokens, type ThemeTokens } from '../lib/theme-mode';
+import { hiText } from '../lib/hi-text';
 
 const PROFILE_PATH = 'users/me/profile';
 
@@ -29,7 +30,7 @@ export default function MyProfileScreen() {
   const { color, fastQue } = useThemeTokens();
   const styles = useThemedStyles(makeStyles);
   const { language } = useLanguage();
-  const hi = language === Language.HI;
+  const hi = readsHindi(language);
   const [profile, setProfile] = useState<UserProfileDto | null>(null);
   const [displayName, setDisplayName] = useState('');
   const [gender, setGender] = useState<UserGender | null>(null);
@@ -59,7 +60,7 @@ export default function MyProfileScreen() {
       fill(await apiFetch<UserProfileDto>(PROFILE_PATH));
       setError(null);
     } catch {
-      setError(hi ? 'आपकी प्रोफ़ाइल अभी लोड नहीं हो सकी।' : "Couldn't load your profile.");
+      setError(hi ? hiText('आपकी प्रोफ़ाइल अभी लोड नहीं हो सकी।') : "Couldn't load your profile.");
     } finally {
       setRefreshing(false);
     }
@@ -76,7 +77,7 @@ export default function MyProfileScreen() {
       fill(await apiFetch<UserProfileDto>(PROFILE_PATH, { method: 'PUT', body: JSON.stringify(body) }));
       setSaved(true);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : hi ? 'प्रोफ़ाइल सेव नहीं हो सकी।' : "Couldn't save your profile.");
+      setError(err instanceof ApiError ? err.message : hi ? hiText('प्रोफ़ाइल सेव नहीं हो सकी।') : "Couldn't save your profile.");
     } finally {
       setSaving(false);
     }
@@ -86,14 +87,14 @@ export default function MyProfileScreen() {
     setError(null);
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      setError(hi ? 'फ़ोटो चुनने के लिए गैलरी की अनुमति दें।' : 'Allow photo access to choose a picture.');
+      setError(hi ? hiText('फ़ोटो चुनने के लिए गैलरी की अनुमति दें।') : 'Allow photo access to choose a picture.');
       return;
     }
     const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 0.8 });
     if (result.canceled || result.assets.length === 0) return;
     const asset = result.assets[0];
     if (asset.fileSize && asset.fileSize > 2 * 1024 * 1024) {
-      setError(hi ? 'फ़ोटो 2 MB से छोटी होनी चाहिए।' : 'The picture must be under 2 MB.');
+      setError(hi ? hiText('फ़ोटो 2 MB से छोटी होनी चाहिए।') : 'The picture must be under 2 MB.');
       return;
     }
     setPhotoBusy(true);
@@ -105,7 +106,7 @@ export default function MyProfileScreen() {
       setError(
         err instanceof ImageUploadPreparationError ? IMAGE_UPLOAD_PREPARATION_MESSAGE
           : err instanceof ApiError || err instanceof NativeUploadError ? err.message
-            : hi ? 'फ़ोटो अपलोड नहीं हो सकी।' : 'Could not upload that picture.',
+            : hi ? hiText('फ़ोटो अपलोड नहीं हो सकी।') : 'Could not upload that picture.',
       );
     } finally {
       setPhotoBusy(false);
@@ -120,7 +121,7 @@ export default function MyProfileScreen() {
       await load();
       setAvatarTick((n) => n + 1);
     } catch {
-      setError(hi ? 'फ़ोटो हटाई नहीं जा सकी।' : "Couldn't remove the picture.");
+      setError(hi ? hiText('फ़ोटो हटाई नहीं जा सकी।') : "Couldn't remove the picture.");
     } finally {
       setPhotoBusy(false);
     }
@@ -131,7 +132,7 @@ export default function MyProfileScreen() {
 
   return (
     <Screen refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }}>
-      <SectionHeader eyebrow={hi ? 'अकाउंट' : 'ACCOUNT'} title={hi ? 'मेरी प्रोफ़ाइल' : 'My profile'} />
+      <SectionHeader eyebrow={hi ? hiText('अकाउंट') : 'ACCOUNT'} title={hi ? hiText('मेरी प्रोफ़ाइल') : 'My profile'} />
       {error && <InlineError message={error} />}
       {!profile && !error && <Skeleton style={styles.skeleton} />}
       {profile && (
@@ -142,23 +143,23 @@ export default function MyProfileScreen() {
                 <Image
                   source={{ uri: `${getApiBaseUrl()}/${PROFILE_PATH}/avatar?v=${avatarTick}`, headers: { Authorization: `Bearer ${token}` } }}
                   style={styles.avatar}
-                  accessibilityLabel={hi ? 'आपकी फ़ोटो' : 'Your picture'}
+                  accessibilityLabel={hi ? hiText('आपकी फ़ोटो') : 'Your picture'}
                 />
               ) : (
                 <View style={[styles.avatar, styles.avatarEmpty]}><Text style={styles.avatarLetter}>{initial}</Text></View>
               )}
               <View style={styles.avatarActions}>
-                <Button title={photoBusy ? (hi ? 'रुकिए…' : 'Please wait…') : hi ? 'फ़ोटो बदलें' : 'Change picture'} variant="outline" onPress={() => void pickPhoto()} disabled={photoBusy} />
-                {profile.hasAvatar && <Button title={hi ? 'फ़ोटो हटाएँ' : 'Remove picture'} variant="outline" onPress={() => void removePhoto()} disabled={photoBusy} style={styles.gap} />}
+                <Button title={photoBusy ? (hi ? hiText('रुकिए…') : 'Please wait…') : hi ? hiText('फ़ोटो बदलें') : 'Change picture'} variant="outline" onPress={() => void pickPhoto()} disabled={photoBusy} />
+                {profile.hasAvatar && <Button title={hi ? hiText('फ़ोटो हटाएँ') : 'Remove picture'} variant="outline" onPress={() => void removePhoto()} disabled={photoBusy} style={styles.gap} />}
               </View>
             </View>
           </Card>
 
           <Card style={styles.card}>
-            <Text style={styles.label}>{hi ? 'नाम' : 'Name'}</Text>
-            <TextInput value={displayName} onChangeText={setDisplayName} maxLength={80} placeholder={hi ? 'आपका नाम' : 'Your name'} placeholderTextColor={color.muted} style={styles.input} />
+            <Text style={styles.label}>{hi ? hiText('नाम') : 'Name'}</Text>
+            <TextInput value={displayName} onChangeText={setDisplayName} maxLength={80} placeholder={hi ? hiText('आपका नाम') : 'Your name'} placeholderTextColor={color.muted} style={styles.input} />
 
-            <Text style={styles.label}>{hi ? 'जेंडर' : 'Gender'}</Text>
+            <Text style={styles.label}>{hi ? hiText('जेंडर') : 'Gender'}</Text>
             <View style={styles.chips}>
               {USER_GENDERS.map((g) => (
                 <Pressable
@@ -168,35 +169,35 @@ export default function MyProfileScreen() {
                   accessibilityState={{ selected: gender === g }}
                   style={[styles.chip, gender === g && styles.chipOn]}
                 >
-                  <Text style={[styles.chipText, gender === g && styles.chipTextOn]}>{hi ? GENDER_LABEL[g].hi : GENDER_LABEL[g].en}</Text>
+                  <Text style={[styles.chipText, gender === g && styles.chipTextOn]}>{hi ? hiText(GENDER_LABEL[g].hi) : GENDER_LABEL[g].en}</Text>
                 </Pressable>
               ))}
             </View>
 
-            <Text style={styles.label}>{hi ? 'संपर्क ईमेल' : 'Contact email'}</Text>
+            <Text style={styles.label}>{hi ? hiText('संपर्क ईमेल') : 'Contact email'}</Text>
             <TextInput value={contactEmail} onChangeText={setContactEmail} maxLength={254} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} placeholder="name@example.com" placeholderTextColor={color.muted} style={styles.input} />
 
-            <Text style={styles.label}>{hi ? 'पता' : 'Address'}</Text>
-            <TextInput value={addressLine} onChangeText={setAddressLine} maxLength={200} placeholder={hi ? 'मकान / गली / इलाका' : 'House, street, area'} placeholderTextColor={color.muted} style={styles.input} />
+            <Text style={styles.label}>{hi ? hiText('पता') : 'Address'}</Text>
+            <TextInput value={addressLine} onChangeText={setAddressLine} maxLength={200} placeholder={hi ? hiText('मकान / गली / इलाका') : 'House, street, area'} placeholderTextColor={color.muted} style={styles.input} />
 
             <View style={styles.twoCol}>
               <View style={styles.col}>
-                <Text style={styles.label}>{hi ? 'शहर' : 'City'}</Text>
-                <TextInput value={city} onChangeText={setCity} maxLength={80} placeholder={hi ? 'शहर' : 'City'} placeholderTextColor={color.muted} style={styles.input} />
+                <Text style={styles.label}>{hi ? hiText('शहर') : 'City'}</Text>
+                <TextInput value={city} onChangeText={setCity} maxLength={80} placeholder={hi ? hiText('शहर') : 'City'} placeholderTextColor={color.muted} style={styles.input} />
               </View>
               <View style={styles.col}>
-                <Text style={styles.label}>{hi ? 'पिन कोड' : 'Postal code'}</Text>
+                <Text style={styles.label}>{hi ? hiText('पिन कोड') : 'Postal code'}</Text>
                 <TextInput value={postalCode} onChangeText={setPostalCode} maxLength={12} keyboardType="number-pad" placeholder="110001" placeholderTextColor={color.muted} style={styles.input} />
               </View>
             </View>
 
             {(profile.signInEmail || profile.signInPhone) && (
               <Text style={styles.readonly}>
-                {hi ? 'साइन-इन: ' : 'Sign-in: '}{[profile.signInEmail, profile.signInPhone].filter(Boolean).join(' · ')}
+                {hi ? hiText('साइन-इन: ') : 'Sign-in: '}{[profile.signInEmail, profile.signInPhone].filter(Boolean).join(' · ')}
               </Text>
             )}
-            {saved && <Text accessibilityRole="alert" style={[styles.saved, { color: fastQue.success }]}>{hi ? 'प्रोफ़ाइल सेव हो गई।' : 'Profile saved.'}</Text>}
-            <Button title={saving ? (hi ? 'सेव हो रहा है…' : 'Saving…') : hi ? 'प्रोफ़ाइल सेव करें' : 'Save profile'} onPress={() => void save()} loading={saving} style={styles.save} />
+            {saved && <Text accessibilityRole="alert" style={[styles.saved, { color: fastQue.success }]}>{hi ? hiText('प्रोफ़ाइल सेव हो गई।') : 'Profile saved.'}</Text>}
+            <Button title={saving ? (hi ? hiText('सेव हो रहा है…') : 'Saving…') : hi ? hiText('प्रोफ़ाइल सेव करें') : 'Save profile'} onPress={() => void save()} loading={saving} style={styles.save} />
           </Card>
         </>
       )}

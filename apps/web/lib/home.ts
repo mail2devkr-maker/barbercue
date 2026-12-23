@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
-import { AUTH_PATHS, formatPaise, HOME_STATUS_LABEL, homeHindi, homeHindiNote, type HomeBookingStatus } from "@barbercue/shared";
+import { AUTH_PATHS, formatPaise, HOME_STATUS_LABEL, homeHindi, homeHindiNote, type HomeBookingStatus, readsHindi, toHinglish } from "@barbercue/shared";
 import { ApiError, apiFetch } from "./api";
 import { useAuth } from "./auth-context";
 import { newIdempotencyKey } from "./idempotency";
@@ -238,15 +238,20 @@ export type TKey = keyof typeof T;
 
 const EN = { tr: (s?: string | null) => s ?? "", note: (s: string) => s, when: (iso: string) => when(iso), time: (iso: string) => time(iso), etaText };
 const HI: typeof EN = { tr: (s) => homeHindi(s ?? ""), note: homeHindiNote, when: (iso) => when(iso, "hi-IN"), time: (iso) => time(iso, "hi-IN"), etaText: (a, b) => homeHindi(etaText(a, b)) };
+const HINGLISH: typeof EN = { tr: (s) => toHinglish(HI.tr(s)), note: (s) => toHinglish(HI.note(s)), when: EN.when, time: EN.time, etaText: (a, b) => toHinglish(HI.etaText(a, b)) };
 
 /** `t` = fixed words by key. `tr` = any finished English sentence, also one worded by the server; what has no Hindi yet stays English. */
 export function useLang(): { lang: Lang; setLang: (l: Lang) => void; t: (k: TKey) => string; status: (s: HomeBookingStatus) => string } & typeof EN {
   const { user } = useAuth();
   const [stored, setLang] = useStored<Lang | null>("fq-home-lang", null);
-  const lang: Lang = stored ?? ((user as { preferredLanguage?: string } | null)?.preferredLanguage === "HI" ? "hi" : "en");
+  const account = (user as { preferredLanguage?: string } | null)?.preferredLanguage;
+  const lang: Lang = stored ?? (readsHindi(account) ? "hi" : "en");
+  // A Hinglish account reads the same Hindi in Roman letters, until a language is picked on this page.
+  const roman = !stored && account === "HINGLISH";
+  const hi = (text: string) => (roman ? toHinglish(text) : text);
   // FastQue staff pages share these components and stay in English.
   const staffPage = usePathname()?.startsWith("/dashboard/admin");
-  return { ...(lang === "hi" && !staffPage ? HI : EN), lang, setLang, t: (k) => T[k][lang === "hi" ? 1 : 0], status: (s) => HOME_STATUS_LABEL[s]?.[lang] ?? s };
+  return { ...(lang === "hi" && !staffPage ? (roman ? HINGLISH : HI) : EN), lang, setLang, t: (k) => hi(T[k][lang === "hi" ? 1 : 0]), status: (s) => hi(HOME_STATUS_LABEL[s]?.[lang] ?? s) };
 }
 
 // ---------- DTOs ----------

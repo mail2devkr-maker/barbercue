@@ -12,6 +12,7 @@ import {
   type DashboardQueueDto,
   type QueueEntryDetailDto,
   type StaffStatusDto,
+  readsHindi,
 } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../../lib/api';
 import { newIdempotencyKey } from '../../lib/idempotency';
@@ -29,6 +30,7 @@ import type { CompleteServiceInput, ServiceSessionBillDto, UiStrings } from '@ba
 import { ChairModeRow, type ChairOccupancy } from './ChairModeRow';
 import { AddOnServicesRow, visitServiceLabel } from './AddOnServicesRow';
 import { useThemedStyles, useThemeTokens, type ThemeTokens } from '../../lib/theme-mode';
+import { hiDateLocale, hiText } from '../../lib/hi-text';
 
 // Shift a YYYY-MM-DD by whole days (pure calendar maths, no time zone involved).
 function shiftDate(date: string, days: number): string {
@@ -59,7 +61,7 @@ function statusLabel(t: UiStrings, status: string): string {
 // this is presentation only, matching the backend's own StaffStatusDto.availabilityState.
 function staffAvailabilityLabel(s: StaffStatusDto, language: Language): string | null {
   if (s.availabilityState === 'RESERVED' && s.busyUntil) {
-    return `Booked · ${new Date(s.busyUntil).toLocaleTimeString(language === Language.HI ? 'hi-IN' : 'en-IN', { hour: 'numeric', minute: '2-digit' })}`;
+    return `Booked · ${new Date(s.busyUntil).toLocaleTimeString(readsHindi(language) ? hiDateLocale() : 'en-IN', { hour: 'numeric', minute: '2-digit' })}`;
   }
   if (s.availabilityState === 'IN_SERVICE') return 'In service';
   if (s.availabilityState === 'RESERVED') return 'Booked';
@@ -163,7 +165,7 @@ function EntryRow({
     );
   }
   async function confirmPayment() {
-    const hi = language === 'HI';
+    const hi = readsHindi(language);
     // The bill only helps the shop collect the right amount; completing works without it.
     const bill = entry.activeServiceSessionId
       ? await apiFetch<ServiceSessionBillDto>(liveQueuePaths.bill(entry.activeServiceSessionId)).catch(() => null)
@@ -172,12 +174,12 @@ function EntryRow({
     const billLine = !bill
       ? ''
       : bill.offer
-        ? `${hi ? 'बिल' : 'Bill'}: ${money(bill.subtotal)} − ${money(bill.offer.saving)} (${bill.offer.title}) = ${money(bill.total)}\n\n`
-        : `${hi ? 'बिल' : 'Bill'}: ${money(bill.total)}\n\n`;
+        ? `${hi ? hiText('बिल') : 'Bill'}: ${money(bill.subtotal)} − ${money(bill.offer.saving)} (${bill.offer.title}) = ${money(bill.total)}\n\n`
+        : `${hi ? hiText('बिल') : 'Bill'}: ${money(bill.total)}\n\n`;
     Alert.alert(t.confirmCompleteServiceTitle, billLine + t.confirmCompleteServiceBody, [
       { text: t.keepEntryAction, style: 'cancel' },
-      { text: hi ? 'पूरा पैसा मिला' : 'Paid in full', onPress: () => { discountRef.current = {}; setUsageOpen(true); } },
-      { text: hi ? 'छूट दी' : 'Gave discount', onPress: () => { setDiscountText(''); setDiscountOpen(true); } },
+      { text: hi ? hiText('पूरा पैसा मिला') : 'Paid in full', onPress: () => { discountRef.current = {}; setUsageOpen(true); } },
+      { text: hi ? hiText('छूट दी') : 'Gave discount', onPress: () => { setDiscountText(''); setDiscountOpen(true); } },
     ]);
   }
   const discountValid = Number(discountText) > 0 && (discountUnit === 'amount' || Number(discountText) <= 100);
@@ -346,7 +348,7 @@ function EntryRow({
       <Modal transparent animationType="fade" visible={discountOpen} onRequestClose={() => setDiscountOpen(false)}>
         <View style={styles.discountBackdrop}>
           <View style={styles.discountBox}>
-            <Text style={styles.discountTitle}>{language === 'HI' ? 'कितनी छूट दी?' : 'Discount given'}</Text>
+            <Text style={styles.discountTitle}>{readsHindi(language) ? hiText('कितनी छूट दी?') : 'Discount given'}</Text>
             <View style={styles.discountUnits}>
               <Button title="₹" variant={discountUnit === 'amount' ? undefined : 'outline'} onPress={() => setDiscountUnit('amount')} />
               <Button title="%" variant={discountUnit === 'percent' ? undefined : 'outline'} onPress={() => setDiscountUnit('percent')} />
@@ -384,7 +386,7 @@ export const LiveQueuePanel = forwardRef<LiveQueuePanelHandle, { salonId: string
   const { color, resolved, surface } = useThemeTokens();
   const styles = useThemedStyles(makeStyles);
   const { t, language } = useLanguage();
-  const hi = language === Language.HI;
+  const hi = readsHindi(language);
   const [data, setData] = useState<DashboardQueueDto | null>(null);
   const [view, setView] = useState<QueueView>('active');
   // Date picker for the finished / cancelled views ('' = today in the shop's own time zone).
@@ -525,7 +527,7 @@ export const LiveQueuePanel = forwardRef<LiveQueuePanelHandle, { salonId: string
 
   const chairStatus = (
     <Card style={styles.entryCard}>
-      <View style={styles.entryHeaderRow}><Text style={styles.token}>Chair status</Text>{data.chairs.some((c) => c.occupancy === 'LOCAL') && <Button title={hi ? 'सभी ऑनलाइन' : 'All online'} variant="outline" onPress={() => void freeAllLocalChairs()} loading={chairBusyId === 'all-local'} />}</View>
+      <View style={styles.entryHeaderRow}><Text style={styles.token}>Chair status</Text>{data.chairs.some((c) => c.occupancy === 'LOCAL') && <Button title={hi ? hiText('सभी ऑनलाइन') : 'All online'} variant="outline" onPress={() => void freeAllLocalChairs()} loading={chairBusyId === 'all-local'} />}</View>
       {data.chairs.map((chair) => {
         const occupancy = chair.occupancy ?? 'FREE';
         return <ChairModeRow key={chair.id} label={chair.label} occupancy={occupancy as ChairOccupancy} tokenNumber={chair.tokenNumber} busy={chairBusyId === chair.id} hi={hi}
@@ -561,7 +563,7 @@ export const LiveQueuePanel = forwardRef<LiveQueuePanelHandle, { salonId: string
       <Pressable accessibilityRole="button" onPress={() => setPickedDate(shiftDate(shownDate, -1))} style={styles.chip}>
         <Text style={styles.chipText}>{'◀'}</Text>
       </Pressable>
-      <Text style={styles.chipText}>{`${hi ? 'तारीख' : 'Date'}: ${shownDate}`}</Text>
+      <Text style={styles.chipText}>{`${hi ? hiText('तारीख') : 'Date'}: ${shownDate}`}</Text>
       <Pressable accessibilityRole="button" disabled={!pickedDate} onPress={() => {
         const next = shiftDate(pickedDate, 1);
         setPickedDate(todayRef.current && next >= todayRef.current ? '' : next);
@@ -570,7 +572,7 @@ export const LiveQueuePanel = forwardRef<LiveQueuePanelHandle, { salonId: string
       </Pressable>
       {pickedDate ? (
         <Pressable accessibilityRole="button" onPress={() => setPickedDate('')} style={styles.chip}>
-          <Text style={styles.chipText}>{hi ? 'आज' : 'Today'}</Text>
+          <Text style={styles.chipText}>{hi ? hiText('आज') : 'Today'}</Text>
         </Pressable>
       ) : null}
     </View>
@@ -581,10 +583,10 @@ export const LiveQueuePanel = forwardRef<LiveQueuePanelHandle, { salonId: string
     {dateRow}
     <View style={styles.tabRow}>
       {([
-        ['active', hi ? 'कतार' : 'Queue', activeEntries.length],
-        ['completed', pickedDate ? (hi ? 'पूरे' : 'Completed') : (hi ? 'आज पूरे' : 'Completed today'), completed.length],
-        ['noShow', hi ? 'नहीं आए' : 'No-show', noShows.length],
-        ['history', hi ? 'इतिहास' : 'History', history.length],
+        ['active', hi ? hiText('कतार') : 'Queue', activeEntries.length],
+        ['completed', pickedDate ? (hi ? hiText('पूरे') : 'Completed') : (hi ? hiText('आज पूरे') : 'Completed today'), completed.length],
+        ['noShow', hi ? hiText('नहीं आए') : 'No-show', noShows.length],
+        ['history', hi ? hiText('इतिहास') : 'History', history.length],
       ] as const).map(([id, label, count]) => (
         <Pressable key={id} accessibilityRole="button" accessibilityState={{ selected: view === id }} onPress={() => setView(id)} style={[styles.chip, view === id && styles.chipActive]}>
           <Text style={[styles.chipText, view === id && styles.chipTextActive]}>{`${label} (${count})`}</Text>
@@ -610,7 +612,7 @@ export const LiveQueuePanel = forwardRef<LiveQueuePanelHandle, { salonId: string
 
   const bufferRow = !ownerTools || typeof data.serviceBufferMinutes !== 'number' ? null : (
     <View style={styles.bufferBox}>
-      <Text style={styles.autoLabel}>{hi ? 'हर सेवा के बाद बफ़र' : 'Buffer after each service'}</Text>
+      <Text style={styles.autoLabel}>{hi ? hiText('हर सेवा के बाद बफ़र') : 'Buffer after each service'}</Text>
       <View style={styles.chipRow}>
         {SERVICE_BUFFER_CHOICES.map((minutes) => {
           const selected = data.serviceBufferMinutes === minutes;
@@ -619,13 +621,13 @@ export const LiveQueuePanel = forwardRef<LiveQueuePanelHandle, { salonId: string
               key={minutes}
               accessibilityRole="button"
               accessibilityState={{ selected, disabled: autoBusy }}
-              accessibilityLabel={minutes === 0 ? (hi ? 'कोई बफ़र नहीं' : 'No buffer') : `${minutes} min`}
+              accessibilityLabel={minutes === 0 ? (hi ? hiText('कोई बफ़र नहीं') : 'No buffer') : `${minutes} min`}
               disabled={autoBusy}
               onPress={() => void setBuffer(minutes)}
               style={[styles.chip, selected && styles.chipActive]}
             >
               <Text style={[styles.chipText, selected && styles.chipTextActive]}>
-                {minutes === 0 ? (hi ? 'कोई नहीं' : 'None') : `${minutes} min`}
+                {minutes === 0 ? (hi ? hiText('कोई नहीं') : 'None') : `${minutes} min`}
               </Text>
             </Pressable>
           );
@@ -637,8 +639,8 @@ export const LiveQueuePanel = forwardRef<LiveQueuePanelHandle, { salonId: string
   const autoAssign = !ownerTools || data.autoAssignEnabled === undefined ? null : (
     <>
       <View style={styles.autoRow}>
-        <Text style={styles.autoLabel} numberOfLines={1}>{hi ? 'स्वचालित असाइनमेंट' : 'Automatic assignment'}</Text>
-        <Switch accessibilityLabel={hi ? 'स्वचालित असाइनमेंट' : 'Automatic assignment'} value={data.autoAssignEnabled === true} disabled={autoBusy} onValueChange={(next) => void toggleAutoAssign(next)} />
+        <Text style={styles.autoLabel} numberOfLines={1}>{hi ? hiText('स्वचालित असाइनमेंट') : 'Automatic assignment'}</Text>
+        <Switch accessibilityLabel={hi ? hiText('स्वचालित असाइनमेंट') : 'Automatic assignment'} value={data.autoAssignEnabled === true} disabled={autoBusy} onValueChange={(next) => void toggleAutoAssign(next)} />
       </View>
       {bufferRow}
     </>
@@ -649,13 +651,13 @@ export const LiveQueuePanel = forwardRef<LiveQueuePanelHandle, { salonId: string
     return (
       <>
         {tabs}
-        {list.length === 0 ? <EmptyState title={view === 'completed' ? (hi ? 'आज अभी कुछ पूरा नहीं हुआ' : 'Nothing completed yet today') : (hi ? 'कुछ नहीं' : 'Nothing here yet today')} /> : list.map((entry) => (
+        {list.length === 0 ? <EmptyState title={view === 'completed' ? (hi ? hiText('आज अभी कुछ पूरा नहीं हुआ') : 'Nothing completed yet today') : (hi ? hiText('कुछ नहीं') : 'Nothing here yet today')} /> : list.map((entry) => (
           <Card key={entry.id} style={styles.entryCard}>
             <View style={styles.entryHeaderRow}>
               <Text style={styles.token}>#{entry.tokenNumber}</Text>
               <Text style={styles.statusBadge}>{statusLabel(t, entry.status)}</Text>
             </View>
-            <Text style={styles.customerName}>{entry.customerName?.trim() || `${hi ? 'ग्राहक' : 'Customer'} #${entry.tokenNumber}`}</Text>
+            <Text style={styles.customerName}>{entry.customerName?.trim() || `${hi ? hiText('ग्राहक') : 'Customer'} #${entry.tokenNumber}`}</Text>
             <Text style={styles.meta}>{[visitServiceLabel(entry), entry.assignedStaffName].filter(Boolean).join(' · ')}</Text>
             <VisitFeedback feedback={entry.feedback} phone={entry.customerPhone} customerName={entry.customerName} language={language} />
             {ownerTools && entry.status === 'COMPLETED' && (

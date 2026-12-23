@@ -1,22 +1,23 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { StyleSheet, Text, View } from 'react-native';
-import { SALON_QUEUE_PATHS, type QueueStatusDto } from '@barbercue/shared';
+import { SALON_QUEUE_PATHS, type QueueStatusDto, readsHindi } from '@barbercue/shared';
 import { apiFetch } from '../lib/api';
 import { font, fontSize, radius, space } from '../lib/theme';
 import { useLanguage } from '../lib/language-context';
 import { useThemedStyles, type ThemeTokens } from '../lib/theme-mode';
+import { hiText } from '../lib/hi-text';
 
 const REFRESH_MS = 30_000;
 
 /** "No wait" / "~15 min" / "10–20 min" from the public queue status estimate. */
 export function waitLabel(status: Pick<QueueStatusDto, 'estimatedWaitMinutes' | 'estimatedWaitRangeMinutes'>, hi: boolean): string {
   const min = status.estimatedWaitMinutes;
-  if (min === null) return hi ? 'अनुमान उपलब्ध नहीं' : 'Not available';
-  if (min <= 0) return hi ? 'कोई इंतज़ार नहीं' : 'No wait';
+  if (min === null) return hi ? hiText('अनुमान उपलब्ध नहीं') : 'Not available';
+  if (min <= 0) return hi ? hiText('कोई इंतज़ार नहीं') : 'No wait';
   const r = status.estimatedWaitRangeMinutes;
-  if (r && r.max > r.min) return `${r.min}–${r.max} ${hi ? 'मिनट' : 'min'}`;
-  return `~${min} ${hi ? 'मिनट' : 'min'}`;
+  if (r && r.max > r.min) return `${r.min}–${r.max} ${hi ? hiText('मिनट') : 'min'}`;
+  return `~${min} ${hi ? hiText('मिनट') : 'min'}`;
 }
 
 /**
@@ -26,7 +27,7 @@ export function waitLabel(status: Pick<QueueStatusDto, 'estimatedWaitMinutes' | 
 export function LiveQueueCard({ salonId }: { salonId: string }) {
   const styles = useThemedStyles(makeStyles);
   const { language } = useLanguage();
-  const hi = language === 'HI';
+  const hi = readsHindi(language);
   const [status, setStatus] = useState<QueueStatusDto | null>(null);
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
 
@@ -57,29 +58,29 @@ export function LiveQueueCard({ salonId }: { salonId: string }) {
     : '';
 
   return (
-    <View style={styles.card} accessibilityLabel={hi ? 'लाइव कतार' : 'Live queue'}>
+    <View style={styles.card} accessibilityLabel={hi ? hiText('लाइव कतार') : 'Live queue'}>
       <View style={styles.eyebrowRow}>
         <View style={styles.liveDot} />
-        <Text style={styles.eyebrow}>{hi ? 'लाइव कतार' : 'LIVE QUEUE'}</Text>
+        <Text style={styles.eyebrow}>{hi ? hiText('लाइव कतार') : 'LIVE QUEUE'}</Text>
       </View>
       <View style={styles.row}>
         <View style={styles.cell}>
-          <Text style={styles.label}>{hi ? 'अभी सेवा में' : 'Now serving'}</Text>
+          <Text style={styles.label}>{hi ? hiText('अभी सेवा में') : 'Now serving'}</Text>
           <Text style={styles.big}>{serving.length > 0 ? serving.map((n) => `#${n}`).join(', ') : '—'}</Text>
         </View>
         <View style={styles.divider} />
         <View style={styles.cell}>
-          <Text style={styles.label}>{hi ? 'इंतज़ार में लोग' : 'People waiting'}</Text>
+          <Text style={styles.label}>{hi ? hiText('इंतज़ार में लोग') : 'People waiting'}</Text>
           <Text style={styles.big}>{status.waitingCount}</Text>
         </View>
       </View>
       <View style={styles.waitRow}>
-        <Text style={styles.waitLabel}>{hi ? 'अभी जुड़ें तो अनुमानित इंतज़ार' : 'Estimated wait if you join now'}</Text>
+        <Text style={styles.waitLabel}>{hi ? hiText('अभी जुड़ें तो अनुमानित इंतज़ार') : 'Estimated wait if you join now'}</Text>
         <Text style={styles.waitValue}>{waitLabel(status, hi)}</Text>
       </View>
       {time !== '' && (
         <Text style={styles.updated}>
-          {hi ? `अपडेट ${time} · अपने आप रीफ़्रेश होता है` : `Updated ${time} · refreshes automatically`}
+          {hi ? hiText(`अपडेट ${time} · अपने आप रीफ़्रेश होता है`) : `Updated ${time} · refreshes automatically`}
         </Text>
       )}
     </View>

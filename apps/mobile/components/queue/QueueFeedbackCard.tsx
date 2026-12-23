@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { Language, QUEUE_ENTRIES_PATH, type QueueFeedbackDto } from '@barbercue/shared';
+import { Language, QUEUE_ENTRIES_PATH, type QueueFeedbackDto, readsHindi } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../../lib/api';
 import { useLanguage } from '../../lib/language-context';
 import { font, fontSize, radius, space } from '../../lib/theme';
 import { useThemedStyles, useThemeTokens, type ThemeTokens } from '../../lib/theme-mode';
+import { hiText } from '../../lib/hi-text';
 
 /**
  * Feedback for a finished Live Queue visit (website parity: apps/web QueueFeedbackCard). Works for a
@@ -15,7 +16,7 @@ export function QueueFeedbackCard({ entryId, guestAccessToken }: { entryId: stri
   const styles = useThemedStyles(makeStyles);
   const { fastQue } = useThemeTokens();
   const { language } = useLanguage();
-  const hi = language === Language.HI;
+  const hi = readsHindi(language);
   const guest = Boolean(guestAccessToken);
   const headers = guestAccessToken ? { 'X-Queue-Guest-Token': guestAccessToken } : undefined;
   const path = `${QUEUE_ENTRIES_PATH}/${entryId}/${guest ? 'guest-feedback' : 'feedback'}`;
@@ -40,7 +41,7 @@ export function QueueFeedbackCard({ entryId, guestAccessToken }: { entryId: stri
     return (
       <View style={styles.card} accessibilityRole="summary">
         <Text style={styles.thanks}>
-          {hi ? 'आपकी प्रतिक्रिया के लिए धन्यवाद' : 'Thank you for your feedback'} {'★'.repeat(done.rating)}
+          {hi ? hiText('आपकी प्रतिक्रिया के लिए धन्यवाद') : 'Thank you for your feedback'} {'★'.repeat(done.rating)}
         </Text>
       </View>
     );
@@ -61,7 +62,7 @@ export function QueueFeedbackCard({ entryId, guestAccessToken }: { entryId: stri
       if (e instanceof ApiError && e.status === 409) {
         setDone({ id: '', queueEntryId: entryId, rating, comment: null, createdAt: '' });
       } else {
-        setError(e instanceof ApiError ? e.message : hi ? 'प्रतिक्रिया नहीं भेजी जा सकी। दोबारा कोशिश करें।' : 'Could not send your feedback. Please try again.');
+        setError(e instanceof ApiError ? e.message : hi ? hiText('प्रतिक्रिया नहीं भेजी जा सकी। दोबारा कोशिश करें।') : 'Could not send your feedback. Please try again.');
       }
     } finally {
       setBusy(false);
@@ -69,8 +70,8 @@ export function QueueFeedbackCard({ entryId, guestAccessToken }: { entryId: stri
   }
 
   return (
-    <View style={styles.card} accessibilityLabel={hi ? 'अपनी विज़िट को रेट करें' : 'Rate your visit'}>
-      <Text style={styles.title}>{hi ? 'आपकी विज़िट कैसी रही?' : 'How was your visit?'}</Text>
+    <View style={styles.card} accessibilityLabel={hi ? hiText('अपनी विज़िट को रेट करें') : 'Rate your visit'}>
+      <Text style={styles.title}>{hi ? hiText('आपकी विज़िट कैसी रही?') : 'How was your visit?'}</Text>
       <View style={styles.stars}>
         {[1, 2, 3, 4, 5].map((n) => (
           <Pressable
@@ -90,9 +91,9 @@ export function QueueFeedbackCard({ entryId, guestAccessToken }: { entryId: stri
         onChangeText={setComment}
         maxLength={1000}
         multiline
-        placeholder={hi ? 'और बताएँ (वैकल्पिक)' : 'Tell us more (optional)'}
+        placeholder={hi ? hiText('और बताएँ (वैकल्पिक)') : 'Tell us more (optional)'}
         placeholderTextColor={fastQue.textSecondary}
-        accessibilityLabel={hi ? 'प्रतिक्रिया टिप्पणी' : 'Feedback comment'}
+        accessibilityLabel={hi ? hiText('प्रतिक्रिया टिप्पणी') : 'Feedback comment'}
         style={styles.input}
       />
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
@@ -102,7 +103,7 @@ export function QueueFeedbackCard({ entryId, guestAccessToken }: { entryId: stri
         onPress={() => void submit()}
         style={[styles.send, (!rating || busy) && styles.sendOff]}
       >
-        <Text style={styles.sendText}>{busy ? (hi ? 'भेज रहे हैं…' : 'Sending…') : hi ? 'प्रतिक्रिया भेजें' : 'Send feedback'}</Text>
+        <Text style={styles.sendText}>{busy ? (hi ? hiText('भेज रहे हैं…') : 'Sending…') : hi ? hiText('प्रतिक्रिया भेजें') : 'Send feedback'}</Text>
       </Pressable>
     </View>
   );

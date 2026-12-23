@@ -4,6 +4,8 @@ import { NavigationContext } from '@react-navigation/native';
 import { font, fontSize } from '../lib/theme';
 import { useLanguage } from '../lib/language-context';
 import { useThemedStyles, type ThemeTokens } from '../lib/theme-mode';
+import { hiText } from '../lib/hi-text';
+import { readsHindi } from '@barbercue/shared';
 
 /**
  * Owner report (24 Nov): the sign-in pages had no visible way back, so someone who tapped "Owner"
@@ -15,7 +17,7 @@ export function AuthBackButton({ style }: { style?: StyleProp<ViewStyle> }) {
   // Context read (not useNavigation) so the screen still renders outside a navigator, e.g. in tests.
   const navigation = useContext(NavigationContext);
   const { language } = useLanguage();
-  const label = language === 'HI' ? 'पीछे' : 'Back';
+  const label = readsHindi(language) ? hiText('पीछे') : 'Back';
   if (!navigation) return null;
   return (
     <Pressable

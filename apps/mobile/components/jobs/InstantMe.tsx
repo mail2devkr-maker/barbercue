@@ -8,6 +8,7 @@ import { base, Box, Btn, Check, Chip, confirmAction, DateTimeField, Expand, Inpu
 import { BookingGroups, ShiftFacts, useTalentAct } from '../owner/hire/Instant';
 import { Empty, ErrorNote, num, Pager } from '../owner/hire/Profile';
 import { Picks } from './Availability';
+import { hiText } from '../../lib/hi-text';
 
 const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
 const mins = (v: string) => Number(v.slice(0, 2)) * 60 + Number(v.slice(3, 5));
@@ -51,7 +52,7 @@ function AvailabilityForm({ initial }: { initial: TalentInstantProfileDto }) {
   const run = (job: Promise<TalentInstantProfileDto>) => {
     setBusy(true);
     setMsg(null);
-    return job.then((d) => { setP(d); setMsg({ ok: true, text: hi ? '✓ सेव हो गया' : '✓ Saved' }); return true; }).catch((e: unknown) => { setMsg({ ok: false, text: talentError(e) }); return false; }).finally(() => setBusy(false));
+    return job.then((d) => { setP(d); setMsg({ ok: true, text: hi ? hiText('✓ सेव हो गया') : '✓ Saved' }); return true; }).catch((e: unknown) => { setMsg({ ok: false, text: talentError(e) }); return false; }).finally(() => setBusy(false));
   };
   const save = (enabled: boolean) => void run(talentSend('me/instant', {
     enabled, days: p.days, fromMinute: p.fromMinute, toMinute: p.toMinute, travelKm: num(text.km), cities: list(text.cities), emergency: p.emergency, alertsPerDay: num(text.alerts), quietFrom: p.quietFrom, quietTo: p.quietTo,
@@ -66,7 +67,7 @@ function AvailabilityForm({ initial }: { initial: TalentInstantProfileDto }) {
         : <Row>{[2, 4, 8].map((h) => <Btn key={h} kind={h === 4 ? 'primary' : 'ghost'} label={`${t('availableNow')} ${h} h`} disabled={busy} onPress={() => free(h)} />)}</Row>)}
       {p.enabled && !!p.expiresAt && <Txt kind="muted">{t('reconfirm')} {when(p.expiresAt)}</Txt>}
       <Expand label={t('workPrefs')} startOpen={!initial.enabled}>
-        <Picks label={t('days')} options={DAYS.map((d, i) => ({ id: String(i), label: d[hi ? 1 : 0] }))} value={p.days.map(String)} onToggle={(id) => setP({ ...p, days: p.days.includes(Number(id)) ? p.days.filter((x) => x !== Number(id)) : [...p.days, Number(id)] })} />
+        <Picks label={t('days')} options={DAYS.map((d, i) => ({ id: String(i), label: hiText(d[hi ? 1 : 0]) }))} value={p.days.map(String)} onToggle={(id) => setP({ ...p, days: p.days.includes(Number(id)) ? p.days.filter((x) => x !== Number(id)) : [...p.days, Number(id)] })} />
         <View style={base.pair}>
           <View style={base.grow}><TimeField label={t('from')} value={hhmm(p.fromMinute)} onChange={(v) => setP({ ...p, fromMinute: mins(v) })} /></View>
           <View style={base.grow}><TimeField label={t('to')} value={hhmm(p.toMinute)} onChange={(v) => setP({ ...p, toMinute: mins(v) })} /></View>

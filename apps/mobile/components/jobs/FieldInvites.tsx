@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { TalentFieldInvite } from '@barbercue/shared';
 import { date, experience, talentError, talentSend, useTalentCopy, useTalentLoad } from '../../lib/talent';
 import { Box, Btn, Check, Facts, Note, Row, Txt } from '../owner/kit';
+import { hiText } from '../../lib/hi-text';
 
 const FIELDS: Record<string, [string, string]> = {
   fullName: ['Name', 'नाम'], city: ['City', 'शहर'], category: ['Profession', 'पेशा'], experienceMonths: ['Experience', 'अनुभव'], skills: ['Skills', 'कौशल'], note: ['Note', 'नोट'],
@@ -20,7 +21,7 @@ export function FieldInvites({ onPrefill }: { onPrefill: (p: Record<string, unkn
         <Box key={i.id}>
           <Txt kind="h2">{t('fieldInvite')}</Txt>
           <Txt kind="muted">{i.executiveName} · {date(i.createdAt)}</Txt>
-          <Facts rows={Object.entries(i.payload).filter(([k]) => FIELDS[k]).map(([k, v]): [string, string] => [FIELDS[k][hi ? 1 : 0], show(k, v)])} />
+          <Facts rows={Object.entries(i.payload).filter(([k]) => FIELDS[k]).map(([k, v]): [string, string] => [hiText(FIELDS[k][hi ? 1 : 0]), show(k, v)])} />
           <Check label={t('fieldConsent')} checked={consent} onChange={setConsent} />
           {msg && <Note tone="bad" text={msg} />}
           <Row>

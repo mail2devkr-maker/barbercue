@@ -4,12 +4,14 @@ import {
   DASHBOARD_PATHS,
   setStaffWorkingHoursSchema,
   type StaffWorkingHoursDto,
+  readsHindi,
 } from '@barbercue/shared';
 import { ApiError, apiFetch } from '../../lib/api';
 import { useLanguage } from '../../lib/language-context';
 import { color, font, fontSize, radius, space } from '../../lib/theme';
 import { Button, InlineError } from '../ui';
 import { useThemedStyles, useThemeTokens, type ThemeTokens } from '../../lib/theme-mode';
+import { hiText } from '../../lib/hi-text';
 
 const DAYS = [
   ['Sunday', 'रविवार'],
@@ -26,7 +28,7 @@ function staffHoursPath(salonId: string, staffId: string): string {
 }
 
 function staffDayName(dayOfWeek: number, hindi: boolean): string {
-  return DAYS[dayOfWeek]?.[hindi ? 1 : 0] ?? DAYS[0][0];
+  return hiText(DAYS[dayOfWeek]?.[hindi ? 1 : 0]) ?? DAYS[0][0];
 }
 
 /**
@@ -38,7 +40,7 @@ export function StaffWorkingHoursEditor({ salonId, staffId }: { salonId: string;
   const { color } = useThemeTokens();
   const styles = useThemedStyles(makeStyles);
   const { language } = useLanguage();
-  const hindi = language === 'HI';
+  const hindi = readsHindi(language);
   const [open, setOpen] = useState(false);
   const [days, setDays] = useState<StaffWorkingHoursDto[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -61,7 +63,7 @@ export function StaffWorkingHoursEditor({ salonId, staffId }: { salonId: string;
         if (!cancelled) setDays(result);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof ApiError ? err.message : (hindi ? 'कर्मचारी के समय लोड नहीं हुए।' : 'Could not load staff hours.'));
+        if (!cancelled) setError(err instanceof ApiError ? err.message : (hindi ? hiText('कर्मचारी के समय लोड नहीं हुए।') : 'Could not load staff hours.'));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -100,46 +102,46 @@ export function StaffWorkingHoursEditor({ salonId, staffId }: { salonId: string;
       });
       if (!Array.isArray(saved) || saved.length !== 7) throw new Error('The server returned an incomplete staff schedule.');
       setDays(saved);
-      setNotice(hindi ? 'कर्मचारी का साप्ताहिक समय सहेजा गया।' : 'Staff weekly hours saved.');
+      setNotice(hindi ? hiText('कर्मचारी का साप्ताहिक समय सहेजा गया।') : 'Staff weekly hours saved.');
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : (hindi ? 'कर्मचारी का समय सहेजा नहीं जा सका।' : 'Could not save staff hours.'));
+      setError(err instanceof ApiError ? err.message : (hindi ? hiText('कर्मचारी का समय सहेजा नहीं जा सका।') : 'Could not save staff hours.'));
     } finally {
       setSaving(false);
     }
   }
 
   if (!open) {
-    return <Button title={hindi ? 'कार्य समय' : 'Working hours'} variant="outline" onPress={() => setOpen(true)} />;
+    return <Button title={hindi ? hiText('कार्य समय') : 'Working hours'} variant="outline" onPress={() => setOpen(true)} />;
   }
 
   return (
     <View style={styles.panel}>
       {error && <InlineError message={error} />}
       {notice && <Text accessibilityRole="text" style={styles.notice}>{notice}</Text>}
-      {loading ? <Text style={styles.hint}>{hindi ? 'समय लोड हो रहा है…' : 'Loading staff hours…'}</Text> : null}
+      {loading ? <Text style={styles.hint}>{hindi ? hiText('समय लोड हो रहा है…') : 'Loading staff hours…'}</Text> : null}
       {!loading && days === null && error ? (
-        <Button title={hindi ? 'फिर कोशिश करें' : 'Retry'} variant="outline" onPress={() => { setError(null); setLoadAttempt((n) => n + 1); }} />
+        <Button title={hindi ? hiText('फिर कोशिश करें') : 'Retry'} variant="outline" onPress={() => { setError(null); setLoadAttempt((n) => n + 1); }} />
       ) : null}
       {!loading && days ? (
         <>
           <Text style={styles.hint}>
             {hindi
-              ? 'बिना बदले दिन दुकान के समय का पालन करते हैं। समय यहाँ HH:MM (24 घंटे) में दर्ज करें।'
+              ? hiText('बिना बदले दिन दुकान के समय का पालन करते हैं। समय यहाँ HH:MM (24 घंटे) में दर्ज करें।')
               : 'Unchanged days follow shop hours. Enter times in HH:MM (24-hour) format.'}
           </Text>
           {days.map((day) => {
             const dayName = staffDayName(day.dayOfWeek, hindi);
             return (
               <View key={day.dayOfWeek} style={styles.row}>
-                <Text style={styles.day}>{hindi ? DAYS[day.dayOfWeek]?.[1] : DAYS[day.dayOfWeek]?.[0]}</Text>
+                <Text style={styles.day}>{hindi ? hiText(DAYS[day.dayOfWeek]?.[1]) : DAYS[day.dayOfWeek]?.[0]}</Text>
                 <Button
-                  title={day.isClosed ? (hindi ? 'बंद' : 'Off') : (hindi ? 'कार्य' : 'Working')}
+                  title={day.isClosed ? (hindi ? hiText('बंद') : 'Off') : (hindi ? hiText('कार्य') : 'Working')}
                   variant="outline"
                   onPress={() => updateDay(day.dayOfWeek, { isClosed: !day.isClosed })}
                   style={day.isClosed ? styles.toggle : [styles.toggle, styles.toggleActive]}
                 />
                 {day.isClosed ? (
-                  <Text style={styles.closed}>{hindi ? 'छुट्टी' : 'Day off'}</Text>
+                  <Text style={styles.closed}>{hindi ? hiText('छुट्टी') : 'Day off'}</Text>
                 ) : (
                   <View style={styles.times}>
                     <TextInput
@@ -165,13 +167,13 @@ export function StaffWorkingHoursEditor({ salonId, staffId }: { salonId: string;
                     />
                   </View>
                 )}
-                {!day.configured && !day.isClosed ? <Text style={styles.unrestricted}>{hindi ? 'दुकान के समय के अनुसार' : 'Shop hours'}</Text> : null}
+                {!day.configured && !day.isClosed ? <Text style={styles.unrestricted}>{hindi ? hiText('दुकान के समय के अनुसार') : 'Shop hours'}</Text> : null}
               </View>
             );
           })}
           <View style={styles.actions}>
-            <Button title={hindi ? 'समय सहेजें' : 'Save staff hours'} onPress={() => void save()} loading={saving} style={styles.saveButton} />
-            <Button title={hindi ? 'रद्द करें' : 'Cancel'} variant="outline" onPress={() => setOpen(false)} disabled={saving} style={styles.cancelButton} />
+            <Button title={hindi ? hiText('समय सहेजें') : 'Save staff hours'} onPress={() => void save()} loading={saving} style={styles.saveButton} />
+            <Button title={hindi ? hiText('रद्द करें') : 'Cancel'} variant="outline" onPress={() => setOpen(false)} disabled={saving} style={styles.cancelButton} />
           </View>
         </>
       ) : null}

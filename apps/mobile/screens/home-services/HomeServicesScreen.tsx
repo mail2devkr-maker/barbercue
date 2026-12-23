@@ -8,6 +8,7 @@ import { useReloadOnFocus } from '../../lib/use-reload-on-focus';
 import { Box, Btn, Chip, Input, Note, Row, Txt } from '../../components/owner/kit';
 import { Page } from '../../components/jobs/JobUi';
 import { BagBar, Loading, PlacePicker, ProfessionalCard, useAct } from '../../components/home-services/HomeUi';
+import { hiText } from '../../lib/hi-text';
 
 interface Landing {
   flags: Record<string, boolean>;
@@ -33,7 +34,7 @@ export default function HomeServicesScreen({ navigation }: Props) {
   const { data: near, error: nearError, reload: reloadNear } = useLoad<SearchDto>(hasPlace(place) ? `home/search?${placeQuery(place)}` : null);
   useReloadOnFocus(reload);
   const { act, busy, banner } = useAct();
-  const label = (x: { name: string; nameHi: string }) => (lang === 'hi' ? x.nameHi : x.name);
+  const label = (x: { name: string; nameHi: string }) => (lang === 'hi' ? hiText(x.nameHi) : x.name);
   const search = (filters: Record<string, string>) => navigation.navigate('HomeSearch', { filters });
   const pro = (id: string) => navigation.navigate('HomeProfessional', { id });
   const ask = () => {
@@ -53,7 +54,7 @@ export default function HomeServicesScreen({ navigation }: Props) {
       <Row><Btn label={tr('My home bookings')} onPress={() => navigation.navigate('HomeAccount')} /><Btn label={tr('Community')} onPress={() => navigation.navigate('HomeCommunity')} /></Row>
       <PlacePicker />
       <Box>
-        <Input label={t('search')} value={text} max={300} placeholder={tr(lang === 'hi' ? 'जैसे: रविवार सुबह हेयरकट, ₹500 से कम' : 'e.g. haircut Sunday morning under ₹500')} onChange={setText} />
+        <Input label={t('search')} value={text} max={300} placeholder={tr(lang === 'hi' ? hiText('जैसे: रविवार सुबह हेयरकट, ₹500 से कम') : 'e.g. haircut Sunday morning under ₹500')} onChange={setText} />
         <Btn kind="primary" label={t('find')} disabled={busy || text.trim().length < 2} onPress={ask} />
         <Row>
           {data?.flags.HOME_INSTANT_BOOKING_ENABLED && <Btn label={`⚡ ${t('bookNow')}`} onPress={() => search({ instant: '1' })} />}

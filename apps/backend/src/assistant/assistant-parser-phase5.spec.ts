@@ -81,6 +81,10 @@ describe('assistant batch 5 intents', () => {
       action: AssistantActionId.LANGUAGE_SET,
       language: 'EN',
     });
+    expect(shop('meri language Hinglish karo')).toEqual({
+      action: AssistantActionId.LANGUAGE_SET,
+      language: 'HINGLISH',
+    });
     expect(admin('language hindi karo')).toEqual({
       action: AssistantActionId.LANGUAGE_SET,
       language: 'HI',

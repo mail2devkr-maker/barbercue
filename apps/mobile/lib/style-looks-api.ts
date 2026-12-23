@@ -4,6 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { STYLE_ADVISOR_PATHS } from '@barbercue/shared';
 import type { StyleAdvisorAllowanceDto, StyleAdvisorResultDto } from '@barbercue/shared';
 import { apiFetch, ApiError } from './api';
+import { hiText } from './hi-text';
 
 const BASE = STYLE_ADVISOR_PATHS.styleAdvisor;
 const WEB_ORIGIN = process.env.EXPO_PUBLIC_WEB_ORIGIN ?? 'https://fastque.com';
@@ -40,8 +41,8 @@ export async function pickPhoto(): Promise<ImagePicker.ImagePickerAsset | 'denie
 export function lookError(err: unknown, hi: boolean): string {
   if (err instanceof ApiError) {
     if (err.code === 'AI_PROVIDER_NOT_CONFIGURED')
-      return hi ? 'AI लुक्स अभी बंद हैं। कृपया थोड़ी देर बाद कोशिश करें। आपकी फ़ोटो सेव नहीं हुई।' : 'AI looks are switched off right now. Please try again later. Your photo was not stored.';
+      return hi ? hiText('AI लुक्स अभी बंद हैं। कृपया थोड़ी देर बाद कोशिश करें। आपकी फ़ोटो सेव नहीं हुई।') : 'AI looks are switched off right now. Please try again later. Your photo was not stored.';
     return err.message;
   }
-  return hi ? 'कुछ गड़बड़ हुई। कृपया दोबारा कोशिश करें।' : 'Something went wrong. Please try again.';
+  return hi ? hiText('कुछ गड़बड़ हुई। कृपया दोबारा कोशिश करें।') : 'Something went wrong. Please try again.';
 }

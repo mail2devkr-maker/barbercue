@@ -19,12 +19,14 @@ import {
   type MeResponse,
   type NotificationPreferencesDto,
   type PremiumEntitlementDto,
+  readsHindi,
 } from '@barbercue/shared';
 import { apiDownloadFile, apiFetch, ApiError } from '../../lib/api';
 import { useAuth } from '../../lib/auth-context';
 import { color, font, fontSize, radius, space } from '../../lib/theme';
 import { Button, Card, InlineError } from '../ui';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
+import { hiText } from '../../lib/hi-text';
 
 /**
  * Website parity for the customer account pages: My invoices with PDF (account/invoices),
@@ -32,7 +34,7 @@ import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
  * and Premium plans (account/premium). Same endpoints and shared schemas; the phone link only ever
  * updates the signed-in account and never links or merges another account by phone number.
  */
-const hiOf = (language: Language) => language === Language.HI;
+const hiOf = (language: Language) => readsHindi(language);
 const errorText = (err: unknown, fallback: string) => (err instanceof ApiError ? err.message : fallback);
 
 const CATEGORY_LABEL: Record<string, { en: [string, string]; hi: [string, string] }> = {
@@ -56,7 +58,7 @@ export function CustomerInvoicesCard({ language }: { language: Language }) {
 
   const load = (cursor?: string) => apiFetch<InvoiceListDto>(`invoices/mine${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`)
     .then((page) => { setItems((cur) => (cursor && cur ? [...cur, ...page.items] : page.items)); setNext(page.nextCursor); })
-    .catch((err) => setError(errorText(err, hi ? 'आपके इनवॉइस लोड नहीं हो सके।' : 'Could not load your invoices.')));
+    .catch((err) => setError(errorText(err, hi ? hiText('आपके इनवॉइस लोड नहीं हो सके।') : 'Could not load your invoices.')));
 
   useEffect(() => { void load(); // eslint-disable-next-line react-hooks/exhaustive-deps -- once
   }, []);
@@ -68,7 +70,7 @@ export function CustomerInvoicesCard({ language }: { language: Language }) {
       const uri = await apiDownloadFile(`invoices/mine/${invoice.id}/pdf`, `${invoice.number}.pdf`);
       if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: invoice.number, UTI: 'com.adobe.pdf' });
     } catch (err) {
-      setError(errorText(err, hi ? 'यह इनवॉइस डाउनलोड नहीं हो सका।' : 'Could not download this invoice.'));
+      setError(errorText(err, hi ? hiText('यह इनवॉइस डाउनलोड नहीं हो सका।') : 'Could not download this invoice.'));
     } finally {
       setBusyId(null);
     }
@@ -76,10 +78,10 @@ export function CustomerInvoicesCard({ language }: { language: Language }) {
 
   return (
     <Card style={styles.card}>
-      <Text style={styles.heading}>{hi ? 'मेरे इनवॉइस' : 'My invoices'}</Text>
-      <Text style={styles.muted}>{hi ? 'पूरी सेवाओं के लिए दुकानों द्वारा जारी इनवॉइस।' : 'Invoices shops have issued to you for completed services.'}</Text>
+      <Text style={styles.heading}>{hi ? hiText('मेरे इनवॉइस') : 'My invoices'}</Text>
+      <Text style={styles.muted}>{hi ? hiText('पूरी सेवाओं के लिए दुकानों द्वारा जारी इनवॉइस।') : 'Invoices shops have issued to you for completed services.'}</Text>
       {!!error && <InlineError message={error} />}
-      {items === null && !error ? <Text style={styles.muted}>…</Text> : items?.length === 0 ? <Text style={styles.muted}>{hi ? 'अभी कोई इनवॉइस नहीं।' : 'No invoices yet. A shop issues one after your service is complete.'}</Text> : items?.map((inv) => (
+      {items === null && !error ? <Text style={styles.muted}>…</Text> : items?.length === 0 ? <Text style={styles.muted}>{hi ? hiText('अभी कोई इनवॉइस नहीं।') : 'No invoices yet. A shop issues one after your service is complete.'}</Text> : items?.map((inv) => (
         <View key={inv.id} style={styles.row}>
           <View style={styles.flex}>
             <Text style={styles.strong}>{inv.number}</Text>
@@ -89,7 +91,7 @@ export function CustomerInvoicesCard({ language }: { language: Language }) {
           <Button title={busyId === inv.id ? '…' : 'PDF'} variant="outline" onPress={() => void download(inv)} disabled={busyId !== null} />
         </View>
       ))}
-      {next && <Button title={hi ? 'और दिखाएँ' : 'Load more'} variant="outline" onPress={() => void load(next)} />}
+      {next && <Button title={hi ? hiText('और दिखाएँ') : 'Load more'} variant="outline" onPress={() => void load(next)} />}
     </Card>
   );
 }
@@ -120,12 +122,12 @@ export function NotificationPreferencesCard({ language }: { language: Language }
 
   return (
     <Card style={styles.card}>
-      <Text style={styles.heading}>{hi ? 'सूचना पसंद' : 'Notification preferences'}</Text>
-      <Text style={styles.muted}>{hi ? 'चुनें कि FastQue से क्या सुनना है। अभी केवल इन-ऐप सूचना उपलब्ध है।' : 'Choose what you hear from FastQue. In-app is the only channel available today — SMS, email and WhatsApp aren’t connected yet.'}</Text>
+      <Text style={styles.heading}>{hi ? hiText('सूचना पसंद') : 'Notification preferences'}</Text>
+      <Text style={styles.muted}>{hi ? hiText('चुनें कि FastQue से क्या सुनना है। अभी केवल इन-ऐप सूचना उपलब्ध है।') : 'Choose what you hear from FastQue. In-app is the only channel available today — SMS, email and WhatsApp aren’t connected yet.'}</Text>
       {preferences === null ? <Text style={styles.muted}>…</Text> : (preferences.categories ?? []).map((cat) => {
         const inApp = cat.channels.find((c) => c.channel === 'IN_APP');
         if (!inApp) return null;
-        const [title, description] = (CATEGORY_LABEL[cat.category]?.[hi ? 'hi' : 'en']) ?? [cat.category, ''];
+        const [title, description] = (hiText(CATEGORY_LABEL[cat.category]?.[hi ? 'hi' : 'en'])) ?? [cat.category, ''];
         return (
           <View key={cat.category} style={styles.row}>
             <View style={styles.flex}><Text style={styles.strong}>{title}</Text>{description ? <Text style={styles.muted}>{description}</Text> : null}</View>
@@ -187,7 +189,7 @@ export function PhoneLinkCard({ language }: { language: Language }) {
       const result = await apiFetch<{ user: MeResponse; tokens: AuthTokens }>(`auth/${AUTH_PATHS.customerPhoneLinkVerify}`, { method: 'POST', body: JSON.stringify(parsed.data) });
       await applySession(result);
       setPhone(result.user.phone ?? parsed.data.phone); setCode(''); setStep('phone');
-      setSuccess(hi ? 'आपका सत्यापित साइन-इन नंबर सहेजा गया। अन्य सत्र साइन आउट हुए।' : 'Your verified sign-in number is saved. Other refresh sessions were signed out.');
+      setSuccess(hi ? hiText('आपका सत्यापित साइन-इन नंबर सहेजा गया। अन्य सत्र साइन आउट हुए।') : 'Your verified sign-in number is saved. Other refresh sessions were signed out.');
     } catch (err) {
       setError(errorText(err, 'Could not verify this number. Please try again.'));
     } finally {
@@ -197,20 +199,20 @@ export function PhoneLinkCard({ language }: { language: Language }) {
 
   return (
     <Card style={styles.card}>
-      <Text style={styles.heading}>{hi ? 'सत्यापित साइन-इन फ़ोन' : 'Verified sign-in phone'}</Text>
-      <Text style={styles.muted}>{hi ? 'भविष्य में साइन-इन के लिए अपना नंबर सत्यापित करें। यह केवल आपका खाता बदलता है; किसी दूसरे खाते को नहीं जोड़ता।' : 'Verify a number you control for future customer sign-ins. This updates only your account; it never links or merges another account based on a phone number.'}</Text>
+      <Text style={styles.heading}>{hi ? hiText('सत्यापित साइन-इन फ़ोन') : 'Verified sign-in phone'}</Text>
+      <Text style={styles.muted}>{hi ? hiText('भविष्य में साइन-इन के लिए अपना नंबर सत्यापित करें। यह केवल आपका खाता बदलता है; किसी दूसरे खाते को नहीं जोड़ता।') : 'Verify a number you control for future customer sign-ins. This updates only your account; it never links or merges another account based on a phone number.'}</Text>
       {step === 'phone' ? (
         <>
           <TextInput accessibilityLabel="Phone number" placeholder="+91XXXXXXXXXX" value={phone} onChangeText={setPhone} keyboardType="phone-pad" autoComplete="tel" style={styles.input} />
-          <Button title={busy ? '…' : hi ? 'कोड भेजें' : 'Send code'} onPress={() => void sendCode()} disabled={busy} />
+          <Button title={busy ? '…' : hi ? hiText('कोड भेजें') : 'Send code'} onPress={() => void sendCode()} disabled={busy} />
         </>
       ) : (
         <>
-          <Text style={styles.muted}>{hi ? `${phone} पर भेजा गया 6 अंकों का कोड लिखें।` : `Enter the 6-digit code sent to ${phone}.`}</Text>
+          <Text style={styles.muted}>{hi ? hiText(`${phone} पर भेजा गया 6 अंकों का कोड लिखें।`) : `Enter the 6-digit code sent to ${phone}.`}</Text>
           <TextInput accessibilityLabel="Verification code" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="sms-otp" textContentType="oneTimeCode" maxLength={6} style={styles.input} />
-          <Button title={busy ? '…' : hi ? 'सत्यापित करें' : 'Verify'} onPress={() => void verify()} disabled={busy} />
-          <Button title={cooldown > 0 ? (hi ? `${cooldown} सेकंड में फिर भेजें` : `Resend in ${cooldown}s`) : (hi ? 'कोड फिर भेजें' : 'Resend code')} variant="outline" onPress={() => void sendCode()} disabled={busy || cooldown > 0} />
-          <Button title={hi ? 'नंबर बदलें' : 'Change number'} variant="outline" onPress={() => { setStep('phone'); setCode(''); }} disabled={busy} />
+          <Button title={busy ? '…' : hi ? hiText('सत्यापित करें') : 'Verify'} onPress={() => void verify()} disabled={busy} />
+          <Button title={cooldown > 0 ? (hi ? hiText(`${cooldown} सेकंड में फिर भेजें`) : `Resend in ${cooldown}s`) : (hi ? hiText('कोड फिर भेजें') : 'Resend code')} variant="outline" onPress={() => void sendCode()} disabled={busy || cooldown > 0} />
+          <Button title={hi ? hiText('नंबर बदलें') : 'Change number'} variant="outline" onPress={() => { setStep('phone'); setCode(''); }} disabled={busy} />
         </>
       )}
       {!!error && <InlineError message={error} />}
@@ -241,22 +243,22 @@ export function PremiumPlansCard({ language }: { language: Language }) {
   return (
     <Card style={styles.card}>
       <Text style={styles.heading}>FastQue Premium</Text>
-      <Text style={styles.muted}>{hi ? 'प्रीमियम योजनाओं में AI स्टाइल एडवाइज़र क्रेडिट शामिल हैं।' : 'Premium plans include AI Style Advisor credits. Preview generation remains subject to the current image-service availability.'}</Text>
+      <Text style={styles.muted}>{hi ? hiText('प्रीमियम योजनाओं में AI स्टाइल एडवाइज़र क्रेडिट शामिल हैं।') : 'Premium plans include AI Style Advisor credits. Preview generation remains subject to the current image-service availability.'}</Text>
       {!!error && <InlineError message={error} />}
       {entitlement?.isPremium && (
         <View style={styles.current}>
-          <Text style={styles.strong}>{`${hi ? 'वर्तमान योजना' : 'Current plan'}: ${entitlement.planName ?? ''}`}</Text>
-          {entitlement.periodEnd ? <Text style={styles.muted}>{`${hi ? 'नवीनीकरण' : 'Renews'} ${new Date(entitlement.periodEnd).toLocaleDateString('en-IN')}`}</Text> : null}
-          {credits ? <Text style={styles.muted}>{`${credits.available} ${hi ? 'में से' : 'of'} ${credits.allocated} ${hi ? 'AI क्रेडिट बाकी' : 'AI credits remaining'}`}</Text> : null}
+          <Text style={styles.strong}>{`${hi ? hiText('वर्तमान योजना') : 'Current plan'}: ${entitlement.planName ?? ''}`}</Text>
+          {entitlement.periodEnd ? <Text style={styles.muted}>{`${hi ? hiText('नवीनीकरण') : 'Renews'} ${new Date(entitlement.periodEnd).toLocaleDateString('en-IN')}`}</Text> : null}
+          {credits ? <Text style={styles.muted}>{`${credits.available} ${hi ? hiText('में से') : 'of'} ${credits.allocated} ${hi ? hiText('AI क्रेडिट बाकी') : 'AI credits remaining'}`}</Text> : null}
         </View>
       )}
-      {plans?.length === 0 && <Text style={styles.muted}>{hi ? 'अभी कोई प्रीमियम योजना उपलब्ध नहीं।' : 'No Premium plans are available right now.'}</Text>}
+      {plans?.length === 0 && <Text style={styles.muted}>{hi ? hiText('अभी कोई प्रीमियम योजना उपलब्ध नहीं।') : 'No Premium plans are available right now.'}</Text>}
       {plans?.map((plan) => (
         <View key={plan.id} style={[styles.plan, plan.isPopular && styles.popular]}>
-          {plan.isPopular && <Text style={styles.badge}>{hi ? 'सबसे लोकप्रिय' : 'MOST POPULAR'}</Text>}
-          <Text style={styles.strong}>{`${plan.name} · ₹${plan.priceInr}/${hi ? 'वर्ष' : 'year'}`}</Text>
-          <Text style={styles.muted}>{`${plan.aiCreditsPerYear} ${hi ? 'AI स्टाइल क्रेडिट/वर्ष' : 'AI Style Credits/year'} · AI Style Advisor`}</Text>
-          <Text style={styles.muted}>{entitlement?.planId === plan.id ? (hi ? 'आपकी वर्तमान योजना' : 'Your current plan') : (hi ? 'ऑनलाइन भुगतान जल्द आ रहा है' : 'Online payment is coming soon')}</Text>
+          {plan.isPopular && <Text style={styles.badge}>{hi ? hiText('सबसे लोकप्रिय') : 'MOST POPULAR'}</Text>}
+          <Text style={styles.strong}>{`${plan.name} · ₹${plan.priceInr}/${hi ? hiText('वर्ष') : 'year'}`}</Text>
+          <Text style={styles.muted}>{`${plan.aiCreditsPerYear} ${hi ? hiText('AI स्टाइल क्रेडिट/वर्ष') : 'AI Style Credits/year'} · AI Style Advisor`}</Text>
+          <Text style={styles.muted}>{entitlement?.planId === plan.id ? (hi ? hiText('आपकी वर्तमान योजना') : 'Your current plan') : (hi ? hiText('ऑनलाइन भुगतान जल्द आ रहा है') : 'Online payment is coming soon')}</Text>
         </View>
       ))}
     </Card>

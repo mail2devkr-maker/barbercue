@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { DASHBOARD_PATHS, Language, formatMoney, type OwnerCustomerHistoryEntryDto, type OwnerCustomerHistoryPageDto } from '@barbercue/shared';
+import { DASHBOARD_PATHS, Language, formatMoney, type OwnerCustomerHistoryEntryDto, type OwnerCustomerHistoryPageDto, readsHindi } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../../lib/api';
 import { dateLocaleFor } from '../../lib/date-locale';
 import { useLanguage } from '../../lib/language-context';
@@ -8,6 +8,7 @@ import { font, fontSize, space } from '../../lib/theme';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
 import { Button, Card, InlineError } from '../ui';
 import { VisitFeedback } from './VisitFeedback';
+import { hiText } from '../../lib/hi-text';
 
 const SOURCE: Record<OwnerCustomerHistoryEntryDto['source'], { en: string; hi: string }> = {
   ONLINE_BOOKING: { en: 'Online booking', hi: 'ऑनलाइन बुकिंग' },
@@ -19,7 +20,7 @@ const SOURCE: Record<OwnerCustomerHistoryEntryDto['source'], { en: string; hi: s
 export function CustomerVisits({ salonId, customerId, phone }: { salonId: string; customerId: string; phone?: string | null }) {
   const styles = useThemedStyles(makeStyles);
   const { t, language } = useLanguage();
-  const hi = language === Language.HI;
+  const hi = readsHindi(language);
   const [page, setPage] = useState<OwnerCustomerHistoryPageDto | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -39,7 +40,7 @@ export function CustomerVisits({ salonId, customerId, phone }: { salonId: string
     } catch (err) {
       // The server answers 404 when the account has no visits at this shop.
       if (mine === run.current && !(err instanceof ApiError && err.status === 404)) {
-        setError(hi ? 'विज़िट लोड नहीं हो सकीं।' : "Could not load this customer's visits.");
+        setError(hi ? hiText('विज़िट लोड नहीं हो सकीं।') : "Could not load this customer's visits.");
       }
     } finally {
       if (mine === run.current) setBusy(false);
@@ -54,27 +55,27 @@ export function CustomerVisits({ salonId, customerId, phone }: { salonId: string
   const items = page?.items ?? [];
   return (
     <View style={styles.section}>
-      <Text style={styles.heading}>{hi ? 'विज़िट का इतिहास' : 'Visit history'}</Text>
+      <Text style={styles.heading}>{hi ? hiText('विज़िट का इतिहास') : 'Visit history'}</Text>
       {error && <InlineError message={error} />}
       {items.length === 0 && !error && (
-        <Text style={styles.muted}>{busy ? t.loading : hi ? 'अभी कोई विज़िट दर्ज नहीं है।' : 'No visits recorded at your shop yet.'}</Text>
+        <Text style={styles.muted}>{busy ? t.loading : hi ? hiText('अभी कोई विज़िट दर्ज नहीं है।') : 'No visits recorded at your shop yet.'}</Text>
       )}
       {items.map((v) => (
         <Card key={`${v.source}-${v.id}`} style={styles.card}>
           <View style={styles.row}>
-            <Text style={styles.title}>{v.serviceNames.join(' + ') || (hi ? 'सेवा नहीं चुनी' : 'Service not selected')}</Text>
+            <Text style={styles.title}>{v.serviceNames.join(' + ') || (hi ? hiText('सेवा नहीं चुनी') : 'Service not selected')}</Text>
             <Text style={styles.badge}>{v.status.replace(/_/g, ' ')}</Text>
           </View>
           <Text style={styles.muted}>
             {[
-              hi ? SOURCE[v.source].hi : SOURCE[v.source].en,
+              hi ? hiText(SOURCE[v.source].hi) : SOURCE[v.source].en,
               new Date(v.occurredAt).toLocaleString(dateLocaleFor(language), { timeZone: page?.salonTimezone, day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }),
               v.staffName,
             ].filter(Boolean).join(' · ')}
           </Text>
           {v.invoices.map((i) => (
             <Text key={i.id} style={styles.muted}>
-              {`${hi ? 'बिल' : 'Invoice'} ${i.number}${i.status === 'VOID' ? (hi ? ' (रद्द)' : ' (void)') : ''} · ${formatMoney(Number(i.total), i.currency)}`}
+              {`${hi ? hiText('बिल') : 'Invoice'} ${i.number}${i.status === 'VOID' ? (hi ? hiText(' (रद्द)') : ' (void)') : ''} · ${formatMoney(Number(i.total), i.currency)}`}
             </Text>
           ))}
           <VisitFeedback feedback={v.feedback} phone={phone} customerName={v.recordedName} language={language} />

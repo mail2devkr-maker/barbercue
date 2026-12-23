@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { formatPaise, HOME_STATUS_LABEL, homeHindi, homeHindiNote, type HomeBookingStatus } from '@barbercue/shared';
+import { formatPaise, HOME_STATUS_LABEL, homeHindi, homeHindiNote, type HomeBookingStatus, readsHindi } from '@barbercue/shared';
 import { ApiError, apiFetch } from './api';
 import { newIdempotencyKey } from './idempotency';
 import { useLanguage } from './language-context';
 import { getItem, setItem } from './secure-storage';
+import { hiDateLocale, hiText } from './hi-text';
 
 /** FastQue Home client helpers, same as the website's lib/home.ts. Prices, availability and permissions are always decided by the server. */
 export const money = formatPaise;
@@ -187,15 +188,15 @@ const T = {
 export type TKey = keyof typeof T;
 
 const EN = { tr: (s?: string | null) => s ?? '', note: (s: string) => s, when: (iso: string) => when(iso), time: (iso: string) => time(iso), etaText };
-const HI: typeof EN = { tr: (s) => homeHindi(s ?? ''), note: homeHindiNote, when: (iso) => when(iso, 'hi-IN'), time: (iso) => time(iso, 'hi-IN'), etaText: (a, b) => homeHindi(etaText(a, b)) };
+const HI: typeof EN = { tr: (s) => hiText(homeHindi(s ?? '')), note: (s) => hiText(homeHindiNote(s)), when: (iso) => when(iso, hiDateLocale()), time: (iso) => time(iso, hiDateLocale()), etaText: (a, b) => hiText(homeHindi(etaText(a, b))) };
 
 /**
  * Wording in the app's own language setting. `t` = fixed words by key. `tr` = any finished English sentence,
  * also one worded by the server; what has no Hindi yet stays English.
  */
 export function useLang(): { lang: Lang; t: (k: TKey) => string; status: (s: HomeBookingStatus) => string } & typeof EN {
-  const lang: Lang = useLanguage().language === 'HI' ? 'hi' : 'en';
-  return { ...(lang === 'hi' ? HI : EN), lang, t: (k) => T[k][lang === 'hi' ? 1 : 0], status: (s) => HOME_STATUS_LABEL[s]?.[lang] ?? s };
+  const lang: Lang = readsHindi(useLanguage().language) ? 'hi' : 'en';
+  return { ...(lang === 'hi' ? HI : EN), lang, t: (k) => hiText(T[k][lang === 'hi' ? 1 : 0]), status: (s) => hiText(HOME_STATUS_LABEL[s]?.[lang]) ?? s };
 }
 
 // ---------- DTOs ----------

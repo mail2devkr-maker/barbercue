@@ -35,7 +35,7 @@ export type Phase5Intent =
       rating: number | null;
       comment: string | null;
     }
-  | { action: typeof AssistantActionId.LANGUAGE_SET; language: 'EN' | 'HI' };
+  | { action: typeof AssistantActionId.LANGUAGE_SET; language: 'EN' | 'HI' | 'HINGLISH' };
 
 const W = (words: string) => new RegExp(`(?:^|\\s)(?:${words})(?=\\s|$)`, 'u');
 
@@ -113,6 +113,8 @@ export function parsePhase5(
   year: number,
 ): Phase5Intent | null {
   if (LANGUAGE.test(text)) {
+    if (/(?:^|\s)(?:hinglish|हिंग्लिश)(?=\s|$)/u.test(text))
+      return { action: AssistantActionId.LANGUAGE_SET, language: 'HINGLISH' };
     if (/(?:^|\s)(?:hindi|हिंदी|हिन्दी)(?=\s|$)/u.test(text))
       return { action: AssistantActionId.LANGUAGE_SET, language: 'HI' };
     if (/(?:^|\s)(?:english|angrezi|अंग्रेज़ी|अंग्रेजी)(?=\s|$)/u.test(text))

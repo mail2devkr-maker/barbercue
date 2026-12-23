@@ -13,6 +13,7 @@ import { InstantMe } from '../../components/jobs/InstantMe';
 import { MyHiring } from '../../components/jobs/MyHiring';
 import { MyPortfolio, type ProfileAct } from '../../components/jobs/MyPortfolio';
 import { Applications, MyTrust, Overview, Privacy, SavedJobs, WorkHistory } from '../../components/jobs/MyProfileTabs';
+import { hiText } from '../../lib/hi-text';
 
 const TABS: { id: string; key: TalentCopyKey }[] = [
   { id: 'home', key: 'overview' }, { id: 'applications', key: 'applications' }, { id: 'hiring', key: 'hiringTab' }, { id: 'instant', key: 'instantTab' }, { id: 'trust', key: 'trustTab' },
@@ -36,7 +37,7 @@ export default function JobProfileScreen({ navigation, route }: Props) {
   if (!p) return <Page><Loading /></Page>;
   const act: ProfileAct = (job) => {
     setMsg(null);
-    return job.then((d) => { setData(d); setMsg({ ok: true, text: hi ? '✓ सेव हो गया' : '✓ Saved' }); return true; }).catch((e: unknown) => { setMsg({ ok: false, text: talentError(e) }); return false; });
+    return job.then((d) => { setData(d); setMsg({ ok: true, text: hi ? hiText('✓ सेव हो गया') : '✓ Saved' }); return true; }).catch((e: unknown) => { setMsg({ ok: false, text: talentError(e) }); return false; });
   };
   const openJob = (id: string) => navigation.navigate('JobDetail', { id });
   return (
@@ -45,7 +46,7 @@ export default function JobProfileScreen({ navigation, route }: Props) {
       <Txt kind="muted">{t('profileComplete')}: {p.completion}%</Txt>
       <Row>
         <Btn label={t('edit')} onPress={() => navigation.navigate('JobRegister')} />
-        <Btn label={hi ? 'रेज़्यूमे' : 'Résumé'} onPress={() => navigation.navigate('JobResume')} />
+        <Btn label={hi ? hiText('रेज़्यूमे') : 'Résumé'} onPress={() => navigation.navigate('JobResume')} />
         {p.visibility === 'PUBLIC' && flags?.publicProfiles && <Btn label={t('viewPublic')} onPress={() => navigation.navigate('ProfessionalDetail', { slug: p.slug })} />}
       </Row>
       {p.status === 'SUSPENDED' && <Note tone="bad" text={word('SUSPENDED', hi)} />}

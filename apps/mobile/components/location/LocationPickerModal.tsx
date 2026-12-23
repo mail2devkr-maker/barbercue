@@ -6,6 +6,7 @@ import { resolveHomeLocation } from '../../lib/home-location';
 import { filterCities, setLocationChoice, type LocationChoice } from '../../lib/location-choice';
 import { font, fastQue } from '../../lib/theme';
 import { useThemedStyles, useThemeTokens, type ThemeTokens } from '../../lib/theme-mode';
+import { hiText } from '../../lib/hi-text';
 
 let cachedCities: CityDto[] | null = null;
 
@@ -64,7 +65,7 @@ export function LocationPickerModal({
     try {
       const result = await resolveHomeLocation(true, true);
       if (!result) {
-        setGpsError(hindi ? 'लोकेशन नहीं मिली। अनुमति दें या नीचे से शहर चुनें।' : 'Could not get your location. Allow location access, or pick a city below.');
+        setGpsError(hindi ? hiText('लोकेशन नहीं मिली। अनुमति दें या नीचे से शहर चुनें।') : 'Could not get your location. Allow location access, or pick a city below.');
         return;
       }
       choose({ kind: 'gps', label: result.label, coords: result.coords });
@@ -78,8 +79,8 @@ export function LocationPickerModal({
       <View style={styles.backdrop}>
         <View style={styles.sheet}>
           <View style={styles.header}>
-            <Text style={styles.title}>{hindi ? 'शहर / लोकेशन चुनें' : 'Choose city / location'}</Text>
-            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={hindi ? 'बंद करें' : 'Close'} hitSlop={12}>
+            <Text style={styles.title}>{hindi ? hiText('शहर / लोकेशन चुनें') : 'Choose city / location'}</Text>
+            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel={hindi ? hiText('बंद करें') : 'Close'} hitSlop={12}>
               <Text style={styles.close}>✕</Text>
             </Pressable>
           </View>
@@ -88,12 +89,12 @@ export function LocationPickerModal({
             onPress={() => void useCurrentLocation()}
             disabled={locating}
             accessibilityRole="button"
-            accessibilityLabel={hindi ? 'मेरी मौजूदा लोकेशन इस्तेमाल करें' : 'Use my current location'}
+            accessibilityLabel={hindi ? hiText('मेरी मौजूदा लोकेशन इस्तेमाल करें') : 'Use my current location'}
           >
             {locating ? <ActivityIndicator color={fastQue.coral} /> : <Text style={styles.gpsIcon}>◎</Text>}
             <View style={styles.flex}>
-              <Text style={styles.gpsText}>{hindi ? 'मेरी मौजूदा लोकेशन इस्तेमाल करें' : 'Use my current location'}</Text>
-              <Text style={styles.sub}>{hindi ? 'पास की दुकानें और उनकी दूरी दिखाता है' : 'Shows nearby shops and how far away they are'}</Text>
+              <Text style={styles.gpsText}>{hindi ? hiText('मेरी मौजूदा लोकेशन इस्तेमाल करें') : 'Use my current location'}</Text>
+              <Text style={styles.sub}>{hindi ? hiText('पास की दुकानें और उनकी दूरी दिखाता है') : 'Shows nearby shops and how far away they are'}</Text>
             </View>
           </Pressable>
           {gpsError ? <Text style={styles.error} accessibilityRole="alert">{gpsError}</Text> : null}
@@ -101,13 +102,13 @@ export function LocationPickerModal({
             style={styles.input}
             value={filter}
             onChangeText={setFilter}
-            placeholder={hindi ? 'शहर खोजें' : 'Search cities'}
+            placeholder={hindi ? hiText('शहर खोजें') : 'Search cities'}
             placeholderTextColor={fastQue.textMuted}
-            accessibilityLabel={hindi ? 'शहर खोजें' : 'Search cities'}
+            accessibilityLabel={hindi ? hiText('शहर खोजें') : 'Search cities'}
             autoCorrect={false}
           />
           {loadError ? (
-            <Text style={styles.error} accessibilityRole="alert">{hindi ? 'शहरों की सूची लोड नहीं हो सकी।' : 'Could not load the list of cities.'}</Text>
+            <Text style={styles.error} accessibilityRole="alert">{hindi ? hiText('शहरों की सूची लोड नहीं हो सकी।') : 'Could not load the list of cities.'}</Text>
           ) : !cities ? (
             <ActivityIndicator color={fastQue.coral} style={styles.loading} />
           ) : (
@@ -117,11 +118,11 @@ export function LocationPickerModal({
               keyboardShouldPersistTaps="handled"
               style={styles.list}
               ListHeaderComponent={filter ? null : (
-                <Pressable style={styles.cityRow} onPress={() => choose(null)} accessibilityRole="button" accessibilityLabel={hindi ? 'सभी शहर' : 'All cities'}>
-                  <Text style={styles.cityName}>{hindi ? 'सभी शहर' : 'All cities'}</Text>
+                <Pressable style={styles.cityRow} onPress={() => choose(null)} accessibilityRole="button" accessibilityLabel={hindi ? hiText('सभी शहर') : 'All cities'}>
+                  <Text style={styles.cityName}>{hindi ? hiText('सभी शहर') : 'All cities'}</Text>
                 </Pressable>
               )}
-              ListEmptyComponent={<Text style={styles.sub}>{hindi ? 'कोई शहर नहीं मिला।' : 'No matching city.'}</Text>}
+              ListEmptyComponent={<Text style={styles.sub}>{hindi ? hiText('कोई शहर नहीं मिला।') : 'No matching city.'}</Text>}
               renderItem={({ item }) => (
                 <Pressable
                   style={styles.cityRow}

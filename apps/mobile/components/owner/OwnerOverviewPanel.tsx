@@ -5,11 +5,13 @@ import {
   Language,
   type OwnerOverviewDto,
   type PeriodComparisonDto,
+  readsHindi,
 } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../../lib/api';
 import { font, fontSize, space } from '../../lib/theme';
 import { Card, InlineError } from '../ui';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
+import { hiText } from '../../lib/hi-text';
 
 /**
  * Website parity for apps/web/components/owner/OwnerOverview.tsx: the same cards in the same order
@@ -52,7 +54,7 @@ function timeOf(iso: string, timeZone: string): string {
 
 export function OwnerOverviewPanel({ salonId, language }: { salonId: string; language: Language }) {
   const styles = useThemedStyles(makeStyles);
-  const hi = language === Language.HI;
+  const hi = readsHindi(language);
   const [data, setData] = useState<OwnerOverviewDto | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<RevenueView>('daily');
@@ -85,28 +87,28 @@ export function OwnerOverviewPanel({ salonId, language }: { salonId: string; lan
   const revenue = data.revenue;
   const cur = data.currency;
   const rangeTotal = points.reduce((sum, p) => sum + p.value, 0);
-  const rangeLabel = view === 'daily' ? (hi ? 'पिछले 14 दिन' : 'last 14 days') : view === 'weekly' ? (hi ? 'हाल के हफ़्ते' : 'recent weeks') : (hi ? 'हाल के महीने' : 'recent months');
+  const rangeLabel = view === 'daily' ? (hi ? hiText('पिछले 14 दिन') : 'last 14 days') : view === 'weekly' ? (hi ? hiText('हाल के हफ़्ते') : 'recent weeks') : (hi ? hiText('हाल के महीने') : 'recent months');
   const maxPoint = Math.max(1, ...points.map((p) => p.value));
-  const rangeNames: Record<RevenueView, string> = { daily: hi ? 'रोज़' : 'Daily', weekly: hi ? 'साप्ताहिक' : 'Weekly', monthly: hi ? 'मासिक' : 'Monthly' };
+  const rangeNames: Record<RevenueView, string> = { daily: hi ? hiText('रोज़') : 'Daily', weekly: hi ? hiText('साप्ताहिक') : 'Weekly', monthly: hi ? hiText('मासिक') : 'Monthly' };
 
   const glance: Array<[string, string | number, string]> = [
-    [hi ? 'लाइव क्यू में इंतज़ार' : 'Waiting in Live Queue', k.waitingInQueue, hi ? 'स्टाफ़ का इंतज़ार' : 'Waiting for available staff'],
-    [hi ? 'अभी सर्विस में' : 'In service now', k.inService, hi ? 'सर्विस शुरू' : 'Service started'],
-    [hi ? 'आज दर्ज आय' : 'Revenue recorded today', revenue.hasRecordedPayments ? money(k.recordedRevenueToday, cur) : '—', revenue.hasRecordedPayments ? `${k.recordedPaymentsToday} ${hi ? 'भुगतान' : k.recordedPaymentsToday === 1 ? 'payment' : 'payments'}` : (hi ? 'अभी कोई भुगतान दर्ज नहीं' : 'No payments recorded yet')],
-    [hi ? 'आज की अपॉइंटमेंट' : 'Appointments today', k.appointmentsToday, hi ? 'आज के लिए बुक' : 'Booked for today'],
-    [hi ? 'सर्व किए ग्राहक' : 'Customers served', k.customersServedToday, hi ? 'आज पूरे हुए' : 'Finished today'],
-    [hi ? 'सक्रिय स्टाफ़' : 'Active staff', k.activeStaff, hi ? 'ड्यूटी पर' : 'Clocked in'],
-    [hi ? 'बार्बर उपलब्ध' : 'Barbers available', k.availableBarbers, hi ? 'ड्यूटी पर और खाली' : 'On duty and free'],
-    [hi ? 'बार्बर व्यस्त' : 'Barbers busy', k.busyBarbers, hi ? 'ग्राहक के साथ' : 'With a customer'],
-    [hi ? 'पूरी हुई सर्विस' : 'Services completed', k.completedServicesToday, hi ? 'आज' : 'Today'],
-    [hi ? 'लाइव क्यू सर्विस' : 'Live Queue services', k.completedLiveQueueToday ?? '—', hi ? 'आज लाइव क्यू से पूरी' : 'Completed today from Live Queue'],
-    [hi ? 'बुकिंग सर्विस' : 'Booking services', k.completedBookingToday ?? '—', hi ? 'आज बुकिंग से पूरी' : 'Completed today from bookings'],
-    [hi ? 'आज रद्द' : 'Cancelled today', k.cancelledToday, hi ? 'रद्द बुकिंग' : 'Bookings cancelled'],
+    [hi ? hiText('लाइव क्यू में इंतज़ार') : 'Waiting in Live Queue', k.waitingInQueue, hi ? hiText('स्टाफ़ का इंतज़ार') : 'Waiting for available staff'],
+    [hi ? hiText('अभी सर्विस में') : 'In service now', k.inService, hi ? hiText('सर्विस शुरू') : 'Service started'],
+    [hi ? hiText('आज दर्ज आय') : 'Revenue recorded today', revenue.hasRecordedPayments ? money(k.recordedRevenueToday, cur) : '—', revenue.hasRecordedPayments ? `${k.recordedPaymentsToday} ${hi ? hiText('भुगतान') : k.recordedPaymentsToday === 1 ? 'payment' : 'payments'}` : (hi ? hiText('अभी कोई भुगतान दर्ज नहीं') : 'No payments recorded yet')],
+    [hi ? hiText('आज की अपॉइंटमेंट') : 'Appointments today', k.appointmentsToday, hi ? hiText('आज के लिए बुक') : 'Booked for today'],
+    [hi ? hiText('सर्व किए ग्राहक') : 'Customers served', k.customersServedToday, hi ? hiText('आज पूरे हुए') : 'Finished today'],
+    [hi ? hiText('सक्रिय स्टाफ़') : 'Active staff', k.activeStaff, hi ? hiText('ड्यूटी पर') : 'Clocked in'],
+    [hi ? hiText('बार्बर उपलब्ध') : 'Barbers available', k.availableBarbers, hi ? hiText('ड्यूटी पर और खाली') : 'On duty and free'],
+    [hi ? hiText('बार्बर व्यस्त') : 'Barbers busy', k.busyBarbers, hi ? hiText('ग्राहक के साथ') : 'With a customer'],
+    [hi ? hiText('पूरी हुई सर्विस') : 'Services completed', k.completedServicesToday, hi ? hiText('आज') : 'Today'],
+    [hi ? hiText('लाइव क्यू सर्विस') : 'Live Queue services', k.completedLiveQueueToday ?? '—', hi ? hiText('आज लाइव क्यू से पूरी') : 'Completed today from Live Queue'],
+    [hi ? hiText('बुकिंग सर्विस') : 'Booking services', k.completedBookingToday ?? '—', hi ? hiText('आज बुकिंग से पूरी') : 'Completed today from bookings'],
+    [hi ? hiText('आज रद्द') : 'Cancelled today', k.cancelledToday, hi ? hiText('रद्द बुकिंग') : 'Bookings cancelled'],
   ];
 
   const delta = (c: PeriodComparisonDto, vs: string) => (
     <Text style={styles.foot}>
-      {c.changePercent === null ? (hi ? 'तुलना के लिए पिछला डेटा नहीं' : 'No earlier data to compare') : `${c.changePercent > 0 ? '▲' : c.changePercent < 0 ? '▼' : '•'} ${Math.abs(c.changePercent)}% ${vs}`}
+      {c.changePercent === null ? (hi ? hiText('तुलना के लिए पिछला डेटा नहीं') : 'No earlier data to compare') : `${c.changePercent > 0 ? '▲' : c.changePercent < 0 ? '▼' : '•'} ${Math.abs(c.changePercent)}% ${vs}`}
     </Text>
   );
 
@@ -114,7 +116,7 @@ export function OwnerOverviewPanel({ salonId, language }: { salonId: string; lan
 
   return (
     <View style={styles.wrap}>
-      {error ? <InlineError message={`${error} ${hi ? 'पिछले लोड किए नंबर दिख रहे हैं।' : 'Showing the last loaded numbers.'}`} /> : null}
+      {error ? <InlineError message={`${error} ${hi ? hiText('पिछले लोड किए नंबर दिख रहे हैं।') : 'Showing the last loaded numbers.'}`} /> : null}
 
       <View style={styles.grid}>
         {glance.map(([label, value, foot]) => (
@@ -127,8 +129,8 @@ export function OwnerOverviewPanel({ salonId, language }: { salonId: string; lan
       </View>
 
       <Card style={styles.card}>
-        <Text style={styles.title}>{hi ? 'आय का सार' : 'Revenue overview'}</Text>
-        <Text style={styles.sub}>{hi ? 'दुकान ने जो पैसा मिलना दर्ज किया, दर्ज रिफ़ंड के बाद' : 'Money your shop recorded as received, after recorded refunds'}</Text>
+        <Text style={styles.title}>{hi ? hiText('आय का सार') : 'Revenue overview'}</Text>
+        <Text style={styles.sub}>{hi ? hiText('दुकान ने जो पैसा मिलना दर्ज किया, दर्ज रिफ़ंड के बाद') : 'Money your shop recorded as received, after recorded refunds'}</Text>
         <View style={styles.tabs}>
           {(['daily', 'weekly', 'monthly'] as const).map((id) => (
             <Pressable key={id} accessibilityRole="button" accessibilityState={{ selected: view === id }} onPress={() => setView(id)} style={[styles.chip, view === id && styles.chipOn]}>
@@ -136,16 +138,16 @@ export function OwnerOverviewPanel({ salonId, language }: { salonId: string; lan
             </Pressable>
           ))}
         </View>
-        <Text style={styles.tileLabel}>{`${hi ? 'दर्ज आय' : 'Recorded revenue'} · ${rangeLabel}`}</Text>
+        <Text style={styles.tileLabel}>{`${hi ? hiText('दर्ज आय') : 'Recorded revenue'} · ${rangeLabel}`}</Text>
         <Text style={styles.big}>{revenue.hasRecordedPayments ? money(rangeTotal, cur) : '—'}</Text>
         {!revenue.hasRecordedPayments ? (
           <Text style={styles.muted}>
             {hi
-              ? 'अभी कोई भुगतान दर्ज नहीं है। किसी इनवॉइस पर भुगतान दर्ज करने पर आय यहाँ दिखेगी। पूरी हुई सर्विस या दिखाया गया पेमेंट QR प्राप्त पैसा नहीं गिना जाता।'
+              ? hiText('अभी कोई भुगतान दर्ज नहीं है। किसी इनवॉइस पर भुगतान दर्ज करने पर आय यहाँ दिखेगी। पूरी हुई सर्विस या दिखाया गया पेमेंट QR प्राप्त पैसा नहीं गिना जाता।')
               : 'No payments have been recorded yet, so there is no revenue to show. Revenue appears here once you record a payment on an invoice. A completed service or a displayed payment QR is not counted as received.'}
           </Text>
         ) : (
-          <View style={styles.bars} accessibilityLabel={`${rangeNames[view]} ${hi ? 'दर्ज आय' : 'recorded revenue'}`}>
+          <View style={styles.bars} accessibilityLabel={`${rangeNames[view]} ${hi ? hiText('दर्ज आय') : 'recorded revenue'}`}>
             {points.map((p, i) => (
               <View key={`${p.label}-${i}`} style={styles.barCol}>
                 <View style={[styles.bar, { height: Math.max(3, Math.round((p.value / maxPoint) * 64)) }]} />
@@ -154,48 +156,48 @@ export function OwnerOverviewPanel({ salonId, language }: { salonId: string; lan
             ))}
           </View>
         )}
-        {revenue.hasRecordedPayments && points.length > 0 ? <Text style={styles.foot}>{`${hi ? 'सबसे ऊँचा' : 'Highest'}: ${compact(maxPoint, cur)}`}</Text> : null}
+        {revenue.hasRecordedPayments && points.length > 0 ? <Text style={styles.foot}>{`${hi ? hiText('सबसे ऊँचा') : 'Highest'}: ${compact(maxPoint, cur)}`}</Text> : null}
         <View style={styles.pair}>
           <View style={styles.tile}>
-            <Text style={styles.tileLabel}>{hi ? 'इस हफ़्ते दर्ज' : 'This week recorded'}</Text>
+            <Text style={styles.tileLabel}>{hi ? hiText('इस हफ़्ते दर्ज') : 'This week recorded'}</Text>
             <Text style={styles.tileValue}>{money(revenue.thisWeek.current, cur)}</Text>
-            {delta(revenue.thisWeek, hi ? 'पिछले हफ़्ते के इन्हीं दिनों से' : 'vs same days last week')}
+            {delta(revenue.thisWeek, hi ? hiText('पिछले हफ़्ते के इन्हीं दिनों से') : 'vs same days last week')}
           </View>
           <View style={styles.tile}>
-            <Text style={styles.tileLabel}>{hi ? 'भुगतान बाकी' : 'Awaiting payment'}</Text>
+            <Text style={styles.tileLabel}>{hi ? hiText('भुगतान बाकी') : 'Awaiting payment'}</Text>
             <Text style={styles.tileValue}>{money(revenue.unpaidInvoiceTotal, cur)}</Text>
-            <Text style={styles.foot}>{`${revenue.unpaidInvoiceCount} ${hi ? 'इनवॉइस बाकी' : revenue.unpaidInvoiceCount === 1 ? 'invoice still due' : 'invoices still due'}`}</Text>
+            <Text style={styles.foot}>{`${revenue.unpaidInvoiceCount} ${hi ? hiText('इनवॉइस बाकी') : revenue.unpaidInvoiceCount === 1 ? 'invoice still due' : 'invoices still due'}`}</Text>
           </View>
         </View>
         <View style={styles.pair}>
           <View style={styles.tile}>
-            <Text style={styles.tileLabel}>{hi ? 'आज' : 'Today'}</Text>
+            <Text style={styles.tileLabel}>{hi ? hiText('आज') : 'Today'}</Text>
             <Text style={styles.tileValue}>{money(revenue.today.current, cur)}</Text>
-            {delta(revenue.today, hi ? 'कल से' : 'vs yesterday')}
+            {delta(revenue.today, hi ? hiText('कल से') : 'vs yesterday')}
           </View>
           <View style={styles.tile}>
-            <Text style={styles.tileLabel}>{hi ? 'इस महीने' : 'This month'}</Text>
+            <Text style={styles.tileLabel}>{hi ? hiText('इस महीने') : 'This month'}</Text>
             <Text style={styles.tileValue}>{money(revenue.thisMonth.current, cur)}</Text>
-            {delta(revenue.thisMonth, hi ? 'पिछले महीने के इन्हीं दिनों से' : 'vs same days last month')}
+            {delta(revenue.thisMonth, hi ? hiText('पिछले महीने के इन्हीं दिनों से') : 'vs same days last month')}
           </View>
         </View>
         {revenue.estimatedServiceValueToday > 0 ? (
           <Text style={styles.muted}>
-            {`${hi ? 'आज पूरी हुई सर्विस का सूची-मूल्य अनुमान' : "Estimated value of today's completed services at listed prices"}: ${money(revenue.estimatedServiceValueToday, cur)} — ${hi ? 'यह अनुमान है, आय नहीं।' : 'an estimate, not revenue.'}`}
+            {`${hi ? hiText('आज पूरी हुई सर्विस का सूची-मूल्य अनुमान') : "Estimated value of today's completed services at listed prices"}: ${money(revenue.estimatedServiceValueToday, cur)} — ${hi ? hiText('यह अनुमान है, आय नहीं।') : 'an estimate, not revenue.'}`}
           </Text>
         ) : null}
       </Card>
 
       <Card style={styles.card}>
-        <Text style={styles.title}>{hi ? 'लाइव क्यू' : 'Live Queue'}</Text>
+        <Text style={styles.title}>{hi ? hiText('लाइव क्यू') : 'Live Queue'}</Text>
         <View style={styles.grid}>
           {([
-            [hi ? 'इंतज़ार' : 'Waiting', qs.waiting + qs.called],
-            [hi ? 'असाइन' : 'Assigned', qs.assigned ?? 0],
-            [hi ? 'सर्विस में' : 'In service', qs.inService],
-            [hi ? 'पूरी' : 'Completed', qs.completedToday],
-            [hi ? 'रद्द' : 'Cancelled', qs.cancelledToday + qs.expiredToday],
-            [hi ? 'नो-शो' : 'No-show', qs.noShowToday],
+            [hi ? hiText('इंतज़ार') : 'Waiting', qs.waiting + qs.called],
+            [hi ? hiText('असाइन') : 'Assigned', qs.assigned ?? 0],
+            [hi ? hiText('सर्विस में') : 'In service', qs.inService],
+            [hi ? hiText('पूरी') : 'Completed', qs.completedToday],
+            [hi ? hiText('रद्द') : 'Cancelled', qs.cancelledToday + qs.expiredToday],
+            [hi ? hiText('नो-शो') : 'No-show', qs.noShowToday],
           ] as Array<[string, number]>).map(([label, value]) => (
             <View key={label} style={styles.tileSmall}>
               <Text style={styles.tileLabel}>{label}</Text>
@@ -203,20 +205,20 @@ export function OwnerOverviewPanel({ salonId, language }: { salonId: string; lan
             </View>
           ))}
         </View>
-        <Text style={styles.muted}>{hi ? 'हर व्यक्ति एक बार गिना जाता है: असाइन ग्राहक इंतज़ार में नहीं गिना जाता और बार्बर के सर्विस शुरू करने तक सर्विस में भी नहीं।' : 'Each person is counted once: an assigned customer is not waiting and is not in service until the barber starts the service.'}</Text>
+        <Text style={styles.muted}>{hi ? hiText('हर व्यक्ति एक बार गिना जाता है: असाइन ग्राहक इंतज़ार में नहीं गिना जाता और बार्बर के सर्विस शुरू करने तक सर्विस में भी नहीं।') : 'Each person is counted once: an assigned customer is not waiting and is not in service until the barber starts the service.'}</Text>
       </Card>
 
       <Card style={styles.card}>
-        <Text style={styles.title}>{hi ? 'टॉप सर्विस' : 'Top services'}</Text>
-        <Text style={styles.sub}>{hi ? 'पिछले 30 दिन' : 'Last 30 days'}</Text>
+        <Text style={styles.title}>{hi ? hiText('टॉप सर्विस') : 'Top services'}</Text>
+        <Text style={styles.sub}>{hi ? hiText('पिछले 30 दिन') : 'Last 30 days'}</Text>
         {data.topServices.length === 0 ? (
-          <Text style={styles.muted}>{hi ? 'अभी कोई पूरी सर्विस नहीं। पूरी हुई सर्विस यहाँ लोकप्रियता और दर्ज आय के साथ दिखेंगी।' : 'No completed services yet. Completed services will appear here with their popularity and recorded revenue.'}</Text>
+          <Text style={styles.muted}>{hi ? hiText('अभी कोई पूरी सर्विस नहीं। पूरी हुई सर्विस यहाँ लोकप्रियता और दर्ज आय के साथ दिखेंगी।') : 'No completed services yet. Completed services will appear here with their popularity and recorded revenue.'}</Text>
         ) : (
           data.topServices.slice(0, 6).map((s) => (
             <View key={s.serviceId ?? s.name} style={styles.row}>
               <View style={styles.flex}>
                 <Text style={styles.strong} numberOfLines={1}>{s.name}</Text>
-                <Text style={styles.muted}>{`${s.completedCount} ${hi ? 'पूरी' : 'completed'} · ${s.popularityPercent}%`}</Text>
+                <Text style={styles.muted}>{`${s.completedCount} ${hi ? hiText('पूरी') : 'completed'} · ${s.popularityPercent}%`}</Text>
               </View>
               <Text style={styles.strong}>{s.recordedRevenue > 0 ? money(s.recordedRevenue, cur) : `≈ ${money(s.estimatedValue, cur)}`}</Text>
             </View>
@@ -226,22 +228,22 @@ export function OwnerOverviewPanel({ salonId, language }: { salonId: string; lan
 
       {topPerformer && topPerformer.completedLast30Days > 0 ? (
         <Card style={styles.card}>
-          <Text style={styles.title}>{hi ? 'टॉप परफ़ॉर्मर' : 'Top performer'}</Text>
-          <Text style={styles.sub}>{hi ? 'सबसे ज़्यादा पूरी सर्विस · पिछले 30 दिन' : 'Most completed · last 30 days'}</Text>
+          <Text style={styles.title}>{hi ? hiText('टॉप परफ़ॉर्मर') : 'Top performer'}</Text>
+          <Text style={styles.sub}>{hi ? hiText('सबसे ज़्यादा पूरी सर्विस · पिछले 30 दिन') : 'Most completed · last 30 days'}</Text>
           <Text style={styles.strong}>{topPerformer.displayName}</Text>
-          <Text style={styles.muted}>{`${topPerformer.completedLast30Days} ${hi ? 'सर्विस पूरी' : 'services completed'}`}</Text>
+          <Text style={styles.muted}>{`${topPerformer.completedLast30Days} ${hi ? hiText('सर्विस पूरी') : 'services completed'}`}</Text>
         </Card>
       ) : null}
 
       {data.branches.length > 1 ? (
         <Card style={styles.card}>
-          <Text style={styles.title}>{hi ? 'टॉप परफ़ॉर्म करने वाली शाखाएँ' : 'Top performing branches'}</Text>
-          <Text style={styles.sub}>{hi ? 'आज की दर्ज आय · सिर्फ़ आपकी दुकानें' : 'Recorded revenue today · only shops you own'}</Text>
+          <Text style={styles.title}>{hi ? hiText('टॉप परफ़ॉर्म करने वाली शाखाएँ') : 'Top performing branches'}</Text>
+          <Text style={styles.sub}>{hi ? hiText('आज की दर्ज आय · सिर्फ़ आपकी दुकानें') : 'Recorded revenue today · only shops you own'}</Text>
           {data.branches.map((b) => (
             <View key={b.salonId} style={styles.row}>
               <View style={styles.flex}>
                 <Text style={styles.strong} numberOfLines={1}>{b.name}</Text>
-                <Text style={styles.muted}>{`${b.waiting} ${hi ? 'इंतज़ार' : 'waiting'} · ${b.inService} ${hi ? 'सर्विस में' : 'in service'}`}</Text>
+                <Text style={styles.muted}>{`${b.waiting} ${hi ? hiText('इंतज़ार') : 'waiting'} · ${b.inService} ${hi ? hiText('सर्विस में') : 'in service'}`}</Text>
               </View>
               <Text style={styles.strong}>{money(b.recordedRevenueToday, b.currency ?? cur)}</Text>
             </View>
@@ -250,22 +252,22 @@ export function OwnerOverviewPanel({ salonId, language }: { salonId: string; lan
       ) : null}
 
       <Card style={styles.card}>
-        <Text style={styles.title}>{hi ? 'रद्दीकरण' : 'Cancellations'}</Text>
-        <Text style={styles.sub}>{`${hi ? 'पिछले' : 'Last'} ${data.cancellationSummary.windowDays} ${hi ? 'दिन' : 'days'}`}</Text>
+        <Text style={styles.title}>{hi ? hiText('रद्दीकरण') : 'Cancellations'}</Text>
+        <Text style={styles.sub}>{`${hi ? hiText('पिछले') : 'Last'} ${data.cancellationSummary.windowDays} ${hi ? hiText('दिन') : 'days'}`}</Text>
         {data.cancellationSummary.total === 0 ? (
-          <Text style={styles.muted}>{hi ? 'कोई रद्दीकरण नहीं। इस अवधि में कुछ रद्द नहीं हुआ।' : 'No cancellations. Nothing was cancelled in this period.'}</Text>
+          <Text style={styles.muted}>{hi ? hiText('कोई रद्दीकरण नहीं। इस अवधि में कुछ रद्द नहीं हुआ।') : 'No cancellations. Nothing was cancelled in this period.'}</Text>
         ) : (
           <>
             <Text style={styles.big}>{data.cancellationSummary.total}</Text>
-            {data.cancellationSummary.ratePercent !== null ? <Text style={styles.muted}>{`${data.cancellationSummary.ratePercent}% ${hi ? 'बुकिंग रद्द' : 'of bookings cancelled'}`}</Text> : null}
+            {data.cancellationSummary.ratePercent !== null ? <Text style={styles.muted}>{`${data.cancellationSummary.ratePercent}% ${hi ? hiText('बुकिंग रद्द') : 'of bookings cancelled'}`}</Text> : null}
           </>
         )}
       </Card>
 
       <Card style={styles.card}>
-        <Text style={styles.title}>{hi ? 'आज का शेड्यूल' : 'Day schedule'}</Text>
+        <Text style={styles.title}>{hi ? hiText('आज का शेड्यूल') : 'Day schedule'}</Text>
         {data.todaysSchedule.length === 0 ? (
-          <Text style={styles.muted}>{hi ? 'आज कोई अपॉइंटमेंट नहीं।' : 'No appointments today.'}</Text>
+          <Text style={styles.muted}>{hi ? hiText('आज कोई अपॉइंटमेंट नहीं।') : 'No appointments today.'}</Text>
         ) : (
           data.todaysSchedule.map((item) => (
             <View key={item.id} style={styles.row}>
@@ -280,16 +282,16 @@ export function OwnerOverviewPanel({ salonId, language }: { salonId: string; lan
       </Card>
 
       <Card style={styles.card}>
-        <Text style={styles.title}>{hi ? 'स्टाफ़ परफ़ॉर्मेंस' : 'Staff performance'}</Text>
-        <Text style={styles.sub}>{hi ? 'पूरी सर्विस' : 'Completed services'}</Text>
+        <Text style={styles.title}>{hi ? hiText('स्टाफ़ परफ़ॉर्मेंस') : 'Staff performance'}</Text>
+        <Text style={styles.sub}>{hi ? hiText('पूरी सर्विस') : 'Completed services'}</Text>
         {data.staffPerformance.length === 0 ? (
-          <Text style={styles.muted}>{hi ? 'अभी कोई बार्बर नहीं।' : 'No barbers yet.'}</Text>
+          <Text style={styles.muted}>{hi ? hiText('अभी कोई बार्बर नहीं।') : 'No barbers yet.'}</Text>
         ) : (
           data.staffPerformance.map((s) => (
             <View key={s.staffId} style={styles.row}>
               <View style={styles.flex}>
                 <Text style={styles.strong} numberOfLines={1}>{s.displayName}</Text>
-                <Text style={styles.muted}>{`${hi ? 'आज' : 'Today'} ${s.completedToday} · ${hi ? '30 दिन' : '30 days'} ${s.completedLast30Days}`}</Text>
+                <Text style={styles.muted}>{`${hi ? hiText('आज') : 'Today'} ${s.completedToday} · ${hi ? hiText('30 दिन') : '30 days'} ${s.completedLast30Days}`}</Text>
               </View>
               <Text style={styles.small}>{money(s.estimatedValueLast30Days, cur)}</Text>
             </View>

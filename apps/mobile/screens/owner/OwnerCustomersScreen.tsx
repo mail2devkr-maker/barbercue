@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { DASHBOARD_PATHS, formatMoney, Language, type CustomerRelation, type OwnerCustomerDirectoryPageDto, type OwnerCustomerSummaryDto, type PaginatedResult } from '@barbercue/shared';
+import { DASHBOARD_PATHS, formatMoney, Language, type CustomerRelation, type OwnerCustomerDirectoryPageDto, type OwnerCustomerSummaryDto, type PaginatedResult, readsHindi } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../../lib/api';
 import { useSalon } from '../../lib/salon-context';
 import { color, font, fontSize, space } from '../../lib/theme';
@@ -13,6 +13,7 @@ import { useLanguage } from '../../lib/language-context';
 import type { UiStrings } from '@barbercue/shared';
 import type { OwnerShopStackParamList } from '../../navigation/OwnerShopStack';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
+import { hiText } from '../../lib/hi-text';
 
 function segmentLabel(t: UiStrings, segment: string): string {
   const labels: Record<string, string> = { new: t.segmentNew, repeat: t.segmentRepeat, frequent: t.segmentFrequent };
@@ -113,7 +114,7 @@ export default function OwnerCustomersScreen() {
             onPress={() => { if (relation !== r.value) { setItems([]); setNextCursor(null); setLoading(true); setRelation(r.value); } }}
             style={[styles.chip, relation === r.value && styles.chipOn]}
           >
-            <Text style={styles.chipText}>{language === Language.HI ? r.hi : r.en}</Text>
+            <Text style={styles.chipText}>{readsHindi(language) ? hiText(r.hi) : r.en}</Text>
           </Pressable>
         ))}
       </View>

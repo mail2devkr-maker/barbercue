@@ -448,8 +448,10 @@ export const BATCH5_HANDLERS: HandlerMap = {
         where: { id: c.user.id },
         select: { preferredLanguage: true },
       });
-      const next = p.language === 'HI' ? 'HI' : 'EN';
-      const label = (l: string) => (l === 'HI' ? 'हिंदी (Hindi)' : 'English');
+      const next =
+        p.language === 'HI' || p.language === 'HINGLISH' ? p.language : 'EN';
+      const label = (l: string) =>
+        l === 'HI' ? 'हिंदी (Hindi)' : l === 'HINGLISH' ? 'Hinglish' : 'English';
       if (me?.preferredLanguage === next)
         return {
           status: 'DONE',
@@ -477,13 +479,18 @@ export const BATCH5_HANDLERS: HandlerMap = {
         c.user.id,
         c.user.roles,
         c.user.audience,
-        text(c.payload.language) as 'EN' | 'HI',
+        text(c.payload.language) as 'EN' | 'HI' | 'HINGLISH',
       );
       return c.done('Language updated.', 'profile', c.user.id, [
         {
           label: 'App language',
           before: null,
-          after: text(c.payload.language) === 'HI' ? 'हिंदी' : 'English',
+          after:
+            text(c.payload.language) === 'HI'
+              ? 'हिंदी'
+              : text(c.payload.language) === 'HINGLISH'
+                ? 'Hinglish'
+                : 'English',
         },
       ]);
     },

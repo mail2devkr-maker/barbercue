@@ -63,6 +63,7 @@ enum UserStatus {
 enum Language {
   EN
   HI
+  HINGLISH
 }
 
 enum OtpPurpose {

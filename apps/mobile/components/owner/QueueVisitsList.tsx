@@ -6,6 +6,7 @@ import {
   type OwnerBookingFilter,
   type PaginatedResult,
   type QueueEntryDetailDto,
+  readsHindi,
 } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../../lib/api';
 import { getRealtimeSocket, joinSalonRoom, onReconnect } from '../../lib/realtime';
@@ -13,6 +14,7 @@ import { color, font, fontSize, space } from '../../lib/theme';
 import { Button, Card } from '../ui';
 import { VisitFeedback } from './VisitFeedback';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
+import { hiText } from '../../lib/hi-text';
 
 /**
  * Website parity for apps/web/components/bookings/OwnerQueueVisits.tsx: customers who joined the
@@ -23,7 +25,7 @@ const PAGE_SIZE = 20;
 
 export function QueueVisitsList({ salonId, filter, language }: { salonId: string; filter: OwnerBookingFilter; language: Language }) {
   const styles = useThemedStyles(makeStyles);
-  const hi = language === Language.HI;
+  const hi = readsHindi(language);
   const [items, setItems] = useState<QueueEntryDetailDto[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -45,7 +47,7 @@ export function QueueVisitsList({ salonId, filter, language }: { salonId: string
       setCursor(result.nextCursor);
     } catch (err) {
       if (request !== requestId.current) return;
-      setError(err instanceof ApiError ? err.message : hi ? 'लाइव कतार विज़िट लोड नहीं हो सकीं।' : 'Could not load Live Queue visits.');
+      setError(err instanceof ApiError ? err.message : hi ? hiText('लाइव कतार विज़िट लोड नहीं हो सकीं।') : 'Could not load Live Queue visits.');
     } finally {
       if (request === requestId.current) { setLoading(false); setLoadingMore(false); }
     }
@@ -66,37 +68,37 @@ export function QueueVisitsList({ salonId, filter, language }: { salonId: string
   }, [salonId, load]);
 
   const statusText = (entry: QueueEntryDetailDto): string => {
-    if (entry.phase === 'ASSIGNED') return hi ? 'असाइन · शुरू नहीं' : 'Assigned · not started';
-    if (entry.status === 'NO_SHOW') return hi ? 'नहीं आए' : 'No-show';
-    if (entry.status === 'IN_SERVICE') return hi ? 'सेवा जारी' : 'In service';
+    if (entry.phase === 'ASSIGNED') return hi ? hiText('असाइन · शुरू नहीं') : 'Assigned · not started';
+    if (entry.status === 'NO_SHOW') return hi ? hiText('नहीं आए') : 'No-show';
+    if (entry.status === 'IN_SERVICE') return hi ? hiText('सेवा जारी') : 'In service';
     return entry.status.charAt(0) + entry.status.slice(1).toLowerCase();
   };
 
   return (
-    <View style={styles.section} accessibilityLabel={hi ? 'लाइव कतार विज़िट' : 'Live Queue visits'}>
-      <Text style={styles.heading}>{hi ? 'लाइव कतार विज़िट' : 'Live Queue visits'}</Text>
+    <View style={styles.section} accessibilityLabel={hi ? hiText('लाइव कतार विज़िट') : 'Live Queue visits'}>
+      <Text style={styles.heading}>{hi ? hiText('लाइव कतार विज़िट') : 'Live Queue visits'}</Text>
       <Text style={styles.muted}>{hi
-        ? 'जो ग्राहक सीधे लाइव कतार में जुड़े। अपॉइंटमेंट चेक-इन ऊपर अपॉइंटमेंट में दिखते हैं, दोहराए बिना।'
+        ? hiText('जो ग्राहक सीधे लाइव कतार में जुड़े। अपॉइंटमेंट चेक-इन ऊपर अपॉइंटमेंट में दिखते हैं, दोहराए बिना।')
         : 'Customers who joined the Live Queue directly. Appointment check-ins are shown above under appointments, without duplicates.'}</Text>
       {!!error && <Text style={styles.error}>{error}</Text>}
-      {loading ? <Text style={styles.muted}>{hi ? 'लोड हो रहा है…' : 'Loading Live Queue visits…'}</Text>
-        : items.length === 0 ? <Text style={styles.muted}>{hi ? 'इस दृश्य में अभी कोई लाइव कतार विज़िट नहीं।' : 'No Live Queue visits in this view yet.'}</Text>
+      {loading ? <Text style={styles.muted}>{hi ? hiText('लोड हो रहा है…') : 'Loading Live Queue visits…'}</Text>
+        : items.length === 0 ? <Text style={styles.muted}>{hi ? hiText('इस दृश्य में अभी कोई लाइव कतार विज़िट नहीं।') : 'No Live Queue visits in this view yet.'}</Text>
         : items.map((entry) => (
           <Card key={entry.id} style={styles.card}>
             <View style={styles.row}>
-              <Text style={styles.title}>{`#${entry.tokenNumber} · ${entry.serviceName || (hi ? 'सेवा नहीं चुनी' : 'Service not selected')}`}</Text>
+              <Text style={styles.title}>{`#${entry.tokenNumber} · ${entry.serviceName || (hi ? hiText('सेवा नहीं चुनी') : 'Service not selected')}`}</Text>
               <Text style={styles.badge}>{statusText(entry)}</Text>
             </View>
             <Text style={styles.muted}>
               {new Date(entry.joinedAt).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
-              {' · '}{entry.customerName?.trim() || `${hi ? 'ग्राहक' : 'Customer'} #${entry.tokenNumber}`}
+              {' · '}{entry.customerName?.trim() || `${hi ? hiText('ग्राहक') : 'Customer'} #${entry.tokenNumber}`}
               {entry.assignedStaffName ? ` · ${entry.assignedStaffName}` : ''}
             </Text>
             <VisitFeedback feedback={entry.feedback} phone={entry.customerPhone} customerName={entry.customerName} language={language} />
           </Card>
         ))}
       {cursor && (
-        <Button title={loadingMore ? (hi ? 'लोड हो रहा है…' : 'Loading…') : (hi ? 'और लाइव कतार विज़िट' : 'Load more Live Queue visits')} variant="outline" onPress={() => void load(cursor, true)} disabled={loadingMore} />
+        <Button title={loadingMore ? (hi ? hiText('लोड हो रहा है…') : 'Loading…') : (hi ? hiText('और लाइव कतार विज़िट') : 'Load more Live Queue visits')} variant="outline" onPress={() => void load(cursor, true)} disabled={loadingMore} />
       )}
     </View>
   );

@@ -17,6 +17,7 @@ import {
   type SalonServiceCategoryDto,
   type SalonStaffDto,
   updateSalonStaffSchema,
+  readsHindi,
 } from '@barbercue/shared';
 import { apiFetch, apiUploadImage, ApiError, NativeUploadError } from '../../lib/api';
 import { serviceTaxonomyFields, serviceTaxonomySelection, type ServiceTaxonomySelection } from '../../lib/service-taxonomy';
@@ -32,6 +33,7 @@ import { UpiRoutingStatus } from './UpiRoutingStatus';
 import { canPickServiceSheet, pickServiceSheet, shareServiceSheetTemplate } from '../../lib/service-sheet-picker';
 import type { SheetServiceRow } from '../../lib/service-sheet-import';
 import { useThemedStyles, useThemeTokens, type ThemeTokens } from '../../lib/theme-mode';
+import { hiText } from '../../lib/hi-text';
 
 /**
  * Shared shop-management form pieces — originally OwnerShopScreen's own inline components,
@@ -201,13 +203,13 @@ function ServiceTaxonomyFields({ categories, value, onChange, language }: {
   language: string;
 }) {
   const styles = useThemedStyles(makeStyles);
-  const hi = language === 'HI';
+  const hi = readsHindi(language);
   const selectedCategory = categories.find((item) => item.id === value.categoryId);
   const categoryMode = selectedCategory ? 'tree' : value.category.trim() ? 'text' : 'none';
   const selectedSubcategory = selectedCategory?.subcategories.find((item) => item.id === value.subcategoryId);
   const subcategoryMode = selectedSubcategory ? 'tree' : value.subcategory.trim() ? 'text' : 'none';
   const copy = hi
-    ? { category: 'श्रेणी (वैकल्पिक)', subcategory: 'उपश्रेणी (वैकल्पिक)', none: 'कोई नहीं', other: 'अन्य लिखें', custom: 'कस्टम श्रेणी', customSub: 'कस्टम उपश्रेणी' }
+    ? hiText({ category: 'श्रेणी (वैकल्पिक)', subcategory: 'उपश्रेणी (वैकल्पिक)', none: 'कोई नहीं', other: 'अन्य लिखें', custom: 'कस्टम श्रेणी', customSub: 'कस्टम उपश्रेणी' })
     : { category: 'Category (optional)', subcategory: 'Subcategory (optional)', none: 'None', other: 'Enter another', custom: 'Custom category', customSub: 'Custom subcategory' };
   const chooseCategory = (id: string | null) => {
     const item = categories.find((entry) => entry.id === id);
@@ -737,7 +739,7 @@ export function EditStaffProfile({ salonId, staff, onSaved }: { salonId: string;
   const [yearsExperience, setYearsExperience] = useState(staff.yearsExperience == null ? '' : String(staff.yearsExperience));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const hi = language === 'HI';
+  const hi = readsHindi(language);
 
   async function save() {
     setError(null);
@@ -748,7 +750,7 @@ export function EditStaffProfile({ salonId, staff, onSaved }: { salonId: string;
       ...(years === undefined ? {} : { yearsExperience: years }),
     });
     if (!parsed.success) {
-      setError(hi ? 'कर्मचारी की जानकारी जाँचें।' : 'Check the staff profile details.');
+      setError(hi ? hiText('कर्मचारी की जानकारी जाँचें।') : 'Check the staff profile details.');
       return;
     }
     setSaving(true);
@@ -760,22 +762,22 @@ export function EditStaffProfile({ salonId, staff, onSaved }: { salonId: string;
       setOpen(false);
       onSaved();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : (hi ? 'कर्मचारी की जानकारी सहेजी नहीं जा सकी।' : 'Could not save the staff profile.'));
+      setError(err instanceof ApiError ? err.message : (hi ? hiText('कर्मचारी की जानकारी सहेजी नहीं जा सकी।') : 'Could not save the staff profile.'));
     } finally {
       setSaving(false);
     }
   }
 
-  if (!open) return <Button title={hi ? 'प्रोफ़ाइल संपादित करें' : 'Edit profile'} variant="outline" onPress={() => setOpen(true)} style={styles.addButton} />;
+  if (!open) return <Button title={hi ? hiText('प्रोफ़ाइल संपादित करें') : 'Edit profile'} variant="outline" onPress={() => setOpen(true)} style={styles.addButton} />;
   return (
     <View style={styles.editPanel}>
       {error && <InlineError message={error} />}
-      <TextInput accessibilityLabel={hi ? 'कर्मचारी का नाम' : 'Staff name'} style={styles.input} value={displayName} onChangeText={setDisplayName} placeholder={hi ? 'कर्मचारी का नाम' : 'Staff name'} maxLength={120} />
-      <TextInput accessibilityLabel={hi ? 'जीवनी' : 'Bio'} style={styles.input} value={bio} onChangeText={setBio} placeholder={hi ? 'जीवनी (वैकल्पिक)' : 'Bio (optional)'} multiline maxLength={500} />
-      <TextInput accessibilityLabel={hi ? 'अनुभव के वर्ष' : 'Years of experience'} style={styles.input} value={yearsExperience} onChangeText={setYearsExperience} placeholder={hi ? 'अनुभव के वर्ष (वैकल्पिक)' : 'Years of experience (optional)'} keyboardType="number-pad" />
+      <TextInput accessibilityLabel={hi ? hiText('कर्मचारी का नाम') : 'Staff name'} style={styles.input} value={displayName} onChangeText={setDisplayName} placeholder={hi ? hiText('कर्मचारी का नाम') : 'Staff name'} maxLength={120} />
+      <TextInput accessibilityLabel={hi ? hiText('जीवनी') : 'Bio'} style={styles.input} value={bio} onChangeText={setBio} placeholder={hi ? hiText('जीवनी (वैकल्पिक)') : 'Bio (optional)'} multiline maxLength={500} />
+      <TextInput accessibilityLabel={hi ? hiText('अनुभव के वर्ष') : 'Years of experience'} style={styles.input} value={yearsExperience} onChangeText={setYearsExperience} placeholder={hi ? hiText('अनुभव के वर्ष (वैकल्पिक)') : 'Years of experience (optional)'} keyboardType="number-pad" />
       <View style={styles.actionRow}>
-        <Button title={hi ? 'सहेजें' : 'Save profile'} onPress={() => void save()} loading={saving} disabled={!displayName.trim()} style={styles.actionButton} />
-        <Button title={hi ? 'रद्द करें' : 'Cancel'} variant="outline" onPress={() => setOpen(false)} style={styles.actionButton} />
+        <Button title={hi ? hiText('सहेजें') : 'Save profile'} onPress={() => void save()} loading={saving} disabled={!displayName.trim()} style={styles.actionButton} />
+        <Button title={hi ? hiText('रद्द करें') : 'Cancel'} variant="outline" onPress={() => setOpen(false)} style={styles.actionButton} />
       </View>
     </View>
   );

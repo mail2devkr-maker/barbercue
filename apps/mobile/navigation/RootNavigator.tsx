@@ -24,6 +24,8 @@ import { AppMenuSheet, type AppMenuSection } from '../components/AppMenuSheet';
 import { ICON_ART } from '../components/dashboard/Icon3D';
 import type { TabParamList } from './types';
 import { useThemeTokens } from '../lib/theme-mode';
+import { hiText } from '../lib/hi-text';
+import { readsHindi } from '@barbercue/shared';
 
 const Tab = createBottomTabNavigator<TabParamList>();
 
@@ -40,7 +42,7 @@ type MenuGo = (tab: string, screen: string, params?: Record<string, unknown>) =>
 // Owner request (6 Dec): the same menu as the website's customer sidebar (DashboardShell.tsx),
 // in its order and wording, as collapsible sections with 3D icons. Only screens the app has.
 function customerMenuSections(hi: boolean, go: MenuGo, creditsEnabled: boolean): AppMenuSection[] {
-  const L = (en: string, hin: string) => (hi ? hin : en);
+  const L = (en: string, hin: string) => (hi ? hiText(hin) : en);
   return [
     {
       title: L('Main', 'मुख्य'),
@@ -192,8 +194,8 @@ export default function RootNavigator() {
       <AppMenuSheet
         visible={menuOpen}
         onClose={() => setMenuOpen(false)}
-        title={language === 'HI' ? 'मेन्यू' : 'Menu'}
-        sections={customerMenuSections(language === 'HI', go, isCreditsEnabled())}
+        title={readsHindi(language) ? hiText('मेन्यू') : 'Menu'}
+        sections={customerMenuSections(readsHindi(language), go, isCreditsEnabled())}
         collapsible
       />
       <GuestBookingHandoffBridge />
@@ -258,7 +260,7 @@ export default function RootNavigator() {
       <Tab.Screen
         name="MenuTab"
         component={MenuTabPlaceholder}
-        options={tabOptions(language === 'HI' ? 'मेन्यू' : 'Menu', 'menu')}
+        options={tabOptions(readsHindi(language) ? hiText('मेन्यू') : 'Menu', 'menu')}
         listeners={({ navigation }) => ({
           tabPress: (e) => {
             e.preventDefault();

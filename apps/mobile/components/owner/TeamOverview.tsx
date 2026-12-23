@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { DASHBOARD_PATHS, Language, type OwnerOverviewDto, type SalonStaffDto, type StaffWorkingHoursDto } from '@barbercue/shared';
+import { DASHBOARD_PATHS, Language, type OwnerOverviewDto, type SalonStaffDto, type StaffWorkingHoursDto, readsHindi } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../../lib/api';
 import { color, font, fontSize, space } from '../../lib/theme';
 import { Card, InlineError } from '../ui';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
+import { hiText } from '../../lib/hi-text';
 
 /**
  * Website parity for apps/web/components/owner/TeamPanel.tsx: per-barber performance (right now,
@@ -25,14 +26,14 @@ function money(value: number, currency: string | null): string {
 
 export function TeamOverview({ salonId, language, initialTab = 'performance' }: { salonId: string; language: Language; initialTab?: 'performance' | 'schedule' }) {
   const styles = useThemedStyles(makeStyles);
-  const hi = language === Language.HI;
+  const hi = readsHindi(language);
   const [tab, setTab] = useState<'performance' | 'schedule'>(initialTab);
   return (
     <>
       <View style={styles.tabs}>
         {(['performance', 'schedule'] as const).map((id) => (
           <Pressable key={id} accessibilityRole="button" accessibilityState={{ selected: tab === id }} onPress={() => setTab(id)} style={[styles.chip, tab === id && styles.chipOn]}>
-            <Text style={[styles.chipText, tab === id && styles.chipTextOn]}>{id === 'performance' ? (hi ? 'प्रदर्शन' : 'Performance') : (hi ? 'शेड्यूल' : 'Schedule')}</Text>
+            <Text style={[styles.chipText, tab === id && styles.chipTextOn]}>{id === 'performance' ? (hi ? hiText('प्रदर्शन') : 'Performance') : (hi ? hiText('शेड्यूल') : 'Schedule')}</Text>
           </Pressable>
         ))}
       </View>
@@ -56,19 +57,19 @@ function Performance({ salonId, hi }: { salonId: string; hi: boolean }) {
   if (!data) return <Text style={styles.muted}>…</Text>;
   return (
     <Card>
-      {data.staffPerformance.length === 0 ? <Text style={styles.muted}>{hi ? 'अभी कोई कर्मचारी नहीं' : 'No barbers yet'}</Text> : data.staffPerformance.map((s) => (
+      {data.staffPerformance.length === 0 ? <Text style={styles.muted}>{hi ? hiText('अभी कोई कर्मचारी नहीं') : 'No barbers yet'}</Text> : data.staffPerformance.map((s) => (
         <View key={s.staffId} style={styles.row}>
           <View style={styles.flex}>
             <Text style={styles.strong}>{s.displayName}</Text>
-            <Text style={styles.muted}>{(STATE[s.availabilityState] ?? { en: s.availabilityState, hi: s.availabilityState })[hi ? 'hi' : 'en']}</Text>
+            <Text style={styles.muted}>{hiText((STATE[s.availabilityState] ?? { en: s.availabilityState, hi: s.availabilityState })[hi ? 'hi' : 'en'])}</Text>
           </View>
           <View style={styles.numbers}>
-            <Text style={styles.small}>{`${hi ? 'आज' : 'Today'} ${s.completedToday} · ${hi ? '30 दिन' : '30 days'} ${s.completedLast30Days}`}</Text>
+            <Text style={styles.small}>{`${hi ? hiText('आज') : 'Today'} ${s.completedToday} · ${hi ? hiText('30 दिन') : '30 days'} ${s.completedLast30Days}`}</Text>
             <Text style={styles.small}>{money(s.estimatedValueLast30Days, data.currency)}</Text>
           </View>
         </View>
       ))}
-      <Text style={styles.muted}>{hi ? 'अनुमानित मूल्य सेवा की सूची कीमत से है; यह दर्ज आय नहीं है।' : "Estimated value uses each service's listed price; it is not recorded revenue."}</Text>
+      <Text style={styles.muted}>{hi ? hiText('अनुमानित मूल्य सेवा की सूची कीमत से है; यह दर्ज आय नहीं है।') : "Estimated value uses each service's listed price; it is not recorded revenue."}</Text>
     </Card>
   );
 }
@@ -90,20 +91,20 @@ function Schedule({ salonId, hi }: { salonId: string; hi: boolean }) {
   }, [base]);
   if (error) return <InlineError message={error} />;
   if (!rows) return <Text style={styles.muted}>…</Text>;
-  if (rows.length === 0) return <Text style={styles.muted}>{hi ? 'अभी कोई कर्मचारी नहीं' : 'No barbers yet'}</Text>;
-  const days = DAYS[hi ? 'hi' : 'en'];
+  if (rows.length === 0) return <Text style={styles.muted}>{hi ? hiText('अभी कोई कर्मचारी नहीं') : 'No barbers yet'}</Text>;
+  const days = hiText(DAYS[hi ? 'hi' : 'en']);
   return (
     <Card>
       {rows.map(({ staff, hours }) => (
         <View key={staff.id} style={styles.block}>
-          <Text style={styles.strong}>{`${staff.displayName} · ${staff.status === 'ACTIVE' ? (hi ? 'ड्यूटी पर' : 'On duty') : (hi ? 'ड्यूटी पर नहीं' : 'Off duty')}`}</Text>
+          <Text style={styles.strong}>{`${staff.displayName} · ${staff.status === 'ACTIVE' ? (hi ? hiText('ड्यूटी पर') : 'On duty') : (hi ? hiText('ड्यूटी पर नहीं') : 'Off duty')}`}</Text>
           {days.map((d, dow) => {
             const h = hours.find((x) => x.dayOfWeek === dow);
-            return <Text key={d} style={[styles.small, !h?.configured && styles.mutedInline]}>{`${d}: ${!h || !h.configured ? (hi ? 'दुकान का समय' : 'Shop hours') : h.isClosed ? (hi ? 'छुट्टी' : 'Off') : `${h.openTime}–${h.closeTime}`}`}</Text>;
+            return <Text key={d} style={[styles.small, !h?.configured && styles.mutedInline]}>{`${d}: ${!h || !h.configured ? (hi ? hiText('दुकान का समय') : 'Shop hours') : h.isClosed ? (hi ? hiText('छुट्टी') : 'Off') : `${h.openTime}–${h.closeTime}`}`}</Text>;
           })}
         </View>
       ))}
-      <Text style={styles.muted}>{hi ? 'समय बदलने के लिए दुकान → स्टाफ़ खोलें।' : "To change a barber's hours, open Shop → Staff and choose their hours."}</Text>
+      <Text style={styles.muted}>{hi ? hiText('समय बदलने के लिए दुकान → स्टाफ़ खोलें।') : "To change a barber's hours, open Shop → Staff and choose their hours."}</Text>
     </Card>
   );
 }

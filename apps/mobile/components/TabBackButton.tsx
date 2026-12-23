@@ -4,6 +4,8 @@ import { font, fontSize } from '../lib/theme';
 import { useLanguage } from '../lib/language-context';
 import { useThemedStyles, useThemeTokens } from '../lib/theme-mode';
 import { GradientView } from './ui/GradientView';
+import { hiText } from '../lib/hi-text';
+import { readsHindi } from '@barbercue/shared';
 
 type Nav = NavigationProp<ParamListBase>;
 
@@ -28,7 +30,7 @@ export function TabBackButton({ style, compact = false }: { style?: StyleProp<Vi
   const { fastQue: fq } = useThemeTokens();
   const navigation = useNavigation<Nav>();
   const { language } = useLanguage();
-  const label = language === 'HI' ? 'पीछे' : 'Back';
+  const label = readsHindi(language) ? hiText('पीछे') : 'Back';
 
   function goBack() {
     if (navigation.canGoBack()) {

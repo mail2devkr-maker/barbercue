@@ -38,7 +38,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
     getItem(LANGUAGE_STORAGE_KEY).then((stored) => {
       if (cancelled) return;
-      if (stored === Language.EN || stored === Language.HI) {
+      if (stored === Language.EN || stored === Language.HI || stored === Language.HINGLISH) {
         setLanguageState(stored);
         setCurrentLanguage(stored);
       }

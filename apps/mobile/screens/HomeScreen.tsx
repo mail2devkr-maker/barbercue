@@ -29,6 +29,7 @@ import {
   type PaginatedResult,
   type QueueEntryDetailDto,
   type ServiceSuggestionDto,
+  readsHindi,
 } from '@barbercue/shared';
 import { apiFetch } from '../lib/api';
 import { dateLocaleFor } from '../lib/date-locale';
@@ -47,6 +48,7 @@ import { EDITORIAL_ASSET_URL } from '../lib/editorial';
 import { AllServicesModal } from '../components/AllServicesModal';
 import type { HomeStackParamList, TabParamList } from '../navigation/types';
 import { ON_ACCENT, useThemedStyles, useThemeTokens, type ThemeTokens } from '../lib/theme-mode';
+import { hiText } from '../lib/hi-text';
 
 type Props = CompositeScreenProps<
   NativeStackScreenProps<HomeStackParamList, 'Home'>,
@@ -269,7 +271,7 @@ export default function HomeScreen({ navigation }: Props) {
 
   return (
     <View style={styles.root}>
-      <LocationPickerModal visible={locationPickerOpen} onClose={() => setLocationPickerOpen(false)} hindi={language === 'HI'} />
+      <LocationPickerModal visible={locationPickerOpen} onClose={() => setLocationPickerOpen(false)} hindi={readsHindi(language)} />
       <View style={[styles.header, { paddingTop: insets.top + space[2] }]}>
         <View style={styles.headerTopRow}>
           <BrandLockup compact={isNarrowHeader} markOnly={isNarrowHeader} style={styles.brandLockup} />
@@ -304,11 +306,11 @@ export default function HomeScreen({ navigation }: Props) {
             style={({ pressed }) => [styles.dashboardCard, pressed && styles.benefitItemPressed]}
             onPress={() => navigation.navigate('AccountTab', { screen: 'CustomerDashboard', initial: false })}
             accessibilityRole="button"
-            accessibilityLabel={language === 'HI' ? 'मेरा डैशबोर्ड' : 'My dashboard'}
+            accessibilityLabel={readsHindi(language) ? hiText('मेरा डैशबोर्ड') : 'My dashboard'}
           >
-            <Text style={styles.dashboardCardTitle}>{language === 'HI' ? 'मेरा डैशबोर्ड' : 'My dashboard'}</Text>
+            <Text style={styles.dashboardCardTitle}>{readsHindi(language) ? hiText('मेरा डैशबोर्ड') : 'My dashboard'}</Text>
             <Text style={styles.dashboardCardHint}>
-              {language === 'HI' ? 'अपॉइंटमेंट, क्यू, हाल में देखे सैलून और समीक्षाएँ' : 'Appointments, queue, recently viewed and reviews'}
+              {readsHindi(language) ? hiText('अपॉइंटमेंट, क्यू, हाल में देखे सैलून और समीक्षाएँ') : 'Appointments, queue, recently viewed and reviews'}
             </Text>
           </Pressable>
         )}
@@ -596,7 +598,7 @@ export default function HomeScreen({ navigation }: Props) {
       </ScrollView>
       <AllServicesModal
         visible={allServicesOpen}
-        hindi={language === 'HI'}
+        hindi={readsHindi(language)}
         onClose={() => setAllServicesOpen(false)}
         onPick={(value) => {
           setAllServicesOpen(false);

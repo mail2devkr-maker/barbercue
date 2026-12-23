@@ -7,6 +7,7 @@ import {
 import { date, fromPaise, list, payRange, talentError, talentSend, toPaise, useTalentCopy, useTalentLoad, word } from '../../../lib/talent';
 import { base, Box, Btn, Check, Chip, confirmAction, DateField, Expand, Input, istPlus, Loading, Note, Row, Select, Tiles, TopNote, Txt } from '../kit';
 import { Empty, ErrorNote, missing, num, Pager, payOptions, Phone, ProCard, professionOptions, ProfileBody, TitleChip, wordOptions } from './Profile';
+import { hiText } from '../../../lib/hi-text';
 
 export type HireTab = 'overview' | 'post' | 'vacancies' | 'find' | 'applications' | 'shortlisted' | 'board' | 'interviews' | 'offers' | 'hires' | 'assisted' | 'instant' | 'trust' | 'plans' | 'analytics';
 export type Go = (tab: HireTab, extra?: { vacancy?: string; edit?: string }) => void;
@@ -89,7 +90,7 @@ function VacancyFields({ e, editId, initial, draft, done }: P & { editId: string
       {text('openings', t('openings'), { keyboard: 'number-pad' })}
       {text('city', t('city'))}{text('locality', t('locality'))}
       <View style={base.pair}><View style={base.grow}>{text('min', `${t('guaranteed')} (₹)`, { keyboard: 'decimal-pad', placeholder: 'Min' })}</View><View style={base.grow}>{text('max', 'Max (₹)', { keyboard: 'decimal-pad' })}</View></View>
-      <Select label={hi ? 'प्रति' : 'Per'} value={d.payPeriod} options={payOptions(hi)} onChange={(v) => set('payPeriod', v)} />
+      <Select label={hi ? hiText('प्रति') : 'Per'} value={d.payPeriod} options={payOptions(hi)} onChange={(v) => set('payPeriod', v)} />
       {text('commissionText', t('commission'), { max: 200 })}{text('incentiveText', t('incentives'), { max: 200 })}
       {text('years', t('years'), { keyboard: 'decimal-pad' })}{text('skills', t('skills'), { placeholder: 'haircut, colour, keratin' })}
       {text('workingHours', t('hours'), { placeholder: '10 AM to 8 PM' })}{text('workingDays', t('days'), { placeholder: 'Tuesday to Sunday' })}{text('weeklyLeave', t('weeklyLeave'))}
@@ -97,7 +98,7 @@ function VacancyFields({ e, editId, initial, draft, done }: P & { editId: string
       <DateField label={t('applyBy')} value={d.applyBy} min={istPlus(0)} onChange={(v) => set('applyBy', v)} />
       {text('description', t('description'), { multiline: true, max: 4000 })}{text('responsibilities', t('responsibilities'), { multiline: true, max: 3000 })}
       {FLAGS.map((k) => <Check key={k} label={t(k === 'immediateJoining' ? 'immediate' : k === 'relocationOk' ? 'relocation' : k)} checked={d[k]} onChange={(v) => set(k, v)} />)}
-      <Txt kind="muted">{hi ? 'फीस माँगना, लिंग/धर्म/जाति की शर्त और भ्रामक विज्ञापन रोके जाते हैं।' : 'Adverts that ask for fees, restrict by gender, religion or caste, or mislead are blocked.'}</Txt>
+      <Txt kind="muted">{hi ? hiText('फीस माँगना, लिंग/धर्म/जाति की शर्त और भ्रामक विज्ञापन रोके जाते हैं।') : 'Adverts that ask for fees, restrict by gender, religion or caste, or mislead are blocked.'}</Txt>
       {error && <Note tone="bad" text={error} />}
       <Row><Btn label={draft ? t('saveDraft') : t('saveChanges')} disabled={busy} onPress={() => void save(false)} />{draft && <Btn kind="primary" label={t('publish')} disabled={busy || e.status !== 'APPROVED'} onPress={() => void save(true)} />}</Row>
     </Box>

@@ -3,7 +3,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { AUTH_PATHS, Role, type AuthSession, type UiStrings } from '@barbercue/shared';
+import { AUTH_PATHS, Role, type AuthSession, type UiStrings, readsHindi } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../../lib/api';
 import { dateLocaleFor } from '../../lib/date-locale';
 import { useAuth } from '../../lib/auth-context';
@@ -17,6 +17,7 @@ import { useOptionalSalon } from '../../lib/salon-context';
 import type { DashboardAccountStackParamList } from '../../navigation/DashboardAccountStack';
 import { TabBackButton } from '../../components/TabBackButton';
 import { useThemedStyles, useThemeTokens, type ThemeTokens } from '../../lib/theme-mode';
+import { hiText } from '../../lib/hi-text';
 
 function roleLabel(t: UiStrings, role: string): string {
   const labels: Record<string, string> = {
@@ -89,7 +90,7 @@ export default function DashboardAccountScreen() {
       </View>
 
       <AssistantEntry onPress={() => navigation.navigate('Assistant', { salonId: selectedSalonId ?? undefined })} />
-      <Button title={language === 'HI' ? 'मेरी प्रोफ़ाइल' : 'My profile'} variant="outline" onPress={() => navigation.navigate('MyProfile')} />
+      <Button title={readsHindi(language) ? hiText('मेरी प्रोफ़ाइल') : 'My profile'} variant="outline" onPress={() => navigation.navigate('MyProfile')} />
       <Button title="Issue DropBox — report a problem" variant="outline" onPress={() => navigation.navigate('IssueDropBox')} />
 
       <AppearanceCard />

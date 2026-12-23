@@ -7,6 +7,7 @@ import {
 import { date, experience, rupees, talentError, talentSend, toPaise, useTalentCopy, useTalentLoad, when, word } from '../../../lib/talent';
 import { AskReason, base, Box, Btn, Check, Chip, DateField, DateTimeField, Expand, Facts, Input, istPlus, istToday, istToIso, Loading, Note, PageSheet, Row, Select, Split, TopNote, Txt } from '../kit';
 import { day, Empty, ErrorNote, missing, num, payOptions, Phone, professionOptions, ProfileBody, Timeline, TitleChip, wordOptions } from './Profile';
+import { hiText } from '../../../lib/hi-text';
 
 type P = { e: TalentEmployerDto };
 type Save = (body: object) => Promise<boolean>;
@@ -258,7 +259,7 @@ function OfferForm({ save, busy }: { save: Save; busy: boolean }) {
   return (
     <Expand label={t('makeOffer')}>
       <Input label={`${t('guaranteed')} (₹)`} value={f.pay} keyboard="decimal-pad" onChange={(pay) => set({ pay })} />
-      <Select label={hi ? 'प्रति' : 'Per'} value={f.payPeriod} options={payOptions(hi)} onChange={(payPeriod) => set({ payPeriod })} />
+      <Select label={hi ? hiText('प्रति') : 'Per'} value={f.payPeriod} options={payOptions(hi)} onChange={(payPeriod) => set({ payPeriod })} />
       <Input label={t('commission')} value={f.commissionText} max={200} onChange={(commissionText) => set({ commissionText })} />
       <Input label={t('hours')} value={f.workingHours} onChange={(workingHours) => set({ workingHours })} />
       <Input label={t('weeklyLeave')} value={f.weeklyLeave} onChange={(weeklyLeave) => set({ weeklyLeave })} />
