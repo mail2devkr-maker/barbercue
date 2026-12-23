@@ -93,3 +93,13 @@ export function servedCustomersCsv(data: AdminServedCustomersDto): string {
   ];
   return [meta, header, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n");
 }
+
+/** Saves a CSV through the browser; the leading mark makes Excel read it as UTF-8. */
+export function saveCsv(csv: string, filename: string) {
+  const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: "text/csv;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}

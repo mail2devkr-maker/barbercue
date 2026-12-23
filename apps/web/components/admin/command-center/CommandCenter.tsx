@@ -1,20 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import {
   ADMIN_PATHS,
   ADMIN_ADOPTION_THRESHOLDS,
   hasAdminPermission,
-  type AdminExecutiveOverviewDto,
   type AdminKpiValue,
   type AdminServedCustomersDto,
 } from "@barbercue/shared";
 import { apiFetch, ApiError } from "../../../lib/api";
 import { useAuth } from "../../../lib/auth-context";
-import { Button } from "../../ui/Button";
 import { AreaChart } from "../../owner/charts";
 import { formatRangeLabel } from "../shop-activity-range";
-import { useAdminFilters } from "../shell/admin-filters";
+import { useDelegatedAccess } from "../../../lib/delegated-access";
+import { DashboardHome } from "./DashboardHome";
+import { PeriodHeader, useOverview } from "./overview";
 import {
   ADOPTION_LABELS,
   ADOPTION_ORDER,
@@ -22,6 +22,7 @@ import {
   formatCount,
   formatInr,
   formatKpi,
+  saveCsv,
   servedCustomersCsv,
   shopsCsv,
   type KpiKind,
@@ -62,40 +63,16 @@ function KpiTile({ card, previousLabel }: { card: KpiCard; previousLabel: string
 }
 
 /**
- * Executive Command Center (docs/admin-dashboard-2.0). Every figure comes from
- * GET admin/analytics/overview; nothing on this page is sample data. "—" means not measurable.
+ * Admin home: the dashboard (DashboardHome) on top, then the detailed Command Center report
+ * (docs/admin-dashboard-2.0) from the same GET admin/analytics/overview. The greeting and the period
+ * are in the admin top bar; per-salon rows are on SalonPerformance. Nothing on this page is sample data. "—" means not measurable.
  */
 export function CommandCenter() {
-  const { range } = useAdminFilters();
-  const [data, setData] = useState<AdminExecutiveOverviewDto | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
+  const { current, error, loading, reload, previousLabel } = useOverview();
   const { user } = useAuth();
+  const delegated = useDelegatedAccess(user);
   const canDownloadCustomers = hasAdminPermission(user?.roles ?? [], "exportCustomerReport");
   const [customersDownload, setCustomersDownload] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null });
-
-  const load = useCallback(async (from: string, to: string) => {
-    setLoading(true);
-    try {
-      const params = new URLSearchParams({ from, to });
-      setData(await apiFetch<AdminExecutiveOverviewDto>(`${ADMIN_PATHS.admin}/${ADMIN_PATHS.analytics}/${ADMIN_PATHS.overview}?${params}`));
-      setError(null);
-    } catch (requestError) {
-      setError(requestError instanceof ApiError ? requestError.message : "Could not load the command center.");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => void load(range.from, range.to), 0);
-    return () => window.clearTimeout(timer);
-  }, [load, range]);
-
-  // Only render numbers that belong to the range on screen.
-  const current = data && data.from === range.from && data.to === range.to ? data : null;
-  const previousLabel = current ? formatRangeLabel(current.previousFrom, current.previousTo) : "";
 
   const cards: KpiCard[] = current
     ? [
@@ -121,30 +98,11 @@ export function CommandCenter() {
       ]
     : [];
 
-  const normalizedSearch = search.trim().toLowerCase();
-  const shops = useMemo(
-    () =>
-      (current?.shops ?? []).filter(
-        (s) => !normalizedSearch || `${s.name} ${s.publicId} ${s.city}`.toLowerCase().includes(normalizedSearch),
-      ),
-    [current, normalizedSearch],
-  );
-
   const trendPoints = (current?.trend ?? []).map((d) => ({
     label: new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${d.date}T00:00:00Z`)),
     value: d.appointmentsCompleted + d.walkInsServed,
   }));
   const trendHasData = trendPoints.some((p) => p.value > 0);
-
-  function saveCsv(csv: string, filename: string) {
-    const blob = new Blob([`﻿${csv}`], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = filename;
-    link.click();
-    URL.revokeObjectURL(url);
-  }
 
   function downloadCsv() {
     if (!current) return;
@@ -165,34 +123,17 @@ export function CommandCenter() {
 
   return (
     <main className={styles.page}>
-      <header className={styles.header}>
-        <div>
-          <p className={styles.eyebrow}>Executive overview</p>
-          <h1>FastQue Command Center</h1>
-          <p className={styles.subtitle}>
-            Live data · India time (IST)
-            {current && ` · refreshed ${new Intl.DateTimeFormat("en-IN", { timeStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date(current.generatedAt))}`}
-          </p>
-        </div>
-        <div className={styles.headerActions}>
-          <Button type="button" variant="outline" onClick={() => void load(range.from, range.to)} disabled={loading}>
-            {loading ? "Refreshing…" : "Refresh"}
-          </Button>
-        </div>
-      </header>
-
-      {/* The period is chosen in the admin top bar and shared with every admin page. */}
-      <p className={styles.period}>
-        {formatRangeLabel(range.from, range.to)}
-        {current && <> · compared with {previousLabel}</>}
-      </p>
+      <PeriodHeader current={current} previousLabel={previousLabel} loading={loading} onRefresh={reload} />
 
       {error && <p className={styles.error} role="alert">{error}</p>}
       {!current && !error && <p className={styles.muted} role="status">Loading the command center…</p>}
 
       {current && (
         <>
-          <section className={styles.kpiGrid} aria-label="Key figures">
+          <DashboardHome overview={current} roles={user?.roles ?? []} delegated={delegated ?? []} onExport={downloadCsv} />
+
+          <h2 className={styles.detailTitle}>Detailed report</h2>
+          <section className={styles.kpiGrid} aria-label="All figures">
             {cards.map((card) => <KpiTile key={card.label} card={card} previousLabel={previousLabel} />)}
             {current.customersServed && (
               <article className={styles.kpi} title={CUSTOMERS_SERVED_DEFINITION}>
@@ -256,62 +197,6 @@ export function CommandCenter() {
               </p>
             </section>
           </div>
-
-          <section className={styles.card} aria-labelledby="cc-shops">
-            <div className={styles.tableHeader}>
-              <div>
-                <h2 id="cc-shops">Salon performance</h2>
-                <p className={styles.muted}>
-                  {current.shopsTotal > current.shopsLimit
-                    ? `Top ${current.shopsLimit} of ${formatCount(current.shopsTotal)} salons with activity`
-                    : `${formatCount(current.shopsTotal)} salons with activity`} · most completed visits first
-                </p>
-              </div>
-              <div className={styles.tableTools}>
-                <label htmlFor="cc-search" className={styles.visuallyHidden}>Search salons</label>
-                <input id="cc-search" type="search" placeholder="Search salon, ID or city" value={search} onChange={(event) => setSearch(event.target.value)} />
-                <Button type="button" variant="outline" onClick={downloadCsv} disabled={current.shops.length === 0}>Export CSV</Button>
-              </div>
-            </div>
-            <div className={styles.tableWrap}>
-              <table>
-                <caption className={styles.visuallyHidden}>Salon performance, {formatRangeLabel(current.from, current.to)}</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Salon</th>
-                    <th scope="col">City</th>
-                    <th scope="col">Adoption</th>
-                    <th scope="col">Completed visits</th>
-                    <th scope="col">Appointments</th>
-                    <th scope="col">Walk-ins</th>
-                    <th scope="col">Cancelled</th>
-                    <th scope="col">No-show</th>
-                    <th scope="col">Service value</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {shops.map((s) => (
-                    <tr key={s.id}>
-                      <th scope="row"><strong>{s.name}</strong><small>{s.publicId}</small></th>
-                      <td>{s.city}</td>
-                      <td><span className={styles.badge}>{ADOPTION_LABELS[s.adoption]}</span></td>
-                      <td>{formatCount(s.completedVisits)}</td>
-                      <td>{formatCount(s.appointmentsCompleted)}</td>
-                      <td>{formatCount(s.walkInsServed)}</td>
-                      <td>{formatCount(s.cancelled)}</td>
-                      <td>{formatCount(s.noShow)}</td>
-                      <td>{formatInr(s.serviceValuePaise)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            {shops.length === 0 && (
-              <p className={styles.empty}>
-                {current.shops.length === 0 ? "No salon had appointments or walk-ins in this period." : "No salons match this search."}
-              </p>
-            )}
-          </section>
 
           <details className={styles.definitions}>
             <summary>How these numbers are calculated</summary>

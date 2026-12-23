@@ -37,6 +37,12 @@
 .notice { margin: 10px 0 0; color: var(--os-muted); font-size: 13px; }
 
 .chartCard:fullscreen { overflow: auto; padding: 24px; background: var(--os-bg); }
+/* The filter suggestions drop over the chart card below. */
+.settings { position: relative; z-index: 2; }
+.totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 0 0 14px; }
+.totals > div { padding: 10px 12px; border: 1px solid var(--os-border); border-radius: 12px; background: var(--os-surface-2); }
+.totals dt { display: flex; align-items: center; gap: 7px; color: var(--os-muted); font-size: 12.5px; font-weight: 600; }
+.totals dd { margin: 4px 0 0; color: var(--os-ink); font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .tools { display: flex; flex-wrap: wrap; gap: 6px; }
 .skeleton { height: 320px; border-radius: var(--os-radius-sm); }
 .emptyNote { margin: 0 0 8px; color: var(--os-muted); font-size: 13px; }

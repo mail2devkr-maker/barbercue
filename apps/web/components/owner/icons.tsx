@@ -139,6 +139,40 @@ const PATHS: Record<string, ReactNode> = {
       <path d="m4 17 5-4 3.5 3 3-2.5 5 4" />
     </>
   ),
+  checkCircle: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="m8.2 12.3 2.6 2.6 5-5.4" />
+    </>
+  ),
+  xCircle: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="m9 9 6 6M15 9l-6 6" />
+    </>
+  ),
+  userOff: (
+    <>
+      <circle cx="11" cy="8" r="3.4" />
+      <path d="M4.5 20c0-3.6 2.8-6 6.5-6 1 0 2 .2 2.8.5M4 3.5l16.5 17" />
+    </>
+  ),
+  target: (
+    <>
+      <circle cx="12" cy="12" r="8.5" />
+      <circle cx="12" cy="12" r="4.5" />
+      <circle cx="12" cy="12" r="1" />
+    </>
+  ),
+  megaphone: <path d="M4 10v4h3l9 4.5v-13L7 10zM8 14.5 9.5 20h2.5l-1.3-4.2M19 9.5a4 4 0 0 1 0 5" />,
+  bolt: <path d="M13 3 5 13.5h6L10.5 21 19 10h-6.2z" />,
+  pin: (
+    <>
+      <path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z" />
+      <circle cx="12" cy="10" r="2.4" />
+    </>
+  ),
+  expand: <path d="M14.5 4H20v5.5M20 4l-6.5 6.5M9.5 20H4v-5.5M4 20l6.5-6.5" />,
 };
 
 export type IconName = keyof typeof PATHS;

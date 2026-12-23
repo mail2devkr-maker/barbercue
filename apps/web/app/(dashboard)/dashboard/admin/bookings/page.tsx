@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   ADMIN_PATHS,
   BookingStatus,
@@ -13,6 +14,7 @@ import { apiFetch, ApiError } from "../../../../../lib/api";
 import { Button, LinkButton } from "../../../../../components/ui/Button";
 import {
   adminBookingsQuery,
+  filtersFromParams,
   istDateTime,
   type AdminBookingsFilters,
 } from "../../../../../components/admin/all-bookings-query";
@@ -30,8 +32,11 @@ export default function AdminAllBookingsPage() {
     !!user &&
     (user.roles.includes(Role.PLATFORM_ADMIN) ||
       user.roles.includes(Role.CO_FOUNDER));
-  const [draft, setDraft] = useState<AdminBookingsFilters>(EMPTY);
-  const [filters, setFilters] = useState<AdminBookingsFilters>(EMPTY);
+  // The dashboard links here with a status and period already chosen.
+  const params = useSearchParams();
+  const [initial] = useState(() => filtersFromParams(params));
+  const [draft, setDraft] = useState<AdminBookingsFilters>(initial);
+  const [filters, setFilters] = useState<AdminBookingsFilters>(initial);
   const [rows, setRows] = useState<AdminBookingRowDto[] | null>(null);
   const [next, setNext] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

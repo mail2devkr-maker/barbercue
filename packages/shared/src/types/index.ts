@@ -72,6 +72,8 @@ export interface MeResponse extends AuthenticatedUser {
   preferredLanguage: Language;
   // Safe capability only. The password hash itself is never returned.
   passwordConfigured: boolean;
+  // Profile name, only on GET auth/me and only when the person has set one.
+  displayName?: string;
 }
 
 /**
@@ -2517,6 +2519,58 @@ export interface AdminTimeseriesDto {
   previousFrom?: string;
   previousTo?: string;
   series: AdminTimeseriesSeriesDto[];
+}
+
+// GET admin/analytics/salon-options and /location-options — analytics filter suggestions.
+export interface AdminSalonOptionDto {
+  id: string;
+  publicId: string;
+  name: string;
+  status: SalonStatus;
+  cityId: string;
+  city: string;
+  area: string | null;
+}
+export interface AdminLocationOptionDto {
+  cityId: string;
+  city: string;
+  state: string;
+  area: string | null; // null = the whole city
+  salons: number;
+}
+
+// GET admin/analytics/dashboard — what the home dashboard shows beyond the executive overview.
+export interface AdminDashboardDto {
+  from: string;
+  to: string;
+  previousFrom: string;
+  previousTo: string;
+  generatedAt: string;
+  // Appointments whose appointment date is in the period. Expired holds are left out.
+  outcomes: { completed: number; open: number; cancelled: number; noShow: number };
+  completionRatePercent: AdminKpiValue; // completed ÷ (completed + cancelled + no-show)
+  averageWaitMinutes: AdminKpiValue;
+  uniqueCustomers: AdminKpiValue; // account customers with a completed visit
+  newCustomers: AdminKpiValue; // first-ever completed visit in the period
+  activatedSalons: AdminKpiValue; // salon's first-ever completed visit in the period
+  cities: Array<{
+    cityId: string;
+    city: string;
+    salons: number;
+    bookings: number; // same basis as outcomes
+    completed: number;
+    completionRatePercent: number | null;
+  }>;
+  topServices: Array<{ name: string; completed: number; sharePercent: number }>;
+  servicesCompleted: number; // all completed services, the base of sharePercent
+}
+
+// GET admin/analytics/today — today's counts (IST) with the time of the latest one.
+export type AdminTodayEvent = "completed" | "booked" | "cancelled" | "noShow" | "walkInsServed" | "newSalons";
+export interface AdminTodayDto {
+  date: string;
+  generatedAt: string;
+  events: Record<AdminTodayEvent, { count: number; lastAt: string | null }>;
 }
 
 // GET admin/shops/status. Scheduled status comes from configured weekly hours in the shop's own time
