@@ -73,7 +73,7 @@ export function IntakeControls({ salonId, refreshKey, onChanged }: {
             {!data ? "Loading…" : queueOpen ? QUEUE_TEXT.open : data.queuePaused ? QUEUE_TEXT.untilReopened : QUEUE_TEXT.today}
           </div>
           {data && !data.queuePaused && (
-            <Btn small variant="quiet" disabled={busy} onClick={() => void save(QUEUE_INTAKE.closeUntilReopened)}>
+            <Btn small style={{ margin: "8px 0" }} disabled={busy} onClick={() => void save(QUEUE_INTAKE.closeUntilReopened)}>
               {queueOpen ? "Close until I reopen it" : "Keep closed until I reopen it"}
             </Btn>
           )}
