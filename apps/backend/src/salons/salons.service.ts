@@ -36,6 +36,7 @@ import {
 } from '@barbercue/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { AppException } from '../common/exceptions/app.exception';
+import { isQueueClosedToday, queueClosureMessage } from '../common/queue-closure';
 import { SalonAccessService } from '../common/salon-access/salon-access.service';
 import { TokenService } from '../auth/services/token.service';
 import { CitiesService } from './cities.service';
@@ -849,6 +850,10 @@ export class SalonsService {
         city: true,
         locality: true,
         photos: { orderBy: { sortOrder: 'asc' } },
+        videos: {
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          select: { id: true, url: true },
+        },
         services: { where: { isActive: true }, orderBy: { name: 'asc' } },
         operatingHours: { orderBy: { dayOfWeek: 'asc' } },
         reviews: { orderBy: { createdAt: 'desc' }, take: RECENT_REVIEWS_LIMIT },
@@ -912,7 +917,8 @@ export class SalonsService {
         ? false
         : isOpenNow(salon.operatingHours, salon),
       isClosedForToday: salon.isClosedForToday,
-      queuePaused: salon.queuePaused,
+      queuePaused: queueClosureMessage(salon) !== null,
+      queueClosedToday: !salon.queuePaused && isQueueClosedToday(salon),
       bookingsPaused: salon.bookingsPaused,
       // Pre-confirmation timezone fix: the salon's resolved IANA zone, so the booking flow (date
       // picker, slot times, pre-confirm summary) can render in the SALON's local time instead of
@@ -965,6 +971,7 @@ export class SalonsService {
         altText: p.altText,
         type: p.type,
       })),
+      videos: salon.videos,
       reviews: salon.reviews.map((r) => ({
         id: r.id,
         rating: r.rating,
@@ -1582,7 +1589,8 @@ export class SalonsService {
         opensNext:
           openNow === true ? null : nextOpeningOf(salon.operatingHours, salon),
         isClosedForToday: salon.isClosedForToday,
-        queuePaused: salon.queuePaused,
+        queuePaused: queueClosureMessage(salon, now) !== null,
+        queueClosedToday: !salon.queuePaused && isQueueClosedToday(salon, now),
         bookingsPaused: salon.bookingsPaused,
         verified: salon.verification?.status === VerificationStatus.APPROVED,
         waitingCount: waitingBy.get(salon.id) ?? 0,

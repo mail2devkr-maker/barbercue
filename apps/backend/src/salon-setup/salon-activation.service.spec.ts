@@ -73,6 +73,46 @@ describe('SalonActivationService', () => {
     service = new SalonActivationService(prisma as never, salonAccess as never);
   });
 
+  describe('live queue closed for today', () => {
+    const row = (over = {}) => ({ queuePaused: false, queueClosedUntil: null, bookingsPaused: false, noShowEnabled: false, ...over });
+    beforeEach(() => {
+      jest.useFakeTimers({ now: new Date('2026-12-22T10:00:00Z') }); // 15:30 in India
+      prisma.salon.findUnique.mockResolvedValue({ timezone: null, city: { countryCode: 'IN' }, operatingHours: [] });
+      prisma.salon.update.mockImplementation(({ data }: { data: object }) => Promise.resolve(row(data)));
+    });
+    afterEach(() => jest.useRealTimers());
+
+    it("closes until midnight on the shop's own clock and leaves the other switches alone", async () => {
+      const result = await service.updateIntake('owner-1', 'salon-1', { queueClosedToday: true });
+      expect(prisma.salon.update).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { queueClosedUntil: new Date('2026-12-22T18:30:00Z') } }),
+      );
+      expect(result).toEqual({ queuePaused: false, queueClosedToday: true, bookingsPaused: false, noShowEnabled: false });
+    });
+
+    it('reopens the same day, and reads as open by itself the next day', async () => {
+      await expect(service.updateIntake('owner-1', 'salon-1', { queueClosedToday: false })).resolves.toMatchObject({ queueClosedToday: false });
+      expect(prisma.salon.update).toHaveBeenCalledWith(expect.objectContaining({ data: { queueClosedUntil: null } }));
+
+      prisma.salon.findUnique.mockResolvedValue(row({ queueClosedUntil: new Date('2026-12-22T18:30:00Z') }));
+      await expect(service.getIntake('owner-1', 'salon-1')).resolves.toMatchObject({ queueClosedToday: true });
+      jest.setSystemTime(new Date('2026-12-22T18:30:00Z'));
+      await expect(service.getIntake('owner-1', 'salon-1')).resolves.toMatchObject({ queueClosedToday: false });
+    });
+
+    it('is for the shop owner only', async () => {
+      salonAccess.assertOwnerAccess.mockRejectedValue(new Error('denied'));
+      await expect(service.updateIntake('barber-1', 'salon-1', { queueClosedToday: true })).rejects.toThrow('denied');
+      expect(prisma.salon.update).not.toHaveBeenCalled();
+    });
+
+    it('asks for a time zone rather than guessing when the day ends', async () => {
+      prisma.salon.findUnique.mockResolvedValue({ timezone: null, city: { countryCode: 'US' }, operatingHours: [] });
+      await expect(service.updateIntake('owner-1', 'salon-1', { queueClosedToday: true })).rejects.toMatchObject({ code: 'SALON_TIMEZONE_REQUIRED' });
+      expect(prisma.salon.update).not.toHaveBeenCalled();
+    });
+  });
+
   it('activates a PENDING salon — the fix that makes a self-registered shop usable', async () => {
     const result = await service.updateStatus('owner-1', 'salon-1', {
       status: 'ACTIVE' as never,

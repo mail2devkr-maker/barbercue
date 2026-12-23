@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { DISCOVERY_PATHS, BOOKINGS_PAUSED_MESSAGE, QUEUE_PAUSED_MESSAGE, SHOP_CLOSED_TODAY_MESSAGE, VERIFICATION_BADGE_CAPTION } from "@barbercue/shared";
+import { DISCOVERY_PATHS, BOOKINGS_PAUSED_MESSAGE, SHOP_CLOSED_TODAY_MESSAGE, VERIFICATION_BADGE_CAPTION } from "@barbercue/shared";
+import { queueClosedMessage } from "../../../../../lib/queue-closure";
 import type { CityDto, LocalityDto, PublicSalonStatusDto, SalonProfileDto } from "@barbercue/shared";
 import { fetchDiscoveryOrNull } from "../../../../../lib/discovery-api";
 import { absoluteUrl, DISCOVERY_REVALIDATE_SECONDS, SITE_URL } from "../../../../../lib/seo";
 import { ServiceList } from "../../../../../components/discovery/ServiceList";
 import { OperatingHoursTable } from "../../../../../components/discovery/OperatingHoursTable";
 import { PhotoGallery } from "../../../../../components/discovery/PhotoGallery";
+import { ShopVideos } from "../../../../../components/discovery/ShopVideos";
 import { ReviewList } from "../../../../../components/discovery/ReviewList";
 import { TeamSection } from "../../../../../components/discovery/TeamSection";
 import { Breadcrumbs, breadcrumbJsonLd } from "../../../../../components/discovery/Breadcrumbs";
@@ -197,7 +199,7 @@ export default async function SalonPage({
                 )}
               </div>
               {salon.bookingsPaused && <p className={styles.closedToday} role="status">{BOOKINGS_PAUSED_MESSAGE}</p>}
-              {salon.queuePaused && <p className={styles.closedToday} role="status">{QUEUE_PAUSED_MESSAGE}</p>}
+              {salon.queuePaused && <p className={styles.closedToday} role="status">{queueClosedMessage(salon)}</p>}
               <p className={styles.assurance}>Availability and queue details are confirmed in the next step.</p>
             </>
           )}
@@ -215,6 +217,16 @@ export default async function SalonPage({
             </div>
             <PhotoGallery photos={salon.photos} salonName={salon.name} />
           </section>
+
+          {salon.videos && salon.videos.length > 0 && (
+            <section className={styles.sectionCard}>
+              <div className={styles.sectionHeading}>
+                <p className={styles.eyebrow}>See the shop</p>
+                <h2>Videos</h2>
+              </div>
+              <ShopVideos videos={salon.videos} salonName={salon.name} />
+            </section>
+          )}
 
           <section className={styles.sectionCard}>
             <div className={`${styles.sectionHeading} ${styles.sectionHeadingWithArt}`}>

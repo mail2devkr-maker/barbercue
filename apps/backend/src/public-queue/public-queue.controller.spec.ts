@@ -73,6 +73,16 @@ describe('PublicQueueController', () => {
       expect(result.salonName).toBe('Fresh Cuts');
     });
 
+    it('tells the customer why: the live shop closed its queue for today', async () => {
+      tokenService.resolveToken.mockResolvedValue({ id: 's1', name: 'Fresh Cuts', status: 'ACTIVE', queueClosedUntil: new Date(Date.now() + 60_000) });
+      tokenService.isQueueAvailable.mockReturnValue(false);
+
+      await expect(controller.getInfo('valid-token')).resolves.toMatchObject({
+        queueAvailable: false,
+        unavailableMessage: expect.stringContaining('closed its live queue for today') as string,
+      });
+    });
+
     it('shows "coming soon" for a QR reserved at onboarding submit, before any salon exists', async () => {
       tokenService.resolveToken.mockResolvedValue(null);
       tokenService.resolvePendingApplication.mockResolvedValue({ salonName: 'Fresh Cuts', status: 'SUBMITTED', salonId: null });

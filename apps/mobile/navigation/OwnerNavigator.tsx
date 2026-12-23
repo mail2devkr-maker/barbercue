@@ -115,6 +115,7 @@ function ownerMenuSections(hi: boolean, nav: () => TabNav | null, shopId: () => 
       items: [
         { key: 'shop', label: L('Full shop page', 'पूरी दुकान'), onPress: shop('OwnerShop', { section: undefined }) },
         { key: 'services', label: L('Services', 'सेवाएँ'), onPress: section('services') },
+        { key: 'photos-videos', label: L('Photos & Videos', 'फ़ोटो और वीडियो') + onSite, onPress: site('photos-videos') },
         { key: 'settings', label: L('Shop Settings', 'दुकान की सेटिंग'), onPress: shop('OwnerSettings') },
         { key: 'location', label: L('Shop Location', 'दुकान का स्थान'), onPress: shop('OwnerShop', { section: undefined, openLocation: true }) },
         { key: 'inventory', label: L('Inventory', 'इन्वेंटरी'), onPress: shop('OwnerInventory') },

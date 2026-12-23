@@ -26,6 +26,8 @@ describe('new schemas', () => {
   it('needs something to change for intake, and https links for CEO videos', () => {
     expect(salonIntakeSchema.safeParse({}).success).toBe(false);
     expect(salonIntakeSchema.safeParse({ queuePaused: true }).success).toBe(true);
+    expect(salonIntakeSchema.safeParse({ queueClosedToday: true }).success).toBe(true);
+    expect(salonIntakeSchema.safeParse({ queueClosedUntil: '2099-01-01' }).success).toBe(false); // the server decides when today ends
     expect(crmAnnouncementSchema.safeParse({ title: 'Hi', videoUrl: 'javascript:alert(1)' }).success).toBe(false);
     expect(crmAnnouncementSchema.safeParse({ title: 'Hi', videoUrl: '' }).success).toBe(true);
   });

@@ -450,6 +450,15 @@ export interface PhotoDto {
   type: PhotoType;
 }
 
+/** One shop video as its owner manages it; customers get only the id and url (SalonProfileDto). */
+export interface SalonVideoDto {
+  id: string;
+  url: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+
 // No customer display-name field exists on User (schema gap, out of scope to fix here) — reviews
 // render without a name; clients should show something like "Verified customer" instead.
 export interface ReviewSummaryDto {
@@ -569,6 +578,8 @@ export interface SalonListItemDto extends SalonSummary {
   isClosedForToday?: boolean;
   /** Owner intake pauses: the shop is open but takes no NEW queue joins / online bookings. */
   queuePaused?: boolean;
+  /** True when queuePaused is only for today (the queue opens again by itself). */
+  queueClosedToday?: boolean;
   bookingsPaused?: boolean;
   ratingAverage: number | null; // null when the salon has zero reviews yet
   ratingCount: number;
@@ -682,6 +693,8 @@ export interface SalonProfileDto extends SalonListItemDto {
   services: ServiceDto[];
   operatingHours: OperatingHoursDto[];
   photos: PhotoDto[];
+  // Shop videos in upload order. Optional: a server from before this feature does not send it.
+  videos?: Pick<SalonVideoDto, 'id' | 'url'>[];
   reviews: ReviewSummaryDto[]; // most recent, capped server-side (see API.md)
   team: TeamMemberDto[]; // Phase 17 — "Meet the team", ACTIVE staff only
   // Pre-confirmation timezone fix — the salon's resolved IANA zone (server-side, via
@@ -1500,6 +1513,8 @@ export interface DashboardQueueDto {
     historyToday: number;
   };
   autoAssignEnabled?: boolean;
+  /** New customer joins are refused right now: for today only, or until the owner reopens. */
+  queueClosed?: 'TODAY' | 'UNTIL_REOPENED' | null;
   /** Owner switch; false hides the no-show actions. Absent on older servers. */
   noShowEnabled?: boolean;
   /** Live-visit add-on mission: minutes kept free after every service (Salon.serviceBufferMinutes). */
@@ -1866,6 +1881,8 @@ export interface PublicQueueServiceOptionDto {
 export interface PublicQueueInfoDto {
   salonName: string;
   queueAvailable: boolean;
+  /** Why a live shop's queue takes no new customers right now, in words for the customer. */
+  unavailableMessage?: string;
   // True when the QR belongs to a shop that is not live yet (onboarding submitted, or approved
   // but unpublished). services is then empty and the page shows "coming soon".
   comingSoon?: boolean;
@@ -2005,7 +2022,10 @@ export interface StaffInviteResultDto {
 }
 
 export interface SalonIntakeDto {
+  /** Closed until the owner opens it again. */
   queuePaused: boolean;
+  /** Closed for the rest of the shop's working day; ends by itself. */
+  queueClosedToday: boolean;
   bookingsPaused: boolean;
   noShowEnabled: boolean;
 }

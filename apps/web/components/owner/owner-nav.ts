@@ -83,6 +83,7 @@ export const NAV_ITEMS: ReadonlyArray<NavItem> = [
   { id: "reviews", label: "Reviews", icon: "star", group: "BUSINESS", audience: "owner", path: "reviews", keywords: ["ratings", "feedback"] },
 
   { id: "services", label: "Services", icon: "tag", group: "SHOP", audience: "owner", path: "services", keywords: ["prices", "menu"] },
+  { id: "photos-videos", label: "Photos & Videos", icon: "image", group: "SHOP", audience: "owner", path: "photos-videos", keywords: ["pictures", "gallery", "cover photo", "video", "upload"] },
   { id: "settings", label: "Shop Settings", icon: "settings", group: "SHOP", audience: "owner", path: "settings", keywords: ["profile", "timezone"] },
   { id: "demo-data", label: "Demo Data", icon: "eye", group: "SHOP", audience: "owner", path: "demo", requiresFeature: "demoData", keywords: ["sample data", "try", "practice"] },
   { id: "location", label: "Shop Location", icon: "store", group: "SHOP", audience: "owner", path: "location", keywords: ["map", "address", "coordinates", "gps", "pin"] },
@@ -133,4 +134,30 @@ export function activeItemId(pathname: string, search: string, salonId: string, 
     return params.get(key) === value;
   });
   return (wanted ?? candidates[0]).id;
+}
+
+/** Real pages that have no menu entry of their own, or whose entry is hidden by a switch while the page
+ * keeps working. They still belong to a section, so the sidebar never falls back to the wrong one. */
+const UNLISTED_PAGE_GROUPS: Readonly<Record<string, NavGroupId>> = {
+  photos: "SHOP",
+  verification: "SHOP",
+  sell: "SHOP",
+  connect: "OPERATIONS",
+  hiring: "OPERATIONS",
+  "home-services": "OPERATIONS",
+};
+
+/** The section a URL belongs to: what the icon rail highlights and the only section the sidebar lists. */
+export function activeGroupId(pathname: string, search: string, salonId: string): NavGroupId {
+  const id = activeItemId(pathname, search, salonId, NAV_ITEMS);
+  const item = NAV_ITEMS.find((i) => i.id === id);
+  if (item) return item.group;
+  const prefix = `/dashboard/salons/${salonId}/`;
+  const first = pathname.startsWith(prefix) ? pathname.slice(prefix.length).split("/")[0] : "";
+  return UNLISTED_PAGE_GROUPS[first] ?? "HOME";
+}
+
+/** Where the icon rail goes for a section: its first page inside the dashboard, never a public page. */
+export function groupHomeItem(items: ReadonlyArray<NavItem>, group: NavGroupId): NavItem | undefined {
+  return items.find((i) => i.group === group && i.path !== undefined);
 }

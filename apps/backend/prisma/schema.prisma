@@ -1288,6 +1288,9 @@ model Salon {
   // NEW online bookings only; existing bookings, the current queue and entries the shop adds itself
   // are untouched.
   queuePaused                       Boolean     @default(false)
+  // "Closed for today": the live queue takes no new customer joins before this moment (the end of the
+  // shop's working day, in its own time zone). In the past or NULL = no effect. See queue-closure.ts.
+  queueClosedUntil                  DateTime?
   bookingsPaused                    Boolean     @default(false)
   // Owner-selected service audience used to filter onboarding presets. Existing salons default to
   // UNISEX so the migration is backwards-compatible and never hides already-configured services.
@@ -1352,6 +1355,7 @@ model Salon {
   paymentPolicy               SalonPaymentPolicy?
   operatingHours              OperatingHours[]
   photos                      Photo[]
+  videos                      SalonVideo[]
   locationProposals           SalonLocationProposal[]
   queueFeedbacks              QueueFeedback[]
   reviews                     Review[]
@@ -1483,6 +1487,20 @@ model Photo {
 
   @@index([salonId])
   @@map("photos")
+}
+
+/// Shop videos uploaded by the owner (at most three and 3 MB in total per shop: SalonVideosService).
+model SalonVideo {
+  id        String   @id @default(uuid())
+  salonId   String
+  salon     Salon    @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  url       String
+  mimeType  String   @db.VarChar(50)
+  sizeBytes Int
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([salonId])
+  @@map("salon_videos")
 }
 
 // ---------- Staff / chairs (approved concepts, unchanged) ----------

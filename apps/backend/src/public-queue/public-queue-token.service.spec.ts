@@ -131,6 +131,12 @@ describe('PublicQueueTokenService', () => {
   });
 
   describe('isQueueAvailable', () => {
+    it('is unavailable while closed for today and available again once that moment has passed', () => {
+      const salon = (ms: number) => ({ status: 'ACTIVE' as never, queueClosedUntil: new Date(Date.now() + ms) });
+      expect(service.isQueueAvailable(salon(60_000))).toBe(false);
+      expect(service.isQueueAvailable(salon(-1))).toBe(true);
+    });
+
     it('is available only for an ACTIVE salon that is not closed for today', () => {
       expect(service.isQueueAvailable({ status: 'ACTIVE' as never, isClosedForToday: false })).toBe(true);
       expect(service.isQueueAvailable({ status: 'ACTIVE' as never, isClosedForToday: true })).toBe(false);
