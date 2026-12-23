@@ -280,7 +280,7 @@ export default function HomeScreen({ navigation }: Props) {
           ) : (
             <View style={styles.headerActions}>
               {locationPill(false)}
-              <LanguageSwitcher compact />
+              <LanguageSwitcher compact onDark />
               {bell}
             </View>
           )}
@@ -288,7 +288,7 @@ export default function HomeScreen({ navigation }: Props) {
         {isNarrowHeader && (
           <View style={styles.headerBottomRow}>
             {locationPill(true)}
-            <LanguageSwitcher compact />
+            <LanguageSwitcher compact onDark />
           </View>
         )}
       </View>

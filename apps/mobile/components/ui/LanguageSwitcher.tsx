@@ -16,8 +16,11 @@ import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
  * device the full-word pills left no room for the wordmark at all (it shrank to zero width) even
  * though nothing was clipped off-screen. AccountScreen/DashboardAccountScreen/RoleSelectScreen have
  * a full row to themselves and keep the default full-word labels.
+ *
+ * `onDark`: for a header or panel that stays dark in every look (the landing menu, the search header),
+ * so the choices that are not selected stay readable.
  */
-export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
+export function LanguageSwitcher({ compact = false, onDark = false }: { compact?: boolean; onDark?: boolean }) {
   const styles = useThemedStyles(makeStyles);
   const { language, setLanguage, t } = useLanguage();
   return (
@@ -29,9 +32,9 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
           accessibilityRole="radio"
           accessibilityLabel={LANGUAGE_LABELS[lang]}
           accessibilityState={{ selected: language === lang }}
-          style={[styles.pill, compact && styles.pillCompact, language === lang && styles.pillActive]}
+          style={[styles.pill, compact && styles.pillCompact, onDark && styles.pillOnDark, language === lang && (onDark ? styles.pillActiveOnDark : styles.pillActive)]}
         >
-          <Text style={[styles.pillText, language === lang && styles.pillTextActive]}>
+          <Text style={[styles.pillText, onDark && styles.pillTextOnDark, language === lang && (onDark ? styles.pillTextActiveOnDark : styles.pillTextActive)]}>
             {compact ? LANGUAGE_SHORT_LABELS[lang] : LANGUAGE_LABELS[lang]}
           </Text>
         </Pressable>
@@ -59,4 +62,8 @@ const makeStyles = ({ color, surface }: ThemeTokens) => StyleSheet.create({
   pillActive: { backgroundColor: color.ink, borderColor: color.ink },
   pillText: { fontFamily: font.bodySemiBold, fontSize: fontSize.xs, lineHeight: lineHeightFor(fontSize.xs), color: color.ink },
   pillTextActive: { color: surface.inverseText },
+  pillOnDark: { borderColor: 'rgba(255,255,255,0.45)' },
+  pillActiveOnDark: { backgroundColor: '#FFFFFF', borderColor: '#FFFFFF' },
+  pillTextOnDark: { color: '#FFFFFF' },
+  pillTextActiveOnDark: { color: '#141014' },
 });

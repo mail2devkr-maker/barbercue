@@ -164,7 +164,7 @@ export default function RoleSelectScreen({ navigation }: Props) {
       {menuOpen && (
         <View style={[styles.menuPanel, { top: insets.top + 62 }]}>
           <View style={styles.menuLanguageRow}>
-            <LanguageSwitcher compact />
+            <LanguageSwitcher compact onDark />
           </View>
           <Pressable style={styles.menuItem} onPress={() => choose('CUSTOMER')}>
             <Text style={styles.menuItemTitle}>{t.roleCustomer}</Text>
