@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "../../lib/auth-context";
 import { ApiError } from "../../lib/api";
-import { etaText, homeApi, istDate, money, newKey, time, useBag, useGuestLinks, useLang, useLoad, usePlace, when, type BagItem, type HomeOption, type HomeQuoteDto } from "../../lib/home";
+import { homeApi, istDate, money, newKey, useBag, useGuestLinks, useLang, useLoad, usePlace, type BagItem, type HomeOption, type HomeQuoteDto } from "../../lib/home";
 import { Field, HomeNav, OptionHead, PriceLines, useAct } from "./HomeUi";
 import s from "./home.module.css";
 
@@ -25,7 +25,7 @@ export function groupBag(bag: BagItem[]): { key: string; title: string; items: B
 export function HomeBooking() {
   const params = useSearchParams();
   const router = useRouter();
-  const { t, lang } = useLang();
+  const { t, lang, tr, time, etaText, when } = useLang();
   const { status } = useAuth();
   const [bag, setBag] = useBag();
   const [place] = usePlace();
@@ -155,7 +155,7 @@ export function HomeBooking() {
     }, "");
 
   if (!group)
-    return <main className={`${s.page} ${s.narrow}`}><HomeNav /><p className={s.empty}>Your bag is empty.<br /><Link href="/home-services/search">Choose a service</Link></p></main>;
+    return <main className={`${s.page} ${s.narrow}`}><HomeNav /><p className={s.empty}>{tr("Your bag is empty.")}<br /><Link href="/home-services/search">{tr("Choose a service")}</Link></p></main>;
 
   const hour = (iso: string) => Number(new Date(iso).toLocaleString("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", hour12: false }));
   const shown = (slots ?? []).filter((x) => part === "all" || (part === "m" ? hour(x.startAt) < 12 : part === "a" ? hour(x.startAt) >= 12 && hour(x.startAt) < 17 : hour(x.startAt) >= 17));
@@ -165,17 +165,17 @@ export function HomeBooking() {
     <main className={`${s.page} ${s.narrow}`}>
       <HomeNav />
       <h1 className={s.title}>{t("bag")}</h1>
-      {groups.length > 1 && !pkg && <p className={s.note}>You chose services from {groups.length} providers. Each is a separate appointment with its own time, price and payment; book them one by one. Nothing is split without you seeing it.</p>}
+      {groups.length > 1 && !pkg && <p className={s.note}>{tr(`You chose services from ${groups.length} providers. Each is a separate appointment with its own time, price and payment; book them one by one. Nothing is split without you seeing it.`)}</p>}
       {!pkg && groups.map((g) => (
         <section key={g.key} className={s.card} aria-current={g.key === group.key ? "true" : undefined}>
-          <div className={s.between}><span className={s.strong}>{g.title}</span>{groups.length > 1 && <button className={`${s.ghost} ${s.small}`} disabled={g.key === group.key} onClick={() => { setGroupKey(g.key); reset(); setSlots(null); }}>{g.key === group.key ? "Booking this" : "Book this one"}</button>}</div>
+          <div className={s.between}><span className={s.strong}>{tr(g.title)}</span>{groups.length > 1 && <button className={`${s.ghost} ${s.small}`} disabled={g.key === group.key} onClick={() => { setGroupKey(g.key); reset(); setSlots(null); }}>{tr(g.key === group.key ? "Booking this" : "Book this one")}</button>}</div>
           {g.items.map((i) => (
             <div key={`${i.offeringId}${i.serviceCode}`} className={s.between}>
-              <span>{i.name}</span>
+              <span>{tr(i.name)}</span>
               <span className={s.row}>
-                <button className={`${s.ghost} ${s.small}`} aria-label="Fewer" onClick={() => { setBag(i.quantity > 1 ? bag.map((b) => (b === i ? { ...b, quantity: b.quantity - 1 } : b)) : bag.filter((b) => b !== i)); reset(); }}>−</button>
-                <span aria-label="People">{i.quantity} {i.quantity > 1 ? "people" : "person"}</span>
-                <button className={`${s.ghost} ${s.small}`} aria-label="More" disabled={i.quantity >= 10} onClick={() => { setBag(bag.map((b) => (b === i ? { ...b, quantity: b.quantity + 1 } : b))); reset(); }}>+</button>
+                <button className={`${s.ghost} ${s.small}`} aria-label={tr("Fewer")} onClick={() => { setBag(i.quantity > 1 ? bag.map((b) => (b === i ? { ...b, quantity: b.quantity - 1 } : b)) : bag.filter((b) => b !== i)); reset(); }}>−</button>
+                <span aria-label={tr("People")}>{i.quantity} {tr(i.quantity > 1 ? "people" : "person")}</span>
+                <button className={`${s.ghost} ${s.small}`} aria-label={tr("More")} disabled={i.quantity >= 10} onClick={() => { setBag(bag.map((b) => (b === i ? { ...b, quantity: b.quantity + 1 } : b))); reset(); }}>+</button>
               </span>
             </div>
           ))}
@@ -186,8 +186,8 @@ export function HomeBooking() {
         <h2 className={s.h2}>{t("address")}</h2>
         {signedIn && addresses && addresses.length > 0 && (
           <div className={s.scroll}>
-            {addresses.map((a) => <button key={a.id} className={s.chip} aria-pressed={chosenAddress === a.id} onClick={() => { setAddressId(a.id); setNewAddress(false); reset(); }}>{a.label}: {a.house}, {a.locality}</button>)}
-            <button className={s.chip} aria-pressed={!chosenAddress} onClick={() => { setAddressId(null); setNewAddress(true); reset(); }}>+ New</button>
+            {addresses.map((a) => <button key={a.id} className={s.chip} aria-pressed={chosenAddress === a.id} onClick={() => { setAddressId(a.id); setNewAddress(false); reset(); }}>{tr(a.label)}: {a.house}, {a.locality}</button>)}
+            <button className={s.chip} aria-pressed={!chosenAddress} onClick={() => { setAddressId(null); setNewAddress(true); reset(); }}>{tr("+ New")}</button>
           </div>
         )}
         {!(signedIn && chosenAddress) && (
@@ -205,36 +205,36 @@ export function HomeBooking() {
               <Field label={t("mobile")}><input {...f("contactPhone")} placeholder="+919812345678" inputMode="tel" /></Field>
             </div>
             {signedIn && addressReady && <button className={`${s.ghost} ${s.small}`} disabled={busy} onClick={() => void act(async () => { const a = await homeApi<Address>("home/me/addresses", "POST", Object.fromEntries(Object.entries(form).filter(([, v]) => v.trim()))); reloadAddresses(); setAddressId(a.id); setNewAddress(false); }, "Address saved")}>{t("save")}</button>}
-            <p className={s.meta}>Only the assigned professional sees the full address, and only until the visit ends.</p>
+            <p className={s.meta}>{tr("Only the assigned professional sees the full address, and only until the visit ends.")}</p>
           </>
         )}
       </section>
 
       <section className={s.card}>
-        <div className={s.seg} role="group" aria-label="When">
+        <div className={s.seg} role="group" aria-label={tr("When")}>
           {config?.flags.HOME_INSTANT_BOOKING_ENABLED && <button aria-pressed={mode === "INSTANT"} onClick={() => { setMode("INSTANT"); reset(); }}>⚡ {t("bookNow")}</button>}
           {config?.flags.HOME_SCHEDULED_BOOKING_ENABLED && <button aria-pressed={mode === "SCHEDULED"} onClick={() => { setMode("SCHEDULED"); reset(); }}>🗓 {t("schedule")}</button>}
         </div>
-        {!pkg && <label className={s.check}><input type="checkbox" checked={anyOne} onChange={(e) => { setAnyOne(e.target.checked); reset(); setSlots(null); }} /> Any eligible professional (fastest available)</label>}
+        {!pkg && <label className={s.check}><input type="checkbox" checked={anyOne} onChange={(e) => { setAnyOne(e.target.checked); reset(); setSlots(null); }} /> {tr("Any eligible professional (fastest available)")}</label>}
         <Field label="Offer code (optional)"><input className={s.input} value={promo} onChange={(e) => { setPromo(e.target.value); reset(); }} maxLength={30} /></Field>
         {mode === "SCHEDULED" ? (
           <>
             <div className={s.row}>
-              <button className={s.chip} aria-pressed={date === istDate(0)} onClick={() => setDate(istDate(0))}>Today</button>
-              <button className={s.chip} aria-pressed={date === istDate(1)} onClick={() => setDate(istDate(1))}>Tomorrow</button>
-              <input type="date" className={s.input} style={{ maxWidth: 190 }} value={date} min={istDate(0)} max={istDate(21)} onChange={(e) => setDate(e.target.value)} aria-label="Date" />
-              <button className={`${s.btn} ${s.small}`} disabled={!addressReady || busy} onClick={() => void loadSlots()}>Show times</button>
+              <button className={s.chip} aria-pressed={date === istDate(0)} onClick={() => setDate(istDate(0))}>{tr("Today")}</button>
+              <button className={s.chip} aria-pressed={date === istDate(1)} onClick={() => setDate(istDate(1))}>{tr("Tomorrow")}</button>
+              <input type="date" className={s.input} style={{ maxWidth: 190 }} value={date} min={istDate(0)} max={istDate(21)} onChange={(e) => setDate(e.target.value)} aria-label={tr("Date")} />
+              <button className={`${s.btn} ${s.small}`} disabled={!addressReady || busy} onClick={() => void loadSlots()}>{tr("Show times")}</button>
             </div>
             {slots && (
               <>
-                <div className={s.row}>{([["all", "All"], ["m", "Morning"], ["a", "Afternoon"], ["e", "Evening"]] as const).map(([k, l]) => <button key={k} className={s.chip} aria-pressed={part === k} onClick={() => setPart(k)}>{l}</button>)}</div>
-                {shown.length === 0 ? <p className={s.empty}>No free time. Try another day.</p> : <div className={s.row}>{shown.map((x) => <button key={x.startAt} className={s.chip} aria-pressed={startAt === x.startAt} onClick={() => { setStartAt(x.startAt); void loadQuote(x.startAt); }}>{time(x.startAt)}</button>)}</div>}
-                <p className={s.meta}>Times are in India Standard Time and include travel and preparation.</p>
+                <div className={s.row}>{([["all", "All"], ["m", "Morning"], ["a", "Afternoon"], ["e", "Evening"]] as const).map(([k, l]) => <button key={k} className={s.chip} aria-pressed={part === k} onClick={() => setPart(k)}>{tr(l)}</button>)}</div>
+                {shown.length === 0 ? <p className={s.empty}>{tr("No free time. Try another day.")}</p> : <div className={s.row}>{shown.map((x) => <button key={x.startAt} className={s.chip} aria-pressed={startAt === x.startAt} onClick={() => { setStartAt(x.startAt); void loadQuote(x.startAt); }}>{time(x.startAt)}</button>)}</div>}
+                <p className={s.meta}>{tr("Times are in India Standard Time and include travel and preparation.")}</p>
               </>
             )}
           </>
         ) : (
-          <button className={s.btn} disabled={!addressReady || busy} onClick={() => void loadQuote()}>See who can come now</button>
+          <button className={s.btn} disabled={!addressReady || busy} onClick={() => void loadQuote()}>{tr("See who can come now")}</button>
         )}
       </section>
       {banner}
@@ -244,34 +244,34 @@ export function HomeBooking() {
             <div key={o.professionalId} className={s.card} aria-current={choice?.professionalId === o.professionalId ? "true" : undefined}>
               <OptionHead o={o} />
               <span>{t("eta")}: <b>{mode === "INSTANT" ? etaText(o.eta.from, o.eta.to) : when(o.serviceStart)}</b>{o.eta.approximate ? ` · ${t("approx")}` : ""}</span>
-              <div className={s.row}>{o.reasons.map((r) => <span key={r} className={s.badge}>{r}</span>)}{o.badges.map((b) => <span key={b.label} className={`${s.badge} ${s.green}`}>✓ {b.label}</span>)}</div>
-              {choice?.professionalId === o.professionalId ? <PriceLines lines={o.price.lines} totalPaise={o.price.totalPaise} /> : <button className={`${s.ghost} ${s.small}`} disabled={busy} onClick={() => void pick(o)}>Choose</button>}
+              <div className={s.row}>{o.reasons.map((r) => <span key={r} className={s.badge}>{tr(r)}</span>)}{o.badges.map((b) => <span key={b.label} className={`${s.badge} ${s.green}`}>✓ {tr(b.label)}</span>)}</div>
+              {choice?.professionalId === o.professionalId ? <PriceLines lines={o.price.lines} totalPaise={o.price.totalPaise} /> : <button className={`${s.ghost} ${s.small}`} disabled={busy} onClick={() => void pick(o)}>{tr("Choose")}</button>}
             </div>
           ))}
         </section>
       )}
       {choice && quote && (
         <section className={s.card}>
-          {hold && <p className={s.ok}>This time is held for you until {time(hold.expiresAt)}.</p>}
-          <p className={s.sub}><b>{choice.paymentCollectedBy}</b> collects the payment and <b>{choice.invoiceIssuedBy}</b> issues the bill. FastQue does not process this money.</p>
-          {choice.items.filter((i) => i.safety || i.preparation || i.eligibility).map((i) => <p key={i.name} className={s.note}><b>{i.name}:</b> {[i.preparation, i.eligibility, i.safety].filter(Boolean).join(" ")}</p>)}
+          {hold && <p className={s.ok}>{tr(`This time is held for you until ${time(hold.expiresAt)}.`)}</p>}
+          <p className={s.sub}>{tr(`${choice.paymentCollectedBy} collects the payment and ${choice.invoiceIssuedBy} issues the bill. FastQue does not process this money.`)}</p>
+          {choice.items.filter((i) => i.safety || i.preparation || i.eligibility).map((i) => <p key={i.name} className={s.note}><b>{tr(i.name)}:</b> {[i.preparation, i.eligibility, i.safety].filter(Boolean).map(tr).join(" ")}</p>)}
           <fieldset style={{ border: 0, padding: 0, margin: 0, display: "grid", gap: 8 }}>
             <legend className={s.strong}>{t("payment")}</legend>
             {([["CASH", t("cash")], ...(choice.upiVpa ? [["DIRECT_UPI", t("upi")]] : []), ["OTHER_OFFLINE", t("other")]] as [typeof pay, string][]).map(([v, l]) => <label key={v} className={s.check}><input type="radio" name="pay" checked={pay === v} onChange={() => setPay(v)} /> {l}</label>)}
           </fieldset>
           <Field label="Special instructions (optional)"><input className={s.input} value={notes} maxLength={500} onChange={(e) => setNotes(e.target.value)} /></Field>
-          {choice.items.every((i) => i.customerProducts) && <label className={s.check}><input type="checkbox" checked={ownProducts} onChange={(e) => setOwnProducts(e.target.checked)} /> I will provide approved products myself</label>}
+          {choice.items.every((i) => i.customerProducts) && <label className={s.check}><input type="checkbox" checked={ownProducts} onChange={(e) => setOwnProducts(e.target.checked)} /> {tr("I will provide approved products myself")}</label>}
           {!anyOne && <label className={s.check}><input type="checkbox" checked={alt} onChange={(e) => setAlt(e.target.checked)} /> {t("alternatives")}</label>}
-          <label className={s.check}><input type="checkbox" checked={child || kids} disabled={kids} onChange={(e) => setChild(e.target.checked)} /> This service is for a child</label>
+          <label className={s.check}><input type="checkbox" checked={child || kids} disabled={kids} onChange={(e) => setChild(e.target.checked)} /> {tr("This service is for a child")}</label>
           {(child || kids) && <label className={s.check}><input type="checkbox" checked={guardian} onChange={(e) => { setGuardian(e.target.checked); setChild(true); }} /> {t("guardian")}</label>}
           {!signedIn && status !== "loading" && (
             <div className={s.form}>
-              <p className={s.meta} style={{ gridColumn: "1 / -1" }}><Link href={`/login?next=/home-services/booking`}>Sign in</Link>, or continue as a guest. A guest request is sent only after your mobile number is verified.</p>
+              <p className={s.meta} style={{ gridColumn: "1 / -1" }}><Link href={`/login?next=/home-services/booking`}>{tr("Sign in")}</Link>{" · "}{tr("Or continue as a guest. A guest request is sent only after your mobile number is verified.")}</p>
               <Field label={t("name")}><input className={s.input} value={guest.name} onChange={(e) => setGuest({ ...guest, name: e.target.value })} autoComplete="name" /></Field>
               <Field label={t("mobile")}><input className={s.input} value={guest.phone} placeholder="+919812345678" inputMode="tel" autoComplete="tel" onChange={(e) => setGuest({ ...guest, phone: e.target.value })} /></Field>
             </div>
           )}
-          <details><summary className={s.strong}>Cancellation policy</summary><p className={s.sub}>{lang === "hi" ? quote.policies.cancellationHi : quote.policies.cancellation}</p><p className={s.sub}>{quote.policies.reService}</p></details>
+          <details><summary className={s.strong}>{tr("Cancellation policy")}</summary><p className={s.sub}>{lang === "hi" ? quote.policies.cancellationHi : quote.policies.cancellation}</p><p className={s.sub}>{tr(quote.policies.reService)}</p></details>
           <label className={s.check}><input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} /> {t("policies")}</label>
           <p className={s.meta}>{t("notConfirmed")}</p>
         </section>

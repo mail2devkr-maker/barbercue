@@ -73,6 +73,7 @@ a.card:hover { transform: translateY(-2px); }
 .dark .tab[aria-selected="true"] { background: var(--bc-brand-gradient); border-color: transparent; }
 .dark .danger { color: #ff9a92; border-color: #ff9a92; }
 .dark select.input option { color: #111; }
+.dark .seg { background: #fff; color: #1c1a20; }
 html[data-theme="light"] .dark { color: #1c1a20; }
 html[data-theme="light"] .dark .card, html[data-theme="light"] .dark .stat, html[data-theme="light"] .dark .input { background: #fff; border-color: #d9d5e0; }
 html[data-theme="light"] .dark .sub, html[data-theme="light"] .dark .meta, html[data-theme="light"] .dark .empty { color: #5d5666; }

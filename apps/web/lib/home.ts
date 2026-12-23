@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { formatPaise, HOME_STATUS_LABEL, type HomeBookingStatus } from "@barbercue/shared";
+import { usePathname } from "next/navigation";
+import { formatPaise, HOME_STATUS_LABEL, homeHindi, homeHindiNote, type HomeBookingStatus } from "@barbercue/shared";
 import { ApiError, apiFetch } from "./api";
 import { useAuth } from "./auth-context";
 import { newIdempotencyKey } from "./idempotency";
@@ -46,8 +47,8 @@ export function useLoad<T>(path: string | null, guest?: string | null) {
 }
 
 const IST = { timeZone: "Asia/Kolkata" } as const;
-export const time = (iso: string) => new Date(iso).toLocaleTimeString("en-IN", { ...IST, hour: "numeric", minute: "2-digit" });
-export const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { ...IST, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
+export const time = (iso: string, locale = "en-IN") => new Date(iso).toLocaleTimeString(locale, { ...IST, hour: "numeric", minute: "2-digit" });
+export const when = (iso: string, locale = "en-IN") => new Date(iso).toLocaleString(locale, { ...IST, weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 export const istDate = (offset = 0) => new Date(Date.now() + 330 * 60_000 + offset * 86_400_000).toISOString().slice(0, 10);
 /** "35–45 minutes" style window, from now. */
 export function etaText(from: string, to: string): string {
@@ -212,11 +213,17 @@ const T = {
 } as const;
 export type TKey = keyof typeof T;
 
-export function useLang(): { lang: Lang; setLang: (l: Lang) => void; t: (k: TKey) => string; status: (s: HomeBookingStatus) => string } {
+const EN = { tr: (s?: string | null) => s ?? "", note: (s: string) => s, when: (iso: string) => when(iso), time: (iso: string) => time(iso), etaText };
+const HI: typeof EN = { tr: (s) => homeHindi(s ?? ""), note: homeHindiNote, when: (iso) => when(iso, "hi-IN"), time: (iso) => time(iso, "hi-IN"), etaText: (a, b) => homeHindi(etaText(a, b)) };
+
+/** `t` = fixed words by key. `tr` = any finished English sentence, also one worded by the server; what has no Hindi yet stays English. */
+export function useLang(): { lang: Lang; setLang: (l: Lang) => void; t: (k: TKey) => string; status: (s: HomeBookingStatus) => string } & typeof EN {
   const { user } = useAuth();
   const [stored, setLang] = useStored<Lang | null>("fq-home-lang", null);
   const lang: Lang = stored ?? ((user as { preferredLanguage?: string } | null)?.preferredLanguage === "HI" ? "hi" : "en");
-  return { lang, setLang, t: (k) => T[k][lang === "hi" ? 1 : 0], status: (s) => HOME_STATUS_LABEL[s]?.[lang] ?? s };
+  // FastQue staff pages share these components and stay in English.
+  const staffPage = usePathname()?.startsWith("/dashboard/admin");
+  return { ...(lang === "hi" && !staffPage ? HI : EN), lang, setLang, t: (k) => T[k][lang === "hi" ? 1 : 0], status: (s) => HOME_STATUS_LABEL[s]?.[lang] ?? s };
 }
 
 // ---------- DTOs ----------
