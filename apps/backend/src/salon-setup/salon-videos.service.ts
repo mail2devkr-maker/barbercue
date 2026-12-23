@@ -20,7 +20,7 @@ const MAX_MB = SALON_VIDEO_UPLOAD.maxTotalBytes / (1024 * 1024);
 
 /**
  * The shop's videos (owner dashboard, "Photos & Videos"). Same access rule and same storage as
- * SalonPhotosService. Videos are returned by this service only; no public route includes them.
+ * SalonPhotosService. Customers see them on the public shop page (SalonsService.getProfile).
  */
 @Injectable()
 export class SalonVideosService {

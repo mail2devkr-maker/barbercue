@@ -813,6 +813,10 @@ export class SalonsService {
         city: true,
         locality: true,
         photos: { orderBy: { sortOrder: 'asc' } },
+        videos: {
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          select: { id: true, url: true },
+        },
         services: { where: { isActive: true }, orderBy: { name: 'asc' } },
         operatingHours: { orderBy: { dayOfWeek: 'asc' } },
         reviews: { orderBy: { createdAt: 'desc' }, take: RECENT_REVIEWS_LIMIT },
@@ -920,6 +924,7 @@ export class SalonsService {
         altText: p.altText,
         type: p.type,
       })),
+      videos: salon.videos,
       reviews: salon.reviews.map((r) => ({
         id: r.id,
         rating: r.rating,

@@ -110,8 +110,8 @@ export function ShopVideoManager({ salonId }: { salonId: string }) {
     <section style={{ margin: "20px 0 28px" }} aria-labelledby="shop-videos-heading">
       <h2 id="shop-videos-heading" className={styles.sectionHeading} style={{ fontSize: 15 }}>Videos</h2>
       <p className={styles.hint} style={{ marginTop: 0, marginBottom: 12 }}>
-        Add up to {maxPerSalon} short videos, {MAX_MB} MB in total. MP4, MOV or WebM. For now, videos are shown only
-        here in your dashboard, not on your public shop page.
+        Add up to {maxPerSalon} short videos, {MAX_MB} MB in total. MP4, MOV or WebM. Customers see them on your
+        public shop page.
       </p>
 
       {error && <p className={`${styles.banner} ${styles.bannerError}`} role="alert">{error}</p>}

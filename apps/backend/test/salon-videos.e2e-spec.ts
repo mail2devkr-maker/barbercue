@@ -253,16 +253,20 @@ maybe('Shop videos (disposable PostgreSQL e2e)', () => {
     expect(storedFiles()).toHaveLength(0);
   });
 
-  it('does not appear in the public shop page data', async () => {
+  it('appears on the public shop page, with nothing but its id and url, until deleted', async () => {
     const { body } = await send(shop.id, shop.token).expect(201);
     await prisma.salon.update({
       where: { id: shop.id },
       data: { status: 'ACTIVE' },
     });
-    const res = await request(app.getHttpServer()).get(
-      `/api/v1/salons/in/jharsuguda/video-shop-${run}`,
-    );
-    expect(res.status).toBe(200);
-    expect(JSON.stringify(res.body)).not.toContain(body.url);
+    const publicVideos = async () =>
+      (
+        await request(app.getHttpServer())
+          .get(`/api/v1/salons/in/jharsuguda/video-shop-${run}`)
+          .expect(200)
+      ).body.videos as unknown;
+    expect(await publicVideos()).toEqual([{ id: body.id, url: body.url }]);
+    await remove(shop.id, body.id, shop.token).expect(204);
+    expect(await publicVideos()).toEqual([]);
   });
 });

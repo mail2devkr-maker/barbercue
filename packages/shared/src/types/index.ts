@@ -449,7 +449,7 @@ export interface PhotoDto {
   type: PhotoType;
 }
 
-/** One shop video. Owner dashboard only: no public response includes it. */
+/** One shop video as its owner manages it; customers get only the id and url (SalonProfileDto). */
 export interface SalonVideoDto {
   id: string;
   url: string;
@@ -687,6 +687,8 @@ export interface SalonProfileDto extends SalonListItemDto {
   services: ServiceDto[];
   operatingHours: OperatingHoursDto[];
   photos: PhotoDto[];
+  // Shop videos in upload order. Optional: a server from before this feature does not send it.
+  videos?: Pick<SalonVideoDto, 'id' | 'url'>[];
   reviews: ReviewSummaryDto[]; // most recent, capped server-side (see API.md)
   team: TeamMemberDto[]; // Phase 17 — "Meet the team", ACTIVE staff only
   // Pre-confirmation timezone fix — the salon's resolved IANA zone (server-side, via
