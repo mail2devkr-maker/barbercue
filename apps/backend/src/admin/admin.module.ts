@@ -17,6 +17,8 @@ import { AdminOnboardingService } from './admin-onboarding.service';
 import { AdminExecutiveOverviewService } from './analytics/admin-executive-overview.service';
 import { AdminShopStatusService } from './analytics/admin-shop-status.service';
 import { AdminTimeseriesService } from './analytics/admin-timeseries.service';
+import { AdminFilterOptionsService } from './analytics/admin-filter-options.service';
+import { AdminDashboardService } from './analytics/admin-dashboard.service';
 import { AdminCustomerAnalyticsService } from './analytics/admin-customer-analytics.service';
 import { AdminStaffAnalyticsService } from './analytics/admin-staff-analytics.service';
 import { AdminDataExportService } from './analytics/admin-data-export.service';
@@ -50,6 +52,8 @@ import { AdminDataExportService } from './analytics/admin-data-export.service';
     AdminExecutiveOverviewService,
     AdminShopStatusService,
     AdminTimeseriesService,
+    AdminFilterOptionsService,
+    AdminDashboardService,
     AdminCustomerAnalyticsService,
     AdminStaffAnalyticsService,
     AdminDataExportService,

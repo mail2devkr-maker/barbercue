@@ -240,27 +240,30 @@ export const ComboChart = forwardRef<SVGSVGElement, ComboChartProps>(function Co
         )}
       </div>
 
-      <table className={css.srOnly}>
-        <caption>{ariaLabel}</caption>
-        <thead>
-          <tr>
-            <th scope="col">Period</th>
-            {series.map((s) => (
-              <th key={s.key} scope="col">{s.label}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {labels.map((label, i) => (
-            <tr key={label + i}>
-              <th scope="row">{label}</th>
+      {/* A table ignores height: 1px, so the clipped box around it keeps the page from growing. */}
+      <div className={css.srOnly}>
+        <table>
+          <caption>{ariaLabel}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Period</th>
               {series.map((s) => (
-                <td key={s.key}>{s.values[i] === null ? "not measurable" : s.format(s.values[i]!)}</td>
+                <th key={s.key} scope="col">{s.label}</th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {labels.map((label, i) => (
+              <tr key={label + i}>
+                <th scope="row">{label}</th>
+                {series.map((s) => (
+                  <td key={s.key}>{s.values[i] === null ? "not measurable" : s.format(s.values[i]!)}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 });

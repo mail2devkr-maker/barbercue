@@ -127,8 +127,20 @@ export function bucketLabel(bucket: string, granularity: AdminTimeseriesGranular
   return granularity === "week" ? `Wk of ${day}` : day;
 }
 
+/** KPIs whose buckets add up to a true period total (a rate, an average or a distinct count does not). */
+const SUMMABLE: ReadonlySet<string> = new Set([
+  "appointmentsBooked", "appointmentsCompleted", "walkInsServed", "completedVisits", "cancelled", "noShow",
+  "completedServiceValuePaise", "serviceHours", "newSalons", "newCustomers",
+]);
+
+export function periodTotals(data: AdminTimeseriesDto): Array<{ metric: string; label: string; text: string }> {
+  return data.series
+    .filter((s) => SUMMABLE.has(s.metric))
+    .map((s) => ({ metric: s.metric, label: s.label, text: formatterFor(s.unit)(s.values.reduce<number>((sum, v) => sum + (v ?? 0), 0)) }));
+}
+
 /** Chart source data as CSV: one row per bucket, raw values (rupees, not paise), blank = not measurable. */
-export function timeseriesCsv(data: AdminTimeseriesDto): string {
+export function timeseriesCsv(data: AdminTimeseriesDto, scope?: string): string {
   const header = ["Period start (IST)"];
   for (const s of data.series) {
     const unit = s.unit === "inr" ? " (INR)" : s.unit === "percent" ? " (%)" : s.unit === "hours" ? " (hours)" : s.unit === "minutes" ? " (minutes)" : "";
@@ -144,6 +156,6 @@ export function timeseriesCsv(data: AdminTimeseriesDto): string {
     }
     return row;
   });
-  const meta = [`${data.from} to ${data.to}, ${data.granularity}, ${data.timeZone}; generated ${data.generatedAt}`];
+  const meta = [`${data.from} to ${data.to}, ${data.granularity}, ${data.timeZone}; generated ${data.generatedAt}${scope ? `; ${scope}` : ""}`];
   return [meta, header, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n");
 }

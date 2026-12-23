@@ -913,8 +913,26 @@ export const ADMIN_TIMESERIES_GRANULARITIES = ["day", "week", "month"] as const;
 export type AdminTimeseriesGranularity =
   (typeof ADMIN_TIMESERIES_GRANULARITIES)[number];
 export const ADMIN_TIMESERIES_MAX_METRICS = 6;
+// Optional salon / location filter shared by the admin analytics reports. An area belongs to a city.
+const adminScopeId = z.string().trim().regex(/^[A-Za-z0-9_-]{1,64}$/, "invalid id");
+const adminScopeFields = {
+  salonId: adminScopeId.optional(),
+  cityId: adminScopeId.optional(),
+  area: z.string().trim().min(1).max(160).optional(),
+};
+export interface AdminAnalyticsScope {
+  salonId?: string;
+  cityId?: string;
+  area?: string;
+}
+// Type-ahead for those filters: a few letters of a salon name / Shop ID, or of a city / area.
+export const adminFilterOptionsQuerySchema = z
+  .object({ q: z.string().trim().min(1).max(80), cityId: adminScopeFields.cityId, area: adminScopeFields.area })
+  .refine((query) => !query.area || query.cityId, { path: ["area"], message: "area needs a cityId" });
+export type AdminFilterOptionsQuery = z.infer<typeof adminFilterOptionsQuerySchema>;
 export const adminTimeseriesQuerySchema = z
   .object({
+    ...adminScopeFields,
     from: adminCalendarDate,
     to: adminCalendarDate,
     granularity: z.enum(ADMIN_TIMESERIES_GRANULARITIES).default("day"),
@@ -926,6 +944,9 @@ export const adminTimeseriesQuerySchema = z
     compare: z.enum(["none", "previous"]).default("none"),
   })
   .superRefine((query, ctx) => {
+    if (query.area && !query.cityId) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["area"], message: "area needs a cityId" });
+    }
     const days =
       (Date.parse(`${query.to}T00:00:00.000Z`) - Date.parse(`${query.from}T00:00:00.000Z`)) / 86_400_000 + 1;
     if (days < 1) {

@@ -2203,7 +2203,7 @@ export class AuthService {
     tokenRoles: Role[],
     tokenAudience: SessionAudience,
   ): Promise<MeResponse> {
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, include: { profile: { select: { displayName: true } } } });
     if (!user) {
       throw new AppException(
         AuthErrorCode.UNAUTHENTICATED,
@@ -2211,7 +2211,8 @@ export class AuthService {
         HttpStatus.UNAUTHORIZED,
       );
     }
-    return this.toMeResponse(
+    const displayName = user.profile?.displayName?.trim();
+    const me = this.toMeResponse(
       user.id,
       tokenRoles,
       tokenAudience,
@@ -2220,6 +2221,7 @@ export class AuthService {
       user.preferredLanguage,
       user.passwordHash,
     );
+    return displayName ? { ...me, displayName } : me;
   }
 
   /** PATCH auth/language (Phase 14) — the caller's own tokenRoles/audience are reused as-is;

@@ -1,6 +1,7 @@
 import React, { act } from 'react';
 import TestRenderer from 'react-test-renderer';
 import { CommandCenter } from '../CommandCenter';
+import { greetingFor, greetingName, quickActionsFor, shortChange, timeAgo, todayLines } from '../dashboard-data';
 import { AdminFiltersProvider } from '../../shell/admin-filters';
 import { csvCell, describeChange, formatKpi, servedCustomersCsv, shopsCsv } from '../format';
 import { presetRange } from '../../shop-activity-range';
@@ -14,6 +15,7 @@ let mockRoles = ['PLATFORM_ADMIN'];
 jest.mock('../../../../lib/auth-context', () => ({
   useAuth: () => ({ user: { roles: mockRoles } }),
 }));
+jest.mock('../../../../lib/delegated-access', () => ({ useDelegatedAccess: () => [] }));
 jest.mock('next/link', () => ({
   __esModule: true,
   default: ({ children, href }) => <a href={href}>{children}</a>,
@@ -68,6 +70,37 @@ function overview(from, to) {
     customersServed: { unique: 1234, unidentifiedVisits: 7 },
   };
 }
+
+const dashboard = {
+  outcomes: { completed: 30, open: 5, cancelled: 4, noShow: 1 },
+  completionRatePercent: k(85.7, 80),
+  averageWaitMinutes: k(8, 10),
+  uniqueCustomers: k(22, 20),
+  newCustomers: k(6, 0),
+  activatedSalons: k(1, 1),
+  cities: [
+    { cityId: 'p', city: 'Pune', salons: 8, bookings: 30, completed: 24, completionRatePercent: 88.9 },
+    { cityId: 'd', city: 'Delhi', salons: 4, bookings: 10, completed: 6, completionRatePercent: null },
+  ],
+  topServices: [{ name: 'Haircut', completed: 40, sharePercent: 80 }, { name: 'Facial', completed: 10, sharePercent: 20 }],
+  servicesCompleted: 50,
+};
+const trend = (from, to) => ({
+  from, to, granularity: 'day', timeZone: 'Asia/Kolkata', generatedAt: 'g', buckets: [from, to],
+  series: [
+    { metric: 'appointmentsBooked', label: 'b', unit: 'count', values: [3, 1] },
+    { metric: 'completedServiceValuePaise', label: 'v', unit: 'inr', values: [100000, 0] },
+  ],
+});
+const event = (count, lastAt = null) => ({ count, lastAt });
+const today = {
+  date: '2026-10-27',
+  generatedAt: NOW.toISOString(),
+  events: {
+    completed: event(8, '2026-10-26T19:40:00.000Z'), booked: event(1, '2026-10-26T19:58:00.000Z'),
+    cancelled: event(0), noShow: event(0), walkInsServed: event(0), newSalons: event(0),
+  },
+};
 
 const textOf = (node) => (typeof node === 'string' ? node : (node.children ?? []).map(textOf).join(''));
 
@@ -135,14 +168,21 @@ describe('command center formatting', () => {
   });
 });
 
+let failDashboard = false;
+
 describe('CommandCenter', () => {
   beforeEach(() => {
+    failDashboard = false;
     jest.useFakeTimers({ now: NOW });
-    globalThis.window = { setTimeout, clearTimeout };
+    globalThis.window = { setTimeout, clearTimeout, setInterval, clearInterval };
     apiFetch.mockReset();
     apiFetch.mockImplementation((path) => {
       const url = new URL(`http://x/${path}`);
-      return Promise.resolve(overview(url.searchParams.get('from'), url.searchParams.get('to')));
+      const range = [url.searchParams.get('from'), url.searchParams.get('to')];
+      if (url.pathname.endsWith('/dashboard')) return failDashboard ? Promise.reject(new Error('down')) : Promise.resolve(dashboard);
+      if (url.pathname.endsWith('/timeseries')) return Promise.resolve(trend(...range));
+      if (url.pathname.endsWith('/today')) return Promise.resolve(today);
+      return Promise.resolve(overview(...range));
     });
   });
   afterEach(() => {
@@ -217,4 +257,73 @@ describe('CommandCenter', () => {
     expect(rows[0].findAllByType('td').map(textOf)).toEqual(['Pune', 'Highly active', '30', '20', '10', '2', '1', '₹10,000']);
   });
 
+  const section = (tree, id) => tree.root.find((n) => n.type === 'section' && n.props['aria-labelledby'] === id);
+
+  it('shows the dashboard cards, outcome, cities, services and alerts from live figures', async () => {
+    const tree = await render();
+    const outcome = textOf(section(tree, 'dash-outcome'));
+    expect(outcome).toContain('Completed3075.0%');
+    expect(outcome).toContain('Booked (open)512.5%');
+
+    const city = section(tree, 'dash-city');
+    const rows = city.findByType('tbody').findAllByType('tr').map(textOf);
+    expect(rows).toEqual(['Pune8302488.9%', 'Delhi4106—']);
+    expect(textOf(city.findByType('tfoot'))).toBe('Total12403085.7%');
+
+    expect(textOf(section(tree, 'dash-services'))).toContain('Haircut40 (80%)');
+    expect(textOf(section(tree, 'dash-growth'))).toContain('New customers6▲ +6 (none before)');
+
+    const alerts = section(tree, 'dash-alerts');
+    expect(textOf(alerts)).toContain('4 cancellations (+100%)');
+    expect(textOf(alerts)).toContain('2 salons onboarded, not activated');
+    expect(alerts.findAllByType('a')[0].props.href).toBe('/dashboard/admin/bookings?status=CANCELLED&from=2026-09-28&to=2026-10-27');
+  });
+
+  it('switches the trend from counts to service value', async () => {
+    const tree = await render();
+    const card = () => section(tree, 'dash-trend');
+    expect(textOf(card())).toContain('Booked');
+    act(() => card().findAllByType('button').find((b) => textOf(b) === 'Revenue').props.onClick());
+    expect(textOf(card())).toContain('₹1,000');
+    expect(textOf(card())).toContain('not FastQue revenue');
+  });
+
+  it('a failed part says so and leaves the rest of the dashboard working', async () => {
+    failDashboard = true;
+    const tree = await render();
+    expect(textOf(section(tree, 'dash-city'))).toContain('Could not load this part');
+    expect(textOf(section(tree, 'dash-today'))).toContain('8 appointments completed');
+    expect(textOf(section(tree, 'dash-trend'))).toContain('Booked');
+  });
+});
+
+describe('dashboard helpers', () => {
+  it('says whether a change is welcome, not only its direction', () => {
+    expect(shortChange(k(14, 12), 'number', 'down')).toEqual({ text: '+17%', direction: 'up', good: false });
+    expect(shortChange(k(8, 10), 'number', 'down')).toEqual({ text: '−20%', direction: 'down', good: true });
+    expect(shortChange(k(79.7, 76.9), 'points', 'up').text).toBe('+2.8 pp');
+    expect(shortChange(k(null, 3), 'number', 'up').text).toBe('No comparison');
+  });
+
+  it('lists today with the latest event first and quiet ones last', () => {
+    const lines = todayLines(today);
+    expect(lines.slice(0, 2).map((l) => l.text)).toEqual(['1 new booking', '8 appointments completed']);
+    expect(timeAgo('2026-10-26T19:40:00.000Z', NOW.getTime())).toBe('20 min ago');
+  });
+
+  it('greets by India time and by name when one is known', () => {
+    expect(greetingFor(new Date('2026-10-26T13:00:00Z'))).toBe('Good evening'); // 18:30 IST
+    expect(greetingFor(new Date('2026-10-26T20:00:00Z'))).toBe('Good morning'); // 01:30 IST
+    expect(greetingName({ displayName: 'nitesh khare', email: 'x@y.z' })).toBe('Nitesh');
+    expect(greetingName({ email: 'asha.k@y.z' })).toBe('Asha');
+    expect(greetingName({ email: null })).toBeNull();
+  });
+
+  it('offers only shortcuts the role can use', () => {
+    const labels = (roles) => quickActionsFor(roles).map((a) => a.label);
+    expect(labels(['PLATFORM_ADMIN'])).toEqual(['Add salon', 'Create offer', 'Export report', 'All bookings']);
+    expect(labels(['PLATFORM_VIEWER'])).toEqual(expect.arrayContaining(['Export report', 'All bookings', 'Live queue']));
+    expect(labels(['PLATFORM_VIEWER'])).not.toContain('Add salon');
+    expect(labels(['PLATFORM_VIEWER'])).not.toContain('Create offer');
+  });
 });

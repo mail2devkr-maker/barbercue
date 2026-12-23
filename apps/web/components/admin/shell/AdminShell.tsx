@@ -11,6 +11,7 @@ import { ThemeSwitcher } from "../../theme/ThemeSwitcher";
 import { Icon } from "../../owner/icons";
 import { initialsOf, shortName } from "../../owner/format";
 import ui from "../../owner/owner.module.css";
+import { greetingFor, greetingName } from "../command-center/dashboard-data";
 import { COMMAND_CENTER_PRESETS, formatRangeLabel } from "../shop-activity-range";
 import {
   activeAdminItem,
@@ -32,6 +33,8 @@ const ROLE_LABEL: Partial<Record<Role, string>> = {
   [Role.SALES_ADMIN]: "Sales admin",
   [Role.PLATFORM_VIEWER]: "Read-only viewer",
 };
+
+const DASHBOARD_HREF = "/dashboard/admin/command-center";
 
 /**
  * The admin application frame: the same rail + sidebar + toolbar layout and styles as the salon
@@ -68,7 +71,9 @@ function ShellInner({ children }: { children: ReactNode }) {
   const group = selectedAdminGroup(groups, pickedGroup, active);
   const groupItems = group ? items.filter((i) => i.group === group.id) : [];
   const roleLabel = roles.map((r) => ROLE_LABEL[r]).find(Boolean) ?? "Admin";
-  const displayName = user?.email ?? user?.phone ?? "Account";
+  const onDashboard = pathname === DASHBOARD_HREF;
+  const accountName = user?.email ?? user?.phone ?? "Account";
+  const displayName = (onDashboard && user?.displayName) || accountName;
 
   // The public site paints a light page background; behind the dark admin frame it would show as a
   // light band below short pages, so the page background matches the shell while the shell is mounted.
@@ -225,7 +230,7 @@ function ShellInner({ children }: { children: ReactNode }) {
         <div className={drawerOpen ? ui.scrimOpen : ui.scrim} onClick={() => setDrawerOpen(false)} aria-hidden="true" />
 
         <div className={ui.main}>
-          <header className={ui.topbar}>
+          <header className={`${ui.topbar} ${onDashboard ? shell.topbarHome : ""}`}>
             <button
               type="button"
               className={`${ui.iconBtn} ${ui.menuBtn}`}
@@ -236,7 +241,8 @@ function ShellInner({ children }: { children: ReactNode }) {
             >
               <Icon name={drawerOpen ? "close" : "menu"} />
             </button>
-            <DateRangeControl />
+            {onDashboard && <Greeting name={greetingName(user)} />}
+            <DateRangeControl quickPicks={onDashboard} />
             <div className={ui.topbarRight}>
               <span className={shell.scope} title="Geography filters arrive with sales territories (Phase 2)">
                 All India · IST
@@ -253,7 +259,10 @@ function ShellInner({ children }: { children: ReactNode }) {
                   onClick={() => setMenuOpen((open) => !open)}
                 >
                   <span className={ui.avatar}>{initialsOf(displayName)}</span>
-                  <span className={ui.avatarName}>{shortName(displayName)}</span>
+                  <span className={ui.avatarName}>
+                    {shortName(displayName)}
+                    {onDashboard && <small className={shell.avatarRole}>{roleLabel}</small>}
+                  </span>
                 </button>
                 {menuOpen && (
                   <div className={ui.menuPanel} role="menu">
@@ -281,15 +290,61 @@ function ShellInner({ children }: { children: ReactNode }) {
   );
 }
 
+/** The dashboard's title: a greeting (India time) and the period its numbers are for. */
+function Greeting({ name }: { name: string | null }) {
+  const { range } = useAdminFilters();
+  const [hello, setHello] = useState("Welcome");
+  useEffect(() => {
+    const update = () => setHello(greetingFor(new Date()));
+    update();
+    const timer = window.setInterval(update, 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  const preset = COMMAND_CENTER_PRESETS.find((p) => p.id === range.preset)?.label.toLowerCase();
+  const period = !preset
+    ? `for ${formatRangeLabel(range.from, range.to)}`
+    : /^(today|yesterday)$/.test(preset) ? `for ${preset}` : preset.startsWith("last") ? `for the ${preset}` : `for ${preset}`;
+  return (
+    <div className={shell.greeting}>
+      <h1>
+        {hello}{name ? `, ${name}` : ""} <span aria-hidden="true">👋</span>
+      </h1>
+      <p>Here&apos;s your FastQue performance {period}.</p>
+    </div>
+  );
+}
+
+const QUICK_PICKS = COMMAND_CENTER_PRESETS.filter((p) => ["today", "last7", "last30", "thisMonth"].includes(p.id));
+
 /** Top-bar reporting period: quick picks plus a custom range, shared by every admin page. */
-function DateRangeControl() {
+function DateRangeControl({ quickPicks = false }: { quickPicks?: boolean }) {
   const { range, setPreset, setCustom } = useAdminFilters();
   const [customOpen, setCustomOpen] = useState(false);
   const [draft, setDraft] = useState({ from: range.from, to: range.to });
   const [error, setError] = useState<string | null>(null);
+  // Beside the quick picks the menu shows the dates themselves.
+  const dates = formatRangeLabel(range.from, range.to);
 
   return (
     <div className={shell.range}>
+      {quickPicks && (
+        <div className={shell.picks} role="group" aria-label="Quick periods">
+          {QUICK_PICKS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              aria-pressed={range.preset === p.id}
+              onClick={() => {
+                setCustomOpen(false);
+                setPreset(p.id);
+              }}
+            >
+              {p.label}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className={shell.rangePick}>
       <label htmlFor="admin-range" className={ui.srOnly}>
         Reporting period
       </label>
@@ -312,11 +367,12 @@ function DateRangeControl() {
       >
         {COMMAND_CENTER_PRESETS.map((p) => (
           <option key={p.id} value={p.id}>
-            {p.label}
+            {quickPicks && p.id === range.preset ? dates : p.label}
           </option>
         ))}
-        <option value="custom">Custom range…</option>
+        <option value="custom">{quickPicks && range.preset === "custom" ? dates : "Custom range…"}</option>
       </select>
+      </div>
       <span className={shell.rangeLabel}>{formatRangeLabel(range.from, range.to)}</span>
       {customOpen && (
         <form

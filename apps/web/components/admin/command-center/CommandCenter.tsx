@@ -15,6 +15,8 @@ import { Button } from "../../ui/Button";
 import { AreaChart } from "../../owner/charts";
 import { formatRangeLabel } from "../shop-activity-range";
 import { useAdminFilters } from "../shell/admin-filters";
+import { useDelegatedAccess } from "../../../lib/delegated-access";
+import { DashboardHome } from "./DashboardHome";
 import {
   ADOPTION_LABELS,
   ADOPTION_ORDER,
@@ -62,8 +64,9 @@ function KpiTile({ card, previousLabel }: { card: KpiCard; previousLabel: string
 }
 
 /**
- * Executive Command Center (docs/admin-dashboard-2.0). Every figure comes from
- * GET admin/analytics/overview; nothing on this page is sample data. "—" means not measurable.
+ * Admin home: the dashboard (DashboardHome) on top, then the detailed Command Center report
+ * (docs/admin-dashboard-2.0) from the same GET admin/analytics/overview. The greeting and the period
+ * are in the admin top bar. Nothing on this page is sample data. "—" means not measurable.
  */
 export function CommandCenter() {
   const { range } = useAdminFilters();
@@ -72,6 +75,7 @@ export function CommandCenter() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const { user } = useAuth();
+  const delegated = useDelegatedAccess(user);
   const canDownloadCustomers = hasAdminPermission(user?.roles ?? [], "exportCustomerReport");
   const [customersDownload, setCustomersDownload] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null });
 
@@ -166,9 +170,12 @@ export function CommandCenter() {
   return (
     <main className={styles.page}>
       <header className={styles.header}>
+        {/* The period is chosen in the admin top bar and shared with every admin page. */}
         <div>
-          <p className={styles.eyebrow}>Executive overview</p>
-          <h1>FastQue Command Center</h1>
+          <p className={styles.period}>
+            {formatRangeLabel(range.from, range.to)}
+            {current && <> · compared with {previousLabel}</>}
+          </p>
           <p className={styles.subtitle}>
             Live data · India time (IST)
             {current && ` · refreshed ${new Intl.DateTimeFormat("en-IN", { timeStyle: "short", timeZone: "Asia/Kolkata" }).format(new Date(current.generatedAt))}`}
@@ -181,18 +188,15 @@ export function CommandCenter() {
         </div>
       </header>
 
-      {/* The period is chosen in the admin top bar and shared with every admin page. */}
-      <p className={styles.period}>
-        {formatRangeLabel(range.from, range.to)}
-        {current && <> · compared with {previousLabel}</>}
-      </p>
-
       {error && <p className={styles.error} role="alert">{error}</p>}
       {!current && !error && <p className={styles.muted} role="status">Loading the command center…</p>}
 
       {current && (
         <>
-          <section className={styles.kpiGrid} aria-label="Key figures">
+          <DashboardHome overview={current} roles={user?.roles ?? []} delegated={delegated ?? []} onExport={downloadCsv} />
+
+          <h2 className={styles.detailTitle}>Detailed report</h2>
+          <section className={styles.kpiGrid} aria-label="All figures">
             {cards.map((card) => <KpiTile key={card.label} card={card} previousLabel={previousLabel} />)}
             {current.customersServed && (
               <article className={styles.kpi} title={CUSTOMERS_SERVED_DEFINITION}>
@@ -260,7 +264,7 @@ export function CommandCenter() {
           <section className={styles.card} aria-labelledby="cc-shops">
             <div className={styles.tableHeader}>
               <div>
-                <h2 id="cc-shops">Salon performance</h2>
+                <h2 id="cc-shops" className={styles.anchor}>Salon performance</h2>
                 <p className={styles.muted}>
                   {current.shopsTotal > current.shopsLimit
                     ? `Top ${current.shopsLimit} of ${formatCount(current.shopsTotal)} salons with activity`

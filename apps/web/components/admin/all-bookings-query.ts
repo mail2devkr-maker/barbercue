@@ -1,9 +1,26 @@
+import { BookingStatus } from "@barbercue/shared";
+
 /** All Bookings (admin) helpers: query string and IST display. Pure and unit-tested. */
 export interface AdminBookingsFilters {
   shop: string;
   status: string;
   from: string;
   to: string;
+}
+
+/** Filters from the page address; anything that is not a known status or a date is ignored. */
+export function filtersFromParams(params: { get(name: string): string | null }): AdminBookingsFilters {
+  const day = (name: string) => {
+    const value = params.get(name) ?? "";
+    return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : "";
+  };
+  const status = params.get("status") ?? "";
+  return {
+    shop: params.get("shop") ?? "",
+    status: (Object.values(BookingStatus) as string[]).includes(status) ? status : "",
+    from: day("from"),
+    to: day("to"),
+  };
 }
 
 export function adminBookingsQuery(

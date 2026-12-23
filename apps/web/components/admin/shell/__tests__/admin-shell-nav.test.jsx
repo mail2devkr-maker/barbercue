@@ -27,11 +27,13 @@ jest.mock('../../../ui/BrandLockup', () => ({ BrandLockup: () => null }));
 
 const textOf = (node) => (typeof node === 'string' ? node : (node.children ?? []).map(textOf).join(''));
 
+const mounted = [];
 function render() {
   let tree;
   act(() => {
     tree = TestRenderer.create(<AdminShell><p>page</p></AdminShell>);
   });
+  mounted.push(tree);
   return tree;
 }
 const rail = (tree) => tree.root.findByProps({ 'aria-label': 'Sections' }).findAllByType('button');
@@ -51,10 +53,13 @@ beforeEach(() => {
   globalThis.window = {
     sessionStorage: { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } },
     matchMedia: () => ({ matches: drawerLayout }),
+    setInterval,
+    clearInterval,
   };
   globalThis.document = { body: { style: {} }, addEventListener: jest.fn(), removeEventListener: jest.fn() };
 });
 afterEach(() => {
+  mounted.splice(0).forEach((tree) => act(() => tree.unmount()));
   delete globalThis.window;
   delete globalThis.document;
 });
@@ -153,5 +158,24 @@ describe('selectedAdminGroup', () => {
       ADMIN_NAV_GROUPS.filter((g) => ADMIN_NAV_ITEMS.some((i) => i.group === g.id && i.status === 'planned')),
     );
     expect(selectedAdminGroup([], null, null)).toBeNull();
+  });
+
+  it('greets on the dashboard with quick periods, and leaves its menus as on every page', () => {
+    pathname = '/dashboard/admin/command-center';
+    const tree = render();
+    expect(subnavLinks(tree)).toContain('Performance Trends');
+    expect(textOf(tree.root.findByType('h1'))).toContain(', Admin');
+    const picks = tree.root.findByProps({ 'aria-label': 'Quick periods' }).findAllByType('button');
+    expect(picks.map(textOf)).toEqual(['Today', 'Last 7 days', 'Last 30 days', 'This month']);
+    expect(picks.map((b) => b.props['aria-pressed'])).toEqual([false, false, true, false]);
+    act(() => picks[1].props.onClick());
+    expect(textOf(tree.root.findByType('header'))).toContain('performance for the last 7 days');
+  });
+
+  it('shows no greeting or quick periods on other pages', () => {
+    pathname = '/dashboard/admin/bookings';
+    const tree = render();
+    expect(tree.root.findAllByType('h1')).toHaveLength(0);
+    expect(tree.root.findAllByProps({ 'aria-label': 'Quick periods' })).toHaveLength(0);
   });
 });

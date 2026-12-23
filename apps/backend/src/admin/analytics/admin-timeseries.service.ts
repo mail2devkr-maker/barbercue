@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
   decimalStringToPaise,
+  type AdminAnalyticsScope,
   type AdminMetricUnit,
   type AdminTimeseriesDto,
   type AdminTimeseriesGranularity,
@@ -15,6 +16,7 @@ import {
 } from '../../common/timezone/timezone';
 import { localRange } from '../../owner-ops/local-time';
 import { ADMIN_SHOP_ACTIVITY_TIME_ZONE } from '../admin-shop-activity.service';
+import { salonScopeSql } from './admin-scope';
 import { previousRange, ratePercent } from './executive-metrics';
 
 const TZ = ADMIN_SHOP_ACTIVITY_TIME_ZONE;
@@ -68,6 +70,7 @@ type Counts = Map<string, number>;
 /**
  * Chart-builder read model. Read-only aggregates; no customer contact data is selected.
  * `null` in a series means "nothing to measure in that bucket", never zero.
+ * An optional salon / location scope applies to every metric and to the comparison period.
  */
 @Injectable()
 export class AdminTimeseriesService {
@@ -85,6 +88,7 @@ export class AdminTimeseriesService {
       query.to,
       query.granularity,
       buckets,
+      query,
     );
 
     let previous: Map<AdminTimeseriesMetric, Array<number | null>> | null =
@@ -99,6 +103,7 @@ export class AdminTimeseriesService {
         prev.to,
         query.granularity,
         prevBuckets,
+        query,
       );
       // Aligned by position: bucket i of the previous period sits under bucket i of this one.
       previous = new Map(
@@ -130,6 +135,7 @@ export class AdminTimeseriesService {
     to: string,
     granularity: AdminTimeseriesGranularity,
     buckets: string[],
+    scope: AdminAnalyticsScope,
   ): Promise<Map<AdminTimeseriesMetric, Array<number | null>>> {
     const range = localRange(from, addZonedCalendarDays(to, 1), TZ);
     if (!range) throw new Error('Could not resolve the IST date range');
@@ -138,6 +144,8 @@ export class AdminTimeseriesService {
     const unit = Prisma.raw(`'${granularity}'`);
     const bucket = (column: string) =>
       Prisma.sql`to_char(date_trunc(${unit}, (${Prisma.raw(column)} AT TIME ZONE 'UTC') AT TIME ZONE ${TZ}::text), 'YYYY-MM-DD')`;
+
+    const inScope = salonScopeSql('"salonId"', scope);
 
     const toMap = (
       rows: { b: string; n: number | Prisma.Decimal | null }[],
@@ -155,7 +163,7 @@ export class AdminTimeseriesService {
         toMap(
           await this.prisma.$queryRaw<{ b: string; n: number }[]>`
             SELECT ${bucket('"slotStart"')} AS b, COUNT(*)::int AS n FROM "bookings"
-             WHERE "status"::text = ${status} AND "slotStart" >= ${start} AND "slotStart" < ${end}
+             WHERE "status"::text = ${status} AND "slotStart" >= ${start} AND "slotStart" < ${end}${inScope}
              GROUP BY 1`,
         ),
       );
@@ -164,7 +172,7 @@ export class AdminTimeseriesService {
         toMap(
           await this.prisma.$queryRaw<{ b: string; n: number }[]>`
             SELECT ${bucket('"joinedAt"')} AS b, COUNT(*)::int AS n FROM "queue_entries"
-             WHERE "source" = 'WALK_IN' AND "status" = 'COMPLETED' AND "joinedAt" >= ${start} AND "joinedAt" < ${end}
+             WHERE "source" = 'WALK_IN' AND "status" = 'COMPLETED' AND "joinedAt" >= ${start} AND "joinedAt" < ${end}${inScope}
              GROUP BY 1`,
         ),
       );
@@ -177,7 +185,7 @@ export class AdminTimeseriesService {
         const m = toMap(
           await this.prisma.$queryRaw<{ b: string; n: number }[]>`
             SELECT ${bucket('"createdAt"')} AS b, COUNT(*)::int AS n FROM "bookings"
-             WHERE "createdAt" >= ${start} AND "createdAt" < ${end} GROUP BY 1`,
+             WHERE "createdAt" >= ${start} AND "createdAt" < ${end}${inScope} GROUP BY 1`,
         );
         return buckets.map((b) => m.get(b) ?? 0);
       },
@@ -226,12 +234,12 @@ export class AdminTimeseriesService {
               JOIN "services" sv ON sv."id" = b."serviceId"
               LEFT JOIN (SELECT "bookingId", SUM("price") AS total FROM "booking_services" GROUP BY "bookingId") items
                 ON items."bookingId" = b."id"
-             WHERE b."status" = 'COMPLETED' AND b."slotStart" >= ${start} AND b."slotStart" < ${end}
+             WHERE b."status" = 'COMPLETED' AND b."slotStart" >= ${start} AND b."slotStart" < ${end}${salonScopeSql('b."salonId"', scope)}
             UNION ALL
             SELECT ${bucket('q."joinedAt"')} AS b, sv."price" AS value
               FROM "queue_entries" q JOIN "services" sv ON sv."id" = q."serviceId"
              WHERE q."source" = 'WALK_IN' AND q."status" = 'COMPLETED'
-               AND q."joinedAt" >= ${start} AND q."joinedAt" < ${end}
+               AND q."joinedAt" >= ${start} AND q."joinedAt" < ${end}${salonScopeSql('q."salonId"', scope)}
           ) x GROUP BY 1`;
         const m = new Map(
           rows.map((r) => [r.b, decimalStringToPaise((r.n ?? 0).toString())]),
@@ -243,10 +251,10 @@ export class AdminTimeseriesService {
           await this.prisma.$queryRaw<
             { b: string; n: Prisma.Decimal | null }[]
           >`
-            SELECT ${bucket('"endedAt"')} AS b,
-                   ROUND((SUM(EXTRACT(EPOCH FROM ("endedAt" - "startedAt"))) / 3600)::numeric, 1) AS n
-              FROM "service_sessions"
-             WHERE "status" = 'COMPLETED' AND "endedAt" >= ${start} AND "endedAt" < ${end}
+            SELECT ${bucket('ss."endedAt"')} AS b,
+                   ROUND((SUM(EXTRACT(EPOCH FROM (ss."endedAt" - ss."startedAt"))) / 3600)::numeric, 1) AS n
+              FROM "service_sessions" ss JOIN "queue_entries" q ON q."id" = ss."queueEntryId"
+             WHERE ss."status" = 'COMPLETED' AND ss."endedAt" >= ${start} AND ss."endedAt" < ${end}${salonScopeSql('q."salonId"', scope)}
              GROUP BY 1`,
         );
         return buckets.map((b) => m.get(b) ?? 0);
@@ -255,7 +263,7 @@ export class AdminTimeseriesService {
         const m = toMap(
           await this.prisma.$queryRaw<{ b: string; n: number }[]>`
             SELECT ${bucket('"createdAt"')} AS b, COUNT(*)::int AS n FROM "salons"
-             WHERE "createdAt" >= ${start} AND "createdAt" < ${end} GROUP BY 1`,
+             WHERE "createdAt" >= ${start} AND "createdAt" < ${end}${salonScopeSql('"id"', scope)} GROUP BY 1`,
         );
         return buckets.map((b) => m.get(b) ?? 0);
       },
@@ -266,26 +274,27 @@ export class AdminTimeseriesService {
             SELECT v.b, COUNT(DISTINCT v.c)::int AS n FROM (
               SELECT ${bucket('"slotStart"')} AS b, "customerId" AS c FROM "bookings"
                WHERE "status" = 'COMPLETED' AND "customerId" IS NOT NULL
-                 AND "slotStart" >= ${start} AND "slotStart" < ${end}
+                 AND "slotStart" >= ${start} AND "slotStart" < ${end}${inScope}
               UNION ALL
               SELECT ${bucket('"joinedAt"')} AS b, "customerId" AS c FROM "queue_entries"
                WHERE "source" = 'WALK_IN' AND "status" = 'COMPLETED' AND "customerId" IS NOT NULL
-                 AND "joinedAt" >= ${start} AND "joinedAt" < ${end}
+                 AND "joinedAt" >= ${start} AND "joinedAt" < ${end}${inScope}
             ) v GROUP BY 1`,
         );
         return buckets.map((b) => m.get(b) ?? 0);
       },
-      // A customer counts once, in the bucket of their first-ever completed visit.
+      // A customer counts once, in the bucket of their first-ever completed visit
+      // (with a salon/location filter: their first completed visit there).
       newCustomers: async () => {
         const m = toMap(
           await this.prisma.$queryRaw<{ b: string; n: number }[]>`
             SELECT ${bucket('f.first')} AS b, COUNT(*)::int AS n FROM (
               SELECT v.c, MIN(v.t) AS first FROM (
                 SELECT "customerId" AS c, "slotStart" AS t FROM "bookings"
-                 WHERE "status" = 'COMPLETED' AND "customerId" IS NOT NULL
+                 WHERE "status" = 'COMPLETED' AND "customerId" IS NOT NULL${inScope}
                 UNION ALL
                 SELECT "customerId" AS c, "joinedAt" AS t FROM "queue_entries"
-                 WHERE "source" = 'WALK_IN' AND "status" = 'COMPLETED' AND "customerId" IS NOT NULL
+                 WHERE "source" = 'WALK_IN' AND "status" = 'COMPLETED' AND "customerId" IS NOT NULL${inScope}
               ) v GROUP BY v.c
             ) f WHERE f.first >= ${start} AND f.first < ${end} GROUP BY 1`,
         );
@@ -299,7 +308,7 @@ export class AdminTimeseriesService {
           SELECT ${bucket('"joinedAt"')} AS b,
                  ROUND((AVG(EXTRACT(EPOCH FROM ("serviceStartedAt" - "joinedAt"))) / 60)::numeric, 1) AS n
             FROM "queue_entries"
-           WHERE "serviceStartedAt" IS NOT NULL AND "joinedAt" >= ${start} AND "joinedAt" < ${end}
+           WHERE "serviceStartedAt" IS NOT NULL AND "joinedAt" >= ${start} AND "joinedAt" < ${end}${inScope}
            GROUP BY 1`;
         const m = new Map(
           rows.map((r) => [r.b, r.n === null ? null : Number(r.n)]),

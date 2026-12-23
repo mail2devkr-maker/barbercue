@@ -17,6 +17,9 @@ type TotpSetup = {
   manualKey: string;
 };
 
+// The dashboard; the admin route guard moves roles without access to it on to /dashboard/admin.
+const ADMIN_LANDING = "/dashboard/admin/command-center";
+
 function AdminLoginForm() {
   const { adminLogin, adminGoogleLogin } = useAuth();
   const router = useRouter();
@@ -42,7 +45,7 @@ function AdminLoginForm() {
     setSubmitting(true);
     try {
       await adminLogin(parsed.data);
-      router.replace(safeNextPath(searchParams.get("next")) ?? "/dashboard/admin");
+      router.replace(safeNextPath(searchParams.get("next")) ?? ADMIN_LANDING);
     } catch (err) {
       if (err instanceof ApiError && err.code === AuthErrorCode.TOTP_REQUIRED) {
         setNeedsTotp(true);
@@ -74,7 +77,7 @@ function AdminLoginForm() {
     try {
       const parsed = adminGoogleLoginSchema.parse({ idToken });
       await adminGoogleLogin(parsed);
-      router.replace(safeNextPath(searchParams.get("next")) ?? "/dashboard/admin");
+      router.replace(safeNextPath(searchParams.get("next")) ?? ADMIN_LANDING);
     } catch (err) {
       if (err instanceof ApiError && err.code === AuthErrorCode.TOTP_REQUIRED) {
         setGoogleIdToken(idToken);
@@ -113,7 +116,7 @@ function AdminLoginForm() {
         });
       }
       await adminGoogleLogin(parsed.data);
-      router.replace(safeNextPath(searchParams.get("next")) ?? "/dashboard/admin");
+      router.replace(safeNextPath(searchParams.get("next")) ?? ADMIN_LANDING);
     } catch (err) {
       if (err instanceof ApiError && err.code === AuthErrorCode.TOTP_SETUP_REQUIRED) {
         try {
