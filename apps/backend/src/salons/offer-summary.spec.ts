@@ -160,6 +160,17 @@ describe('combined offers on a card', () => {
     expect(bestCertainOfferFor([offers[3]], services[0])).toBeNull();
   });
 
+  it('an offer with all seven days ticked is certain, so its price shows on the service list', () => {
+    const everyDay = offer({ applicableDays: [0, 1, 2, 3, 4, 5, 6] });
+    expect(bestCertainOfferFor([everyDay], services[0])).toMatchObject({
+      offerPrice: 240,
+      saving: 60,
+    });
+    expect(
+      bestCertainOfferFor([offer({ applicableDays: [1, 2] })], services[0]),
+    ).toBeNull();
+  });
+
   it('the headline shows how many offers, the largest % and the largest ₹ saving', () => {
     const summaries = summarizeOffers(
       [
