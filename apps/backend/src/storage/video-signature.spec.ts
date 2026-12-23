@@ -28,6 +28,10 @@ describe('detectVideoMimeType', () => {
     ],
     ['a bare MP4 header', box('ftyp', Buffer.from('isom0000'))],
     ['a cut-off MP4', mp4().subarray(0, mp4().length - 10)],
+    [
+      'a cut-off web-ready MP4 (index first)',
+      Buffer.concat([mp4(), box('mdat', Buffer.alloc(500)).subarray(0, 200)]),
+    ],
     ['a Matroska file', webm('matroska')],
     ['an empty file', Buffer.alloc(0)],
   ])('refuses %s', (_name, bytes) => {

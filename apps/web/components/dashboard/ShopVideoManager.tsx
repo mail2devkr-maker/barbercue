@@ -122,7 +122,8 @@ export function ShopVideoManager({ salonId }: { salonId: string }) {
         <ul className={styles.photoGrid}>
           {videos.map((video, index) => (
             <li key={video.id} className={styles.photoGridItem}>
-              <video src={video.url} controls playsInline preload="metadata" aria-label={`Shop video ${index + 1}`} style={videoStyle} />
+              {/* #t: phones and some browsers otherwise show a black box until it is played. */}
+              <video src={`${video.url}#t=0.1`} controls playsInline preload="metadata" aria-label={`Shop video ${index + 1}`} style={videoStyle} />
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginTop: 6 }}>
                 <span className={styles.rowMeta}>Video {index + 1} · {mb(video.sizeBytes)} MB</span>
                 <Button type="button" variant="outline" onClick={() => void remove(video)} disabled={busy} aria-label={`Delete video ${index + 1}`}>

@@ -69,6 +69,10 @@ export function detectVideoMimeType(b: Buffer): SalonVideoMime | null {
   }
   const boxes = readBoxes(b, 0, b.length);
   if (boxes[0]?.type !== 'ftyp') return null;
+  // Web-ready files keep the index first, so a cut-off one still has it: its frame data (mdat) is
+  // then the box that no longer fits in the file.
+  const next = boxes[boxes.length - 1].end;
+  if (b.toString('latin1', next + 4, next + 8) === 'mdat') return null;
   const moov = boxes.find((box) => box.type === 'moov');
   if (!moov || !hasVideoTrack(b, moov)) return null;
   return b.toString('latin1', 8, 12) === 'qt  '

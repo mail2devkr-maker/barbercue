@@ -52,7 +52,7 @@ describe("ShopVideoManager", () => {
     expect(path).toBe("dashboard/salons/s1/videos");
     expect(options.method).toBe("POST");
     expect(options.body.get("video").name).toBe("tour.mp4");
-    expect(r.root.findByType("video").props.src).toBe("https://files.test/v1.mp4");
+    expect(r.root.findByType("video").props.src).toBe("https://files.test/v1.mp4#t=0.1");
     expect(text(r)).toContain("1 of 3 videos added");
   });
 
