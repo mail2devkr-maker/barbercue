@@ -8,6 +8,7 @@ import { absoluteUrl, DISCOVERY_REVALIDATE_SECONDS, SITE_URL } from "../../../..
 import { ServiceList } from "../../../../../components/discovery/ServiceList";
 import { OperatingHoursTable } from "../../../../../components/discovery/OperatingHoursTable";
 import { PhotoGallery } from "../../../../../components/discovery/PhotoGallery";
+import { ShopVideos } from "../../../../../components/discovery/ShopVideos";
 import { ReviewList } from "../../../../../components/discovery/ReviewList";
 import { TeamSection } from "../../../../../components/discovery/TeamSection";
 import { Breadcrumbs, breadcrumbJsonLd } from "../../../../../components/discovery/Breadcrumbs";
@@ -216,6 +217,16 @@ export default async function SalonPage({
             </div>
             <PhotoGallery photos={salon.photos} salonName={salon.name} />
           </section>
+
+          {salon.videos && salon.videos.length > 0 && (
+            <section className={styles.sectionCard}>
+              <div className={styles.sectionHeading}>
+                <p className={styles.eyebrow}>See the shop</p>
+                <h2>Videos</h2>
+              </div>
+              <ShopVideos videos={salon.videos} salonName={salon.name} />
+            </section>
+          )}
 
           <section className={styles.sectionCard}>
             <div className={`${styles.sectionHeading} ${styles.sectionHeadingWithArt}`}>

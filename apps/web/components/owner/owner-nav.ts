@@ -83,6 +83,7 @@ export const NAV_ITEMS: ReadonlyArray<NavItem> = [
   { id: "reviews", label: "Reviews", icon: "star", group: "BUSINESS", audience: "owner", path: "reviews", keywords: ["ratings", "feedback"] },
 
   { id: "services", label: "Services", icon: "tag", group: "SHOP", audience: "owner", path: "services", keywords: ["prices", "menu"] },
+  { id: "photos-videos", label: "Photos & Videos", icon: "image", group: "SHOP", audience: "owner", path: "photos-videos", keywords: ["pictures", "gallery", "cover photo", "video", "upload"] },
   { id: "settings", label: "Shop Settings", icon: "settings", group: "SHOP", audience: "owner", path: "settings", keywords: ["profile", "timezone"] },
   { id: "demo-data", label: "Demo Data", icon: "eye", group: "SHOP", audience: "owner", path: "demo", requiresFeature: "demoData", keywords: ["sample data", "try", "practice"] },
   { id: "location", label: "Shop Location", icon: "store", group: "SHOP", audience: "owner", path: "location", keywords: ["map", "address", "coordinates", "gps", "pin"] },

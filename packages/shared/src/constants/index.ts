@@ -470,6 +470,16 @@ export const SALON_PHOTO_UPLOAD = {
   maxBatchCount: 10,
 } as const;
 
+// Shop video upload rules ("Photos & Videos" in the owner dashboard). Same split as photos: the
+// browser copy is a courtesy, the server copy is the boundary. The owner's rule
+// (23 Dec 2026): at most three videos, and all of a shop's videos TOGETHER at most 3 MB.
+export const SALON_VIDEO_UPLOAD = {
+  maxPerSalon: 3,
+  maxTotalBytes: 3 * 1024 * 1024,
+  allowedExtensions: ['mp4', 'm4v', 'mov', 'webm'] as const,
+  accept: 'video/mp4,video/quicktime,video/webm,.mp4,.m4v,.mov,.webm',
+} as const;
+
 export const DASHBOARD_PATHS = {
   dashboard: 'dashboard',
   salons: 'salons',
@@ -519,6 +529,8 @@ export const DASHBOARD_PATHS = {
   // Salon photos. URL-based for now — no object storage is configured, so an owner links an
   // image they already host rather than uploading a file.
   photos: 'photos',
+  // GET/POST dashboard/salons/:salonId/videos, DELETE .../videos/:videoId: up to three shop videos.
+  videos: 'videos',
   location: 'location',
   resendInvite: 'resend-invite',
   // Owner-only salon-scoped booking operations (Phase: owner booking dashboard) — mounted at

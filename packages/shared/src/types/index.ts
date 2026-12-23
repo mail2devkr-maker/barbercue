@@ -450,6 +450,15 @@ export interface PhotoDto {
   type: PhotoType;
 }
 
+/** One shop video as its owner manages it; customers get only the id and url (SalonProfileDto). */
+export interface SalonVideoDto {
+  id: string;
+  url: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+
 // No customer display-name field exists on User (schema gap, out of scope to fix here) — reviews
 // render without a name; clients should show something like "Verified customer" instead.
 export interface ReviewSummaryDto {
@@ -684,6 +693,8 @@ export interface SalonProfileDto extends SalonListItemDto {
   services: ServiceDto[];
   operatingHours: OperatingHoursDto[];
   photos: PhotoDto[];
+  // Shop videos in upload order. Optional: a server from before this feature does not send it.
+  videos?: Pick<SalonVideoDto, 'id' | 'url'>[];
   reviews: ReviewSummaryDto[]; // most recent, capped server-side (see API.md)
   team: TeamMemberDto[]; // Phase 17 — "Meet the team", ACTIVE staff only
   // Pre-confirmation timezone fix — the salon's resolved IANA zone (server-side, via
