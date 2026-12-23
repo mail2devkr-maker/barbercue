@@ -367,6 +367,52 @@ export interface ServiceDto {
   isActive: boolean;
 }
 
+// ---------- Service-selection dashboard ----------
+
+/** GET salons/:salonId/booking/popular-services. Order only: visit counts are never published. */
+export interface PopularServicesDto {
+  /** Most-booked first; empty when the salon has too little history to say anything honest. */
+  serviceIds: string[];
+  windowDays: number;
+}
+
+/** One service as offered across the ACTIVE salons of a city/country, from their real prices. */
+export interface ServiceCatalogueItemDto {
+  /** serviceConceptKey(): sent back to `service-matches`. */
+  key: string;
+  /** The name most salons use for it. */
+  name: string;
+  category: string;
+  subcategory: string | null;
+  gender: "MEN" | "WOMEN" | "UNISEX" | "KIDS";
+  priceMin: number;
+  priceMax: number;
+  durationMin: number;
+  durationMax: number;
+  salonCount: number;
+}
+
+/** GET salons/service-catalogue?city&countryCode */
+export interface ServiceCatalogueDto {
+  items: ServiceCatalogueItemDto[];
+  popularKeys: string[];
+  windowDays: number;
+}
+
+/** GET salons/service-matches?keys&city&countryCode: salons offering the chosen services. */
+export interface SalonServiceMatchDto {
+  salon: SalonListItemDto;
+  /** This salon's own services, with their real names and prices. */
+  services: Array<{ key: string; id: string; name: string; price: number; durationMinutes: number }>;
+  /** Chosen services it does not list. */
+  missingKeys: string[];
+  totalPrice: number;
+  totalMinutes: number;
+}
+export interface SalonServiceMatchesDto {
+  items: SalonServiceMatchDto[];
+}
+
 // ---------- Discovery / SEO (Phase 3A) ----------
 
 export interface CityDto {

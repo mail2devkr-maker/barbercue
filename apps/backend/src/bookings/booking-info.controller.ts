@@ -10,6 +10,7 @@ import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { AvailabilityService } from './availability.service';
 import { CancellationPolicyService } from './cancellation-policy.service';
 import { BookingPaymentInfoService } from './booking-payment-info.service';
+import { ServicePopularityService } from './service-popularity.service';
 
 /**
  * Mounted at `salons/:salonId/booking/...` — deliberately NOT a bare `salons/:salonId/staff`
@@ -37,6 +38,7 @@ export class BookingInfoController {
     private readonly availability: AvailabilityService,
     private readonly cancellationPolicyService: CancellationPolicyService,
     private readonly paymentInfoService: BookingPaymentInfoService,
+    private readonly popularity: ServicePopularityService,
   ) {}
 
   // The zod pipe is scoped to the @Query() parameter specifically, not applied via a method-level
@@ -79,6 +81,13 @@ export class BookingInfoController {
   @Get('payment-info')
   getPaymentInfo(@Param('salonId') salonId: string) {
     return this.paymentInfoService.get(salonId);
+  }
+
+  /** Quick Picks and Popular badges on the service-selection step: ids only, never visit counts. */
+  @Public()
+  @Get('popular-services')
+  getPopularServices(@Param('salonId') salonId: string) {
+    return this.popularity.popularForSalon(salonId);
   }
 
   @Public()

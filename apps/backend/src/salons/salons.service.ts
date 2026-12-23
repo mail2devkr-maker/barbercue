@@ -892,6 +892,8 @@ export class SalonsService {
         },
       }),
       onlineBookingDiscountPercent: salon.onlineBookingDiscountPercent,
+      salonType: salon.salonType,
+      salonTypeConfirmed: salon.salonTypeConfirmed,
       description: salon.description,
       // Owner-operations mission: the owner may choose not to publish the shop phone. The column
       // defaults to true (the phone was already public), so only an explicit opt-out hides it.

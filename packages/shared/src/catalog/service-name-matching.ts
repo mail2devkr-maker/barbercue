@@ -427,5 +427,44 @@ export function searchSalonServices<T extends SearchableService>(services: reado
     }
     if (score > 0) scored.push({ service, score, index });
   });
+  // 5. nothing matched: forgive a slip in any word the salon itself uses ("balyage" -> Balayage),
+  // including ones no synonym group knows. Last resort only, so it never dilutes a real match.
+  if (!scored.length && words.some((w) => w.length >= 4)) return services.filter((service) => isLooseMatch(words, service));
   return scored.sort((a, b) => b.score - a.score || a.index - b.index).map((entry) => entry.service);
+}
+
+function isLooseMatch(queryWords: string[], service: SearchableService): boolean {
+  const own = keyWords([service.name, service.category, service.subcategory].filter(Boolean).join(' '));
+  return queryWords.every((q) =>
+    own.some((word) => {
+      if (word.startsWith(q)) return true;
+      const allowance = typoAllowance(q.length);
+      if (allowance === 0) return false;
+      // The whole word, or the part typed so far ("balya" while typing "balayage").
+      return (
+        editDistance(q, word, allowance) <= allowance ||
+        (word.length > q.length && editDistance(q, word.slice(0, q.length), 1) <= 1)
+      );
+    }),
+  );
+}
+
+// Forms a search treats as the group's service but that are their own style on a menu.
+const DISTINCT_STYLE_KEYS = new Set(
+  [
+    'hair trim', 'buzz cut', 'crew cut', 'skin fade', 'zero fade', 'beard styling', 'beard style', 'scalp massage',
+    'hair oil massage', 'head oil massage', 'global color', 'global colour', 'root touch', 'nourishment spa', 'shampoo',
+    'eyebrow threading', 'eye brow', 'clean shave',
+  ].map(compactKey),
+);
+
+/**
+ * One key for every spelling of the same service name ("Hair Cut", "haircuts", "Hair Cutting" ->
+ * "haircut"). Unlike a search, a distinct style ("Skin Fade") keeps its own key.
+ */
+export function serviceSpellingKey(name: string): string {
+  const key = compactKey(name);
+  if (DISTINCT_STYLE_KEYS.has(key)) return key;
+  const group = GROUP_FORMS.find(({ keys }) => keys.includes(key));
+  return group ? compactKey(group.group.label) : key;
 }

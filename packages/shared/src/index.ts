@@ -11,6 +11,7 @@ export * from './catalog/service-catalog';
 export * from './catalog/salon-discovery-filters';
 export * from './catalog/filter-scales';
 export * from './catalog/service-name-matching';
+export * from './catalog/service-dashboard';
 export * from './catalog/service-duration-defaults';
 export * from './cancellation-courtesy';
 export * from './upi';
