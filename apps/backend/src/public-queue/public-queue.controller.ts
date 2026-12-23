@@ -1,3 +1,6 @@
+import { bestCertainOfferFor, toOfferRow } from '../salons/offer-summary';
+import { currentOffers, toVisitOffers } from '../offers/visit-offers';
+import { resolveSalonTimeZone } from '../common/timezone/timezone';
 import { Body, Controller, Get, HttpStatus, Param, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import {
@@ -8,6 +11,8 @@ import {
   Role,
   SalonStatus,
   joinWalkInSchema,
+  offerHasSchedule,
+  visitOffersAt,
   guestWalkInSchema,
   type AuthenticatedUser,
   type GuestWalkInInput,
@@ -71,11 +76,12 @@ export class PublicQueueController {
     if (salon.status === SalonStatus.PENDING) return comingSoonInfo(salon.name);
 
     const queueAvailable = this.tokenService.isQueueAvailable(salon);
-    const [services, waitingCount, staff] = await Promise.all([
+    const now = new Date();
+    const [services, waitingCount, staff, offerRows] = await Promise.all([
       this.prisma.service.findMany({
         where: { salonId: salon.id, isActive: true },
         orderBy: { name: 'asc' },
-        select: { id: true, name: true, durationMinutes: true },
+        select: { id: true, name: true, durationMinutes: true, price: true },
       }),
       this.prisma.queueEntry.count({
         where: { salonId: salon.id, status: QueueEntryStatus.WAITING },
@@ -86,12 +92,26 @@ export class PublicQueueController {
         orderBy: { displayName: 'asc' },
         select: { id: true, displayName: true, services: { select: { serviceId: true } } },
       }),
+      // The shop's published offers, so the join page can show what each service costs after the offer.
+      currentOffers(this.prisma, salon.id, now),
     ]);
+    const offers = offerRows.map(toOfferRow);
     // Same rule as AvailabilityService: a service is restricted only when ANY barber is mapped to
     // it; an unrestricted service can be done by every barber.
     const restricted = new Set(
       staff.flatMap((s) => s.services.map((x) => x.serviceId)),
     );
+    const serviceOptions = services.map((svc) => {
+      const price = Number(svc.price);
+      const deal = bestCertainOfferFor(offers, { id: svc.id, name: svc.name, price });
+      return {
+        id: svc.id,
+        name: svc.name,
+        durationMinutes: svc.durationMinutes,
+        price,
+        ...(deal ? { offerPrice: deal.offerPrice } : {}),
+      };
+    });
     const staffOptions = staff.map((s) => {
       const mine = new Set(s.services.map((x) => x.serviceId));
       return {
@@ -106,7 +126,9 @@ export class PublicQueueController {
     return {
       salonName: salon.name,
       queueAvailable,
-      services,
+      services: serviceOptions,
+      currency: salon.currency ?? null,
+      visitOffers: await this.offersNow(salon, offerRows, now),
       staff: staffOptions,
       waitingCount,
       // Deliberately not the full estimateWaitMinutes algorithm here (that's QueueService's own,
@@ -115,6 +137,27 @@ export class PublicQueueController {
       // exactly like the existing authenticated walk-in flow.
       estimatedWaitMinutes: null,
     };
+  }
+
+  /** Offers a visit joined now gets, days/hours judged in the shop's own time zone. */
+  private async offersNow(
+    salon: { cityId: string; timezone: string | null },
+    offers: Awaited<ReturnType<typeof currentOffers>>,
+    now: Date,
+  ) {
+    const visit = toVisitOffers(offers);
+    if (!visit.some(offerHasSchedule)) return visit;
+    const city = await this.prisma.city.findUnique({
+      where: { id: salon.cityId },
+      select: { countryCode: true },
+    });
+    const timeZone = city
+      ? resolveSalonTimeZone({
+          timezone: salon.timezone,
+          countryCode: city.countryCode,
+        })
+      : null;
+    return visitOffersAt(visit, now, timeZone);
   }
 
   // Public route, but requires a real authenticated CUSTOMER — the customer completes phone-OTP

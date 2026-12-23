@@ -161,7 +161,7 @@ export default function OwnerBookingsScreen({ route, navigation }: Props) {
   const salonTimeZoneRef = useRef<string | null>(null);
   // Day-schedule view (website /schedule): needs the shop's zone in state, not only the voice ref.
   const [shopZone, setShopZone] = useState<string | null>(null);
-  const [view, setView] = useState<'list' | 'day'>('list');
+  const [view, setView] = useState<'list' | 'day'>(route.params?.view ?? 'list');
 
   useEffect(() => {
     salonTimeZoneRef.current = null;
@@ -207,7 +207,8 @@ export default function OwnerBookingsScreen({ route, navigation }: Props) {
   useFocusEffect(
     useCallback(() => {
       if (route.params?.filter) setFilter(route.params.filter);
-    }, [route.params?.filter]),
+      if (route.params?.filter || route.params?.view) setView(route.params.view ?? 'list');
+    }, [route.params?.filter, route.params?.view]),
   );
 
   useFocusEffect(

@@ -17,6 +17,7 @@ import { useSalon } from '../../lib/salon-context';
 import { useLanguage } from '../../lib/language-context';
 import { color, font, fontSize, lineHeightFor, space } from '../../lib/theme';
 import { Screen, SectionHeader, Card, Button, Skeleton, InlineError } from '../../components/ui';
+import { CustomerVisits } from '../../components/owner/CustomerVisits';
 import type { UiStrings } from '@barbercue/shared';
 import type { OwnerShopStackParamList } from '../../navigation/OwnerShopStack';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
@@ -194,6 +195,8 @@ export default function OwnerCustomerDetailScreen({ route }: Props) {
           );
         })
       )}
+
+      {selectedSalonId ? <CustomerVisits salonId={selectedSalonId} customerId={customerId} phone={summary.phone} /> : null}
 
       <Modal visible={pendingAction !== null} transparent animationType="fade" onRequestClose={() => setPendingAction(null)}>
         <View style={styles.modalOverlay}>

@@ -44,9 +44,15 @@ import {
   resolveSalonTimeZone,
   zonedDayAndMinutes,
 } from '../common/timezone/timezone';
+import {
+  currentOffers,
+  toVisitOffers,
+  withUsesLeft,
+} from '../offers/visit-offers';
 import { estimateQueueWait } from './queue-wait';
 import {
   bestCertainOfferFor,
+  toOfferRow,
   offerHeadline,
   summarizeOffers,
   type OfferRow,
@@ -797,6 +803,36 @@ export class SalonsService {
     return { items, nextCursor: hasMore ? page[page.length - 1].id : null };
   }
 
+  /**
+   * The shop's current published offers for its public profile (same summaries and wording as the
+   * search card): best first, the headline, and each service's own best certain discount. Display
+   * only — the booking flow always recalculates and revalidates on the server.
+   */
+  private async profileOffers(
+    salonId: string,
+    services: PricedService[],
+  ): Promise<
+    Pick<
+      SalonProfileDto,
+      'offers' | 'offerHeadline' | 'serviceOffers' | 'visitOffers'
+    >
+  > {
+    const rows = await currentOffers(this.prisma, salonId, new Date());
+    const offerRows: OfferRow[] = rows.map(toOfferRow);
+    const summaries = summarizeOffers(offerRows, services, undefined);
+    return {
+      offers: summaries.slice(0, 5),
+      offerHeadline: offerHeadline(summaries),
+      serviceOffers: services
+        .map((service) => {
+          const best = bestCertainOfferFor(offerRows, service);
+          return best ? { serviceId: service.id, ...best } : null;
+        })
+        .filter((entry) => entry !== null),
+      visitOffers: toVisitOffers(rows),
+    };
+  }
+
   async getProfile(
     countryCode: string,
     citySlug: string,
@@ -838,8 +874,17 @@ export class SalonsService {
 
     const { ratingAverage, ratingCount, priceMin, priceMax } =
       await this.aggregate(salon.id);
+    const profileOffers = await this.profileOffers(
+      salon.id,
+      salon.services.map((s) => ({
+        id: s.id,
+        name: s.name,
+        price: Number(s.price),
+      })),
+    );
 
     return {
+      ...profileOffers,
       id: salon.id,
       publicId: salon.publicId,
       name: salon.name,
@@ -1463,25 +1508,9 @@ export class SalonsService {
     }
     const waitData = await waitInputs;
     const offersBy = new Map<string, OfferRow[]>();
-    for (const row of offerRows) {
+    for (const row of await withUsesLeft(this.prisma, offerRows)) {
       const list = offersBy.get(row.salonId) ?? [];
-      // Booking rules (minimum spend, discount cap, Happy Hours) are not in the production schema
-      // yet, so every offer is shown without them — never a rule the booking flow would not enforce.
-      list.push({
-        id: row.id,
-        title: row.title,
-        description: row.description,
-        discountType: row.discountType,
-        discountValue: row.discountValue,
-        validTo: row.validTo,
-        audience: row.audience,
-        applicableDays: [],
-        dailyStartTime: null,
-        dailyEndTime: null,
-        minimumBookingAmount: null,
-        maximumDiscountAmount: null,
-        serviceIds: row.services.map((s) => s.serviceId),
-      });
+      list.push(toOfferRow(row));
       offersBy.set(row.salonId, list);
     }
 

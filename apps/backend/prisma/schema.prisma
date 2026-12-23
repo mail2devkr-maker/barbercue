@@ -1853,6 +1853,8 @@ model Offer {
   services          OfferService[]
   bookings          Booking[]
   redemptions       OfferRedemption[]
+  // Live Queue visits this offer discounted (they count towards the same limits as bookings).
+  walkInSessions    ServiceSession[]
 
   @@unique([salonId, id])
   @@index([salonId, status, validFrom, validTo, id])
@@ -2222,8 +2224,13 @@ model ServiceSession {
   // Discount the customer was given at completion, and who entered it (owner or barber).
   discountAmount   Decimal @default(0) @db.Decimal(12, 2)
   discountByUserId String?
+  // The shop offer that gave discountAmount on a Live Queue visit (a booking's offer is an
+  // OfferRedemption instead). Null = typed by the shop, or no discount.
+  offerId          String?
+  offer            Offer?  @relation(fields: [offerId], references: [id], onDelete: SetNull)
 
   @@index([queueEntryId])
+  @@index([offerId])
   @@map("service_sessions")
 }
 

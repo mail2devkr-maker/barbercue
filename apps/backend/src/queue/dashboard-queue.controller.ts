@@ -53,8 +53,9 @@ export class DashboardQueueController {
   getQueue(
     @CurrentUser() user: AuthenticatedUser,
     @Param('salonId') salonId: string,
+    @Query('date') date?: string,
   ) {
-    return this.queueService.getDashboardQueue(user.id, salonId);
+    return this.queueService.getDashboardQueue(user.id, salonId, date);
   }
 
   // Bookings combines appointment records with standalone Live Queue visits. The queue's normal
@@ -207,6 +208,11 @@ export class DashboardQueueController {
   @Post(`${DASHBOARD_PATHS.queueEntries}/:id/${DASHBOARD_PATHS.cancel}`)
   cancel(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
     return this.queueService.cancelByStaff(user.id, id);
+  }
+
+  @Get(`${DASHBOARD_PATHS.serviceSessions}/:id/${DASHBOARD_PATHS.bill}`)
+  sessionBill(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.queueService.sessionBill(user.id, id);
   }
 
   @Post(`${DASHBOARD_PATHS.serviceSessions}/:id/${DASHBOARD_PATHS.complete}`)

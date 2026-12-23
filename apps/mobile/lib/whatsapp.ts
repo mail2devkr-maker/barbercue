@@ -60,6 +60,11 @@ export function bookingWhatsAppKind(status: string): BookingWhatsAppKind | null 
   return null;
 }
 
+/** Shop → customer: please rate the visit that just finished. */
+export function feedbackWhatsAppText(f: { customerName?: string | null; link: string }): string {
+  return `${hello(f.customerName)} thank you for visiting! How was your visit? Please rate it here: ${f.link}`;
+}
+
 /** Shop → customer: their Live Queue turn is close. */
 export function queueTurnWhatsAppText(q: { customerName?: string | null; tokenNumber: number; position?: number | null }): string {
   const where = q.position && q.position > 1 ? ` ${q.position - 1} ${q.position === 2 ? "person is" : "people are"} ahead of you.` : "";

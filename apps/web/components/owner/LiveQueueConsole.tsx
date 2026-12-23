@@ -22,6 +22,7 @@ import { AddOnServices, visitServiceLabel } from "./AddOnServices";
 import { NewQueueCustomerDialog } from "./NewQueueCustomerDialog";
 import { ServiceUsageDialog } from "./inventory/ServiceUsageDialog";
 import { CompletePaymentDialog } from "./CompletePaymentDialog";
+import { VisitFeedback } from "./VisitFeedback";
 import { useOwnerShell, useShopTimeZone } from "./OwnerShell";
 import { Badge, Banner, Btn, BtnLink, Card, Dialog, EmptyState, Field, PageHead, Skeleton, Tabs } from "./parts";
 import { IntakeControls } from "./IntakeControls";
@@ -109,6 +110,8 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
   // First step of completing: full payment or discount.
   const [payFor, setPayFor] = useState<{ entryId: string; sessionId: string; who: string } | null>(null);
   const [live, setLive] = useState(true);
+  // Owner date picker for the Completed / NO SHOW / Cancelled views ("" = today, the salon's own day).
+  const [pickedDate, setPickedDate] = useState("");
   const [freshIds, setFreshIds] = useState<string[]>([]);
   const [skipReasons, setSkipReasons] = useState<Record<string, string>>({});
 
@@ -185,13 +188,13 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
 
   const refetch = useCallback(
     (announce = true) =>
-      apiFetch<DashboardQueueDto>(`${base}/${DASHBOARD_PATHS.queue}`)
+      apiFetch<DashboardQueueDto>(`${base}/${DASHBOARD_PATHS.queue}${pickedDate ? `?date=${pickedDate}` : ""}`)
         .then((snapshot) => {
           apply(snapshot, announce);
           setError(null);
         })
         .catch((err) => setError(err instanceof ApiError ? err.message : "Could not refresh the queue. Retrying…")),
-    [base, apply],
+    [base, apply, pickedDate],
   );
 
   useEffect(() => {
@@ -421,11 +424,24 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
           tabs={[
             { id: "waiting", label: "Waiting", count: counts.waiting },
             { id: "in-service", label: "In service", count: counts.inService },
-            { id: "completed", label: "Completed today", count: counts.completed },
+            { id: "completed", label: pickedDate ? "Completed" : "Completed today", count: counts.completed },
             { id: "no-show", label: "NO SHOW", count: counts.noShow },
             { id: "history", label: "Cancelled & expired", count: counts.history },
           ]}
         />
+        <div className={ui.queueDatePicker}>
+          <label htmlFor="queue-date-picker">Date</label>
+          <input
+            id="queue-date-picker"
+            type="date"
+            value={pickedDate || data?.selectedDate || ""}
+            max={data?.selectedDate && !pickedDate ? data.selectedDate : undefined}
+            onChange={(event) => setPickedDate(event.target.value)}
+          />
+          {pickedDate && (
+            <button type="button" onClick={() => setPickedDate("")}>Today</button>
+          )}
+        </div>
       </div>
 
       <div className={ui.queueLayout}>
@@ -601,13 +617,14 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
             <div className={ui.entryGrid}>
               {completed.length === 0 && (
                 <Card>
-                  <EmptyState title="Nothing completed yet today" />
+                  <EmptyState title={pickedDate ? "Nothing completed on this date" : "Nothing completed yet today"} />
                 </Card>
               )}
               {completed.map((entry) => (
                 <EntryCard key={entry.id} entry={entry} tone="done">
                   <div className={ui.entryActions}>
                     <InvoiceAction salonId={salonId} bookingId={entry.bookingId} queueEntryId={entry.bookingId ? null : entry.id} />
+                    <VisitFeedback feedback={entry.feedback} phone={entry.customerPhone} customerName={entry.customerName} />
                   </div>
                 </EntryCard>
               ))}
@@ -616,7 +633,7 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
 
           {view === "no-show" && (
             <div className={ui.entryGrid}>
-              {noShows.length === 0 && <Card><EmptyState title="No NO SHOW visits today" /></Card>}
+              {noShows.length === 0 && <Card><EmptyState title={pickedDate ? "No NO SHOW visits on this date" : "No NO SHOW visits today"} /></Card>}
               {noShows.map((entry) => <EntryCard key={entry.id} entry={entry} tone="done" />)}
             </div>
           )}
@@ -631,7 +648,7 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
               )}
               {history.length === 0 && (
                 <Card>
-                  <EmptyState title="No cancelled or expired visits today">These stay here for the day and are counted in Analytics.</EmptyState>
+                  <EmptyState title={pickedDate ? "No cancelled or expired visits on this date" : "No cancelled or expired visits today"}>These stay here for the day and are counted in Analytics.</EmptyState>
                 </Card>
               )}
               {history.map((entry) => (
@@ -745,6 +762,7 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
       {payFor && (
         <CompletePaymentDialog
           who={payFor.who}
+          sessionId={payFor.sessionId}
           onClose={() => setPayFor(null)}
           onConfirm={(discount) => {
             setUsageFor({ ...payFor, discount });

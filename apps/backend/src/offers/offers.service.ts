@@ -30,12 +30,14 @@ import {
   zonedDayAndMinutes,
 } from '../common/timezone/timezone';
 
+import { offerUses, offerUsesBy, withUsesLeft } from './visit-offers';
+
 type OffersDb = Prisma.TransactionClient | PrismaService;
 type ServicePrice = { id: string; name: string; price: Prisma.Decimal };
 type OfferWithRelations = Prisma.OfferGetPayload<{
   include: {
     services: { select: { serviceId: true } };
-    _count: { select: { redemptions: true } };
+    _count: { select: { redemptions: true; walkInSessions: true } };
   };
 }>;
 
@@ -56,7 +58,7 @@ const publicOfferInclude = {
       city: { select: { name: true, slug: true, countryCode: true } },
     },
   },
-  _count: { select: { redemptions: true } },
+  _count: { select: { redemptions: true, walkInSessions: true } },
 } satisfies Prisma.OfferInclude;
 
 type PublicOfferWithRelations = Prisma.OfferGetPayload<{
@@ -300,7 +302,7 @@ export class OffersService {
       ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
       include: {
         services: { select: { serviceId: true } },
-        _count: { select: { redemptions: true } },
+        _count: { select: { redemptions: true, walkInSessions: true } },
       },
     });
     const hasMore = rows.length > query.limit;
@@ -690,7 +692,13 @@ export class OffersService {
     await this.salonAccess.assertOwnerOrAdminAccess(actorUserId, salonId);
     const offer = await this.getOffer(this.prisma, salonId, offerId);
     if (!offer) this.notFound();
-    const [aggregate, customers, completedBookings, cancelledBookings] =
+    const [
+      aggregate,
+      customers,
+      completedBookings,
+      cancelledBookings,
+      visits,
+    ] =
       await Promise.all([
         this.prisma.offerRedemption.aggregate({
           where: { salonId, offerId },
@@ -708,14 +716,33 @@ export class OffersService {
         this.prisma.booking.count({
           where: { salonId, offerId, status: 'CANCELLED' },
         }),
+        // Live Queue visits this offer discounted (they have no booking).
+        this.prisma.serviceSession.findMany({
+          where: { offerId },
+          select: {
+            id: true,
+            discountAmount: true,
+            queueEntry: { select: { customerId: true, contactPhone: true } },
+          },
+        }),
       ]);
+    const people = new Set(customers.map((c) => c.customerId));
+    for (const visit of visits)
+      people.add(
+        visit.queueEntry.customerId ??
+          visit.queueEntry.contactPhone ??
+          visit.id,
+      );
     return {
       offerId,
-      redemptionCount: aggregate._count._all,
-      uniqueCustomers: customers.length,
+      redemptionCount: aggregate._count._all + visits.length,
+      uniqueCustomers: people.size,
       completedBookings,
       cancelledBookings,
-      recordedDiscount: Number(aggregate._sum.discountAmount ?? 0),
+      liveQueueVisits: visits.length,
+      recordedDiscount:
+        Number(aggregate._sum.discountAmount ?? 0) +
+        visits.reduce((sum, v) => sum + Number(v.discountAmount ?? 0), 0),
       currency: offer.currency,
     };
   }
@@ -789,7 +816,11 @@ export class OffersService {
     });
     const hasMore = rows.length > query.limit;
     const page = hasMore ? rows.slice(0, query.limit) : rows;
-    const items = await this.mapPublicOffers(page, query.service);
+    // A used-up offer is not shown: it can no longer be booked.
+    const items = await this.mapPublicOffers(
+      await withUsesLeft(this.prisma, page),
+      query.service,
+    );
     return { items, nextCursor: hasMore ? page[page.length - 1].id : null };
   }
 
@@ -813,7 +844,9 @@ export class OffersService {
           where: { salonId: offer.salonId, isActive: true },
         });
     if (activeServiceCount === 0) this.notFound();
-    const [publicOffer] = await this.mapPublicOffers([offer]);
+    const [publicOffer] = await this.mapPublicOffers(
+      await withUsesLeft(this.prisma, [offer]),
+    );
     if (!publicOffer || publicOffer.prices.length === 0) this.notFound();
     return publicOffer;
   }
@@ -1113,9 +1146,7 @@ export class OffersService {
       );
     }
     if (checkLimits) {
-      const total = await db.offerRedemption.count({
-        where: { salonId, offerId },
-      });
+      const total = (await offerUses(db, [offerId])).get(offerId) ?? 0;
       if (offer.maxRedemptions !== null && total >= offer.maxRedemptions) {
         this.fail(
           OfferErrorCode.REDEMPTION_LIMIT,
@@ -1123,9 +1154,7 @@ export class OffersService {
           HttpStatus.CONFLICT,
         );
       }
-      const customerTotal = await db.offerRedemption.count({
-        where: { salonId, offerId, customerId },
-      });
+      const customerTotal = await offerUsesBy(db, offerId, { customerId });
       if (customerTotal >= offer.perCustomerLimit) {
         this.fail(
           OfferErrorCode.REDEMPTION_LIMIT,
@@ -1325,7 +1354,7 @@ export class OffersService {
       where: { id: offerId, salonId },
       include: {
         services: { select: { serviceId: true } },
-        _count: { select: { redemptions: true } },
+        _count: { select: { redemptions: true, walkInSessions: true } },
       },
     });
   }
@@ -1371,7 +1400,7 @@ export class OffersService {
       applicableDays: row.applicableDays,
       dailyStartTime: row.dailyStartTime,
       dailyEndTime: row.dailyEndTime,
-      redemptionCount: row._count.redemptions,
+      redemptionCount: row._count.redemptions + row._count.walkInSessions,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };

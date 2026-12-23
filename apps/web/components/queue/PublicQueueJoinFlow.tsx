@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { MAX_WALK_IN_SERVICES, PUBLIC_QUEUE_PATHS, QUEUE_ENTRIES_PATH, type PublicQueueInfoDto, type QueueEntryDetailDto } from "@barbercue/shared";
+import { bestVisitOffer, MAX_WALK_IN_SERVICES, PUBLIC_QUEUE_PATHS, formatMoney, QUEUE_ENTRIES_PATH, type PublicQueueInfoDto, type QueueEntryDetailDto } from "@barbercue/shared";
 import { apiFetch, ApiError } from "../../lib/api";
 import { useAuth } from "../../lib/auth-context";
 import { newIdempotencyKey } from "../../lib/idempotency";
@@ -11,6 +11,23 @@ import { QueueStatusPanel } from "./QueueStatusPanel";
 import { QueueContactFields, resolveContactInput } from "./QueueContactFields";
 import { QueueStaffPicker } from "./QueueStaffPicker";
 import styles from "./queue.module.css";
+
+/** What the visit will cost: one shop offer for the whole visit, exactly as the shop will bill it. */
+function VisitTotal({ services, offers, currency }: {
+  services: Array<{ id: string; price: number }>;
+  offers: PublicQueueInfoDto["visitOffers"];
+  currency: string | null;
+}) {
+  const total = services.reduce((sum, service) => sum + service.price, 0);
+  const best = bestVisitOffer(offers, services);
+  if (!best) return <p className={styles.serviceTotal}>Total: {formatMoney(total, currency)}</p>;
+  return (
+    <p className={styles.serviceTotal}>
+      Total: <s>{formatMoney(total, currency)}</s> {formatMoney(total - best.saving, currency)} with the shop offer “{best.offer.title}”
+      {" "}({best.offer.perCustomerLimit === 1 ? "once per customer" : `up to ${best.offer.perCustomerLimit} times per customer`}). It is taken off your bill at the shop.
+    </p>
+  );
+}
 
 /**
  * QR entry intentionally does not require Google/Apple/phone-OTP sign-in.
@@ -131,9 +148,21 @@ export function PublicQueueJoinFlow({ token }: { token: string }) {
                 <label key={service.id} className={styles.serviceCheck}>
                   <input type="checkbox" checked={selectedServiceIds.includes(service.id)}
                     onChange={() => toggleService(service.id)} disabled={submitting} />
-                  <span>{service.name} ({service.durationMinutes} min)</span>
+                  <span>
+                    {service.name} ({service.durationMinutes} min)
+                    {service.price !== undefined && service.offerPrice !== undefined ? (
+                      <> · <s>{formatMoney(service.price, info.currency)}</s> <strong>{formatMoney(service.offerPrice, info.currency)}</strong> (shop offer)</>
+                    ) : service.price !== undefined ? ` · ${formatMoney(service.price, info.currency)}` : ""}
+                  </span>
                 </label>
               ))}
+              {selectedServiceIds.length > 0 && info.services.every((service) => service.price !== undefined) && (
+                <VisitTotal
+                  services={info.services.filter((service) => selectedServiceIds.includes(service.id)).map((service) => ({ id: service.id, price: service.price ?? 0 }))}
+                  offers={info.visitOffers}
+                  currency={info.currency ?? null}
+                />
+              )}
             </fieldset>
             <QueueStaffPicker idPrefix="qr-livequeue" staff={staffChoices} value={preferredStaffId}
               onChange={setPreferredStaffId} disabled={submitting} />

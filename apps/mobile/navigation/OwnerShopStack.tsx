@@ -8,13 +8,16 @@ import OwnerSettingsScreen from '../screens/owner/OwnerSettingsScreen';
 import OwnerQrPosterScreen from '../screens/owner/OwnerQrPosterScreen';
 import { useLanguage } from '../lib/language-context';
 
+export type OwnerShopSection = 'services' | 'chairs' | 'staff' | 'hours' | 'payment-qr';
+
 export type OwnerShopStackParamList = {
   /** openLocation: opened from the Dashboard location nudge, so show the location panel. */
-  OwnerShop: { openLocation?: boolean } | undefined;
+  /** section: show one part of the shop page on its own, like the website's separate pages. */
+  OwnerShop: { openLocation?: boolean; section?: OwnerShopSection } | undefined;
   OwnerCustomers: undefined;
   OwnerCustomerDetail: { customerId: string };
   OwnerInventory: undefined;
-  OwnerBusiness: { initialPanel?: 'analytics' | 'report' | 'sources' | 'team' | 'contacts' | 'demo' | 'cancellations' | 'invoices' | 'payments' | 'reviews' | 'offers' | 'verification'; openInvoiceId?: string } | undefined;
+  OwnerBusiness: { initialPanel?: 'analytics' | 'insights' | 'report' | 'sources' | 'team' | 'schedule' | 'subscription' | 'contacts' | 'demo' | 'cancellations' | 'invoices' | 'payments' | 'reviews' | 'offers' | 'verification'; openInvoiceId?: string } | undefined;
   OwnerSettings: undefined;
   OwnerQrPoster: undefined;
 };

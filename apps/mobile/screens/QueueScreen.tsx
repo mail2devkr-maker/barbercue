@@ -28,9 +28,10 @@ export default function QueueScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { shops, reload: reloadShops } = useRecommendedShops();
-  const { color } = useThemeTokens();
-  const ink = { color: color.ink };
-  const muted = { color: color.muted };
+  // This screen sits on the dark-designed PremiumScreen, so its text uses that palette (never dark on dark).
+  const { fastQue } = useThemeTokens();
+  const ink = { color: fastQue.text };
+  const muted = { color: fastQue.textSecondary };
 
   const load = useCallback(async (isRefresh: boolean) => {
     if (isRefresh) setRefreshing(true);

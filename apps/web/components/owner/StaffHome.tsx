@@ -331,6 +331,7 @@ export function StaffHome({ salonId }: { salonId: string }) {
       {confirmComplete && current?.serviceSessionId && (
         <CompletePaymentDialog
           who={`${current.customerLabel} (#${current.tokenNumber}, ${current.serviceName ?? "service"})`}
+          sessionId={current.serviceSessionId}
           onClose={() => setConfirmComplete(false)}
           onConfirm={(discount) => {
             setConfirmComplete(false);

@@ -24,6 +24,7 @@ import { EmptyState, Skeleton, InlineError, NotificationBell, PremiumButton, Pre
 import { OwnerShopHero } from '../../components/owner/OwnerShopHero';
 import { showDashboardPanelLink } from '../../lib/owner-dashboard-layout';
 import { CapacitySummaryPanel } from '../../components/dashboard/CapacitySummaryPanel';
+import { OwnerOverviewPanel } from '../../components/owner/OwnerOverviewPanel';
 import { Icon3D, type Icon3DTone } from '../../components/dashboard/Icon3D';
 import { DASHBOARD_ART } from '../../components/dashboard/FloatingArt';
 import { OwnerLocationNudge } from '../../components/owner/OwnerLocationNudge';
@@ -393,6 +394,9 @@ export default function OwnerDashboardScreen() {
           </Pressable>
         </View>
       )}
+
+      {/* Website parity: the same overview cards as the website's Dashboard, from the same server numbers. */}
+      {selectedSalonId && <OwnerOverviewPanel salonId={selectedSalonId} language={language} />}
 
       {/* Owner (6 Dec): same premium look as the customer dashboard — 3D icon, title beside it,
           gold arrow; no hint lines. Destinations unchanged. */}

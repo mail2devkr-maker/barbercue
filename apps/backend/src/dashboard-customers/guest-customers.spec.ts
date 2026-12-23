@@ -16,7 +16,7 @@ describe('CustomerDirectoryQueryService.guests', () => {
   it('groups account-less queue visits by phone and categorises by completed visits', async () => {
     const { svc, findMany, assertOwnerOrAdminAccess } = make([
       // newest first, as the query orders them
-      { contactPhone: '+919000000001', contactName: 'Ravi', status: 'COMPLETED', joinedAt: d('2026-12-20T10:00:00Z'), createdByUserId: null },
+      { id: 'q1', contactPhone: '+919000000001', contactName: 'Ravi', status: 'COMPLETED', joinedAt: d('2026-12-20T10:00:00Z'), createdByUserId: null, serviceCompletedAt: d('2026-12-20T11:00:00Z'), queueFeedback: { rating: 4, comment: null } },
       { contactPhone: '+919000000001', contactName: 'Ravi K', status: 'COMPLETED', joinedAt: d('2026-12-10T10:00:00Z'), createdByUserId: null },
       { contactPhone: '+919000000001', contactName: null, status: 'CANCELLED', joinedAt: d('2026-12-01T10:00:00Z'), createdByUserId: null },
       { contactPhone: '+919000000002', contactName: 'Asha', status: 'COMPLETED', joinedAt: d('2026-12-19T10:00:00Z'), createdByUserId: 'staff1' },
@@ -30,6 +30,10 @@ describe('CustomerDirectoryQueryService.guests', () => {
     expect(byPhone['+919000000001']).toMatchObject({ name: 'Ravi', totalVisits: 3, completedVisits: 2, segment: 'repeat', joinedVia: 'QR_GUEST', firstVisitAt: '2026-12-01T10:00:00.000Z', lastVisitAt: '2026-12-20T10:00:00.000Z' });
     expect(byPhone['+919000000002']).toMatchObject({ completedVisits: 1, segment: 'new', joinedVia: 'ADDED_BY_SHOP' });
     expect(byPhone['+919000000003']).toMatchObject({ completedVisits: 0, segment: null });
+    // the latest completed visit's feedback; nothing to rate when no visit was completed
+    expect(byPhone['+919000000001'].feedback).toEqual({ rating: 4, comment: null, link: null });
+    expect(byPhone['+919000000002'].feedback).toMatchObject({ rating: null });
+    expect(byPhone['+919000000003'].feedback).toBeUndefined();
     expect(out.truncated).toBe(false);
   });
 });

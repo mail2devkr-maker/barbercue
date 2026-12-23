@@ -14,6 +14,7 @@ import { bookingWhatsAppKind, bookingWhatsAppText, whatsappLink } from '../../li
 import { color, font, fontSize, radius, space } from '../../lib/theme';
 import { Button, InlineError } from '../ui';
 import { CreateInvoiceButton } from './InvoiceTools';
+import { VisitFeedback } from './VisitFeedback';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
 
 /**
@@ -128,6 +129,7 @@ export function BookingActions({ booking, language, onChanged, onOpenInvoice }: 
           {live && <Button title={c.cancel} variant="outline" onPress={() => setMode('cancel')} style={styles.btn} />}
         </View>
       )}
+      <VisitFeedback feedback={booking.feedback} phone={phone} customerName={booking.guestName} language={language} />
       {booking.status === 'COMPLETED' && (
         <CreateInvoiceButton base={base} bookingId={booking.id} language={language} onOpen={onOpenInvoice} />
       )}

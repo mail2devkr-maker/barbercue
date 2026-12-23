@@ -25,6 +25,7 @@ import {
   resolveSalonTimeZone,
   zonedDayBounds,
 } from '../common/timezone/timezone';
+import { bookingFeedback, queueVisitFeedback } from '../queue/feedback-link';
 import { computeArrivalGuidance } from '../bookings/arrival-guidance';
 import { resolveEffectiveBookingServices } from '../bookings/effective-booking-services';
 import { CancellationPolicyService } from '../bookings/cancellation-policy.service';
@@ -60,14 +61,16 @@ const ownerBookingInclude = {
   customer: { select: { phone: true, email: true } },
   queueEntries: {
     select: {
+      id: true,
+      serviceCompletedAt: true,
+      queueFeedback: { select: { rating: true, comment: true } },
       assignedStaffId: true,
       assignedStaff: { select: { displayName: true } },
     },
     orderBy: { createdAt: 'desc' },
     take: 1,
   },
-  // Phase 16 (Ratings & Reviews) — id only, same as bookings.service.ts's own bookingDetailInclude.
-  reviews: { select: { id: true } },
+  reviews: { select: { id: true, rating: true, comment: true } },
   attributionCampaign: { select: { source: true } },
 } satisfies Prisma.BookingInclude;
 
@@ -433,6 +436,15 @@ export class DashboardBookingsService {
       hasCheckedIn,
       arrivalAlertDue,
       noShowEligible,
+      ...(booking.status === 'COMPLETED'
+        ? {
+            feedback: booking.customerId
+              ? bookingFeedback(booking.reviews[0])
+              : latestEntry
+                ? queueVisitFeedback(latestEntry)
+                : undefined,
+          }
+        : {}),
     };
   }
 

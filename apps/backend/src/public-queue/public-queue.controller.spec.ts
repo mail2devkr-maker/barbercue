@@ -6,7 +6,7 @@ describe('PublicQueueController', () => {
   let tokenService: { resolveToken: jest.Mock; resolvePendingApplication: jest.Mock; isQueueAvailable: jest.Mock; getOrCreateToken: jest.Mock; buildPublicQueueUrl: jest.Mock };
   let queueService: { joinWalkIn: jest.Mock };
   let salonAccess: { assertAccessOrAdminAccess: jest.Mock };
-  let prisma: { service: { findMany: jest.Mock }; queueEntry: { count: jest.Mock }; salonStaff: { findMany: jest.Mock } };
+  let prisma: { service: { findMany: jest.Mock }; queueEntry: { count: jest.Mock }; salonStaff: { findMany: jest.Mock }; offer: { findMany: jest.Mock } };
 
   beforeEach(() => {
     tokenService = {
@@ -22,6 +22,7 @@ describe('PublicQueueController', () => {
       service: { findMany: jest.fn().mockResolvedValue([]) },
       queueEntry: { count: jest.fn().mockResolvedValue(0) },
       salonStaff: { findMany: jest.fn().mockResolvedValue([]) },
+      offer: { findMany: jest.fn().mockResolvedValue([]) },
     };
     controller = new PublicQueueController(
       tokenService as never,
@@ -54,7 +55,9 @@ describe('PublicQueueController', () => {
         salonName: 'Fresh Cuts',
         queueAvailable: true,
         services: [],
+        currency: null,
         staff: [],
+        visitOffers: [],
         waitingCount: 0,
         estimatedWaitMinutes: null,
       });
@@ -125,6 +128,31 @@ describe('PublicQueueController', () => {
         { id: 'a', displayName: 'Amit', serviceIds: ['cut', 'spa'] },
         { id: 'b', displayName: 'Bhola', serviceIds: ['cut'] },
       ]);
+    });
+
+    it('shows each service price after the shop offer, only where an offer applies', async () => {
+      tokenService.resolveToken.mockResolvedValue({ id: 's1', name: 'Fresh Cuts', status: 'ACTIVE', currency: 'INR' });
+      tokenService.isQueueAvailable.mockReturnValue(true);
+      prisma.service.findMany.mockResolvedValue([
+        { id: 'cut', name: 'Cut', durationMinutes: 20, price: 300 },
+        { id: 'spa', name: 'Spa', durationMinutes: 60, price: 1000 },
+      ]);
+      prisma.offer.findMany.mockResolvedValue([
+        {
+          id: 'o1', title: '20% off cuts', description: null, discountType: 'PERCENT', discountValue: 20,
+          validTo: new Date('2030-01-01'), audience: 'ALL', services: [{ serviceId: 'cut' }],
+          maxRedemptions: null, perCustomerLimit: 1, minimumBookingAmount: null, maximumDiscountAmount: null,
+          applicableDays: [], dailyStartTime: null, dailyEndTime: null,
+        },
+      ]);
+
+      const result = await controller.getInfo('valid-token');
+
+      expect(result.services).toEqual([
+        { id: 'cut', name: 'Cut', durationMinutes: 20, price: 300, offerPrice: 240 },
+        { id: 'spa', name: 'Spa', durationMinutes: 60, price: 1000 },
+      ]);
+      expect(result.visitOffers).toEqual([expect.objectContaining({ id: 'o1', discountValue: 20, serviceIds: ['cut'] })]);
     });
 
     it('forwards several services and the chosen barber to the queue engine', async () => {

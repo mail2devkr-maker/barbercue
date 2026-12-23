@@ -476,6 +476,7 @@ export const DASHBOARD_PATHS = {
   queueEntries: 'queue-entries',
   subscription: 'subscription',
   serviceSessions: 'service-sessions',
+  bill: 'bill',
   staff: 'staff',
   call: 'call',
   assign: 'assign',

@@ -3,6 +3,10 @@ import { createHash } from 'node:crypto';
 import { QueueEntryStatus, type QueueFeedbackDto, type QueueFeedbackInput } from '@barbercue/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { AppException } from '../common/exceptions/app.exception';
+import { FEEDBACK_LINK_DAYS, isFeedbackToken } from './feedback-link';
+
+/** Who is rating: the account, the holder of the guest ticket, or whoever the shop sent its link to. */
+type FeedbackBy = { customerId?: string; guestToken?: string; linkToken?: string };
 
 type Row = { id: string; queueEntryId: string; rating: number; comment: string | null; createdAt: Date };
 
@@ -26,8 +30,11 @@ export class QueueFeedbackService {
     return createHash('sha256').update(token).digest('hex');
   }
 
-  private async resolveEntry(entryId: string, who: { customerId?: string; guestToken?: string }) {
-    const where = who.guestToken !== undefined
+  private async resolveEntry(entryId: string, who: FeedbackBy) {
+    if (who.linkToken !== undefined && !isFeedbackToken(entryId, who.linkToken)) throw this.notFound();
+    const where = who.linkToken !== undefined
+      ? { id: entryId, serviceCompletedAt: { gt: new Date(Date.now() - FEEDBACK_LINK_DAYS * 24 * 60 * 60_000) } }
+      : who.guestToken !== undefined
       ? { id: entryId, guestAccessHash: this.guestHash(who.guestToken), guestAccessExpiresAt: { gt: new Date() } }
       : { id: entryId, customerId: who.customerId ?? '__none__' };
     const entry = await this.prisma.queueEntry.findFirst({
@@ -57,7 +64,17 @@ export class QueueFeedbackService {
     });
   }
 
-  async get(entryId: string, who: { customerId?: string; guestToken?: string }): Promise<QueueFeedbackDto | null> {
+  /** What the page behind a shop's feedback link shows: the shop's name and any rating already given. */
+  async getByLink(entryId: string, linkToken: string): Promise<{ salonName: string; feedback: QueueFeedbackDto | null }> {
+    const entry = await this.resolveEntry(entryId, { linkToken });
+    const [salon, feedback] = await Promise.all([
+      this.prisma.salon.findUnique({ where: { id: entry.salonId }, select: { name: true } }),
+      this.prisma.queueFeedback.findUnique({ where: { queueEntryId: entry.id } }),
+    ]);
+    return { salonName: salon?.name ?? 'the shop', feedback: feedback ? this.toDto(feedback) : null };
+  }
+
+  async get(entryId: string, who: FeedbackBy): Promise<QueueFeedbackDto | null> {
     const entry = await this.resolveEntry(entryId, who);
     const row = await this.prisma.queueFeedback.findUnique({ where: { queueEntryId: entry.id } });
     return row ? this.toDto(row) : null;
@@ -65,7 +82,7 @@ export class QueueFeedbackService {
 
   async submit(
     entryId: string,
-    who: { customerId?: string; guestToken?: string },
+    who: FeedbackBy,
     input: QueueFeedbackInput,
   ): Promise<QueueFeedbackDto> {
     const entry = await this.resolveEntry(entryId, who);

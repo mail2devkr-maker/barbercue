@@ -3,7 +3,10 @@ import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-na
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import {
   MAX_WALK_IN_SERVICES,
+  bestVisitOffer,
+  visitOffersAt,
   QUEUE_ENTRIES_PATH,
+  formatMoney,
   SALON_QUEUE_PATHS,
   normalizeContactName,
   normalizeContactPhone,
@@ -26,13 +29,18 @@ type Props = NativeStackScreenProps<SearchStackParamList, 'WalkInJoin'>;
 
 export default function WalkInJoinScreen({ route }: Props) {
   const styles = useThemedStyles(makeStyles);
-  const { salonId, services } = route.params;
+  const { salonId, services, currency, countryCode, serviceOffers, visitOffers, salonTimezone } = route.params;
+  const offerPriceOf = (id: string) => serviceOffers?.find((o) => o.serviceId === id)?.offerPrice;
   const { status, user } = useAuth();
   const { t } = useLanguage();
   // Several services may be chosen (empty = any service). Barber is an optional request.
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const [staffChoices, setStaffChoices] = useState<StaffOptionDto[]>([]);
   const [preferredStaffId, setPreferredStaffId] = useState<string | null>(null);
+  // One shop offer for the whole visit, exactly as the shop will bill it.
+  const chosen = services.filter((s) => selectedServiceIds.includes(s.id));
+  const total = chosen.reduce((sum, s) => sum + s.price, 0);
+  const best = bestVisitOffer(visitOffersAt(visitOffers, new Date(), salonTimezone), chosen);
   // The shop needs to know who is in its queue and how to reach them. FastQue stores no customer
   // name, and a Google-sign-in account has no phone, so both are collected per join. The phone is
   // prefilled from the account when it has one.
@@ -213,10 +221,23 @@ export default function WalkInJoinScreen({ route }: Props) {
           >
             <Text style={styles.serviceOptionText}>
               {s.name} ({s.durationMinutes} {t.minutesAbbrev})
+              {currency
+                ? offerPriceOf(s.id) !== undefined
+                  ? ` · ${formatMoney(s.price, currency, countryCode)} → ${formatMoney(offerPriceOf(s.id)!, currency, countryCode)} (shop offer)`
+                  : ` · ${formatMoney(s.price, currency, countryCode)}`
+                : ''}
             </Text>
           </Pressable>
         ))}
       </View>
+      {currency && selectedServiceIds.length > 0 && (
+        <Text style={styles.serviceOptionText}>
+          Total: {formatMoney(total, currency, countryCode)}
+          {best
+            ? ` → ${formatMoney(total - best.saving, currency, countryCode)} with the shop offer “${best.offer.title}” (${best.offer.perCustomerLimit === 1 ? 'once per customer' : `up to ${best.offer.perCustomerLimit} times per customer`}). It is taken off your bill at the shop.`
+            : ''}
+        </Text>
+      )}
 
       {staffChoices.length > 0 && (
         <View style={styles.serviceList}>

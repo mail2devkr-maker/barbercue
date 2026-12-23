@@ -31,6 +31,7 @@ import {
   resolveSalonTimeZone,
 } from '../common/timezone/timezone';
 import { localRange } from '../owner-ops/local-time';
+import { bookingFeedback, queueVisitFeedback } from '../queue/feedback-link';
 
 const DEFAULT_PAGE_SIZE = 20;
 const MAX_PAGE_SIZE = 50;
@@ -81,6 +82,7 @@ interface CustomerHistoryBookingRow {
   guestName: string | null;
   services: { serviceName: string }[];
   service: { name: string };
+  reviews?: { rating: number; comment: string | null }[];
   queueEntries: {
     serviceStartedAt: Date | null;
     serviceCompletedAt: Date | null;
@@ -96,6 +98,7 @@ interface CustomerHistoryQueueRow {
   contactName: string | null;
   serviceStartedAt: Date | null;
   serviceCompletedAt: Date | null;
+  queueFeedback?: { rating: number; comment: string | null } | null;
   assignedStaff: { displayName: string } | null;
   service: { name: string } | null;
   serviceSessions: { status: string; service: { name: string } }[];
@@ -510,6 +513,7 @@ export class DashboardCustomersService {
                 select: { serviceName: true },
               },
               service: { select: { name: true } },
+              reviews: { select: { rating: true, comment: true } },
               queueEntries: {
                 select: {
                   serviceStartedAt: true,
@@ -536,6 +540,7 @@ export class DashboardCustomersService {
               contactName: true,
               serviceStartedAt: true,
               serviceCompletedAt: true,
+              queueFeedback: { select: { rating: true, comment: true } },
               assignedStaff: { select: { displayName: true } },
               service: { select: { name: true } },
               serviceSessions: {
@@ -647,6 +652,9 @@ export class DashboardCustomersService {
           startedAt: linkedQueue?.serviceStartedAt?.toISOString() ?? null,
           completedAt: linkedQueue?.serviceCompletedAt?.toISOString() ?? null,
           invoices: invoicesByBooking.get(booking.id) ?? [],
+          ...(booking.status === 'COMPLETED'
+            ? { feedback: bookingFeedback(booking.reviews?.[0]) }
+            : {}),
         };
       }),
       ...queueEntries.map((entry) => {
@@ -672,6 +680,9 @@ export class DashboardCustomersService {
           startedAt: entry.serviceStartedAt?.toISOString() ?? null,
           completedAt: entry.serviceCompletedAt?.toISOString() ?? null,
           invoices: invoicesByQueue.get(entry.id) ?? [],
+          ...(entry.status === 'COMPLETED'
+            ? { feedback: queueVisitFeedback(entry) }
+            : {}),
         };
       }),
     ].sort((a, b) => {

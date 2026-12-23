@@ -6,11 +6,14 @@ import {
   CREDITS_PATHS,
   DISCOVERY_PATHS,
   SALON_BOOKING_INFO_PATHS,
+  bestVisitOffer,
   computeMaxRedeemableCredits,
   computePercentageDiscountPaise,
   numberToPaise,
   paiseToRupees,
   summarizeServiceNames,
+  visitOfferSavingPaise,
+  visitOffersAt,
   type AvailabilitySlotDto,
   type BookingDetailDto,
   type BookingPaymentInfoDto,
@@ -21,6 +24,8 @@ import {
   type PublicOfferDto,
   type ServiceDto,
   type StaffOptionDto,
+  type SalonProfileDto,
+  type VisitOfferDto,
   formatBookingArrivalTime,
   formatMoney,
   formatZonedDateTime,
@@ -28,7 +33,6 @@ import {
 import {
   appliesToServices,
   customerOfferErrorText,
-  estimateFor,
   isOfferError,
   lookupPublicOffer,
   offerDiscountText,
@@ -87,6 +91,8 @@ export function BookingFlow({
   campaignKey,
   offerId,
   offerCity,
+  visitOffers,
+  serviceOffers,
 }: {
   salonId: string;
   services: ServiceDto[];
@@ -120,6 +126,10 @@ export function BookingFlow({
   // offer on a server that has no lookup by id.
   offerId?: string;
   offerCity?: string;
+  // The shop's own offers (profile `visitOffers`). With no offer chosen by link, the one that saves most on this
+  // selection (at the chosen time) is applied automatically; the server still decides.
+  visitOffers?: VisitOfferDto[];
+  serviceOffers?: SalonProfileDto["serviceOffers"];
 }) {
   const { status: authStatus, user, googleLogin } = useAuth();
   const isCustomerSession = hasCustomerBookingSession(authStatus, user);
@@ -129,18 +139,35 @@ export function BookingFlow({
   const [offerDropped, setOfferDropped] = useState(false);
   const [offerRefused, setOfferRefused] = useState(false);
   const activeOffer = offer && !offerDropped ? offer : null;
+  const [selectedSlot, setSelectedSlot] = useState<AvailabilitySlotDto | null>(null);
+  const chosenServices = services.filter((s) => selectedServiceIds.includes(s.id));
+  const chosenPaise = chosenServices.reduce((sum, s) => sum + numberToPaise(s.price), 0);
+  const websiteDiscountPaise = computePercentageDiscountPaise(chosenPaise, onlineBookingDiscountPercent);
+  // Offer id the flow works with: the one from the link, else the shop offer saving most on this selection,
+  // but only when it beats the website discount it would replace.
+  const autoOffer = offerId ? null : bestVisitOffer(visitOffersAt(visitOffers, selectedSlot?.slotStart, salonTimezone), chosenServices);
+  const autoOfferId = autoOffer && numberToPaise(autoOffer.saving) > websiteDiscountPaise ? autoOffer.offer.id : undefined;
+  const effectiveOfferId = offerId ?? autoOfferId;
+  const offerSavingPaise = activeOffer ? visitOfferSavingPaise(activeOffer, chosenServices) : 0;
 
   useEffect(() => {
-    if (!offerId) return;
     let cancelled = false;
+    if (!effectiveOfferId) {
+      void Promise.resolve().then(() => {
+        if (!cancelled) setOffer(null);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
     void Promise.resolve().then(async () => {
       // No offer is applied when it cannot be read; the booking itself is unaffected.
       const found = await lookupPublicOffer(
         (id) => apiFetch<PublicOfferDto>(`offers/${encodeURIComponent(id)}`),
-        offerCity
+        offerId && offerCity
           ? (cursor) => apiFetch<{ items: PublicOfferDto[]; nextCursor: string | null }>(`offers?${new URLSearchParams({ city: offerCity, limit: "50", ...(cursor ? { cursor } : {}) }).toString()}`)
           : null,
-        offerId,
+        effectiveOfferId,
       );
       if (cancelled) return;
       // The offer must belong to the shop being booked: another shop's offer is never shown or sent.
@@ -150,10 +177,9 @@ export function BookingFlow({
     return () => {
       cancelled = true;
     };
-  }, [offerId, offerCity, salonId]);
+  }, [effectiveOfferId, offerId, offerCity, salonId]);
   const [selectedStaffId, setSelectedStaffId] = useState<string | null | undefined>(initialStaffId);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const [selectedSlot, setSelectedSlot] = useState<AvailabilitySlotDto | null>(null);
   const checkoutReported = useRef(false);
   const [googleSubmitting, setGoogleSubmitting] = useState(false);
 
@@ -625,6 +651,8 @@ export function BookingFlow({
         currency={currency}
         countryCode={countryCode}
         onlineBookingDiscountPercent={onlineBookingDiscountPercent}
+        shopOffer={activeOffer && offerSavingPaise > 0 ? { title: activeOffer.title, saving: paiseToRupees(offerSavingPaise) } : null}
+        serviceOffers={offerId ? undefined : serviceOffers}
         onContinue={() => document.getElementById("booking-professional")?.focus()}
       />
 
@@ -691,7 +719,8 @@ export function BookingFlow({
                         <span>{s.name}</span>
                         <span>
                           {s.durationMinutes} min · {formatMoney(
-                            discountedPrice(s.price, onlineBookingDiscountPercent),
+                            // A shop offer is for the whole visit, so it is shown once on the total below.
+                            activeOffer ? s.price : discountedPrice(s.price, onlineBookingDiscountPercent),
                             currency,
                             countryCode,
                           )}
@@ -707,17 +736,16 @@ export function BookingFlow({
             <p className={styles.summaryLine}>The offer you chose is not available for this shop any more, so this booking uses the normal price.</p>
           )}
           {activeOffer && (() => {
-            const est = estimateFor(activeOffer, selectedServiceIds);
             return (
               <div className={styles.summaryLine} data-testid="offer-applied">
                 <strong>{activeOffer.title}</strong> — {offerDiscountText(activeOffer)}, {validUntilText(activeOffer.validTo)}.
-                {est && est.discount > 0 && (
+                {offerSavingPaise > 0 && (
                   <>
-                    {" "}About {formatMoney(est.subtotal, currency, countryCode)} → {formatMoney(est.total, currency, countryCode)} for your services.
+                    {" "}About {formatMoney(paiseToRupees(chosenPaise), currency, countryCode)} → {formatMoney(paiseToRupees(chosenPaise - offerSavingPaise), currency, countryCode)} for your services.
                   </>
                 )}
                 {!appliesToServices(activeOffer, selectedServiceIds) && selectedServiceIds.length > 0 && (
-                  <> It does not cover every service you chose, so FastQue may not accept it.</>
+                  <> It covers only some of the services you chose; the others stay at their normal price.</>
                 )}
                 {" "}This replaces the usual website booking discount. The final price is confirmed by FastQue when you book.
                 {offerRefused && (

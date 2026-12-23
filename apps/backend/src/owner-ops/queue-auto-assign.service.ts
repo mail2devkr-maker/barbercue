@@ -669,6 +669,7 @@ export class QueueAutoAssignService implements OnModuleInit {
         customer: { select: { phone: true } },
         assignedStaff: { select: { displayName: true } },
         assignedChair: { select: { label: true } },
+        queueFeedback: queueEntryDetailInclude.queueFeedback,
         serviceSessions: {
           where: { status: ServiceSessionStatus.ACTIVE },
           select: { id: true },
@@ -692,6 +693,7 @@ export class QueueAutoAssignService implements OnModuleInit {
             preferredStaffId: true,
             preferredStaff: { select: { displayName: true } },
             styleLookId: true,
+            reviews: { select: { rating: true, comment: true } },
           },
         },
         addOns: queueEntryDetailInclude.addOns,

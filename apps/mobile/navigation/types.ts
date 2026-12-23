@@ -1,5 +1,5 @@
 import type { NavigatorScreenParams } from '@react-navigation/native';
-import type { OperatingHoursDto, ServiceDto } from '@barbercue/shared';
+import type { OperatingHoursDto, ServiceDto, VisitOfferDto } from '@barbercue/shared';
 
 // Multi-service booking core mission — the booking wizard now carries the customer's COMPLETE
 // service selection (ordered) step to step, not a single serviceId/serviceName/servicePrice set.
@@ -47,6 +47,11 @@ export type SearchStackParamList = {
     selectedStyleName?: string;
     offerId?: string;
     offerTitle?: string;
+    /** The shop's own offers; the last step applies the best one for the chosen services and time. */
+    visitOffers?: VisitOfferDto[];
+    currency?: string | null;
+    countryCode?: string | null;
+    onlineBookingDiscountPercent?: number;
   };
   DateSelect: {
     salonId: string;
@@ -59,6 +64,11 @@ export type SearchStackParamList = {
     selectedStyleName?: string;
     offerId?: string;
     offerTitle?: string;
+    /** The shop's own offers; the last step applies the best one for the chosen services and time. */
+    visitOffers?: VisitOfferDto[];
+    currency?: string | null;
+    countryCode?: string | null;
+    onlineBookingDiscountPercent?: number;
   };
   SlotSelect: {
     salonId: string;
@@ -71,6 +81,11 @@ export type SearchStackParamList = {
     selectedStyleName?: string;
     offerId?: string;
     offerTitle?: string;
+    /** The shop's own offers; the last step applies the best one for the chosen services and time. */
+    visitOffers?: VisitOfferDto[];
+    currency?: string | null;
+    countryCode?: string | null;
+    onlineBookingDiscountPercent?: number;
   };
   ConfirmBooking: {
     salonId: string;
@@ -84,8 +99,13 @@ export type SearchStackParamList = {
     selectedStyleName?: string;
     offerId?: string;
     offerTitle?: string;
+    /** The shop's own offers; the last step applies the best one for the chosen services and time. */
+    visitOffers?: VisitOfferDto[];
+    currency?: string | null;
+    countryCode?: string | null;
+    onlineBookingDiscountPercent?: number;
   };
-  WalkInJoin: { salonId: string; salonName: string; services: ServiceDto[] };
+  WalkInJoin: { salonId: string; salonName: string; services: ServiceDto[]; currency?: string; countryCode?: string; serviceOffers?: Array<{ serviceId: string; offerId: string; offerPrice: number; saving: number }>; visitOffers?: VisitOfferDto[]; salonTimezone?: string | null };
 };
 
 export type HomeStackParamList = {

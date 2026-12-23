@@ -26,6 +26,8 @@ import { OffersPanel } from '../../components/owner/OffersPanel';
 import { BillingProfileEditor, InvoiceDetailActions } from '../../components/owner/InvoiceTools';
 import { RevenueReportPanel } from '../../components/owner/RevenueReportPanel';
 import { BookingSourcesPanel } from '../../components/owner/BookingSourcesPanel';
+import { QuickInsightsPanel } from '../../components/owner/QuickInsightsPanel';
+import { SubscriptionStatusPanel } from '../../components/owner/SubscriptionStatusPanel';
 import { TeamOverview } from '../../components/owner/TeamOverview';
 import { ContactsCheckPanel } from '../../components/owner/ContactsCheckPanel';
 import { DemoWorkspacePanel } from '../../components/owner/DemoWorkspacePanel';
@@ -35,13 +37,14 @@ import { color, font, fontSize, radius, space } from '../../lib/theme';
 import { Button, Card, EmptyState, InlineError, Screen, SectionHeader } from '../../components/ui';
 import { ON_ACCENT, useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
 
-type Panel = 'analytics' | 'report' | 'sources' | 'team' | 'contacts' | 'demo' | 'cancellations' | 'invoices' | 'payments' | 'reviews' | 'offers' | 'verification';
+type Panel = 'analytics' | 'insights' | 'report' | 'sources' | 'team' | 'schedule' | 'subscription' | 'contacts' | 'demo' | 'cancellations' | 'invoices' | 'payments' | 'reviews' | 'offers' | 'verification';
+const SELF_LOADING: readonly Panel[] = ['insights', 'report', 'sources', 'team', 'schedule', 'subscription', 'contacts', 'demo'];
 type OfferPage = { items: OfferDto[]; nextCursor: string | null };
 
 const COPY = {
   en: {
     title: 'Business center', subtitle: 'Reports and shop workflows, scoped to your selected shop.',
-    analytics: 'Analytics', report: 'Revenue report', sources: 'Booking sources', team: 'Team', contacts: 'Contacts', demo: 'Demo data', cancellations: 'Cancellations', invoices: 'Invoices', payments: 'Payments', reviews: 'Reviews', offers: 'Offers', verification: 'Verification',
+    analytics: 'Analytics', report: 'Revenue report', sources: 'Booking sources', team: 'Staff performance', schedule: 'Staff schedule', insights: 'Quick insights', subscription: 'Subscription', contacts: 'Contacts', demo: 'Demo data', cancellations: 'Cancellations', invoices: 'Invoices', payments: 'Payments', reviews: 'Reviews', offers: 'Offers', verification: 'Verification',
     retry: 'Try again', loading: 'Loading…', noShop: 'Select a shop to view its business data.',
     appointments: 'Appointments', completed: 'Completed', collected: 'Recorded collections', estimate: 'Estimated service value', noPayments: 'No payments have been recorded yet.',
     cancellationsInPeriod: 'Cancellations in period', cancellationRate: 'Cancellation rate', liveQueueSeparate: 'Live Queue (separate)', noCancellations: 'No cancellations in this period.',
@@ -56,7 +59,7 @@ const COPY = {
   },
   hi: {
     title: 'व्यवसाय केंद्र', subtitle: 'चुनी गई दुकान की रिपोर्ट और कार्य।',
-    analytics: 'विश्लेषण', report: 'राजस्व रिपोर्ट', sources: 'बुकिंग स्रोत', team: 'टीम', contacts: 'संपर्क', demo: 'डेमो डेटा', cancellations: 'रद्दीकरण', invoices: 'इनवॉइस', payments: 'भुगतान', reviews: 'समीक्षाएँ', offers: 'ऑफ़र', verification: 'सत्यापन',
+    analytics: 'विश्लेषण', report: 'राजस्व रिपोर्ट', sources: 'बुकिंग स्रोत', team: 'टीम का प्रदर्शन', schedule: 'टीम का शेड्यूल', insights: 'क्विक इनसाइट्स', subscription: 'सब्सक्रिप्शन', contacts: 'संपर्क', demo: 'डेमो डेटा', cancellations: 'रद्दीकरण', invoices: 'इनवॉइस', payments: 'भुगतान', reviews: 'समीक्षाएँ', offers: 'ऑफ़र', verification: 'सत्यापन',
     retry: 'फिर कोशिश करें', loading: 'लोड हो रहा है…', noShop: 'दुकान का डेटा देखने के लिए दुकान चुनें।',
     appointments: 'अपॉइंटमेंट', completed: 'पूरे हुए', collected: 'दर्ज की गई प्राप्तियाँ', estimate: 'अनुमानित सेवा मूल्य', noPayments: 'अभी तक कोई भुगतान दर्ज नहीं है।',
     cancellationsInPeriod: 'इस अवधि के रद्दीकरण', cancellationRate: 'रद्दीकरण दर', liveQueueSeparate: 'लाइव कतार (अलग)', noCancellations: 'इस अवधि में कोई रद्दीकरण नहीं।',
@@ -145,7 +148,7 @@ export default function OwnerBusinessScreen({ route }: { route?: { params?: { in
     if (!selectedSalonId) return;
     const requestId = ++requestSeq.current;
     const base = basePath(selectedSalonId);
-    if (panel === 'report' || panel === 'sources' || panel === 'team' || panel === 'contacts' || panel === 'demo') { setError(null); setLoading(false); return; } // these panels load themselves
+    if (SELF_LOADING.includes(panel)) { setError(null); setLoading(false); return; } // these panels load themselves
     setLoading(true);
     setError(null);
     // A shop switch must never leave the previously selected shop's records visible while the
@@ -351,7 +354,7 @@ export default function OwnerBusinessScreen({ route }: { route?: { params?: { in
     <Screen refreshing={loading} onRefresh={() => void load()} contentStyle={styles.screen}>
       <SectionHeader eyebrow={selectedSalon?.name ?? 'FastQue'} title={c.title} subtitle={c.subtitle} />
       <View style={styles.tabs}>
-        {(['analytics', 'report', 'sources', 'team', 'contacts', 'cancellations', 'invoices', 'payments', 'reviews', 'offers', 'verification', 'demo'] as Panel[]).map((item) => (
+        {(['analytics', 'insights', 'report', 'sources', 'team', 'schedule', 'contacts', 'cancellations', 'invoices', 'payments', 'reviews', 'offers', 'subscription', 'verification', 'demo'] as Panel[]).map((item) => (
           <Pressable key={item} onPress={() => { setPanel(item); setInvoice(null); setNotice(null); if (item === 'analytics' && range === '90d') setRange('30d'); }} accessibilityRole="button" accessibilityState={{ selected: panel === item }} style={[styles.tab, panel === item && styles.tabSelected]}>
             <Text style={[styles.tabText, panel === item && styles.tabTextSelected]}>{c[item]}</Text>
           </Pressable>
@@ -372,7 +375,9 @@ export default function OwnerBusinessScreen({ route }: { route?: { params?: { in
           {panel === 'analytics' && analytics && <AnalyticsPanel data={analytics} revenue={revenue} c={c} />}
           {panel === 'report' && <RevenueReportPanel salonId={selectedSalonId} language={language} />}
           {panel === 'sources' && <BookingSourcesPanel salonId={selectedSalonId} language={language} />}
-          {panel === 'team' && <TeamOverview salonId={selectedSalonId} language={language} />}
+          {panel === 'insights' && <QuickInsightsPanel salonId={selectedSalonId} />}
+          {(panel === 'team' || panel === 'schedule') && <TeamOverview key={panel} salonId={selectedSalonId} language={language} initialTab={panel === 'schedule' ? 'schedule' : 'performance'} />}
+          {panel === 'subscription' && <SubscriptionStatusPanel salonId={selectedSalonId} />}
           {panel === 'contacts' && <ContactsCheckPanel salonId={selectedSalonId} />}
           {panel === 'demo' && <DemoWorkspacePanel salonId={selectedSalonId} />}
           {panel === 'cancellations' && cancellations && <CancellationPanel data={cancellations} c={c} />}

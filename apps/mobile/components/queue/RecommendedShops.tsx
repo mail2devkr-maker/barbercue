@@ -65,12 +65,12 @@ export function RecommendedShops({
 }) {
   const { language } = useLanguage();
   const hi = language === Language.HI;
-  const { color } = useThemeTokens();
+  const { fastQue } = useThemeTokens(); // drawn on PremiumScreen
   return (
     <View testID="recommended-shops">
       <View style={styles.headRow}>
         <Text style={styles.headStar}>★</Text>
-        <Text style={[styles.headTitle, { color: color.ink }]} accessibilityRole="header">
+        <Text style={[styles.headTitle, { color: fastQue.text }]} accessibilityRole="header">
           {hi ? 'आपके पास के सुझाए गए सैलून' : 'Recommended Shops Near You'}
         </Text>
         <Pressable onPress={onSeeAll} hitSlop={8} accessibilityRole="link">
@@ -84,10 +84,10 @@ export function RecommendedShops({
         </View>
       )}
       {shops.state === 'error' && (
-        <Text style={[styles.muted, { color: color.muted }]}>{hi ? 'सैलून लोड नहीं हो सके।' : "Couldn't load nearby shops."}</Text>
+        <Text style={[styles.muted, { color: fastQue.textSecondary }]}>{hi ? 'सैलून लोड नहीं हो सके।' : "Couldn't load nearby shops."}</Text>
       )}
       {shops.state === 'ready' && shops.data.length === 0 && (
-        <Text style={[styles.muted, { color: color.muted }]}>{hi ? 'अभी आपके पास कोई सैलून नहीं मिला।' : 'No shops found near you yet.'}</Text>
+        <Text style={[styles.muted, { color: fastQue.textSecondary }]}>{hi ? 'अभी आपके पास कोई सैलून नहीं मिला।' : 'No shops found near you yet.'}</Text>
       )}
       {shops.state === 'ready' &&
         shops.data.map((shop) => <ShopCard key={shop.id} shop={shop} hi={hi} onOpen={onOpen} />)}

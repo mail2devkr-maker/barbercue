@@ -15,6 +15,7 @@ import {
 import { AppException } from '../common/exceptions/app.exception';
 import { SalonAccessService } from '../common/salon-access/salon-access.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { queueVisitFeedback } from '../queue/feedback-link';
 import {
   decodeCustomerDirectoryCursor,
   decodeCustomerServicesCursor,
@@ -333,7 +334,10 @@ export class CustomerDirectoryQueryService {
       where: { salonId, customerId: null, bookingId: null, contactPhone: { not: null } },
       orderBy: { joinedAt: 'desc' },
       take: LIMIT,
-      select: { contactPhone: true, contactName: true, status: true, joinedAt: true, createdByUserId: true },
+      select: {
+        id: true, contactPhone: true, contactName: true, status: true, joinedAt: true, createdByUserId: true,
+        serviceCompletedAt: true, queueFeedback: { select: { rating: true, comment: true } },
+      },
     });
     const byPhone = new Map<string, OwnerGuestCustomerDto>();
     for (const r of rows) {
@@ -354,7 +358,10 @@ export class CustomerDirectoryQueryService {
         byPhone.set(phone, g);
       }
       g.totalVisits += 1;
-      if (r.status === QueueEntryStatus.COMPLETED) g.completedVisits += 1;
+      if (r.status === QueueEntryStatus.COMPLETED) {
+        g.completedVisits += 1;
+        g.feedback ??= queueVisitFeedback(r); // newest first, so this is the latest completed visit
+      }
       g.firstVisitAt = r.joinedAt.toISOString(); // rows are newest-first, so the last one seen is the oldest
       if (!g.name && r.contactName?.trim()) g.name = r.contactName.trim();
     }

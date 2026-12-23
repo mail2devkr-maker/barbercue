@@ -5,6 +5,10 @@ import {
   offerListQuerySchema,
   offerPreviewSchema,
   publicOfferQuerySchema,
+  bestVisitOffer,
+  visitOffersAt,
+  visitOfferSavingPaise,
+  type VisitOfferDto,
 } from "../offers";
 
 const serviceA = "550e8400-e29b-41d4-a716-446655440000";
@@ -114,5 +118,49 @@ describe("offers shared contracts", () => {
     expect(
       createOfferSchema.safeParse({ ...validOffer, serviceIds: [] }).success,
     ).toBe(true);
+  });
+});
+
+describe("shop offers on a whole visit", () => {
+  const cut = { id: "cut", price: 300 };
+  const spa = { id: "spa", price: 700 };
+  const visitOffer = (over: Partial<VisitOfferDto> = {}): VisitOfferDto => ({
+    id: "o1", title: "20% off", discountType: "PERCENT", discountValue: 20, serviceIds: [],
+    minimumBookingAmount: null, maximumDiscountAmount: null, perCustomerLimit: 1,
+    applicableDays: [], dailyStartTime: null, dailyEndTime: null, ...over,
+  });
+
+  it("discounts only covered services, and caps a percentage for the visit as a whole", () => {
+    expect(visitOfferSavingPaise(visitOffer({ serviceIds: ["cut"] }), [cut, spa])).toBe(6000);
+    expect(visitOfferSavingPaise(visitOffer({ maximumDiscountAmount: 150 }), [cut, spa])).toBe(15000);
+  });
+
+  it("takes a flat amount once per visit, never more than the covered services cost", () => {
+    const flat = visitOffer({ discountType: "FLAT", discountValue: 100 });
+    expect(visitOfferSavingPaise(flat, [cut, spa])).toBe(10000);
+    expect(visitOfferSavingPaise({ ...flat, discountValue: 500, serviceIds: ["cut"] }, [cut, spa])).toBe(30000);
+  });
+
+  it("judges the minimum spend on the complete bill", () => {
+    const min = visitOffer({ minimumBookingAmount: 1000 });
+    expect(visitOfferSavingPaise(min, [spa])).toBe(0);
+    expect(visitOfferSavingPaise(min, [cut, spa])).toBe(20000);
+  });
+
+  it("keeps an offer to its days and hours in the shop's time, and never promises it without a time", () => {
+    const weekdays = visitOffer({ applicableDays: [1, 2, 3, 4, 5], dailyStartTime: "14:00", dailyEndTime: "17:00" });
+    const at = (iso: string | null) => visitOffersAt([weekdays], iso, "Asia/Kolkata").length;
+    expect(at("2026-10-27T09:30:00Z")).toBe(1); // Tue 15:00
+    expect(at("2026-10-27T12:30:00Z")).toBe(0); // Tue 18:00
+    expect(at("2026-10-31T09:30:00Z")).toBe(0); // Sat 15:00
+    expect(at(null)).toBe(0);
+    expect(visitOffersAt([visitOffer()], null, null)).toHaveLength(1);
+  });
+
+  it("gives a visit the one offer that saves most, or none", () => {
+    const flat = visitOffer({ id: "o2", discountType: "FLAT", discountValue: 100 });
+    expect(bestVisitOffer([visitOffer(), flat], [cut])).toMatchObject({ offer: { id: "o2" }, saving: 100 });
+    expect(bestVisitOffer([visitOffer(), flat], [cut, spa])).toMatchObject({ offer: { id: "o1" }, saving: 200 });
+    expect(bestVisitOffer([visitOffer({ serviceIds: ["other"] })], [cut])).toBeNull();
   });
 });

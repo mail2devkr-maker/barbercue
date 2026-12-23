@@ -40,6 +40,7 @@ import type {
   VerificationSubjectType,
 } from "../enums";
 import type { QueueEntryPhase } from "../queue-phase";
+import type { VisitOfferDto } from "../offers";
 
 // DTO shapes only — no I/O, no ORM types leak here. These mirror DATABASE.md/API.md and are the
 // contract both apps/web and apps/mobile code against; the backend is the source of truth for
@@ -618,6 +619,9 @@ export interface SalonListItemDto extends SalonSummary {
   offerHeadline?: { count: number; maxPercent: number | null; maxSaving: number } | null;
   // For each service shown on the card: its best discount that every customer is sure to get.
   serviceOffers?: Array<{ serviceId: string; offerId: string; offerPrice: number; saving: number }>;
+  // Salon profile only: offers every customer can use and that have uses left. Pick with
+  // visitOffersAt() (days/hours) and bestVisitOffer() (one offer for the whole visit).
+  visitOffers?: VisitOfferDto[];
 }
 
 /**
@@ -1050,6 +1054,8 @@ export interface OwnerBookingDetailDto extends BookingDetailDto {
   hasCheckedIn: boolean;
   arrivalAlertDue: boolean;
   noShowEligible: boolean;
+  /** Completed bookings only. */
+  feedback?: VisitFeedbackDto;
 }
 
 // P0 arrival-alert mission — the full-screen owner overlay's "what needs my attention right now"
@@ -1168,6 +1174,8 @@ export interface OwnerGuestCustomerDto {
   segment: CustomerSegment | null;
   /** QR_GUEST joined by scanning the shop QR; ADDED_BY_SHOP was entered by shop staff. */
   joinedVia: "QR_GUEST" | "ADDED_BY_SHOP";
+  /** Their latest completed visit: its rating, or the link to ask for one. */
+  feedback?: VisitFeedbackDto;
 }
 
 export interface OwnerGuestCustomersDto {
@@ -1352,6 +1360,14 @@ export interface CustomerQueueHistoryItemDto {
 
 // Adds display fields a UI needs (customer queue-status view, staff dashboard) without extra
 // round-trips — same "extend the base DTO" pattern as BookingDetailDto extending BookingDto.
+/** A finished visit's rating, or how to ask for one. */
+export interface VisitFeedbackDto {
+  rating: number | null;
+  comment: string | null;
+  /** Page where the customer can rate this visit; null once rated or when it cannot be rated. */
+  link: string | null;
+}
+
 export interface QueueEntryDetailDto extends QueueEntryDto {
   serviceId: string | null;
   serviceName: string | null;
@@ -1405,6 +1421,8 @@ export interface QueueEntryDetailDto extends QueueEntryDto {
   addOns?: QueueEntryAddOnDto[];
   /** Sum of the add-ons' minutes (already included in this entry's own wait/ETA math). */
   addOnMinutes?: number;
+  /** Completed visits only. */
+  feedback?: VisitFeedbackDto;
 }
 
 export interface QueueEntryAddOnDto {
@@ -1467,6 +1485,8 @@ export interface DashboardQueueDto {
    */
   revision?: number;
   serverTime?: string;
+  /** Salon-local YYYY-MM-DD the Completed / Cancelled sections are for (absent on older servers). */
+  selectedDate?: string | null;
   /** Server-authoritative sections: every entry appears in exactly ONE of these. */
   sections?: DashboardQueueSectionsDto;
   counts?: {
@@ -1542,6 +1562,8 @@ export const NOTIFICATION_TYPES = [
   "booking.corrected",
   "queue.turn_approaching",
   "queue.arrival_check",
+  // Told to a signed-in customer when a Live Queue service is completed: rate this visit.
+  "queue.feedback_request",
   "owner.booking.created",
   "owner.booking.cancelled",
   "owner.booking.no_show",
@@ -1616,6 +1638,7 @@ const CUSTOMER_ACTIVITY_TYPES: ReadonlySet<NotificationType> = new Set<Notificat
   "booking.rescheduled_by_shop",
   "queue.turn_approaching",
   "queue.arrival_check",
+  "queue.feedback_request",
   "home.booking.update",
   "commerce.order.updated",
   "commerce.return.updated",
@@ -1830,6 +1853,10 @@ export interface PublicQueueServiceOptionDto {
   id: string;
   name: string;
   durationMinutes: number;
+  /** List price (absent on older servers). */
+  price?: number;
+  /** Price after the shop's published offer, present only when one applies. */
+  offerPrice?: number;
 }
 
 // GET public-queue/:token response. Never includes Salon.id, ownerUserId, or anything not needed
@@ -1843,6 +1870,10 @@ export interface PublicQueueInfoDto {
   // but unpublished). services is then empty and the page shows "coming soon".
   comingSoon?: boolean;
   services: PublicQueueServiceOptionDto[];
+  /** ISO currency of the service prices (absent on older servers). */
+  currency?: string | null;
+  /** Shop offers that apply to a visit joined now (days/hours checked); bestVisitOffer() gives the total. */
+  visitOffers?: VisitOfferDto[];
   /** Barbers the customer may ask for when joining (optional; absent on older servers). */
   staff?: PublicQueueStaffOptionDto[];
   waitingCount: number;

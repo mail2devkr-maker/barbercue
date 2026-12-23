@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { QueueFeedbackService } from './queue-feedback.service';
+import { queueVisitFeedback } from './feedback-link';
 
 const TOKEN = 'a'.repeat(43);
 const HASH = createHash('sha256').update(TOKEN).digest('hex');
@@ -45,5 +46,30 @@ describe('QueueFeedbackService', () => {
   it('a second submit (unique queueEntryId) is a friendly conflict, not a 500', async () => {
     const { svc } = make({ id: 'q1', salonId: 's1', customerId: null, status: 'COMPLETED' }, () => { throw Object.assign(new Error('dup'), { code: 'P2002' }); });
     await expect(svc.submit('q1', { guestToken: TOKEN }, { rating: 5 })).rejects.toMatchObject({ code: 'QUEUE_FEEDBACK_EXISTS' });
+  });
+
+  describe('the link a shop sends', () => {
+    const secret = process.env.JWT_ACCESS_SECRET;
+    beforeEach(() => { process.env.JWT_ACCESS_SECRET = 'test-secret-for-feedback-links'; });
+    afterAll(() => { if (secret === undefined) delete process.env.JWT_ACCESS_SECRET; else process.env.JWT_ACCESS_SECRET = secret; });
+    const linkFor = (id: string) => queueVisitFeedback({ id, serviceCompletedAt: new Date() }).link!;
+
+    it('opens exactly the visit it was made for', async () => {
+      const link = linkFor('q1');
+      expect(link).toContain('/feedback/q1#');
+      const linkToken = link.split('#')[1];
+      const { svc, create } = make({ id: 'q1', salonId: 's1', customerId: null, status: 'COMPLETED' });
+      await svc.submit('q1', { linkToken }, { rating: 5 });
+      expect(create).toHaveBeenCalledTimes(1);
+      const other = make({ id: 'q2', salonId: 's1', customerId: null, status: 'COMPLETED' });
+      await expect(other.svc.submit('q2', { linkToken }, { rating: 5 })).rejects.toMatchObject({ code: 'QUEUE_ENTRY_NOT_FOUND' });
+      await expect(other.svc.submit('q2', { linkToken: '' }, { rating: 5 })).rejects.toMatchObject({ code: 'QUEUE_ENTRY_NOT_FOUND' });
+      expect(other.findFirst).not.toHaveBeenCalled();
+    });
+
+    it('is not offered once rated, or after 30 days', () => {
+      expect(queueVisitFeedback({ id: 'q1', serviceCompletedAt: new Date(), queueFeedback: { rating: 4, comment: null } })).toEqual({ rating: 4, comment: null, link: null });
+      expect(queueVisitFeedback({ id: 'q1', serviceCompletedAt: new Date(Date.now() - 31 * 86_400_000) }).link).toBeNull();
+    });
   });
 });

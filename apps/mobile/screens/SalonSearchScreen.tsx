@@ -8,6 +8,7 @@ import {
   POPULAR_SERVICES,
   Role,
   SHOP_CLOSED_TODAY_MESSAGE,
+  salonOfferHeadline,
   SALON_DISCOVERY_CATEGORIES,
   formatDistance,
   formatMoney,
@@ -939,6 +940,12 @@ export default function SalonSearchScreen({ navigation, route }: Props) {
                   {t.startingPricePrefix}{formatMoney(item.priceMin, item.currency, item.countryCode)}
                 </Text>
               )}
+              {salonOfferHeadline(item, (amount) => formatMoney(amount, item.currency, item.countryCode)) ? (
+                <Text style={styles.cardOffer}>
+                  {'🏷 ' + salonOfferHeadline(item, (amount) => formatMoney(amount, item.currency, item.countryCode))}
+                  {item.offers?.[0]?.title ? ` · ${item.offers[0].title}` : ''}
+                </Text>
+              ) : null}
               {item.isClosedForToday && (
                 <Text style={styles.closedToday}>{SHOP_CLOSED_TODAY_MESSAGE}</Text>
               )}
@@ -1197,6 +1204,7 @@ const makeStyles = ({ color, fastQue }: ThemeTokens) => StyleSheet.create({
   cardMeta: { fontFamily: font.bodyMedium, fontSize: fontSize.xs, color: fastQue.textSecondary, marginTop: space[1] },
   // Owner video (3 Dec): thin orange price/status text was unreadable on the phone — solid, theme-aware colours.
   cardPrice: { fontFamily: font.bodySemiBold, fontSize: fontSize.sm, color: fastQue.text, marginTop: space[1] },
+  cardOffer: { fontFamily: font.bodySemiBold, fontSize: fontSize.sm, color: color.accent, marginTop: space[1] },
   cardStatus: { fontFamily: font.bodySemiBold, fontSize: fontSize.xs, color: fastQue.textSecondary, marginTop: space[1] },
   cardStatusOpen: { color: fastQue.success },
   cardActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2], marginTop: space[2] },
