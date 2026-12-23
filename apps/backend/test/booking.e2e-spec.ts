@@ -3,7 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types';
-import { Role, SessionAudience } from '@barbercue/shared';
+import { Role } from '@barbercue/shared';
 import { AppModule } from '../src/app.module';
 import { AllExceptionsFilter } from '../src/common/filters/all-exceptions.filter';
 import { PrismaService } from '../src/prisma/prisma.service';
@@ -94,22 +94,14 @@ describe('Bookings (e2e, live database)', () => {
       );
     }
     customerTokens = customerRoles.map((r) =>
-      tokens.signAccessToken(
-        r.userId,
-        [Role.CUSTOMER],
-        SessionAudience.CUSTOMER,
-      ),
+      tokens.signAccessToken(r.userId, [Role.CUSTOMER]),
     );
     customerUserIds = customerRoles.map((r) => r.userId);
 
     const marcus = await prisma.user.findUniqueOrThrow({
       where: { email: 'marcus@barbercue-demo.com' },
     });
-    staffToken = tokens.signAccessToken(
-      marcus.id,
-      [Role.SALON_STAFF],
-      SessionAudience.STAFF,
-    );
+    staffToken = tokens.signAccessToken(marcus.id, [Role.SALON_STAFF]);
   });
 
   afterAll(async () => {

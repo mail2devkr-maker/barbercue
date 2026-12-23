@@ -33,7 +33,7 @@ erDiagram
   salons ||--o| talent_employers : "hires through"
   talent_vacancies ||--o{ talent_applications : receives
 ```
-Also `talent_reports` and the append-only `talent_audit_events`. Migration `20261214090000_fastque_talent_phase1` only
+Also `talent_reports` and the append-only `talent_audit_events`. Migration `20261225000000_fastque_talent_phase1` only
 creates types, tables, indexes, one function and one trigger; no existing table is altered.
 
 ## Workflows
@@ -81,7 +81,7 @@ Base `/api/v1/talent`: `public/*` (landing, jobs, professionals, files, flags), 
 ## Try it locally
 1. Backend: `apps/backend/.env` (git-ignored) points at the `talent_dev` database, port 3100 → `npx nest build && node dist/main.js`.
 2. Web: `apps/web/.env.local` → `npx next build && npx next start -p 3101`.
-3. Accounts: `node scripts/talent-demo-seed.cjs` in `apps/backend`. Password: `DEMO_PASSWORD` in that file. Admin code: add `--code`.
+3. Accounts: create your own test accounts in the local database. No demo account script ships with the platform.
 
 ## Rollback
 Set the flags to false. The tables can stay: no existing code reads them. Deploy order: migration, backend, flags, then the website flag.

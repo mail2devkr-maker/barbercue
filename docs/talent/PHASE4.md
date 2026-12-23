@@ -30,7 +30,7 @@
   and audit. CSV exports (open in Excel; no professional phone, email or date of birth; spreadsheet-formula safe; audited),
   audit trail search, bulk approve/reject of employers and vacancies (up to 50, each audited).
 - **Staff roles** (add-ons to an internal admin login): RECRUITMENT_ADMIN, RECRUITER, VERIFICATION_OFFICER, SUPPORT, FINANCE.
-- Migration `20261214120000_fastque_talent_phase4`: new tables, one new nullable column on `talent_vacancies`, new values on
+- Migration `20261225003000_fastque_talent_phase4`: new tables, one new nullable column on `talent_vacancies`, new values on
   the Talent staff-role enum. No table outside Talent is altered.
 
 ## Who may do what
