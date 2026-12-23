@@ -77,6 +77,31 @@ describe('SiteHeader mobile navigation', () => {
     ]);
   });
 
+  it('shows Jobs on the homepage and the inner pages once FastQue Talent is switched on', () => {
+    const before = process.env.NEXT_PUBLIC_FASTQUE_TALENT_ENABLED;
+    process.env.NEXT_PUBLIC_FASTQUE_TALENT_ENABLED = 'true';
+    try {
+      // The link lists are built when the module loads, so load a fresh copy with the switch on.
+      jest.isolateModules(() => {
+        const R = require('react');
+        const T = require('react-test-renderer');
+        require('next/navigation').usePathname.mockReturnValue('/');
+        require('../../../lib/auth-context').useAuth.mockReturnValue({ user: null, status: 'unauthenticated' });
+        const { SiteHeader: Fresh } = require('../SiteHeader');
+        for (const path of ['/', '/search']) {
+          require('next/navigation').usePathname.mockReturnValue(path);
+          let tree;
+          R.act(() => { tree = T.create(<Fresh />); });
+          const jobs = tree.root.findAllByType('a').filter((a) => a.children.join('') === 'Jobs').map((a) => a.props.href);
+          expect({ path, jobs }).toEqual({ path, jobs: ['/talent'] });
+        }
+      });
+    } finally {
+      if (before === undefined) delete process.env.NEXT_PUBLIC_FASTQUE_TALENT_ENABLED;
+      else process.env.NEXT_PUBLIC_FASTQUE_TALENT_ENABLED = before;
+    }
+  });
+
   it('keeps the existing links, labels and destinations for a signed-out visitor', () => {
     const tree = render('/search');
     open(tree);
