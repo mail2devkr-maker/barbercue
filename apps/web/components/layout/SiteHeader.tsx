@@ -28,7 +28,14 @@ const OWNER_SHELL_PATH = /^\/dashboard\/(salons\/[^/]+|admin)(\/.*)?$/;
 // The customer area renders its own app top bar (DashboardShell); see HideOnOwnerShell.
 const CUSTOMER_SHELL_PATH = /^\/account(\/.*)?$/;
 
-const HOME_LINKS = [{href:"/search",label:"Explore Salons"},{href:"/#services",label:"Services"},{href:"/offers",label:"Offers"},{href:"/careers",label:"Opportunities"},{href:"/#for-shops",label:"For Businesses"}] as const;
+const HOME_LINKS = [
+  { href: "/search", label: "Explore Salons" },
+  { href: "/#services", label: "Services" },
+  { href: "/offers", label: "Offers" },
+  ...(talentLinksEnabled() ? [{ href: "/talent", label: "Jobs" }] : []),
+  { href: "/careers", label: "Opportunities" },
+  { href: "/#for-shops", label: "For Businesses" },
+];
 
 const PRIMARY_LINKS: ReadonlyArray<{
   href: string;
