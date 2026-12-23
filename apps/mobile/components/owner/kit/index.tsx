@@ -202,7 +202,8 @@ export const istPlus = (days: number) => new Date(Date.now() + 330 * 60_000 + da
 export const istToIso = (local: string) => new Date(`${local}:00+05:30`).toISOString();
 export const isoToIst = (iso: string) => new Date(new Date(iso).getTime() + 330 * 60_000).toISOString().slice(0, 16);
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-export const dayText = (ymd: string) => `${Number(ymd.slice(8, 10))} ${MONTHS[Number(ymd.slice(5, 7)) - 1]?.slice(0, 3)} ${ymd.slice(0, 4)}`;
+const MONTHS_HI = ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'];
+export const dayText = (ymd: string, hi = false) => `${Number(ymd.slice(8, 10))} ${hi ? MONTHS_HI[Number(ymd.slice(5, 7)) - 1] : MONTHS[Number(ymd.slice(5, 7)) - 1]?.slice(0, 3)} ${ymd.slice(0, 4)}`;
 export function timeText(hhmm: string): string {
   const h = Number(hhmm.slice(0, 2));
   return `${h % 12 || 12}:${hhmm.slice(3, 5)} ${h >= 12 ? 'PM' : 'AM'}`;
@@ -224,9 +225,10 @@ export function DateField({ label, value, onChange, min, max, optional }: { labe
   const s = useThemedStyles(makeStyles);
   const [open, setOpen] = useState(false);
   const w = useWords();
+  const hi = w('en', 'hi') === 'hi';
   const start = (value || (min && min > istToday() ? min : istToday())).slice(0, 7);
   const [ym, setYm] = useState(start);
-  const shown = value ? dayText(value) : optional ? w('Not set', 'तय नहीं') : w('Choose a date', 'तारीख चुनें');
+  const shown = value ? dayText(value, hi) : optional ? w('Not set', 'तय नहीं') : w('Choose a date', 'तारीख चुनें');
   return (
     <Field label={label}>
       <Pressable onPress={() => { setYm(start); setOpen(true); }} accessibilityRole="button" accessibilityLabel={`${label}: ${shown}`} style={[s.input, base.split]}>
@@ -235,16 +237,16 @@ export function DateField({ label, value, onChange, min, max, optional }: { labe
       <FilterSheet visible={open} title={label} onClose={() => setOpen(false)} closeLabel={w('Close', 'बंद करें')}>
         <View style={base.sheet}>
           <View style={base.split}>
-            <Pressable onPress={() => setYm(shiftMonth(ym, -1))} hitSlop={12} accessibilityRole="button" accessibilityLabel="Previous month" style={base.arrow}><Text style={s.optionText}>‹</Text></Pressable>
-            <Text style={s.optionText}>{MONTHS[Number(ym.slice(5, 7)) - 1]} {ym.slice(0, 4)}</Text>
-            <Pressable onPress={() => setYm(shiftMonth(ym, 1))} hitSlop={12} accessibilityRole="button" accessibilityLabel="Next month" style={base.arrow}><Text style={s.optionText}>›</Text></Pressable>
+            <Pressable onPress={() => setYm(shiftMonth(ym, -1))} hitSlop={12} accessibilityRole="button" accessibilityLabel={w('Previous month', 'पिछला महीना')} style={base.arrow}><Text style={s.optionText}>‹</Text></Pressable>
+            <Text style={s.optionText}>{(hi ? MONTHS_HI : MONTHS)[Number(ym.slice(5, 7)) - 1]} {ym.slice(0, 4)}</Text>
+            <Pressable onPress={() => setYm(shiftMonth(ym, 1))} hitSlop={12} accessibilityRole="button" accessibilityLabel={w('Next month', 'अगला महीना')} style={base.arrow}><Text style={s.optionText}>›</Text></Pressable>
           </View>
           <View style={base.month}>
-            {['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((d) => <View key={d} style={base.cell}><Text style={s.sheetMuted}>{d}</Text></View>)}
+            {(hi ? ['सो', 'मं', 'बु', 'गु', 'शु', 'श', 'र'] : ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']).map((d) => <View key={d} style={base.cell}><Text style={s.sheetMuted}>{d}</Text></View>)}
             {monthCells(ym).map((d, i) => {
               const off = !d || (min !== undefined && d < min) || (max !== undefined && max !== '' && d > max);
               return (
-                <Pressable key={d || `b${i}`} disabled={off} onPress={() => { onChange(d); setOpen(false); }} accessibilityRole={d ? 'button' : undefined} accessibilityLabel={d ? dayText(d) : undefined} style={[base.cell, d !== '' && d === value && s.cellOn]}>
+                <Pressable key={d || `b${i}`} disabled={off} onPress={() => { onChange(d); setOpen(false); }} accessibilityRole={d ? 'button' : undefined} accessibilityLabel={d ? dayText(d, hi) : undefined} style={[base.cell, d !== '' && d === value && s.cellOn]}>
                   <Text style={[s.optionText, off && s.off, d !== '' && d === value && s.cellOnText]}>{d ? Number(d.slice(8)) : ''}</Text>
                 </Pressable>
               );

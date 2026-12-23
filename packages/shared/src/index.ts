@@ -46,6 +46,7 @@ export * from './crm';
 export * from './partner-agent';
 export * from './work-marketplace';
 export * from './home-services';
+export * from './home-services-hindi';
 export * from './maintenance';
 export * from './talent';
 export * from './talent-copy';

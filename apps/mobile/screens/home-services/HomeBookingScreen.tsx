@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { AccountStackParamList } from '../../navigation/types';
 import { ApiError } from '../../lib/api';
-import { etaText, homeApi, istHour, money, newKey, PlainError, time, useBag, useLang, useLoad, usePlace, when, type BagItem, type HomeOption, type HomeQuoteDto } from '../../lib/home';
+import { homeApi, istHour, money, newKey, PlainError, useBag, useLang, useLoad, usePlace, type BagItem, type HomeOption, type HomeQuoteDto } from '../../lib/home';
 import { base as kit, Box, Btn, Check, Chip, DateField, Expand, Input, istPlus, istToday, Note, Row, Split, Txt } from '../../components/owner/kit';
 import { Page } from '../../components/jobs/JobUi';
 import { AddressForm, addressBody, addressReady, EMPTY_ADDRESS, type Addr } from '../../components/home-services/AddressForm';
@@ -25,7 +25,7 @@ const partOf = (iso: string): Part => { const h = istHour(iso); return h < 12 ? 
 
 export default function HomeBookingScreen({ navigation, route }: NativeStackScreenProps<AccountStackParamList, 'HomeBooking'>) {
   const { packageId: pkg, providerId: pkgProvider, offers } = route.params ?? {};
-  const { t, lang } = useLang();
+  const { t, lang, tr, time, etaText, when } = useLang();
   const [bag, setBag] = useBag();
   const [place] = usePlace();
   const { data: addresses, error: addressError, reload: reloadAddresses } = useLoad<Addr[]>('home/me/addresses');
@@ -62,7 +62,7 @@ export default function HomeBookingScreen({ navigation, route }: NativeStackScre
     return () => clearTimeout(id);
   }, [hold]);
 
-  if (!group) return <Page><Note text="Your bag is empty." /><Btn kind="primary" label="Choose a service" onPress={() => navigation.navigate('HomeSearch')} /></Page>;
+  if (!group) return <Page><Note text={tr('Your bag is empty.')} /><Btn kind="primary" label={tr('Choose a service')} onPress={() => navigation.navigate('HomeSearch')} /></Page>;
 
   const chosenAddress = newAddress ? null : (addressId ?? addresses?.[0]?.id ?? null);
   const ready = !!chosenAddress || addressReady(form);
@@ -129,34 +129,34 @@ export default function HomeBookingScreen({ navigation, route }: NativeStackScre
   return (
     <Page>
       <Txt kind="h1">{t('bag')}</Txt>
-      {groups.length > 1 && !pkg && <Note text={`You chose services from ${groups.length} providers. Each is a separate appointment with its own time, price and payment; book them one by one. Nothing is split without you seeing it.`} />}
-      {pkg ? <Note text={`Package · ${group.items.length} services`} /> : groups.map((g) => (
+      {groups.length > 1 && !pkg && <Note text={tr(`You chose services from ${groups.length} providers. Each is a separate appointment with its own time, price and payment; book them one by one. Nothing is split without you seeing it.`)} />}
+      {pkg ? <Note text={tr(`Package · ${group.items.length} services`)} /> : groups.map((g) => (
         <Box key={g.key}>
-          <Txt kind="strong">{g.title}</Txt>
+          <Txt kind="strong">{tr(g.title)}</Txt>
           {g.items.map((i) => (
             <View key={`${i.offeringId ?? ''}${i.serviceCode}`} style={kit.gap}>
-              <Txt>{i.name}</Txt>
+              <Txt>{tr(i.name)}</Txt>
               <Row>
-                <Btn label="−" a11y={`Fewer: ${i.name}`} onPress={() => quantity(i, -1)} />
-                <Txt>{i.quantity} {i.quantity > 1 ? 'people' : 'person'}</Txt>
-                <Btn label="+" a11y={`More: ${i.name}`} disabled={i.quantity >= 10} onPress={() => quantity(i, 1)} />
+                <Btn label="−" a11y={tr(`Fewer: ${i.name}`)} onPress={() => quantity(i, -1)} />
+                <Txt>{i.quantity} {tr(i.quantity > 1 ? 'people' : 'person')}</Txt>
+                <Btn label="+" a11y={tr(`More: ${i.name}`)} disabled={i.quantity >= 10} onPress={() => quantity(i, 1)} />
               </Row>
             </View>
           ))}
-          {groups.length > 1 && (g.key === group.key ? <Row><Chip tone="ok" text="Booking this" /></Row> : <Btn label="Book this one" a11y={`Book this one: ${g.title}`} onPress={() => { setGroupKey(g.key); resetAll(); }} />)}
+          {groups.length > 1 && (g.key === group.key ? <Row><Chip tone="ok" text={tr('Booking this')} /></Row> : <Btn label={tr('Book this one')} a11y={tr(`Book this one: ${g.title}`)} onPress={() => { setGroupKey(g.key); resetAll(); }} />)}
         </Box>
       ))}
 
       <Box>
         <Txt kind="h2">{t('address')}</Txt>
         {!addresses && <Loading error={addressError} retry={reloadAddresses} />}
-        {addresses?.map((a) => <Check key={a.id} radio label={`${a.label}: ${a.house}, ${a.locality}`} checked={chosenAddress === a.id} onChange={() => { setAddressId(a.id); setNewAddress(false); resetAll(); }} />)}
-        {!!addresses?.length && <Check radio label="+ New" checked={!chosenAddress} onChange={() => { setAddressId(null); setNewAddress(true); resetAll(); }} />}
+        {addresses?.map((a) => <Check key={a.id} radio label={`${tr(a.label)}: ${a.house}, ${a.locality}`} checked={chosenAddress === a.id} onChange={() => { setAddressId(a.id); setNewAddress(false); resetAll(); }} />)}
+        {!!addresses?.length && <Check radio label={tr('+ New')} checked={!chosenAddress} onChange={() => { setAddressId(null); setNewAddress(true); resetAll(); }} />}
         {addresses && !chosenAddress && (
           <>
             <AddressForm value={form} onChange={(a) => { setForm(a); resetAll(); }} />
             {addressReady(form) && <Btn label={t('save')} disabled={busy} onPress={() => void act(async () => { const a = await homeApi<Addr>('home/me/addresses', 'POST', addressBody(form)); reloadAddresses(); setAddressId(a.id); setNewAddress(false); }, 'Address saved')} />}
-            <Txt kind="muted">Only the assigned professional sees the full address, and only until the visit ends.</Txt>
+            <Txt kind="muted">{tr('Only the assigned professional sees the full address, and only until the visit ends.')}</Txt>
           </>
         )}
       </Box>
@@ -166,22 +166,22 @@ export default function HomeBookingScreen({ navigation, route }: NativeStackScre
           {config?.flags.HOME_INSTANT_BOOKING_ENABLED && <Btn kind={mode === 'INSTANT' ? 'primary' : 'ghost'} label={`⚡ ${t('bookNow')}`} onPress={() => { setMode('INSTANT'); resetAll(); }} />}
           {config?.flags.HOME_SCHEDULED_BOOKING_ENABLED && <Btn kind={mode === 'SCHEDULED' ? 'primary' : 'ghost'} label={`🗓 ${t('schedule')}`} onPress={() => { setMode('SCHEDULED'); resetAll(); }} />}
         </Row>
-        {!pkg && <Check label="Any eligible professional (fastest available)" checked={anyOne} onChange={(on) => { setAnyOne(on); resetAll(); }} />}
-        <Input label="Offer code (optional)" value={promo} max={30} onChange={(v) => { setPromo(v); reset(); }} />
+        {!pkg && <Check label={tr('Any eligible professional (fastest available)')} checked={anyOne} onChange={(on) => { setAnyOne(on); resetAll(); }} />}
+        <Input label={tr('Offer code (optional)')} value={promo} max={30} onChange={(v) => { setPromo(v); reset(); }} />
         {mode === 'SCHEDULED' ? (
           <>
-            <DateField label="Date" value={date} min={istToday()} max={istPlus(21)} onChange={(d) => { setDate(d); resetAll(); }} />
-            <Btn kind="primary" label="Show times" disabled={!ready || busy} onPress={() => void loadSlots()} />
+            <DateField label={tr('Date')} value={date} min={istToday()} max={istPlus(21)} onChange={(d) => { setDate(d); resetAll(); }} />
+            <Btn kind="primary" label={tr('Show times')} disabled={!ready || busy} onPress={() => void loadSlots()} />
             {slots && (
               <>
-                <Row>{PARTS.map(([k, l]) => <Btn key={k} kind={part === k ? 'primary' : 'ghost'} label={l} onPress={() => setPart(k)} />)}</Row>
-                {shown.length ? <Row>{shown.map((x) => <Btn key={x.startAt} kind={startAt === x.startAt ? 'primary' : 'ghost'} label={time(x.startAt)} disabled={busy} onPress={() => { setStartAt(x.startAt); void loadQuote(x.startAt); }} />)}</Row> : <Note text="No free time. Try another day." />}
-                <Txt kind="muted">Times are in India Standard Time and include travel and preparation.</Txt>
+                <Row>{PARTS.map(([k, l]) => <Btn key={k} kind={part === k ? 'primary' : 'ghost'} label={tr(l)} onPress={() => setPart(k)} />)}</Row>
+                {shown.length ? <Row>{shown.map((x) => <Btn key={x.startAt} kind={startAt === x.startAt ? 'primary' : 'ghost'} label={time(x.startAt)} disabled={busy} onPress={() => { setStartAt(x.startAt); void loadQuote(x.startAt); }} />)}</Row> : <Note text={tr('No free time. Try another day.')} />}
+                <Txt kind="muted">{tr('Times are in India Standard Time and include travel and preparation.')}</Txt>
               </>
             )}
           </>
-        ) : <Btn kind="primary" label="See who can come now" disabled={!ready || busy} onPress={() => void loadQuote()} />}
-        {!ready && <Txt kind="muted">Fill in the service address first.</Txt>}
+        ) : <Btn kind="primary" label={tr('See who can come now')} disabled={!ready || busy} onPress={() => void loadQuote()} />}
+        {!ready && <Txt kind="muted">{tr('Fill in the service address first.')}</Txt>}
       </Box>
       {banner}
       {quote?.options.map((o) => {
@@ -190,24 +190,24 @@ export default function HomeBookingScreen({ navigation, route }: NativeStackScre
           <Box key={o.professionalId}>
             <OptionHead o={o} />
             <Txt>{t('eta')}: {mode === 'INSTANT' ? etaText(o.eta.from, o.eta.to) : when(o.serviceStart)}{o.eta.approximate ? ` · ${t('approx')}` : ''}</Txt>
-            <Row>{o.reasons.map((r) => <Chip key={r} text={r} />)}<Checked badges={o.badges} /></Row>
-            {mine ? <PriceLines lines={o.price.lines} totalPaise={o.price.totalPaise} /> : <Btn label="Choose" a11y={`Choose: ${o.professionalName}`} disabled={busy} onPress={() => void pick(o)} />}
+            <Row>{o.reasons.map((r) => <Chip key={r} text={tr(r)} />)}<Checked badges={o.badges} /></Row>
+            {mine ? <PriceLines lines={o.price.lines} totalPaise={o.price.totalPaise} /> : <Btn label={tr('Choose')} a11y={tr(`Choose: ${o.professionalName}`)} disabled={busy} onPress={() => void pick(o)} />}
           </Box>
         );
       })}
       {choice && quote && (
         <Box>
-          {hold && <Note tone="good" text={`This time is held for you until ${time(hold.expiresAt)}.`} />}
-          <Txt>{choice.paymentCollectedBy} collects the payment and {choice.invoiceIssuedBy} issues the bill. FastQue does not process this money.</Txt>
-          {choice.items.filter((i) => i.safety || i.preparation || i.eligibility).map((i) => <Note key={i.name} text={`${i.name}: ${[i.preparation, i.eligibility, i.safety].filter(Boolean).join(' ')}`} />)}
+          {hold && <Note tone="good" text={tr(`This time is held for you until ${time(hold.expiresAt)}.`)} />}
+          <Txt>{tr(`${choice.paymentCollectedBy} collects the payment and ${choice.invoiceIssuedBy} issues the bill. FastQue does not process this money.`)}</Txt>
+          {choice.items.filter((i) => i.safety || i.preparation || i.eligibility).map((i) => <Note key={i.name} text={`${tr(i.name)}: ${[i.preparation, i.eligibility, i.safety].filter(Boolean).map(tr).join(' ')}`} />)}
           <Txt kind="strong">{t('payment')}</Txt>
           {pays.map(([v, l]) => <Check key={v} radio label={l} checked={pay === v} onChange={() => setPay(v)} />)}
-          <Input label="Special instructions (optional)" value={notes} max={500} onChange={setNotes} />
-          {choice.items.every((i) => i.customerProducts) && <Check label="I will provide approved products myself" checked={ownProducts} onChange={setOwnProducts} />}
+          <Input label={tr('Special instructions (optional)')} value={notes} max={500} onChange={setNotes} />
+          {choice.items.every((i) => i.customerProducts) && <Check label={tr('I will provide approved products myself')} checked={ownProducts} onChange={setOwnProducts} />}
           {!anyOne && <Check label={t('alternatives')} checked={alt} onChange={setAlt} />}
-          {kids ? <Note text="This service is for a child." /> : <Check label="This service is for a child" checked={child} onChange={setChild} />}
+          {kids ? <Note text={tr('This service is for a child.')} /> : <Check label={tr('This service is for a child')} checked={child} onChange={setChild} />}
           {forChild && <Check label={t('guardian')} checked={guardian} onChange={setGuardian} />}
-          <Expand label="Cancellation policy"><Txt>{lang === 'hi' ? quote.policies.cancellationHi : quote.policies.cancellation}</Txt><Txt>{quote.policies.reService}</Txt></Expand>
+          <Expand label={tr('Cancellation policy')}><Txt>{lang === 'hi' ? quote.policies.cancellationHi : quote.policies.cancellation}</Txt><Txt>{tr(quote.policies.reService)}</Txt></Expand>
           <Check label={t('policies')} checked={agree} onChange={setAgree} />
           <Txt kind="muted">{t('notConfirmed')}</Txt>
           <Split><Txt kind="strong">{t('total')}</Txt><Txt kind="big">{money(choice.price.totalPaise)}</Txt></Split>

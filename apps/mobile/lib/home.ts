@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { formatPaise, HOME_STATUS_LABEL, type HomeBookingStatus } from '@barbercue/shared';
+import { formatPaise, HOME_STATUS_LABEL, homeHindi, homeHindiNote, type HomeBookingStatus } from '@barbercue/shared';
 import { ApiError, apiFetch } from './api';
 import { newIdempotencyKey } from './idempotency';
 import { useLanguage } from './language-context';
@@ -46,8 +46,8 @@ export function useLoad<T>(path: string | null) {
 }
 
 const IST = { timeZone: 'Asia/Kolkata' } as const;
-export const time = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { ...IST, hour: 'numeric', minute: '2-digit' });
-export const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { ...IST, weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+export const time = (iso: string, locale = 'en-IN') => new Date(iso).toLocaleTimeString(locale, { ...IST, hour: 'numeric', minute: '2-digit' });
+export const when = (iso: string, locale = 'en-IN') => new Date(iso).toLocaleString(locale, { ...IST, weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 /** Hour of the day in India, 0-23. */
 export const istHour = (iso: string) => new Date(new Date(iso).getTime() + 330 * 60_000).getUTCHours();
 /** '35–45 minutes' style window, from now. */
@@ -186,10 +186,16 @@ const T = {
 } as const;
 export type TKey = keyof typeof T;
 
-/** Wording in the app's own language setting. */
-export function useLang(): { lang: Lang; t: (k: TKey) => string; status: (s: HomeBookingStatus) => string } {
+const EN = { tr: (s?: string | null) => s ?? '', note: (s: string) => s, when: (iso: string) => when(iso), time: (iso: string) => time(iso), etaText };
+const HI: typeof EN = { tr: (s) => homeHindi(s ?? ''), note: homeHindiNote, when: (iso) => when(iso, 'hi-IN'), time: (iso) => time(iso, 'hi-IN'), etaText: (a, b) => homeHindi(etaText(a, b)) };
+
+/**
+ * Wording in the app's own language setting. `t` = fixed words by key. `tr` = any finished English sentence,
+ * also one worded by the server; what has no Hindi yet stays English.
+ */
+export function useLang(): { lang: Lang; t: (k: TKey) => string; status: (s: HomeBookingStatus) => string } & typeof EN {
   const lang: Lang = useLanguage().language === 'HI' ? 'hi' : 'en';
-  return { lang, t: (k) => T[k][lang === 'hi' ? 1 : 0], status: (s) => HOME_STATUS_LABEL[s]?.[lang] ?? s };
+  return { ...(lang === 'hi' ? HI : EN), lang, t: (k) => T[k][lang === 'hi' ? 1 : 0], status: (s) => HOME_STATUS_LABEL[s]?.[lang] ?? s };
 }
 
 // ---------- DTOs ----------
