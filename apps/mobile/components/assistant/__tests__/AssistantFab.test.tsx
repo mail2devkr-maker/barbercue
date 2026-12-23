@@ -52,3 +52,11 @@ it('hides itself on the Assistant screen', async () => {
   await new Promise((r) => setTimeout(r, 0));
   expect(screen.queryByTestId('assistant-fab')).toBeNull();
 });
+
+it('leaves the owner chat screen free, where it would cover the Send button', async () => {
+  fetchMock.mockResolvedValue({ enabled: true });
+  mockRoute = 'OwnerConnectChat';
+  await render(<AssistantFab onOpen={jest.fn()} />);
+  await new Promise((r) => setTimeout(r, 0));
+  expect(screen.queryByTestId('assistant-fab')).toBeNull();
+});

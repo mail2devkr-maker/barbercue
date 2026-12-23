@@ -7,9 +7,12 @@ import { getItem, setItem } from '../lib/secure-storage';
 import { useLanguage } from '../lib/language-context';
 import { useThemeChoice, useThemedStyles, type ThemeChoice, type ThemeTokens } from '../lib/theme-mode';
 import { useRealInsets } from './TopBrandBar';
+import { navigationRef } from '../navigation/navigation-ref';
 
 const POSITION_KEY = 'theme_fab_offset_v1';
 const SIZE = 46;
+/** The chat's own buttons sit in this corner. */
+const HIDDEN_ON = new Set(['OwnerConnectChat']);
 
 const OPTIONS: Array<{ id: ThemeChoice; en: string; hi: string }> = [
   { id: 'designed', en: 'As designed', hi: 'जैसा डिज़ाइन है' },
@@ -32,6 +35,7 @@ export function ThemeFab({ tabBarHeight, includeBottomInset = false }: { tabBarH
   const { choice, setChoice } = useThemeChoice();
   const [open, setOpen] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const [covers, setCovers] = useState(false);
   const offset = useRef(new Animated.ValueXY({ x: 0, y: 0 })).current;
   const saved = useRef<FabOffset>({ x: 0, y: 0 });
   const dragStart = useRef<FabOffset>({ x: 0, y: 0 });
@@ -59,6 +63,12 @@ export function ThemeFab({ tabBarHeight, includeBottomInset = false }: { tabBarH
     return () => { active = false; show.remove(); hide.remove(); };
   }, [offset]);
 
+  useEffect(() => {
+    const read = () => { try { setCovers(navigationRef.isReady() && HIDDEN_ON.has(navigationRef.getCurrentRoute()?.name ?? '')); } catch { /* not ready */ } };
+    read();
+    return navigationRef.addListener('state', read);
+  }, []);
+
   const pan = useMemo(() => PanResponder.create({
     onStartShouldSetPanResponder: () => false,
     onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 6 || Math.abs(g.dy) > 6,
@@ -73,7 +83,7 @@ export function ThemeFab({ tabBarHeight, includeBottomInset = false }: { tabBarH
     // eslint-disable-next-line react-hooks/exhaustive-deps -- clamp reads refs only
   }), [offset]);
 
-  if (keyboardOpen) return null;
+  if (keyboardOpen || covers) return null;
   const bottom = tabBarHeight + (includeBottomInset ? 0 : insets.bottom) + 14;
   bottomRef.current = bottom;
   topRef.current = insets.top;

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useKeyboardAwareScroll } from '../../lib/keyboard-aware';
@@ -15,6 +15,8 @@ interface ScreenProps {
   onRefresh?: () => void;
   contentStyle?: StyleProp<ViewStyle>;
   edges?: Array<'top' | 'bottom'>;
+  /** A scrolling screen goes back to the top when this changes (e.g. its own tab was switched). */
+  topKey?: string;
 }
 
 /**
@@ -22,11 +24,13 @@ interface ScreenProps {
  * top-level tab/stack screen should use this instead of hand-rolling its own root View so safe
  * areas and background are never re-solved per screen.
  */
-export function Screen({ children, scroll = true, refreshing, onRefresh, contentStyle, edges = ['top', 'bottom'] }: ScreenProps) {
+export function Screen({ children, scroll = true, refreshing, onRefresh, contentStyle, edges = ['top', 'bottom'], topKey }: ScreenProps) {
   const insets = useSafeAreaInsets();
   const { color } = useThemeTokens();
   const styles = useThemedStyles(makeStyles);
   const keyboardAware = useKeyboardAwareScroll({ padAndroid: false });
+  const { scrollRef } = keyboardAware;
+  useEffect(() => { if (topKey !== undefined) scrollRef.current?.scrollTo({ y: 0, animated: false }); }, [topKey, scrollRef]);
   const padding = {
     paddingTop: edges.includes('top') ? insets.top : 0,
     paddingBottom: edges.includes('bottom') ? insets.bottom : 0,
