@@ -207,6 +207,8 @@ export const MAX_WALK_IN_SERVICES = MAX_QUEUE_ADD_ONS + 1;
 
 const walkInSelectionSchema = joinQueueSchema.extend({
   serviceIds: serviceIdsSchema.max(MAX_WALK_IN_SERVICES).optional(),
+  /** Optional soft request for a particular barber; the automatic allocator honours it. */
+  preferredStaffId: z.string().uuid().optional(),
 });
 export const joinWalkInSchema = walkInSelectionSchema.superRefine((value, ctx) => {
   if (value.serviceIds) checkServiceSelection(value, ctx);
@@ -428,6 +430,23 @@ export const salonSearchQuerySchema = z
   );
 export type SalonSearchQueryInput = z.infer<typeof salonSearchQuerySchema>;
 
+// GET /salons/service-catalogue and /salons/service-matches. Prices are only comparable within one
+// country, so the scope is always a country (India unless stated), optionally one city.
+export const serviceCatalogueQuerySchema = z.object({
+  city: z.string().trim().min(1).max(80).optional(),
+  countryCode: z.string().trim().length(2).toUpperCase().default("IN"),
+});
+export type ServiceCatalogueQueryInput = z.infer<typeof serviceCatalogueQuerySchema>;
+
+export const serviceMatchesQuerySchema = serviceCatalogueQuerySchema.extend({
+  keys: z
+    .string()
+    .max(3000)
+    .transform((value) => [...new Set(value.split(",").map((key) => key.trim()).filter(Boolean))])
+    .pipe(z.array(z.string().regex(/^(MEN|WOMEN|UNISEX|KIDS):.+$/).max(200)).min(1).max(MAX_SERVICES_PER_BOOKING)),
+});
+export type ServiceMatchesQueryInput = z.infer<typeof serviceMatchesQuerySchema>;
+
 // POST /assistant/search — deterministic retrieval only. `date` is a salon-local calendar day;
 // the backend returns only real bookable slots from AvailabilityService and never creates a
 // booking. Real-calendar validation prevents dates such as 2026-02-31 from silently normalizing.
@@ -521,11 +540,12 @@ export const citySearchQuerySchema = z.object({
 });
 export type CitySearchQueryInput = z.infer<typeof citySearchQuerySchema>;
 
-/** PATCH dashboard/salons/:salonId/intake - stop NEW queue joins / online bookings while open. */
+/** PATCH dashboard/salons/:salonId/intake - stop NEW queue joins / online bookings while open.
+ * queueClosedToday closes the live queue for the rest of the shop's working day only. */
 export const salonIntakeSchema = z
-  .object({ queuePaused: z.boolean().optional(), bookingsPaused: z.boolean().optional() })
+  .object({ queuePaused: z.boolean().optional(), queueClosedToday: z.boolean().optional(), bookingsPaused: z.boolean().optional(), noShowEnabled: z.boolean().optional() })
   .strict()
-  .refine((v) => v.queuePaused !== undefined || v.bookingsPaused !== undefined, "Choose what to change.");
+  .refine((v) => v.queuePaused !== undefined || v.queueClosedToday !== undefined || v.bookingsPaused !== undefined || v.noShowEnabled !== undefined, "Choose what to change.");
 export type SalonIntakeInput = z.infer<typeof salonIntakeSchema>;
 
 export const otpRequestSchema = z.object({
@@ -1050,6 +1070,22 @@ export const cancellationPolicySchema = z.object({
 });
 export type CancellationPolicyInput = z.infer<typeof cancellationPolicySchema>;
 
+/** What the shop owner controls. `enabled: false` means nothing is ever charged. */
+export const cancellationChargeSettingsSchema = z
+  .object({
+    enabled: z.boolean(),
+    chargeType: z.nativeEnum(ChargeType),
+    lateCancellationValue: z.number().min(0).max(100_000),
+    noShowValue: z.number().min(0).max(100_000),
+  })
+  .strict()
+  .refine(
+    (v) => v.chargeType !== ChargeType.PERCENTAGE || (v.lateCancellationValue <= 100 && v.noShowValue <= 100),
+    { message: "A percentage cannot be more than 100." },
+  );
+export type CancellationChargeSettingsInput = z.infer<typeof cancellationChargeSettingsSchema>;
+export type CancellationChargeSettingsDto = CancellationChargeSettingsInput;
+
 // ---------- Salon owner setup (Phase 11) ----------
 
 // POST dashboard/salons/:salonId/services. Price is rupees (matches Service.price's Decimal(10,2)
@@ -1469,6 +1505,42 @@ export const createReviewSchema = z.object({
   comment: z.string().trim().max(1000).optional(),
 });
 export type CreateReviewInput = z.infer<typeof createReviewSchema>;
+
+// POST queue-entries/:id/feedback and /guest-feedback — feedback for a COMPLETED Live Queue visit.
+export const queueFeedbackSchema = z.object({
+  rating: z.number().int().min(1).max(5),
+  comment: z.string().trim().max(1000).optional(),
+});
+export type QueueFeedbackInput = z.infer<typeof queueFeedbackSchema>;
+
+// PUT users/me/profile — every field optional; null/empty clears it. Gender is a closed list.
+export const USER_GENDERS = ["MALE", "FEMALE", "OTHER", "PREFER_NOT_TO_SAY"] as const;
+export type UserGender = (typeof USER_GENDERS)[number];
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullish()
+    .transform((v) => (v ? v : null));
+export const updateUserProfileSchema = z.object({
+  displayName: optionalText(80).optional(),
+  gender: z.enum(USER_GENDERS).nullish().optional(),
+  contactEmail: z
+    .string()
+    .trim()
+    .max(254)
+    .email()
+    .nullish()
+    .or(z.literal(""))
+    .transform((v) => (v ? v : null))
+    .optional(),
+  addressLine: optionalText(200).optional(),
+  city: optionalText(80).optional(),
+  postalCode: optionalText(12).optional(),
+});
+export type UpdateUserProfileInput = z.infer<typeof updateUserProfileSchema>;
+export const USER_AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 
 // PATCH reviews/:id — both fields optional (edit just the rating, or just the comment), but at
 // least one must actually change something, same convention as updateSalonStaffSchema above.

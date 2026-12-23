@@ -1,0 +1,58 @@
+/* Customer "Services" tab: the catalogue step and the salons that offer the chosen services. */
+.page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; min-width: 0; outline: none; scroll-margin-top: 12px; color: var(--bc-ink); }
+/* The dashboard's sticky "Your Services" bar clears the customer area's own bottom tabs. */
+@media (max-width: 960px) { .page { --service-bar-offset: calc(66px + env(safe-area-inset-bottom)); } }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.state { display: grid; justify-items: center; gap: 12px; margin: 0; padding: 48px 16px; text-align: center; color: var(--bc-muted); }
+.state p { margin: 0; }
+.place { margin: 0; color: var(--bc-muted); font-size: var(--bc-text-sm); }
+.place strong { color: var(--bc-ink); }
+.place button, .place a { display: inline-block; padding: 8px 4px; border: 0; background: transparent; color: color-mix(in srgb, var(--bc-brand-coral) 82%, var(--bc-ink)); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+
+.results { container-type: inline-size; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.head, .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.head h2 { margin: 0; font-family: var(--font-display); font-size: clamp(1.4rem, 3vw, 1.9rem); font-weight: 600; letter-spacing: -0.02em; color: var(--bc-navy-text); }
+.head p, .bar p { margin: 4px 0 0; color: var(--bc-muted); }
+.bar label { color: var(--bc-muted); font-size: var(--bc-text-sm); font-weight: 600; }
+.bar select { min-height: 44px; padding: 0 10px; border: 1.5px solid var(--bc-border); border-radius: 12px; background: var(--tv-bg-ffffff, #fff); color: var(--bc-ink); font: inherit; }
+.partialTitle { margin: 8px 0 0; font-size: 1.1rem; color: var(--bc-navy-text); }
+
+.list { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.list:empty { display: none; }
+.salon { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 14px; border: 1px solid var(--bc-border); border-radius: var(--bc-radius-lg); background: var(--tv-bg-ffffff, #fff); box-shadow: var(--bc-shadow-sm); }
+.about { min-width: 0; display: grid; gap: 5px; align-content: start; }
+.about h4 { margin: 0; font-size: 1.1rem; }
+.about h4 a { color: var(--bc-ink); }
+.about p { margin: 0; }
+.verified { color: var(--bc-success); font-size: 0.8rem; font-weight: 700; }
+.muted { margin: 0; color: var(--bc-muted); font-size: 0.85rem; }
+.facts { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.88rem; font-weight: 600; }
+.facts [data-tone="open"] { color: var(--bc-success); }
+.facts [data-tone="closed"] { color: var(--bc-accent); }
+.offer { justify-self: start; padding: 3px 10px; border-radius: 999px; background: var(--bc-brand-navy); color: #fff; font-size: 0.78rem; font-weight: 700; }
+.prices { min-width: 0; display: grid; gap: 8px; align-content: start; }
+.prices ul { margin: 0; padding: 0; list-style: none; }
+.prices li, .total { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 5px 0; }
+.prices li > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.prices li > :last-child, .total strong { white-space: nowrap; }
+.prices small { color: var(--bc-muted); font-weight: 500; }
+.missing { color: var(--bc-muted); }
+.total { border-top: 1px solid var(--bc-border); font-size: 1.08rem; font-weight: 700; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; align-content: start; }
+.book, .queue, .off { flex: 1 1 150px; min-height: 46px; display: grid; place-items: center; padding: 6px 14px; border-radius: 12px; font-weight: 700; font-size: 0.92rem; text-align: center; text-decoration: none; }
+.book { background: var(--bc-brand-gradient); color: #fff; box-shadow: 0 6px 16px rgba(242, 84, 45, 0.28); }
+.queue { background: var(--bc-brand-navy); color: #fff; }
+.off { border: 1.5px dashed var(--bc-border); color: var(--bc-muted); }
+.book:focus-visible, .queue:focus-visible, .place :focus-visible { outline: 2px solid var(--bc-brand-coral); outline-offset: 2px; }
+@container (min-width: 620px) {
+  .salon { grid-template-columns: 180px minmax(0, 1fr); }
+  .prices, .actions { grid-column: 2; }
+  .photo { grid-row: span 3; }
+}
+@container (min-width: 960px) {
+  .salon { grid-template-columns: 190px minmax(0, 1fr) minmax(0, 1fr) 176px; }
+  .prices, .actions { grid-column: auto; }
+  .photo { grid-row: auto; }
+  .actions { flex-direction: column; flex-wrap: nowrap; }
+  .actions > * { flex: 0 0 auto; }
+}

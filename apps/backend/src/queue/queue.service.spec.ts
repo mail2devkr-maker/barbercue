@@ -68,7 +68,14 @@ interface PrismaMock {
     findMany: jest.Mock<Promise<unknown[]>, [unknown]>;
     create: jest.Mock<Promise<unknown>, [unknown]>;
     updateMany: jest.Mock<Promise<{ count: number }>, [unknown]>;
+    groupBy: jest.Mock<Promise<unknown[]>, [unknown]>;
+    count: jest.Mock<Promise<number>, [unknown]>;
   };
+  offerRedemption: {
+    groupBy: jest.Mock<Promise<unknown[]>, [unknown]>;
+    count: jest.Mock<Promise<number>, [unknown]>;
+  };
+  $queryRaw: jest.Mock;
   chair: {
     findFirst: jest.Mock<Promise<unknown>, [unknown]>;
     findMany: jest.Mock<Promise<unknown[]>, [unknown]>;
@@ -91,7 +98,9 @@ interface PrismaMock {
     // Booking/queue resource-reservation mission — assign()/reassign() now fetch the trusted
     // server-side duration for the reservation-window guard.
     findFirst: jest.Mock<Promise<unknown>, [unknown]>;
+    findUnique: jest.Mock<Promise<unknown>, [unknown]>;
   };
+  offer: { findMany: jest.Mock<Promise<unknown[]>, [unknown]> };
   booking: {
     findFirst: jest.Mock<Promise<unknown>, [unknown]>;
     findMany: jest.Mock<Promise<unknown[]>, [unknown]>;
@@ -113,6 +122,7 @@ interface PrismaMock {
     findMany: jest.Mock<Promise<unknown[]>, [unknown]>;
   };
   queueEntryAddOn: {
+    findMany: jest.Mock<Promise<unknown[]>, [unknown]>;
     create: jest.Mock<Promise<unknown>, [unknown]>;
     delete: jest.Mock<Promise<unknown>, [unknown]>;
   };
@@ -176,7 +186,14 @@ describe('QueueService', () => {
         updateMany: jest
           .fn<Promise<{ count: number }>, [unknown]>()
           .mockResolvedValue({ count: 1 }),
+        groupBy: jest.fn<Promise<unknown[]>, [unknown]>().mockResolvedValue([]),
+        count: jest.fn<Promise<number>, [unknown]>().mockResolvedValue(0),
       },
+      offerRedemption: {
+        groupBy: jest.fn<Promise<unknown[]>, [unknown]>().mockResolvedValue([]),
+        count: jest.fn<Promise<number>, [unknown]>().mockResolvedValue(0),
+      },
+      $queryRaw: jest.fn().mockResolvedValue([{ maxRedemptions: null }]),
       chair: {
         findFirst: jest.fn<Promise<unknown>, [unknown]>(),
         findMany: jest
@@ -216,6 +233,12 @@ describe('QueueService', () => {
         findFirst: jest
           .fn<Promise<unknown>, [unknown]>()
           .mockResolvedValue({ durationMinutes: 30 }),
+        findUnique: jest
+          .fn<Promise<unknown>, [unknown]>()
+          .mockResolvedValue({ id: 'svc1', name: 'Haircut', price: 300 }),
+      },
+      offer: {
+        findMany: jest.fn<Promise<unknown[]>, [unknown]>().mockResolvedValue([]),
       },
       booking: {
         findFirst: jest.fn<Promise<unknown>, [unknown]>(),
@@ -245,6 +268,7 @@ describe('QueueService', () => {
         findMany: jest.fn<Promise<unknown[]>, [unknown]>().mockResolvedValue([]),
       },
       queueEntryAddOn: {
+        findMany: jest.fn<Promise<unknown[]>, [unknown]>().mockResolvedValue([]),
         create: jest.fn<Promise<unknown>, [unknown]>().mockResolvedValue({}),
         delete: jest.fn<Promise<unknown>, [unknown]>().mockResolvedValue({}),
       },
@@ -445,6 +469,30 @@ describe('QueueService', () => {
       await expect(service.arriveAsOperator('op-1', 'nope')).rejects.toMatchObject({
         code: 'BOOKING_NOT_FOUND',
       });
+    });
+  });
+
+  describe('queue closed by the owner', () => {
+    const closeUntil = (queueClosedUntil: Date | null, queuePaused = false) =>
+      availability.getSalonOrThrow.mockResolvedValue({ id: 's1', status: 'ACTIVE', ownerUserId: 'owner1', queuePaused, queueClosedUntil });
+    const later = () => new Date(Date.now() + 60_000);
+    const refused = { code: 'QUEUE_CLOSED', message: expect.stringContaining('closed its live queue for today') as string };
+
+    it('refuses signed-in and guest joins while closed for today, creating nothing', async () => {
+      closeUntil(later());
+      await expect(service.joinWalkIn('c1', 's1', 'sv1')).rejects.toMatchObject(refused);
+      await expect(service.joinGuestWalkIn('s1', 'sv1', 'Ravi', '+919811122233')).rejects.toMatchObject(refused);
+      expect(prisma.queueEntry.create).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['once the closing moment has passed (the next day)', () => new Date(Date.now() - 1)],
+      ['after the owner reopened the same day', () => null],
+    ])('accepts joins %s', async (_when, until) => {
+      closeUntil(until());
+      prisma.queueEntry.findFirst.mockResolvedValue(null);
+      prisma.queueEntry.create.mockResolvedValue({ id: 'q1' });
+      await expect(service.joinWalkIn('c1', 's1', 'sv1')).resolves.toBeTruthy();
     });
   });
 
@@ -1359,6 +1407,86 @@ describe('QueueService', () => {
       await service.completeSession('owner-user', 'sess1');
       expect(prisma.salonStaff.findUnique).not.toHaveBeenCalled();
       expect(prisma.serviceSession.updateMany).toHaveBeenCalled();
+    });
+
+    describe('shop offer applies by itself on a walk-in (item 8)', () => {
+      const walkIn = () => ({
+        id: 'sess1',
+        queueEntryId: 'q1',
+        staffId: 'staff-row-1',
+        serviceId: 'svc1',
+        queueEntry: makeRawEntry({ bookingId: null }),
+      });
+      const tenPercent = {
+        id: 'o1', title: '10% off', description: null, discountType: 'PERCENT', discountValue: 10,
+        validTo: new Date('2030-01-01'), audience: 'ALL', services: [] as { serviceId: string }[],
+        maxRedemptions: null as number | null, perCustomerLimit: 1, minimumBookingAmount: null as number | null,
+        maximumDiscountAmount: null as number | null, applicableDays: [] as number[],
+        dailyStartTime: null as string | null, dailyEndTime: null as string | null,
+      };
+
+      it('records the offer saving as the visit discount when the owner typed none', async () => {
+        prisma.serviceSession.findUnique.mockResolvedValueOnce(walkIn());
+        prisma.offer.findMany.mockResolvedValueOnce([tenPercent]);
+        await service.completeSession('owner-user', 'sess1');
+        expect(prisma.serviceSession.updateMany).toHaveBeenCalledWith(
+          expect.objectContaining({ data: expect.objectContaining({ discountAmount: 30, offerId: 'o1', discountByUserId: 'owner-user' }) }),
+        );
+      });
+
+      const completedWith = async (over: Partial<typeof tenPercent>) => {
+        prisma.serviceSession.findUnique.mockResolvedValueOnce(walkIn());
+        prisma.offer.findMany.mockResolvedValueOnce([{ ...tenPercent, ...over }]);
+        await service.completeSession('owner-user', 'sess1');
+        const calls = prisma.serviceSession.updateMany.mock.calls;
+        return (calls[calls.length - 1][0] as { data: { discountAmount?: number; offerId?: string } }).data;
+      };
+
+      it('stops when the total limit is used up, across bookings and Live Queue visits', async () => {
+        prisma.$queryRaw.mockResolvedValue([{ maxRedemptions: 150 }]);
+        prisma.offerRedemption.groupBy.mockResolvedValue([{ offerId: 'o1', _count: { _all: 100 } }]);
+        prisma.serviceSession.groupBy.mockResolvedValue([{ offerId: 'o1', _count: { _all: 49 } }]);
+        expect(await completedWith({ maxRedemptions: 150 })).toMatchObject({ discountAmount: 30, offerId: 'o1' });
+        prisma.serviceSession.groupBy.mockResolvedValue([{ offerId: 'o1', _count: { _all: 50 } }]);
+        expect((await completedWith({ maxRedemptions: 150 })).offerId).toBeUndefined();
+      });
+
+      it('gives one customer the offer only as often as the shop allows', async () => {
+        prisma.serviceSession.count.mockResolvedValue(1);
+        expect((await completedWith({})).offerId).toBeUndefined();
+        expect(await completedWith({ perCustomerLimit: 2 })).toMatchObject({ offerId: 'o1' });
+      });
+
+      it('respects the minimum bill and the maximum discount', async () => {
+        expect((await completedWith({ minimumBookingAmount: 500 })).offerId).toBeUndefined();
+        expect(await completedWith({ discountValue: 50, maximumDiscountAmount: 40 })).toMatchObject({ discountAmount: 40 });
+      });
+
+      it('leaves a discount the owner typed alone (no offer lookup)', async () => {
+        prisma.serviceSession.findUnique.mockResolvedValueOnce(walkIn());
+        prisma.offer.findMany.mockResolvedValueOnce([tenPercent]);
+        prisma.queueEntry.findUniqueOrThrow.mockResolvedValueOnce({
+          serviceSessions: [{ service: { price: 300 } }], addOns: [], booking: null,
+        });
+        await service.completeSession('owner-user', 'sess1', { discountAmount: 20 });
+        expect(prisma.offer.findMany).not.toHaveBeenCalled();
+        expect(prisma.serviceSession.updateMany).toHaveBeenCalledWith(
+          expect.objectContaining({ data: expect.objectContaining({ discountAmount: 20 }) }),
+        );
+      });
+
+      it('does not double-discount a visit that came from a booking', async () => {
+        prisma.serviceSession.findUnique.mockResolvedValueOnce({ ...walkIn(), queueEntry: makeRawEntry({ bookingId: 'b1' }) });
+        await service.completeSession('owner-user', 'sess1');
+        expect(prisma.offer.findMany).not.toHaveBeenCalled();
+      });
+
+      it('still completes the service when the offer lookup fails', async () => {
+        prisma.serviceSession.findUnique.mockResolvedValueOnce(walkIn());
+        prisma.offer.findMany.mockRejectedValueOnce(new Error('db down'));
+        await service.completeSession('owner-user', 'sess1');
+        expect(prisma.serviceSession.updateMany).toHaveBeenCalled();
+      });
     });
 
     it('lets a delegated platform admin complete any service', async () => {

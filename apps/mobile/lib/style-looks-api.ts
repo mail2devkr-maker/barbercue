@@ -15,7 +15,7 @@ export function getAllowance(): Promise<StyleAdvisorAllowanceDto> {
   return apiFetch<StyleAdvisorAllowanceDto>(`${BASE}/${STYLE_ADVISOR_PATHS.allowance}`);
 }
 
-export function makeLooks(asset: ImagePicker.ImagePickerAsset, styleId?: string): Promise<StyleAdvisorResultDto> {
+export function makeLooks(asset: ImagePicker.ImagePickerAsset, styleId?: string, prompt?: string): Promise<StyleAdvisorResultDto> {
   const form = new FormData();
   // React Native's FormData accepts this {uri, name, type} shape for a file part.
   form.append('image', {
@@ -24,6 +24,7 @@ export function makeLooks(asset: ImagePicker.ImagePickerAsset, styleId?: string)
     type: asset.mimeType ?? 'image/jpeg',
   } as unknown as Blob);
   if (styleId) form.append('styleId', styleId);
+  if (prompt) form.append('prompt', prompt);
   return apiFetch<StyleAdvisorResultDto>(`${BASE}/${STYLE_ADVISOR_PATHS.generate}`, { method: 'POST', body: form });
 }
 

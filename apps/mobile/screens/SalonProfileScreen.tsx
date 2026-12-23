@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { DISCOVERY_PATHS, SHOP_CLOSED_TODAY_MESSAGE, VERIFICATION_BADGE_CAPTION, formatMoney, summarizeServiceNames } from '@barbercue/shared';
+import { DISCOVERY_PATHS, Language, QUEUE_CLOSED_TODAY_MESSAGE, QUEUE_PAUSED_MESSAGE, SHOP_CLOSED_TODAY_MESSAGE, VERIFICATION_BADGE_CAPTION, formatMoney, salonOfferHeadline, searchSalonServices, summarizeServiceNames } from '@barbercue/shared';
 import type { PublicSalonStatusDto, SalonProfileDto, ServiceDto } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../lib/api';
 import { useRecordSalonView } from '../lib/record-salon-view';
@@ -11,6 +11,8 @@ import { Skeleton, ErrorState, SafeImage, PhotoGalleryViewer, PremiumButton, Pre
 import { PublicSalonStatus } from '../components/PublicSalonStatus';
 import { LiveQueueCard } from '../components/LiveQueueCard';
 import { useLanguage } from '../lib/language-context';
+import { AskOnWhatsApp } from '../components/whatsapp/AskOnWhatsApp';
+import { shopChatWhatsAppText } from '../lib/whatsapp';
 import type { SearchStackParamList } from '../navigation/types';
 import { useThemedStyles, useThemeTokens, type ThemeTokens } from '../lib/theme-mode';
 
@@ -50,7 +52,7 @@ function TeamPhoto({ url, displayName }: { url: string | null; displayName: stri
 export default function SalonProfileScreen({ route, navigation }: Props) {
   const { color } = useThemeTokens();
   const styles = useThemedStyles(makeStyles);
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { countryCode, citySlug, salonSlug, selectedStyleName, offerId, offerTitle, intent } = route.params;
   const joinIntentHandled = useRef(false);
   const [salon, setSalon] = useState<SalonProfileDto | null>(null);
@@ -64,6 +66,9 @@ export default function SalonProfileScreen({ route, navigation }: Props) {
   // shape carried forward as SelectedServiceParam[] through the rest of the booking wizard — the
   // backend independently re-derives combined duration/price from these ids, this is display-only.
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
+  // Finding a service in a long menu: name search plus category chips. Selections stay when hidden.
+  const [serviceQuery, setServiceQuery] = useState('');
+  const [serviceCategory, setServiceCategory] = useState<string | null>(null);
 
   function toggleService(id: string) {
     setSelectedServiceIds((current) =>
@@ -101,9 +106,9 @@ export default function SalonProfileScreen({ route, navigation }: Props) {
   // Live Queue page "Join Queue": once the shop is loaded and taking walk-ins, go straight to the
   // join screen (once). Closed-for-today shops simply stay on the profile, which explains why.
   useEffect(() => {
-    if (intent !== 'join' || joinIntentHandled.current || !salon || salon.isClosedForToday) return;
+    if (intent !== 'join' || joinIntentHandled.current || !salon || salon.isClosedForToday || salon.queuePaused) return;
     joinIntentHandled.current = true;
-    navigation.navigate('WalkInJoin', { salonId: salon.id, salonName: salon.name, services: salon.services });
+    navigation.navigate('WalkInJoin', { salonId: salon.id, salonName: salon.name, services: salon.services, currency: salon.currency ?? undefined, countryCode: salon.countryCode ?? undefined, serviceOffers: salon.serviceOffers, visitOffers: salon.visitOffers, salonTimezone: salon.salonTimezone });
   }, [intent, salon, navigation]);
 
   // Signed-in customers: remember this salon under Recently viewed (website parity).
@@ -188,6 +193,8 @@ export default function SalonProfileScreen({ route, navigation }: Props) {
           </>
         )}
 
+        <AskOnWhatsApp phone={salon.phone} text={shopChatWhatsAppText(salon.name)} />
+
         {salon.verified && (
           <View style={styles.verifiedBadge}>
             <Text style={styles.verifiedBadgeText}>{t.verifiedBadge} — {VERIFICATION_BADGE_CAPTION}</Text>
@@ -200,9 +207,11 @@ export default function SalonProfileScreen({ route, navigation }: Props) {
         )}
         {salon.description && <Text style={styles.description}>{salon.description}</Text>}
 
-        {salon.isClosedForToday && (
+        {(salon.isClosedForToday || salon.queuePaused) && (
           <View style={styles.closedTodayBanner}>
-            <Text style={styles.closedTodayText}>{SHOP_CLOSED_TODAY_MESSAGE}</Text>
+            <Text style={styles.closedTodayText}>
+              {salon.isClosedForToday ? SHOP_CLOSED_TODAY_MESSAGE : salon.queueClosedToday ? QUEUE_CLOSED_TODAY_MESSAGE : QUEUE_PAUSED_MESSAGE}
+            </Text>
           </View>
         )}
 
@@ -210,17 +219,65 @@ export default function SalonProfileScreen({ route, navigation }: Props) {
 
         {publicStatus && <PublicSalonStatus status={publicStatus} />}
 
-        {!salon.isClosedForToday && (
+        {!salon.isClosedForToday && !salon.queuePaused && (
           <PremiumButton
             title={t.joinQueueNow}
             variant="secondary"
-            onPress={() => navigation.navigate('WalkInJoin', { salonId: salon.id, salonName: salon.name, services: salon.services })}
+            onPress={() => navigation.navigate('WalkInJoin', { salonId: salon.id, salonName: salon.name, services: salon.services, currency: salon.currency ?? undefined, countryCode: salon.countryCode ?? undefined, serviceOffers: salon.serviceOffers, visitOffers: salon.visitOffers, salonTimezone: salon.salonTimezone })}
             style={styles.queueButton}
           />
         )}
 
+        {salonOfferHeadline(salon, (amount) => formatMoney(amount, salon.currency, salon.countryCode)) ? (
+          <Text style={styles.offerBanner}>
+            {'🏷 ' + salonOfferHeadline(salon, (amount) => formatMoney(amount, salon.currency, salon.countryCode))}
+            {salon.offers?.length === 1 ? ` · ${salon.offers[0].title}` : ''}
+            {(salon.offers?.length ?? 0) > 1
+              ? salon.offers?.map((o) => `\n• ${[
+                  o.title,
+                  o.schedule,
+                  o.minimumBookingAmount !== null ? `${language === Language.HI ? 'न्यूनतम बिल' : 'minimum bill'} ${formatMoney(o.minimumBookingAmount, salon.currency, salon.countryCode)}` : null,
+                ].filter(Boolean).join(' · ')}`)
+              : ''}
+          </Text>
+        ) : null}
         <Text style={styles.sectionTitle}>{t.servicesLabel}</Text>
-        {salon.services.map((item) => {
+        {salon.services.length > 5 && (
+          <TextInput
+            style={styles.serviceSearch}
+            value={serviceQuery}
+            onChangeText={setServiceQuery}
+            placeholder={t.servicesLabel + ' 🔍'}
+            placeholderTextColor={color.muted}
+            accessibilityLabel="Search services"
+            autoCorrect={false}
+          />
+        )}
+        {(() => {
+          const names = [...new Set(salon.services.map((s) => (s.category ?? '').trim()).filter(Boolean))].sort();
+          if (names.length < 2) return null;
+          return (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryRow}>
+              {[null, ...names].map((name) => {
+                const on = serviceCategory === name;
+                return (
+                  <Pressable
+                    key={name ?? 'all'}
+                    style={[styles.categoryChip, on && styles.categoryChipOn]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: on }}
+                    onPress={() => setServiceCategory(on ? null : name)}
+                  >
+                    <Text style={[styles.categoryChipText, on && styles.categoryChipTextOn]}>{name ?? '✓ All'}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          );
+        })()}
+        {searchSalonServices(salon.services, serviceQuery)
+          .filter((s) => serviceCategory === null || (s.category ?? '').trim() === serviceCategory)
+          .map((item) => {
           const isSelected = selectedServiceIds.includes(item.id);
           return (
             <Pressable
@@ -236,9 +293,19 @@ export default function SalonProfileScreen({ route, navigation }: Props) {
                   <View style={[styles.checkbox, isSelected && styles.checkboxSelected]}>
                     {isSelected && <Text style={styles.checkboxMark}>✓</Text>}
                   </View>
-                  <Text style={styles.cardTitle}>{item.name}</Text>
+                  <Text style={[styles.cardTitle, styles.cardName]}>{item.name}</Text>
                 </View>
-                <Text style={styles.cardTitle}>{formatMoney(item.price, salon.currency, salon.countryCode)}</Text>
+                {(() => {
+                  const deal = salon.serviceOffers?.find((o) => o.serviceId === item.id);
+                  return deal ? (
+                    <View style={styles.priceColumn}>
+                      <Text style={styles.strikePrice}>{formatMoney(item.price, salon.currency, salon.countryCode)}</Text>
+                      <Text style={styles.cardTitle}>{formatMoney(deal.offerPrice, salon.currency, salon.countryCode)}</Text>
+                    </View>
+                  ) : (
+                    <Text style={styles.cardTitle}>{formatMoney(item.price, salon.currency, salon.countryCode)}</Text>
+                  );
+                })()}
               </View>
               <Text style={styles.cardSubtitle}>{item.durationMinutes} {t.minutesAbbrev}</Text>
             </Pressable>
@@ -280,6 +347,10 @@ export default function SalonProfileScreen({ route, navigation }: Props) {
                     selectedStyleName,
                     offerId,
                     offerTitle,
+                    visitOffers: salon.visitOffers,
+                    currency: salon.currency,
+                    countryCode: salon.countryCode,
+                    onlineBookingDiscountPercent: salon.onlineBookingDiscountPercent,
                   })
                 }
                 style={styles.continueButton}
@@ -347,6 +418,12 @@ export default function SalonProfileScreen({ route, navigation }: Props) {
 }
 
 const makeStyles = ({ color, fastQue }: ThemeTokens) => StyleSheet.create({
+  serviceSearch: { borderWidth: 1, borderColor: color.muted, borderRadius: radius.lg, paddingHorizontal: space[3], paddingVertical: space[2], marginBottom: space[2], color: fastQue.text },
+  categoryRow: { marginBottom: space[2] },
+  categoryChip: { borderWidth: 1, borderColor: color.muted, borderRadius: radius.lg, paddingHorizontal: space[3], paddingVertical: space[2], marginRight: space[2] },
+  categoryChipOn: { backgroundColor: fastQue.text, borderColor: fastQue.text },
+  categoryChipText: { fontFamily: font.bodySemiBold, fontSize: fontSize.sm, color: fastQue.text },
+  categoryChipTextOn: { color: fastQue.background },
   screenContent: { paddingHorizontal: space[4] },
   scrollContent: { paddingBottom: space[8] },
   heroSkeleton: { height: 180, borderRadius: radius.lg, marginBottom: space[4] },
@@ -365,9 +442,10 @@ const makeStyles = ({ color, fastQue }: ThemeTokens) => StyleSheet.create({
   },
   heroOverlay: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: space[4] },
   heroName: { fontFamily: font.displaySemiBold, fontSize: fontSize.xl, color: '#ffffff' },
-  heroNameOnLight: { color: fastQue.text },
+  // On SafeImage's placeholder (color.goldSoft), so it takes that palette's text colours.
+  heroNameOnLight: { color: color.ink },
   heroAddress: { fontFamily: font.bodyRegular, fontSize: fontSize.sm, color: 'rgba(255,255,255,0.85)', marginTop: space[1] },
-  heroAddressOnLight: { color: fastQue.textSecondary },
+  heroAddressOnLight: { color: color.muted },
   lineSkeleton: { height: 18, borderRadius: 6, marginBottom: space[2] },
 
   photoStrip: { marginBottom: space[2] },
@@ -407,9 +485,14 @@ const makeStyles = ({ color, fastQue }: ThemeTokens) => StyleSheet.create({
     marginBottom: space[3],
   },
   cardSelected: { borderColor: color.accent, backgroundColor: color.accentSoft },
-  cardRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  cardTitleRow: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  cardRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space[2] },
+  // Takes the room the price leaves, so a long service name wraps instead of pushing the price off the card.
+  cardTitleRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  cardName: { flexShrink: 1 },
+  priceColumn: { alignItems: 'flex-end' },
   cardTitle: { fontFamily: font.bodySemiBold, fontSize: fontSize.base, color: fastQue.text },
+  strikePrice: { fontFamily: font.bodyRegular, fontSize: fontSize.xs, textDecorationLine: 'line-through', color: fastQue.textMuted },
+  offerBanner: { fontFamily: font.bodySemiBold, fontSize: fontSize.sm, color: color.accent, marginBottom: space[1] },
   cardSubtitle: { fontFamily: font.bodyRegular, fontSize: fontSize.xs, color: fastQue.textMuted, marginTop: space[1] },
   checkbox: {
     width: 20,

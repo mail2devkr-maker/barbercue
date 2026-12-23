@@ -78,6 +78,8 @@ describe('Queue & Check-In (e2e, live database)', () => {
     const salon = await prisma.salon.findFirstOrThrow({
       where: { slug: 'barbercue-demo' },
     });
+    // No-show is off by default; this suite exercises it.
+    await prisma.salon.update({ where: { id: salon.id }, data: { noShowEnabled: true } });
     salonId = salon.id;
     const haircut = await prisma.service.findFirstOrThrow({
       where: { salonId, name: 'Haircut' },

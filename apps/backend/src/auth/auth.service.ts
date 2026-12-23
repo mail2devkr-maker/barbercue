@@ -1,3 +1,5 @@
+import { ModuleRef } from '@nestjs/core';
+import { OnboardingPublishService } from '../onboarding/onboarding-publish.service';
 import {
   HttpStatus,
   Inject,
@@ -26,6 +28,7 @@ import {
   SHOP_ID_LOGIN_PATTERN,
 } from '@barbercue/shared';
 import { PrismaService } from '../prisma/prisma.service';
+import { PrivateObjectStorageService } from '../storage/private-object-storage.service';
 import { AppException } from '../common/exceptions/app.exception';
 import { PasswordService } from './services/password.service';
 import { TokenService } from './services/token.service';
@@ -150,6 +153,8 @@ export class AuthService {
     // Per-account password lockout. Always provided by AuthModule; optional only so the many
     // positional `new AuthService(...)` test constructions keep compiling.
     @Optional() private readonly loginThrottle?: LoginThrottleService,
+    // Looks up the onboarding publisher at run time: a direct import would make the modules circular.
+    @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
 
   private async withLoginLockout<T>(
@@ -2062,6 +2067,7 @@ export class AuthService {
       }
     }
 
+    let avatarKeyToPurge = null as string | null;
     await this.prisma.$transaction(async (tx) => {
       const user = await tx.user.findUnique({
         where: { id: userId },
@@ -2091,6 +2097,14 @@ export class AuthService {
       // A review owns optional customer-written content and the attached owner response. Neither
       // is needed to preserve its booking, so deleting the review row removes both safely.
       await tx.review.deleteMany({ where: { customerId: userId } });
+      // Name, gender, address and contact email the person chose to share: personal data, gone with the account.
+      avatarKeyToPurge = (await tx.userProfile.findUnique({ where: { userId }, select: { avatarKey: true } }))?.avatarKey ?? null;
+      await tx.userProfile.deleteMany({ where: { userId } });
+      // Live Queue feedback keeps the rating/comment (shop-owned history) but drops the account link.
+      await tx.queueFeedback.updateMany({
+        where: { customerId: userId },
+        data: { customerId: null },
+      });
       // Queue membership is not an accounting record. Clearing this optional relation prevents
       // an operational queue from carrying a deleted customer's stable account identifier.
       await tx.queueEntry.updateMany({
@@ -2128,6 +2142,15 @@ export class AuthService {
         },
       });
     });
+
+    // The picture is a private object: remove it too (best effort, never blocks the completed deletion).
+    if (avatarKeyToPurge) {
+      try {
+        await this.moduleRef?.get(PrivateObjectStorageService, { strict: false })?.delete(avatarKeyToPurge);
+      } catch {
+        /* the row is already gone; a leftover object is unreachable */
+      }
+    }
 
     return { success: true, appleRevocation };
   }
@@ -2404,6 +2427,10 @@ export class AuthService {
     }
     if (!accepted) return {};
     await this.notifyOwnerActivated(accepted);
+    await this.moduleRef
+      ?.get(OnboardingPublishService, { strict: false })
+      .publishAfterOwnerPassword(accepted.applicationId)
+      .catch(() => undefined);
     // Owner invitation: tell the owner what to sign in with (email, else the Shop ID).
     if (resetUser?.email) return { loginId: resetUser.email };
     const app = await this.prisma.salonOnboardingApplication.findUnique({

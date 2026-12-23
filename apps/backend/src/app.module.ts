@@ -32,6 +32,7 @@ import { PushNotificationsModule } from './push-notifications/push-notifications
 import { RemindersModule } from './reminders/reminders.module';
 import { ReviewsModule } from './reviews/reviews.module';
 import { DashboardReviewsModule } from './dashboard-reviews/dashboard-reviews.module';
+import { UserProfileModule } from './user-profile/user-profile.module';
 import { VerificationModule } from './verification/verification.module';
 import { CustomerCreditsModule } from './credits/customer-credits.module';
 import { EmployeeModule } from './employee/employee.module';
@@ -121,6 +122,7 @@ import { ProfessionalCommitmentsModule } from './common/professional-commitments
     RemindersModule,
     ReviewsModule,
     DashboardReviewsModule,
+    UserProfileModule,
     VerificationModule,
     // FastQue Work marketplace (work/* routes; off unless WORK_MARKETPLACE_ENABLED=true).
     WorkModule,

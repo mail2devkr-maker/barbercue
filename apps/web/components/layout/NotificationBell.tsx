@@ -23,6 +23,9 @@ export const TYPE_LABEL: Record<string, string> = {
   "owner.booking.no_show": "Customer no-show",
   "owner.booking.expired": "Unpaid booking expired",
   "owner.walk_in.joined": "New Live Queue customer",
+  "shop.offer": "Offer from your shop",
+  "style.look.ready": "Your new look is ready",
+  "queue.feedback_request": "How was your visit? Rate it",
   "staff.assigned": "You were assigned a customer",
   "owner.booking.arrival_check": "Appointment arrival check",
   "booking.cancelled_by_shop": "Appointment cancelled by the shop",
@@ -42,6 +45,12 @@ export const TYPE_LABEL: Record<string, string> = {
   "commerce.ticket.updated": "Support replied about your order",
   "commerce.stock.alert": "FastQue stock needs attention",
   "shop.order.updated": "Marketplace order update",
+  "onboarding.submitted": "Salon onboarding submitted for review",
+  "onboarding.changes_requested": "Changes requested on a salon application",
+  "onboarding.approved": "Salon application approved",
+  "onboarding.rejected": "Salon application rejected",
+  "onboarding.owner_activated": "Salon owner activated their account",
+  "onboarding.published": "Salon is now live on FastQue",
 };
 
 export function timeAgo(iso: string): string {
@@ -217,6 +226,9 @@ export function NotificationBell({ onlyTypes }: { onlyTypes?: (type: string) => 
                   <div style={{ fontSize: 13, fontWeight: n.readAt ? 500 : 700, color: "var(--bc-ink)" }}>
                     {TYPE_LABEL[n.type] ?? n.type}
                   </div>
+                  {n.type === "shop.offer" && typeof n.payload?.serviceName === "string" && (
+                    <div style={{ fontSize: 12, color: "var(--bc-ink)" }}>{n.payload.serviceName}</div>
+                  )}
                   <div style={{ fontSize: 11, color: "var(--bc-muted)", marginTop: 2 }}>{timeAgo(n.createdAt)}</div>
                 </div>
               </div>

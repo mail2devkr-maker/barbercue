@@ -1,4 +1,10 @@
 import { BadRequestException, HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
+import {
+  currentOffers,
+  offerUses,
+  offerUsesBy,
+  toVisitOffers,
+} from '../offers/visit-offers';
 import { Prisma } from '@prisma/client';
 import { createHash, randomBytes } from 'node:crypto';
 import {
@@ -7,8 +13,8 @@ import {
   ChairStatus,
   QueueEntrySource,
   QueueEntryStatus,
-  QUEUE_PAUSED_MESSAGE,
   QueueErrorCode,
+  type CompleteServiceInput,
   OwnerOpsErrorCode,
   ServiceSessionStatus,
   StaffMemberStatus,
@@ -18,6 +24,8 @@ import {
   estimateWaitRangeMinutes,
   isWaitAlertWorthy,
   queuePhaseOf,
+  rankVisitOffers,
+  visitOffersAt,
   remainingSessionMinutes,
   TURN_APPROACHING_THRESHOLD_MINUTES,
   type AssignQueueEntryInput,
@@ -31,9 +39,17 @@ import {
   type QueueEntryAddOnDto,
   type QueueEntryDetailDto,
   type QueueStatusDto,
+  type ServiceSessionBillDto,
+  type VisitOfferDto,
+  type VisitServicePrice,
 } from '@barbercue/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { AppException } from '../common/exceptions/app.exception';
+import {
+  isQueueClosedToday,
+  queueClosureMessage,
+  type QueueClosureFields,
+} from '../common/queue-closure';
 import { SalonAccessService } from '../common/salon-access/salon-access.service';
 import { AvailabilityService } from '../bookings/availability.service';
 import { ReservationService } from '../bookings/reservation.service';
@@ -49,6 +65,7 @@ import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { NotificationsService } from '../notifications/notifications.service';
 import { PushDispatchService } from '../push-notifications/push-dispatch.service';
 import { QueueAutoAssignTrigger } from './queue-auto-assign.trigger';
+import { bookingFeedback, queueVisitFeedback } from './feedback-link';
 import { ServiceCompletedHook } from './service-completed.hook';
 import { attachNextStyleLook } from '../style-advisor/style-looks.service';
 
@@ -100,6 +117,7 @@ export const queueEntryDetailInclude = {
   customer: { select: { phone: true } },
   assignedStaff: { select: { displayName: true } },
   assignedChair: { select: { label: true } },
+  queueFeedback: { select: { rating: true, comment: true } },
   serviceSessions: {
     where: { status: ServiceSessionStatus.ACTIVE },
     select: { id: true },
@@ -113,6 +131,7 @@ export const queueEntryDetailInclude = {
       preferredStaffId: true,
       preferredStaff: { select: { displayName: true } },
       styleLookId: true,
+      reviews: { select: { rating: true, comment: true } },
     },
   },
   // Live-visit add-on mission — services the customer added at the shop.
@@ -359,15 +378,42 @@ export class QueueService {
     };
   }
 
+  /** Validates the barber a customer asked for at join time (soft request, honoured by auto-assign). */
+  private async resolvePreferredStaff(
+    salonId: string,
+    preferredStaffId: string | undefined,
+    selection: string | string[] | undefined,
+  ): Promise<string | null> {
+    if (!preferredStaffId) return null;
+    const staff = await this.prisma.salonStaff.findFirst({
+      where: { id: preferredStaffId, salonId, accessRevokedAt: null },
+      select: { id: true },
+    });
+    if (!staff) {
+      throw new AppException(
+        BookingErrorCode.STAFF_NOT_FOUND,
+        'Staff member not found.',
+        HttpStatus.NOT_FOUND,
+      );
+    }
+    const ids = Array.isArray(selection) ? selection : selection ? [selection] : [];
+    if (ids.length) {
+      await this.availability.assertStaffQualifiedForServices(salonId, ids, preferredStaffId);
+    }
+    return preferredStaffId;
+  }
+
   async joinWalkIn(
     customerId: string,
     salonId: string,
     selection?: string | string[],
     contact?: { name?: string; phone?: string },
+    preferredStaffId?: string,
   ): Promise<QueueEntryDetailDto> {
     const salon = await this.availability.getSalonOrThrow(salonId);
-    this.assertQueueNotPaused(salon);
+    this.assertQueueTakesJoins(salon);
     const services = await this.resolveWalkInServices(salonId, selection);
+    const preferredStaff = await this.resolvePreferredStaff(salonId, preferredStaffId, selection);
     await this.assertNotAlreadyInQueue(customerId);
     // Live-visit add-on mission: never accept a join outside opening hours, or one the shop
     // cannot finish before today's closing time.
@@ -405,6 +451,7 @@ export class QueueService {
             salonId,
             customerId,
             ...services.entryData,
+            preferredStaffId: preferredStaff,
             source: QueueEntrySource.WALK_IN,
             tokenNumber,
             status: QueueEntryStatus.WAITING,
@@ -455,10 +502,12 @@ export class QueueService {
     selection: string | string[],
     contactName: string,
     contactPhone: string,
+    preferredStaffId?: string,
   ): Promise<QueueEntryDetailDto & { guestAccessToken: string }> {
     const salon = await this.availability.getSalonOrThrow(salonId);
-    this.assertQueueNotPaused(salon);
+    this.assertQueueTakesJoins(salon);
     const services = await this.resolveWalkInServices(salonId, selection);
+    const preferredStaff = await this.resolvePreferredStaff(salonId, preferredStaffId, selection);
     // Live-visit add-on mission: same opening-hours / closing-time rule as an account join.
     await this.assertQueueAcceptingJoins(salonId, services.totalMinutes, {
       projectFinish: true,
@@ -495,6 +544,7 @@ export class QueueService {
         data: {
           salonId,
           ...services.entryData,
+          preferredStaffId: preferredStaff,
           source: QueueEntrySource.WALK_IN,
           tokenNumber,
           status: QueueEntryStatus.WAITING,
@@ -898,12 +948,13 @@ export class QueueService {
     return { waitingCount, estimatedWaitMinutes };
   }
 
-  /** Owner paused NEW customer joins while the shop is open (staff can still add people). */
-  private assertQueueNotPaused(salon: { queuePaused?: boolean }): void {
-    if (salon.queuePaused)
+  /** Owner closed the queue to NEW customer joins, for today or until reopened (staff can still add people). */
+  private assertQueueTakesJoins(salon: QueueClosureFields): void {
+    const message = queueClosureMessage(salon);
+    if (message)
       throw new AppException(
         QueueErrorCode.QUEUE_CLOSED,
-        QUEUE_PAUSED_MESSAGE,
+        message,
         HttpStatus.CONFLICT,
       );
   }
@@ -1041,6 +1092,7 @@ export class QueueService {
   async getDashboardQueue(
     userId: string,
     salonId: string,
+    date?: string,
   ): Promise<DashboardQueueDto> {
     // Part 2 — delegated shop management. Read-only: no AuditLog write for a successful delegated
     // read, unlike the mutation methods below.
@@ -1131,15 +1183,26 @@ export class QueueService {
     // moment they leave the active states. "Today" is the salon's own calendar day (24h fallback
     // when no trustworthy timezone exists, never a guess at IST).
     const timeZone = await this.availability.getSalonTimeZone(salonId);
-    const dayBounds = timeZone ? zonedDayBounds(new Date(), timeZone) : null;
+    // Owner date picker: an explicit YYYY-MM-DD (salon-local) shows that day's finished and
+    // cancelled/expired/no-show visits, bounded on both sides. Without it the behaviour is the
+    // original "from the start of today" with no upper bound.
+    const pickedDate =
+      date && /^\d{4}-\d{2}-\d{2}$/.test(date) && timeZone ? date : null;
+    const pickedReference = pickedDate
+      ? zonedWallTimeToUtc(pickedDate, '12:00', timeZone as string)
+      : null;
+    const dayBounds = timeZone
+      ? zonedDayBounds(pickedReference ?? new Date(), timeZone)
+      : null;
     const dayStart =
       dayBounds?.start ?? new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const dayEnd = pickedReference && dayBounds ? dayBounds.end : null;
     const [completedRows, terminalRows, salonFlags] = await Promise.all([
       this.prisma.queueEntry.findMany({
         where: {
           salonId,
           status: QueueEntryStatus.COMPLETED,
-          serviceCompletedAt: { gte: dayStart },
+          serviceCompletedAt: { gte: dayStart, ...(dayEnd ? { lt: dayEnd } : {}) },
         },
         include: queueEntryDetailInclude,
         orderBy: { serviceCompletedAt: 'desc' },
@@ -1155,7 +1218,7 @@ export class QueueService {
               QueueEntryStatus.NO_SHOW,
             ],
           },
-          updatedAt: { gte: dayStart },
+          updatedAt: { gte: dayStart, ...(dayEnd ? { lt: dayEnd } : {}) },
         },
         include: queueEntryDetailInclude,
         orderBy: { updatedAt: 'desc' },
@@ -1163,7 +1226,7 @@ export class QueueService {
       }),
       this.prisma.salon.findUnique({
         where: { id: salonId },
-        select: { queueAutoAssignEnabled: true, serviceBufferMinutes: true },
+        select: { queueAutoAssignEnabled: true, serviceBufferMinutes: true, noShowEnabled: true, queuePaused: true, queueClosedUntil: true },
       }),
     ]);
     const completedToday = (completedRows ?? []).map((e) =>
@@ -1172,6 +1235,14 @@ export class QueueService {
     const historyToday = (terminalRows ?? []).map((e) =>
       this.toDetailDto(e, null),
     );
+    // A barber the customer asked for when joining is stored as a plain id on the entry; show the
+    // name the shop already knows from its own roster.
+    const rosterNames = new Map(staffRoster.map((s) => [s.id, s.displayName]));
+    for (const e of detailed) {
+      if (e.preferredStaffId && !e.preferredStaffName) {
+        e.preferredStaffName = rosterNames.get(e.preferredStaffId) ?? null;
+      }
+    }
     const waiting = detailed.filter(
       (e) => e.status === QueueEntryStatus.WAITING,
     );
@@ -1207,6 +1278,7 @@ export class QueueService {
       entries: detailed,
       revision,
       serverTime: new Date(revision).toISOString(),
+      selectedDate: dayBounds?.date ?? null,
       sections: {
         waiting,
         called,
@@ -1224,7 +1296,13 @@ export class QueueService {
         historyToday: historyToday.length,
       },
       autoAssignEnabled: salonFlags?.queueAutoAssignEnabled ?? true,
+      queueClosed: salonFlags?.queuePaused
+        ? 'UNTIL_REOPENED'
+        : salonFlags && isQueueClosedToday(salonFlags)
+          ? 'TODAY'
+          : null,
       serviceBufferMinutes: salonFlags?.serviceBufferMinutes ?? 0,
+      noShowEnabled: salonFlags?.noShowEnabled ?? false,
       staffRoster: staffRoster.map((s, i) => ({
         id: s.id,
         displayName: s.displayName,
@@ -2663,6 +2741,7 @@ export class QueueService {
   async completeSession(
     userId: string,
     sessionId: string,
+    discount: CompleteServiceInput = {},
   ): Promise<QueueEntryDetailDto> {
     const session = await this.prisma.serviceSession.findUnique({
       where: { id: sessionId },
@@ -2701,43 +2780,81 @@ export class QueueService {
       }
     }
 
-    await this.prisma.$transaction(async (tx) => {
-      const claim = await tx.serviceSession.updateMany({
-        where: { id: sessionId, status: ServiceSessionStatus.ACTIVE },
-        data: { status: ServiceSessionStatus.COMPLETED, endedAt: new Date() },
-      });
-      if (claim.count === 0) {
-        throw new AppException(
-          QueueErrorCode.INVALID_QUEUE_TRANSITION,
-          'This session is no longer active.',
-          HttpStatus.CONFLICT,
+    const typedDiscount = await this.resolveDiscount(
+      session.queueEntryId,
+      discount,
+    );
+    // No discount typed by the owner on a walk-in: the shop's own published offer applies by itself,
+    // so the price the customer saw when joining is the price they pay.
+    const offers =
+      typedDiscount === 0 &&
+      !discount.discountAmount &&
+      !discount.discountPercent &&
+      !session.queueEntry.bookingId
+        ? await this.walkInOffers(session)
+        : [];
+
+    const finish = (candidates: typeof offers) =>
+      this.prisma.$transaction(async (tx) => {
+        const applied = await this.claimWalkInOffer(
+          tx,
+          candidates,
+          session.queueEntry,
         );
-      }
-
-      await tx.queueEntry.update({
-        where: { id: session.queueEntryId },
-        data: {
-          status: QueueEntryStatus.COMPLETED,
-          serviceCompletedAt: new Date(),
-        },
-      });
-
-      // STATE_MACHINES.md's Booking diagram: "CONFIRMED → COMPLETED: linked QueueEntry's
-      // ServiceSession finishes" — the only place a Booking ever reaches COMPLETED.
-      //
-      // FastQue Credits / Wallet V1: completing a service does NOT automatically grant the
-      // customer any credit — an earlier version of this method did, which was a misreading of
-      // the product rule (floor(price/50)*10 is a redemption CAP, not an earn rate) caught in
-      // independent review before any production use. Credits only ever enter a wallet through an
-      // authorized PROMO_GRANT (AdminCreditsController) or a redemption restoration
-      // (CustomerCreditsService.restoreForCancelledBooking) — never from here.
-      if (session.queueEntry.bookingId) {
-        await tx.booking.update({
-          where: { id: session.queueEntry.bookingId },
-          data: { status: BookingStatus.COMPLETED },
+        const discountAmount = applied?.saving ?? typedDiscount;
+        const claim = await tx.serviceSession.updateMany({
+          where: { id: sessionId, status: ServiceSessionStatus.ACTIVE },
+          data: {
+            status: ServiceSessionStatus.COMPLETED,
+            endedAt: new Date(),
+            ...(discountAmount > 0
+              ? { discountAmount, discountByUserId: userId }
+              : {}),
+            ...(applied ? { offerId: applied.offer.id } : {}),
+          },
         });
-      }
-    }, TRANSACTION_OPTIONS);
+        if (claim.count === 0) {
+          throw new AppException(
+            QueueErrorCode.INVALID_QUEUE_TRANSITION,
+            'This session is no longer active.',
+            HttpStatus.CONFLICT,
+          );
+        }
+
+        await tx.queueEntry.update({
+          where: { id: session.queueEntryId },
+          data: {
+            status: QueueEntryStatus.COMPLETED,
+            serviceCompletedAt: new Date(),
+          },
+        });
+
+        // STATE_MACHINES.md's Booking diagram: "CONFIRMED → COMPLETED: linked QueueEntry's
+        // ServiceSession finishes" — the only place a Booking ever reaches COMPLETED.
+        //
+        // FastQue Credits / Wallet V1: completing a service does NOT automatically grant the
+        // customer any credit — an earlier version of this method did, which was a misreading of
+        // the product rule (floor(price/50)*10 is a redemption CAP, not an earn rate) caught in
+        // independent review before any production use. Credits only ever enter a wallet through an
+        // authorized PROMO_GRANT (AdminCreditsController) or a redemption restoration
+        // (CustomerCreditsService.restoreForCancelledBooking) — never from here.
+        if (session.queueEntry.bookingId) {
+          await tx.booking.update({
+            where: { id: session.queueEntry.bookingId },
+            data: { status: BookingStatus.COMPLETED },
+          });
+        }
+      }, TRANSACTION_OPTIONS);
+    try {
+      await finish(offers);
+    } catch (err) {
+      if (err instanceof AppException || offers.length === 0) throw err;
+      // An offer problem must never stop a service from being completed.
+      this.logger.warn(
+        `Offer could not be applied while completing a service: ${err instanceof Error ? err.message : 'unknown error'}`,
+      );
+      await finish([]);
+    }
     await this.logAdminQueueAction(
       actor,
       userId,
@@ -2758,12 +2875,207 @@ export class QueueService {
     return this.getDetailOrThrow(session.queueEntryId);
   }
 
+  /** Services of a walk-in visit as billed: the one being performed plus everything added to it. */
+  private async walkInServices(
+    db: Prisma.TransactionClient | PrismaService,
+    session: { serviceId: string; queueEntryId: string },
+  ): Promise<VisitServicePrice[]> {
+    const [service, addOns] = await Promise.all([
+      db.service.findUnique({
+        where: { id: session.serviceId },
+        select: { id: true, price: true },
+      }),
+      db.queueEntryAddOn.findMany({
+        where: { queueEntryId: session.queueEntryId },
+        select: { serviceId: true, price: true },
+      }),
+    ]);
+    return [
+      ...(service ? [{ id: service.id, price: Number(service.price) }] : []),
+      ...addOns.map((a) => ({ id: a.serviceId, price: Number(a.price) })),
+    ];
+  }
+
+  /**
+   * The shop offers this walk-in visit can get, largest saving on the whole visit first. Days, hours
+   * and validity are judged at the moment the customer joined, when they saw the price. Fail-open: an
+   * offer lookup problem must never stop a service from being completed.
+   */
+  private async walkInOffers(session: {
+    serviceId: string;
+    queueEntryId: string;
+    queueEntry: { salonId: string; joinedAt: Date };
+  }): Promise<Array<{ offer: VisitOfferDto; saving: number }>> {
+    try {
+      const { salonId, joinedAt } = session.queueEntry;
+      const offers = toVisitOffers(
+        await currentOffers(this.prisma, salonId, joinedAt),
+      );
+      if (offers.length === 0) return [];
+      const [services, timeZone] = await Promise.all([
+        this.walkInServices(this.prisma, session),
+        this.availability.getSalonTimeZone(salonId),
+      ]);
+      return rankVisitOffers(
+        visitOffersAt(offers, joinedAt, timeZone),
+        services,
+      );
+    } catch (err) {
+      this.logger.warn(
+        `Offer lookup failed while completing a service: ${err instanceof Error ? err.message : 'unknown error'}`,
+      );
+      return [];
+    }
+  }
+
+  /**
+   * The first offer that still has a use left for this customer. The offer row is locked (as online
+   * bookings do), so two visits finishing together can never both take the last use.
+   */
+  private async claimWalkInOffer(
+    tx: Prisma.TransactionClient,
+    candidates: Array<{ offer: VisitOfferDto; saving: number }>,
+    entry: { customerId: string | null; contactPhone: string | null },
+  ): Promise<{ offer: VisitOfferDto; saving: number } | null> {
+    for (const candidate of candidates) {
+      const { id, perCustomerLimit } = candidate.offer;
+      const [row] = await tx.$queryRaw<Array<{ maxRedemptions: number | null }>>(
+        Prisma.sql`SELECT "maxRedemptions" FROM "offers" WHERE "id" = ${id} AND "status" = 'ACTIVE' FOR UPDATE`,
+      );
+      if (!row) continue;
+      if (
+        row.maxRedemptions !== null &&
+        ((await offerUses(tx, [id])).get(id) ?? 0) >= row.maxRedemptions
+      )
+        continue;
+      const mine = await offerUsesBy(tx, id, {
+        customerId: entry.customerId,
+        phone: entry.contactPhone,
+      });
+      if (mine < perCustomerLimit) return candidate;
+    }
+    return null;
+  }
+
+  /** What this visit will be billed if it is completed now, so the shop collects the right amount. */
+  async sessionBill(
+    userId: string,
+    sessionId: string,
+  ): Promise<ServiceSessionBillDto> {
+    const session = await this.prisma.serviceSession.findUnique({
+      where: { id: sessionId },
+      include: { queueEntry: true },
+    });
+    if (!session) {
+      throw new AppException(
+        QueueErrorCode.SERVICE_SESSION_NOT_FOUND,
+        'Service session not found.',
+        HttpStatus.NOT_FOUND,
+      );
+    }
+    const { salonId, bookingId } = session.queueEntry;
+    await this.salonAccess.assertAccessOrAdminAccess(userId, salonId);
+    const salon = await this.prisma.salon.findUnique({
+      where: { id: salonId },
+      select: { currency: true },
+    });
+    const subtotal = await this.visitBill(session.queueEntryId);
+    const applied = bookingId
+      ? null
+      : await this.claimWalkInOffer(
+          this.prisma,
+          await this.walkInOffers(session),
+          session.queueEntry,
+        ).catch(() => null);
+    return {
+      subtotal,
+      offer: applied
+        ? {
+            id: applied.offer.id,
+            title: applied.offer.title,
+            saving: applied.saving,
+          }
+        : null,
+      total: Math.round((subtotal - (applied?.saving ?? 0)) * 100) / 100,
+      currency: salon?.currency ?? null,
+    };
+  }
+
+  /** The discount in money. A percentage is taken on what this visit would otherwise be billed,
+   * and a money discount can never be more than that. */
+  private async resolveDiscount(
+    queueEntryId: string,
+    discount: CompleteServiceInput,
+  ): Promise<number> {
+    if (!discount.discountAmount && !discount.discountPercent) return 0;
+    const bill = await this.visitBill(queueEntryId);
+    const discountAmount = discount.discountPercent
+      ? Math.round(bill * discount.discountPercent) / 100
+      : discount.discountAmount!;
+    if (discountAmount > bill + 0.001) {
+      throw new AppException(
+        OwnerOpsErrorCode.DISCOUNT_TOO_LARGE,
+        `The discount cannot be more than the bill (${bill}).`,
+        HttpStatus.BAD_REQUEST,
+      );
+    }
+    return discountAmount;
+  }
+
+  /** What the visit costs before any discount given at completion. */
+  private async visitBill(queueEntryId: string): Promise<number> {
+    const entry = await this.prisma.queueEntry.findUniqueOrThrow({
+      where: { id: queueEntryId },
+      include: {
+        // A walk-in is billed for the service actually being performed, as on the invoice.
+        serviceSessions: {
+          where: { status: ServiceSessionStatus.ACTIVE },
+          take: 1,
+          select: { service: { select: { price: true } } },
+        },
+        addOns: { select: { price: true } },
+        booking: {
+          include: {
+            service: {
+              select: { name: true, durationMinutes: true, price: true },
+            },
+            services: { orderBy: { sortOrder: 'asc' } },
+          },
+        },
+      },
+    });
+    const booking = entry.booking;
+    const services = booking
+      ? resolveEffectiveBookingServices(booking).reduce(
+          (sum, s) => sum + Number(s.price),
+          0,
+        ) -
+        Number(booking.onlineBookingDiscountAmount ?? 0) -
+        Number(booking.creditsRedeemedAmount ?? 0)
+      : Number(entry.serviceSessions[0]?.service.price ?? 0);
+    return (
+      Math.max(0, services) +
+      entry.addOns.reduce((sum, a) => sum + Number(a.price), 0)
+    );
+  }
+
   async noShow(userId: string, entryId: string): Promise<QueueEntryDetailDto> {
     const entry = await this.getEntryOrThrow(entryId);
     const actor = await this.salonAccess.assertAccessOrAdminAccess(
       userId,
       entry.salonId,
     );
+    const salon = await this.prisma.salon.findUnique({
+      where: { id: entry.salonId },
+      select: { noShowEnabled: true },
+    });
+    if (!salon?.noShowEnabled) {
+      throw new AppException(
+        BookingErrorCode.NO_SHOW_DISABLED,
+        'No-show is switched off for this shop. The owner can switch it on in shop settings.',
+        HttpStatus.CONFLICT,
+      );
+    }
 
     const claim = await this.prisma.queueEntry.updateMany({
       where: {
@@ -3269,7 +3581,7 @@ export class QueueService {
       customerArrivalResponse: entry.customerArrivalResponse,
       assignedStaffName: entry.assignedStaff?.displayName ?? null,
       assignedChairLabel: entry.assignedChair?.label ?? null,
-      preferredStaffId: entry.booking?.preferredStaffId ?? null,
+      preferredStaffId: entry.booking?.preferredStaffId ?? entry.preferredStaffId ?? null,
       preferredStaffName: entry.booking?.preferredStaff?.displayName ?? null,
       styleLookId: entry.styleLookId ?? entry.booking?.styleLookId ?? null,
       activeServiceSessionId: entry.serviceSessions[0]?.id ?? null,
@@ -3298,6 +3610,15 @@ export class QueueService {
         }),
       ),
       addOnMinutes: entry.addOnMinutes ?? 0,
+      ...(entry.status === QueueEntryStatus.COMPLETED
+        ? {
+            // An appointment booked from an account is rated as a booking review.
+            feedback:
+              entry.booking && entry.customerId
+                ? bookingFeedback(entry.booking.reviews?.[0])
+                : queueVisitFeedback(entry),
+          }
+        : {}),
     };
   }
 }

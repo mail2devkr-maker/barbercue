@@ -56,6 +56,7 @@ function customerMenuSections(hi: boolean, go: MenuGo, creditsEnabled: boolean):
       title: L('My activity', 'मेरी गतिविधि'),
       items: [
         ...(creditsEnabled ? [{ key: 'credits', label: L('Rewards & Gifts', 'रिवॉर्ड और गिफ़्ट'), icon: { art: ICON_ART.gift, tone: 'gold' as const }, onPress: () => go('AccountTab', 'CreditsHistory') }] : []),
+        { key: 'profile', label: L('My Profile', 'मेरी प्रोफ़ाइल'), icon: { glyph: '👤', tone: 'blue' }, onPress: () => go('AccountTab', 'MyProfile') },
         { key: 'reviews', label: L('My Reviews', 'मेरे रिव्यू'), icon: { glyph: '⭐', tone: 'gold' }, onPress: () => go('AccountTab', 'MyReviews') },
         { key: 'invoices', label: L('My Invoices', 'मेरे बिल'), icon: { glyph: '🧾', tone: 'green' }, onPress: () => go('BookingsTab', 'MyInvoices') },
         { key: 'offers', label: L('Offers', 'ऑफ़र'), icon: { glyph: '🏷️', tone: 'gold' }, onPress: () => go('SearchTab', 'Offers') },

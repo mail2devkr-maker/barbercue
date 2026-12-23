@@ -39,7 +39,7 @@ describe('ArrivalAlertsService', () => {
       services: [
         { serviceId: 'sv1', serviceName: 'Haircut', durationMinutes: 30, price: 500 },
       ],
-      salon: { ownerUserId: 'owner-1', currency: 'INR' },
+      salon: { ownerUserId: 'owner-1', currency: 'INR', noShowEnabled: true },
       ...overrides,
     };
   }

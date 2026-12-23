@@ -78,6 +78,8 @@ export interface SearchClientProps {
   /** Public /search's first page, fetched server-side for useful initial HTML. */
   initialResults?: SalonListItemDto[];
   initialHasMore?: boolean;
+  /** Cursor for the page after initialResults, so "Load more" can continue from it. */
+  initialNextCursor?: string | null;
   initialCities?: CityDto[];
 }
 
@@ -87,6 +89,7 @@ export default function SearchClient({
   embedded = false,
   initialResults,
   initialHasMore,
+  initialNextCursor,
   initialCities,
 }: SearchClientProps = {}) {
   const router = useRouter();
@@ -148,6 +151,11 @@ export default function SearchClient({
   }, [searchParams]);
   const origin = nearMeActive ? { lat: Number(searchParams.get("lat")), lng: Number(searchParams.get("lng")) } : null;
   const [hasMore, setHasMore] = useState(initialHasMore ?? false);
+  // Owner report (15 Dec): Discover showed "20+ salons found" but never loaded the rest. The cursor
+  // of the last loaded page lets "Load more" fetch the next one.
+  const [nextCursor, setNextCursor] = useState<string | null>(initialNextCursor ?? null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState(false);
   const skipInitialServerResultsFetch = useRef(initialResults !== undefined && basePath === "/search" && !embedded);
   const filterCount = activeFilterCount(discovery);
   // Owner (18 Nov): every search option lives behind ONE "Filters" button. Its badge counts the
@@ -335,6 +343,8 @@ export default function SearchClient({
         if (!cancelled && data) {
           setResults(data.items);
           setHasMore(data.nextCursor !== null);
+          setNextCursor(data.nextCursor);
+          setLoadMoreError(false);
           if (!favoritesGate) viTrackSearchFromParams(searchParams, data.items.length);
           const query = params.toString();
           if (query !== lastReportedSearch.current) {
@@ -354,6 +364,29 @@ export default function SearchClient({
       cancelled = true;
     };
   }, [retryKey, searchParams, favoritesGate, favoriteKey, mapView]);
+
+  async function loadMore() {
+    if (!nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    setLoadMoreError(false);
+    try {
+      const params = new URLSearchParams(searchApiQuery(searchParams, favoriteKey ? favoriteKey.split(",") : undefined));
+      params.set("cursor", nextCursor);
+      const response = await fetch(`${API_BASE_URL}/${DISCOVERY_PATHS.salons}?${params.toString()}`);
+      if (!response.ok) throw new Error(`Search failed with ${response.status}`);
+      const data = (await response.json()) as PaginatedResult<SalonListItemDto>;
+      setResults((current) => {
+        const seen = new Set(current.map((salon) => salon.id));
+        return [...current, ...data.items.filter((salon) => !seen.has(salon.id))];
+      });
+      setHasMore(data.nextCursor !== null);
+      setNextCursor(data.nextCursor);
+    } catch {
+      setLoadMoreError(true);
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   // Map View: search the rectangle the customer panned/zoomed to. Service, price, rating, type and
   // other filters stay; the city/radius location filters are replaced by the visible area.
@@ -732,6 +765,14 @@ export default function SearchClient({
                 <SalonResultCard key={salon.id} salon={salon} styleName={styleName} />
               ),
             )}
+          </div>
+        )}
+        {!loading && !error && !mapView && hasMore && nextCursor && results.length > 0 && (
+          <div className={styles.stateCard}>
+            <Button type="button" variant="secondary" onClick={() => void loadMore()} disabled={loadingMore}>
+              {loadingMore ? "Loading…" : "Load more salons"}
+            </Button>
+            {loadMoreError && <p role="alert">We couldn’t load more salons. Please try again.</p>}
           </div>
         )}
         {!loading && !error && (nearMeActive || viewer) && results.length > 0 && results.every((salon) => salon.lat === null || salon.lng === null) && (

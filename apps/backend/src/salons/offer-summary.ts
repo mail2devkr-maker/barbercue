@@ -27,6 +27,29 @@ export interface OfferRow {
   serviceIds: string[];
 }
 
+/** An offer as stored (with its linked services) → the display/pricing shape, with all its rules. */
+export function toOfferRow(
+  row: Omit<OfferRow, 'serviceIds'> & {
+    services: Array<{ serviceId: string }>;
+  },
+): OfferRow {
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    discountType: row.discountType,
+    discountValue: row.discountValue,
+    validTo: row.validTo,
+    audience: row.audience,
+    applicableDays: row.applicableDays,
+    dailyStartTime: row.dailyStartTime,
+    dailyEndTime: row.dailyEndTime,
+    minimumBookingAmount: row.minimumBookingAmount,
+    maximumDiscountAmount: row.maximumDiscountAmount,
+    serviceIds: row.services.map((s) => s.serviceId),
+  };
+}
+
 export interface PricedService {
   id: string;
   name: string;

@@ -296,6 +296,10 @@
   text-transform: uppercase;
   color: var(--os-chrome-muted);
 }
+/* Section switcher inside the drawer; wide screens use the icon rail instead. */
+.groupTabs {
+  display: none;
+}
 .navList {
   list-style: none;
   margin: 0;
@@ -604,6 +608,38 @@
   }
   .menuBtn {
     display: inline-grid;
+  }
+  .groupTabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    padding: 0 4px 6px;
+  }
+  .groupTab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 52px;
+    padding: 6px 2px;
+    border: 1px solid var(--os-chrome-border);
+    border-radius: 12px;
+    background: transparent;
+    color: var(--os-chrome-muted);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .groupTab:not(.groupTabActive):hover {
+    background: var(--os-chrome-surface);
+    color: var(--os-chrome-ink);
+  }
+  .groupTabActive {
+    border-color: transparent;
+    background: var(--bc-brand-pink);
+    background-image: var(--bc-brand-gradient);
+    color: var(--os-brand-ink);
   }
   .scrimOpen {
     display: block;
@@ -1551,6 +1587,15 @@
   flex: 1;
   min-width: 0;
 }
+/* On a phone the status goes under the name, so it never covers the customer's number. */
+@media (max-width: 480px) {
+  .entryHead {
+    flex-wrap: wrap;
+  }
+  .entryWho {
+    flex-basis: calc(100% - 64px);
+  }
+}
 .entryName {
   font-size: 16px;
   font-weight: 800;
@@ -2481,3 +2526,30 @@
 }
 
 :global(html[data-theme="light"]) .tabActive .tabCount { background: rgba(255, 255, 255, 0.88); color: #1d1721; }
+
+.queueDatePicker {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.queueDatePicker label {
+  font-weight: 600;
+}
+.queueDatePicker input[type="date"] {
+  min-height: 2.5rem;
+  padding: 0 0.6rem;
+  border-radius: 0.6rem;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+}
+.queueDatePicker button {
+  min-height: 2.5rem;
+  padding: 0 0.9rem;
+  border-radius: 0.6rem;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}

@@ -40,6 +40,7 @@ import type {
   VerificationSubjectType,
 } from "../enums";
 import type { QueueEntryPhase } from "../queue-phase";
+import type { VisitOfferDto } from "../offers";
 
 // DTO shapes only — no I/O, no ORM types leak here. These mirror DATABASE.md/API.md and are the
 // contract both apps/web and apps/mobile code against; the backend is the source of truth for
@@ -367,6 +368,52 @@ export interface ServiceDto {
   isActive: boolean;
 }
 
+// ---------- Service-selection dashboard ----------
+
+/** GET salons/:salonId/booking/popular-services. Order only: visit counts are never published. */
+export interface PopularServicesDto {
+  /** Most-booked first; empty when the salon has too little history to say anything honest. */
+  serviceIds: string[];
+  windowDays: number;
+}
+
+/** One service as offered across the ACTIVE salons of a city/country, from their real prices. */
+export interface ServiceCatalogueItemDto {
+  /** serviceConceptKey(): sent back to `service-matches`. */
+  key: string;
+  /** The name most salons use for it. */
+  name: string;
+  category: string;
+  subcategory: string | null;
+  gender: "MEN" | "WOMEN" | "UNISEX" | "KIDS";
+  priceMin: number;
+  priceMax: number;
+  durationMin: number;
+  durationMax: number;
+  salonCount: number;
+}
+
+/** GET salons/service-catalogue?city&countryCode */
+export interface ServiceCatalogueDto {
+  items: ServiceCatalogueItemDto[];
+  popularKeys: string[];
+  windowDays: number;
+}
+
+/** GET salons/service-matches?keys&city&countryCode: salons offering the chosen services. */
+export interface SalonServiceMatchDto {
+  salon: SalonListItemDto;
+  /** This salon's own services, with their real names and prices. */
+  services: Array<{ key: string; id: string; name: string; price: number; durationMinutes: number }>;
+  /** Chosen services it does not list. */
+  missingKeys: string[];
+  totalPrice: number;
+  totalMinutes: number;
+}
+export interface SalonServiceMatchesDto {
+  items: SalonServiceMatchDto[];
+}
+
 // ---------- Discovery / SEO (Phase 3A) ----------
 
 export interface CityDto {
@@ -449,6 +496,15 @@ export interface PhotoDto {
   type: PhotoType;
 }
 
+/** One shop video as its owner manages it; customers get only the id and url (SalonProfileDto). */
+export interface SalonVideoDto {
+  id: string;
+  url: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+
 // No customer display-name field exists on User (schema gap, out of scope to fix here) — reviews
 // render without a name; clients should show something like "Verified customer" instead.
 export interface ReviewSummaryDto {
@@ -478,6 +534,35 @@ export interface ReviewDetailDto {
 // (which contact this review even came from) on top of ReviewDetailDto, same "extend the base DTO"
 // pattern as OwnerBookingDetailDto extending BookingDetailDto. No customer display-name for the
 // same schema-gap reason as ReviewSummaryDto above.
+// GET/PUT users/me/profile. signInEmail/signInPhone are read-only (they are the sign-in identity).
+export interface UserProfileDto {
+  displayName: string | null;
+  gender: "MALE" | "FEMALE" | "OTHER" | "PREFER_NOT_TO_SAY" | null;
+  contactEmail: string | null;
+  addressLine: string | null;
+  city: string | null;
+  postalCode: string | null;
+  hasAvatar: boolean;
+  signInEmail: string | null;
+  signInPhone: string | null;
+}
+
+// Feedback for a Live Queue visit (see QueueFeedback in the Prisma schema).
+export interface QueueFeedbackDto {
+  id: string;
+  queueEntryId: string;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+}
+
+// Owner dashboard row: feedback plus which token it was for (no customer contact details).
+export interface OwnerQueueFeedbackDto extends QueueFeedbackDto {
+  tokenNumber: number;
+  serviceName: string | null;
+  customerName: string | null;
+}
+
 export interface OwnerReviewDto extends ReviewDetailDto {
   source: ReviewSource;
   customerPhone: string | null;
@@ -539,6 +624,8 @@ export interface SalonListItemDto extends SalonSummary {
   isClosedForToday?: boolean;
   /** Owner intake pauses: the shop is open but takes no NEW queue joins / online bookings. */
   queuePaused?: boolean;
+  /** True when queuePaused is only for today (the queue opens again by itself). */
+  queueClosedToday?: boolean;
   bookingsPaused?: boolean;
   ratingAverage: number | null; // null when the salon has zero reviews yet
   ratingCount: number;
@@ -589,6 +676,9 @@ export interface SalonListItemDto extends SalonSummary {
   offerHeadline?: { count: number; maxPercent: number | null; maxSaving: number } | null;
   // For each service shown on the card: its best discount that every customer is sure to get.
   serviceOffers?: Array<{ serviceId: string; offerId: string; offerPrice: number; saving: number }>;
+  // Salon profile only: offers every customer can use and that have uses left. Pick with
+  // visitOffersAt() (days/hours) and bestVisitOffer() (one offer for the whole visit).
+  visitOffers?: VisitOfferDto[];
 }
 
 /**
@@ -649,6 +739,8 @@ export interface SalonProfileDto extends SalonListItemDto {
   services: ServiceDto[];
   operatingHours: OperatingHoursDto[];
   photos: PhotoDto[];
+  // Shop videos in upload order. Optional: a server from before this feature does not send it.
+  videos?: Pick<SalonVideoDto, 'id' | 'url'>[];
   reviews: ReviewSummaryDto[]; // most recent, capped server-side (see API.md)
   team: TeamMemberDto[]; // Phase 17 — "Meet the team", ACTIVE staff only
   // Pre-confirmation timezone fix — the salon's resolved IANA zone (server-side, via
@@ -807,6 +899,16 @@ export interface StyleAdvisorResultDto {
   results: HairstylePreviewDto[];
   /** Free looks left today after this request (null when a Premium credit paid for it). */
   freeLeftToday?: number | null;
+  /** Set when the picture is being made later; it will appear in My Looks. */
+  jobId?: string;
+}
+
+export type StyleJobState = "queued" | "working" | "done" | "failed";
+
+export interface StyleJobDto {
+  id: string;
+  state: StyleJobState;
+  lookId: string | null;
 }
 
 /** GET style-advisor/allowance: what the customer can make right now. */
@@ -817,6 +919,8 @@ export interface StyleAdvisorAllowanceDto {
   freeLeftToday: number;
   /** Pictures one Advisor run makes (a gallery try-on makes one). */
   advisorRunImages: number;
+  /** True when pictures are made later on FastQue's own computer, not in the reply. */
+  queued?: boolean;
 }
 
 /** AI Style Gallery: one look picture in the customer's own gallery (bytes via .../image). */
@@ -1009,6 +1113,8 @@ export interface OwnerBookingDetailDto extends BookingDetailDto {
   hasCheckedIn: boolean;
   arrivalAlertDue: boolean;
   noShowEligible: boolean;
+  /** Completed bookings only. */
+  feedback?: VisitFeedbackDto;
 }
 
 // P0 arrival-alert mission — the full-screen owner overlay's "what needs my attention right now"
@@ -1026,6 +1132,7 @@ export interface ArrivalAlertDto {
   // Only meaningful once graceExpired is true (the amount a MARK NO SHOW action would actually
   // charge, per this salon's live CancellationPolicy) — null beforehand so the client never shows
   // a premature/guessed figure.
+  noShowEnabled?: boolean;
   noShowChargePreview: number | null;
   currency: string | null;
 }
@@ -1112,6 +1219,29 @@ export interface OwnerCustomerDirectoryItemDto {
   segment: CustomerSegment | null;
   /** True when this customer's number is on the shop's own list of customers it had before FastQue. */
   isExisting: boolean;
+}
+
+// Customers who joined this shop's Live Queue WITHOUT an account (QR guest, or added by the shop at the
+// counter). They cannot appear in the account-based directory, so they are listed by the phone they gave.
+export interface OwnerGuestCustomerDto {
+  phone: string;
+  name: string | null;
+  totalVisits: number;
+  completedVisits: number;
+  firstVisitAt: string;
+  lastVisitAt: string;
+  segment: CustomerSegment | null;
+  /** QR_GUEST joined by scanning the shop QR; ADDED_BY_SHOP was entered by shop staff. */
+  joinedVia: "QR_GUEST" | "ADDED_BY_SHOP";
+  /** Their latest completed visit: its rating, or the link to ask for one. */
+  feedback?: VisitFeedbackDto;
+}
+
+export interface OwnerGuestCustomersDto {
+  salonId: string;
+  items: OwnerGuestCustomerDto[];
+  /** True when more guests exist than the (newest-first) list returns. */
+  truncated: boolean;
 }
 
 export interface OwnerCustomerDirectoryPageDto {
@@ -1289,6 +1419,14 @@ export interface CustomerQueueHistoryItemDto {
 
 // Adds display fields a UI needs (customer queue-status view, staff dashboard) without extra
 // round-trips — same "extend the base DTO" pattern as BookingDetailDto extending BookingDto.
+/** A finished visit's rating, or how to ask for one. */
+export interface VisitFeedbackDto {
+  rating: number | null;
+  comment: string | null;
+  /** Page where the customer can rate this visit; null once rated or when it cannot be rated. */
+  link: string | null;
+}
+
 export interface QueueEntryDetailDto extends QueueEntryDto {
   serviceId: string | null;
   serviceName: string | null;
@@ -1342,6 +1480,8 @@ export interface QueueEntryDetailDto extends QueueEntryDto {
   addOns?: QueueEntryAddOnDto[];
   /** Sum of the add-ons' minutes (already included in this entry's own wait/ETA math). */
   addOnMinutes?: number;
+  /** Completed visits only. */
+  feedback?: VisitFeedbackDto;
 }
 
 export interface QueueEntryAddOnDto {
@@ -1404,6 +1544,8 @@ export interface DashboardQueueDto {
    */
   revision?: number;
   serverTime?: string;
+  /** Salon-local YYYY-MM-DD the Completed / Cancelled sections are for (absent on older servers). */
+  selectedDate?: string | null;
   /** Server-authoritative sections: every entry appears in exactly ONE of these. */
   sections?: DashboardQueueSectionsDto;
   counts?: {
@@ -1417,6 +1559,10 @@ export interface DashboardQueueDto {
     historyToday: number;
   };
   autoAssignEnabled?: boolean;
+  /** New customer joins are refused right now: for today only, or until the owner reopens. */
+  queueClosed?: 'TODAY' | 'UNTIL_REOPENED' | null;
+  /** Owner switch; false hides the no-show actions. Absent on older servers. */
+  noShowEnabled?: boolean;
   /** Live-visit add-on mission: minutes kept free after every service (Salon.serviceBufferMinutes). */
   serviceBufferMinutes?: number;
 }
@@ -1477,12 +1623,17 @@ export const NOTIFICATION_TYPES = [
   "booking.corrected",
   "queue.turn_approaching",
   "queue.arrival_check",
+  // Told to a signed-in customer when a Live Queue service is completed: rate this visit.
+  "queue.feedback_request",
   "owner.booking.created",
   "owner.booking.cancelled",
   "owner.booking.no_show",
   "owner.booking.expired",
   "owner.walk_in.joined",
   "staff.assigned",
+  // A shop sent one of its published offers to its own customers. Respects the PROMOTIONAL preference.
+  "shop.offer",
+  "style.look.ready",
   // P0 arrival-alert mission — the T-5-minute "has this customer arrived?" nudge, distinct from
   // 'owner.booking.no_show' (a terminal, financially-consequential state) and from
   // 'booking.reminder' (customer-facing, much larger lead window).
@@ -1554,6 +1705,8 @@ export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 // the customer dashboard keeps only the customer's own events. Admin/onboarding review, shop
 // operations, Work and stock alerts stay in the full Notifications page and the admin consoles.
 const CUSTOMER_ACTIVITY_TYPES: ReadonlySet<NotificationType> = new Set<NotificationType>([
+  "shop.offer",
+  "style.look.ready",
   "booking.confirmed",
   "booking.cancelled",
   "booking.no_show",
@@ -1564,6 +1717,7 @@ const CUSTOMER_ACTIVITY_TYPES: ReadonlySet<NotificationType> = new Set<Notificat
   "booking.rescheduled_by_shop",
   "queue.turn_approaching",
   "queue.arrival_check",
+  "queue.feedback_request",
   "home.booking.update",
   "commerce.order.updated",
   "commerce.return.updated",
@@ -1778,6 +1932,10 @@ export interface PublicQueueServiceOptionDto {
   id: string;
   name: string;
   durationMinutes: number;
+  /** List price (absent on older servers). */
+  price?: number;
+  /** Price after the shop's published offer, present only when one applies. */
+  offerPrice?: number;
 }
 
 // GET public-queue/:token response. Never includes Salon.id, ownerUserId, or anything not needed
@@ -1787,12 +1945,27 @@ export interface PublicQueueServiceOptionDto {
 export interface PublicQueueInfoDto {
   salonName: string;
   queueAvailable: boolean;
+  /** Why a live shop's queue takes no new customers right now, in words for the customer. */
+  unavailableMessage?: string;
   // True when the QR belongs to a shop that is not live yet (onboarding submitted, or approved
   // but unpublished). services is then empty and the page shows "coming soon".
   comingSoon?: boolean;
   services: PublicQueueServiceOptionDto[];
+  /** ISO currency of the service prices (absent on older servers). */
+  currency?: string | null;
+  /** Shop offers that apply to a visit joined now (days/hours checked); bestVisitOffer() gives the total. */
+  visitOffers?: VisitOfferDto[];
+  /** Barbers the customer may ask for when joining (optional; absent on older servers). */
+  staff?: PublicQueueStaffOptionDto[];
   waitingCount: number;
   estimatedWaitMinutes: number | null;
+}
+
+export interface PublicQueueStaffOptionDto {
+  id: string;
+  displayName: string;
+  /** Services this barber can perform (so the page can offer only suitable barbers). */
+  serviceIds: string[];
 }
 
 // GET dashboard/salons/:salonId/queue-qr response — authenticated, owner/staff-only. The frontend
@@ -1913,8 +2086,12 @@ export interface StaffInviteResultDto {
 }
 
 export interface SalonIntakeDto {
+  /** Closed until the owner opens it again. */
   queuePaused: boolean;
+  /** Closed for the rest of the shop's working day; ends by itself. */
+  queueClosedToday: boolean;
   bookingsPaused: boolean;
+  noShowEnabled: boolean;
 }
 
 /** GET cities/pincode/:pin - what India Post lists for a PIN, plus the matching FastQue city. */

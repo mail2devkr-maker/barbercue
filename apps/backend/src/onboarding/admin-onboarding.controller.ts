@@ -26,6 +26,8 @@ import {
   onboardingAssignReviewerSchema,
   onboardingCorrectionSchema,
   onboardingServiceCorrectionSchema,
+  adminImportOnboardingServicesSchema,
+  type AdminImportOnboardingServicesInput,
   onboardingNotesSchema,
   onboardingPhotoExceptionSchema,
   onboardingRejectSchema,
@@ -199,6 +201,17 @@ export class AdminOnboardingController {
     body: OnboardingCorrectionInput,
   ) {
     return this.admin.correct(user, id, body);
+  }
+
+  @Post(':id/services/import')
+  @Roles(Role.PLATFORM_ADMIN, Role.CO_FOUNDER)
+  importServices(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(adminImportOnboardingServicesSchema))
+    body: AdminImportOnboardingServicesInput,
+  ) {
+    return this.admin.importServices(user, id, body);
   }
 
   @Patch(':id/services/:serviceId')

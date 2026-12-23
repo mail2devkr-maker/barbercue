@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  autoProjectName, pickStandby, cleanupPlan, decide, describeDbUrl, hoursUntilNextWindowEnd, hoursUntilNextWindowStart, inSwitchWindow, istDay, istMinutes, newDatabaseName, prismaUrl, usageOf,
+  autoProjectName, pickStandby, cleanupPlan, decide, describeDbUrl, hoursUntilNextWindowEnd, hoursUntilNextWindowStart, quiesceSessions, COUNT_ALL_SQL, COUNT_BUSY_SQL, TERMINATE_IDLE_SQL, inSwitchWindow, istDay, istMinutes, newDatabaseName, prismaUrl, usageOf,
 } from "./lib.mjs";
 
 const at = (iso) => new Date(iso);
@@ -118,4 +118,41 @@ test("URGENT: outside the window, switch at once when the allowance would run ou
   assert.equal(w.action, "wait-window");
   // Urgent but auto-switch OFF: never switches.
   assert.equal(decide({ active: usage(96), other: usage(2), now: DAYTIME, autoswitch: false }).action, "blocked");
+});
+
+test("quiesceSessions: pooled idle connections are closed, so the freeze no longer fails (14 Dec 2026)", async () => {
+  let idle = 9;
+  const calls = [];
+  const sql = async (q) => {
+    calls.push(q);
+    if (q === COUNT_BUSY_SQL) return "0";
+    if (q === TERMINATE_IDLE_SQL) { const n = idle; idle = 0; return String(n); }
+    if (q === COUNT_ALL_SQL) return String(idle);
+    throw new Error("unexpected query");
+  };
+  const r = await quiesceSessions(sql, async () => {});
+  assert.equal(r.endedIdle, 9);
+  assert.equal(idle, 0);
+});
+
+test("quiesceSessions: waits for real in-flight work, never kills it", async () => {
+  let busy = 2;
+  let killed = false;
+  const sql = async (q) => {
+    if (q === COUNT_BUSY_SQL) { const b = busy; busy = Math.max(0, busy - 1); return String(b); }
+    if (q === TERMINATE_IDLE_SQL) { killed = true; return "0"; }
+    return "0";
+  };
+  await quiesceSessions(sql, async () => {});
+  assert.equal(killed, true); // only after busy reached 0
+  // Work that never finishes: fail, and never terminate anything.
+  let terminated = false;
+  const stuck = async (q) => { if (q === TERMINATE_IDLE_SQL) terminated = true; return q === COUNT_BUSY_SQL ? "1" : "1"; };
+  await assert.rejects(quiesceSessions(stuck, async () => {}, { busyTries: 3 }), /busy client session/);
+  assert.equal(terminated, false);
+});
+
+test("quiesceSessions: fails if sessions keep coming back", async () => {
+  const sql = async (q) => (q === COUNT_BUSY_SQL ? "0" : q === TERMINATE_IDLE_SQL ? "1" : "3");
+  await assert.rejects(quiesceSessions(sql, async () => {}, { settleTries: 2 }), /3 client session/);
 });

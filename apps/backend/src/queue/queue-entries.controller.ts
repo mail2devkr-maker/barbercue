@@ -3,20 +3,29 @@ import {
   QUEUE_ENTRIES_HISTORY_PATH,
   QUEUE_ENTRIES_PATH,
   Role,
+  queueFeedbackSchema,
   type AuthenticatedUser,
+  type QueueFeedbackInput,
 } from '@barbercue/shared';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { QueueService } from './queue.service';
+import { QueueFeedbackService } from './queue-feedback.service';
+import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 
 @Controller(QUEUE_ENTRIES_PATH)
 @Roles(Role.CUSTOMER)
 export class QueueEntriesController {
-  constructor(private readonly queueService: QueueService) {}
+  constructor(private readonly queueService: QueueService, private readonly feedback: QueueFeedbackService) {}
 
   @Get('mine/active')
   getMyActiveEntry(@CurrentUser() user: AuthenticatedUser) {
     return this.queueService.getActiveForCustomer(user.id);
+  }
+
+  @Get('mine/feedback-pending')
+  getPendingFeedback(@CurrentUser() user: AuthenticatedUser) {
+    return this.feedback.pendingForCustomer(user.id);
   }
 
   @Get(QUEUE_ENTRIES_HISTORY_PATH)
@@ -52,5 +61,20 @@ export class QueueEntriesController {
     @Param('id') id: string,
   ) {
     return this.queueService.cancelByCustomer(user.id, id);
+  }
+
+  // Feedback for a COMPLETED Live Queue visit (Review needs a booking, so this has its own table).
+  @Get(':id/feedback')
+  getFeedback(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.feedback.get(id, { customerId: user.id });
+  }
+
+  @Post(':id/feedback')
+  submitFeedback(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(queueFeedbackSchema)) body: QueueFeedbackInput,
+  ) {
+    return this.feedback.submit(id, { customerId: user.id }, body);
   }
 }

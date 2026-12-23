@@ -1,5 +1,8 @@
 import { Module } from '@nestjs/common';
 import { PremiumModule } from '../premium/premium.module';
+import { PushNotificationsModule } from '../push-notifications/push-notifications.module';
+import { StyleLooksModule } from './style-looks.module';
+import { StyleWorkerController } from './style-worker.controller';
 import { StyleAdvisorController } from './style-advisor.controller';
 import { StyleAdvisorService } from './style-advisor.service';
 import { AI_IMAGE_PROVIDER } from './ai-image-provider';
@@ -9,8 +12,8 @@ import { GeminiAiImageProvider } from './gemini-ai-image-provider';
 @Module({
   // Premium phase: StyleAdvisorService depends on AiCreditService to gate generation behind an
   // active subscription + available credit — see that service's own docs for why.
-  imports: [PremiumModule],
-  controllers: [StyleAdvisorController],
+  imports: [PremiumModule, StyleLooksModule, PushNotificationsModule],
+  controllers: [StyleAdvisorController, StyleWorkerController],
   providers: [
     StyleAdvisorService,
     UnconfiguredAiImageProvider,

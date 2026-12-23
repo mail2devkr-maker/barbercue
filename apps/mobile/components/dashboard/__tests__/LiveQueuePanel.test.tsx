@@ -131,6 +131,7 @@ beforeEach(() => {
   (apiFetch as jest.Mock).mockImplementation(async (path: string, init?: { method?: string }) => {
     if (init?.method === 'POST') return {};
     if (path.endsWith('/queue')) return dashboard(queue, staffRoster);
+    if (path.endsWith('/bill')) return { subtotal: 600, offer: { id: 'o1', title: '20% off', saving: 120 }, total: 480, currency: 'INR' };
     return {};
   });
   alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
@@ -299,7 +300,9 @@ describe('operator actions use the authoritative /dashboard routes', () => {
     ];
     await render();
     await press(t.completeAction);
-    expect(alertSpy).toHaveBeenCalledWith(t.confirmCompleteServiceTitle, t.confirmCompleteServiceBody, expect.any(Array));
+    expect(alertSpy).toHaveBeenCalledWith(t.confirmCompleteServiceTitle, expect.stringContaining(t.confirmCompleteServiceBody), expect.any(Array));
+    // The shop sees what to collect: the bill after its own offer.
+    expect(alertSpy.mock.calls[0][1]).toMatch(/600.*120.*20% off.*480/);
     expect(postCalls()).toHaveLength(0);
     await confirmAlert();
     expect(postCalls().map((c) => c.path)).toEqual(['dashboard/service-sessions/sess1/complete']);

@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 import {
   BookingSource,
   OfferErrorCode,
@@ -17,22 +17,27 @@ import {
   type PublicOfferQuery,
   type UpdateOfferInput,
   createOfferSchema,
+  type OfferRecipientsDto,
+  type OfferSendResultDto,
 } from '@barbercue/shared';
 import { Prisma } from '@prisma/client';
 import { AppException } from '../common/exceptions/app.exception';
 import { SalonAccessService } from '../common/salon-access/salon-access.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { PushDispatchService } from '../push-notifications/push-dispatch.service';
 import {
   resolveSalonTimeZone,
   zonedDayAndMinutes,
 } from '../common/timezone/timezone';
+
+import { offerUses, offerUsesBy, withUsesLeft } from './visit-offers';
 
 type OffersDb = Prisma.TransactionClient | PrismaService;
 type ServicePrice = { id: string; name: string; price: Prisma.Decimal };
 type OfferWithRelations = Prisma.OfferGetPayload<{
   include: {
     services: { select: { serviceId: true } };
-    _count: { select: { redemptions: true } };
+    _count: { select: { redemptions: true; walkInSessions: true } };
   };
 }>;
 
@@ -53,7 +58,7 @@ const publicOfferInclude = {
       city: { select: { name: true, slug: true, countryCode: true } },
     },
   },
-  _count: { select: { redemptions: true } },
+  _count: { select: { redemptions: true, walkInSessions: true } },
 } satisfies Prisma.OfferInclude;
 
 type PublicOfferWithRelations = Prisma.OfferGetPayload<{
@@ -71,10 +76,208 @@ export interface LockedOfferApplication {
 
 @Injectable()
 export class OffersService {
+  private readonly logger = new Logger(OffersService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly salonAccess: SalonAccessService,
+    @Optional() private readonly push?: PushDispatchService,
   ) {}
+
+  async recipients(
+    actorUserId: string,
+    salonId: string,
+    offerId: string,
+  ): Promise<OfferRecipientsDto> {
+    await this.salonAccess.assertOwnerOrAdminAccess(actorUserId, salonId);
+    const { shop, link, recipients } = await this.offerAudience(
+      salonId,
+      offerId,
+    );
+    const last = await this.lastSend(this.prisma, offerId);
+    return {
+      shopName: shop,
+      bookPath: link,
+      total: recipients.length,
+      lastSentAt: last?.toISOString() ?? null,
+      recipients,
+    };
+  }
+
+  /** One press: every eligible customer of the shop gets an app notification. Once a day per offer. */
+  async send(
+    actorUserId: string,
+    salonId: string,
+    offerId: string,
+  ): Promise<OfferSendResultDto> {
+    const actedAs = await this.salonAccess.assertOwnerOrAdminAccess(
+      actorUserId,
+      salonId,
+    );
+    const { shop, title, link, recipients } = await this.offerAudience(
+      salonId,
+      offerId,
+    );
+    const userIds = recipients.map((r) => r.customerId);
+    const sent = await this.prisma.$transaction(async (tx) => {
+      // The lock makes a double press wait, then see the first send and stop.
+      await this.lockOffer(tx, salonId, offerId);
+      const last = await this.lastSend(tx, offerId);
+      if (last && Date.now() - last.getTime() < 24 * 60 * 60 * 1000) {
+        this.fail(
+          OfferErrorCode.NOT_PUBLISHABLE,
+          'This offer was already sent in the last 24 hours.',
+          HttpStatus.CONFLICT,
+        );
+      }
+      const muted = await tx.notificationPreference.findMany({
+        where: {
+          userId: { in: userIds },
+          category: 'PROMOTIONAL',
+          channel: 'IN_APP',
+          enabled: false,
+        },
+        select: { userId: true },
+      });
+      const skip = new Set(muted.map((m) => m.userId));
+      const targets = userIds.filter((id) => !skip.has(id));
+      await tx.notification.createMany({
+        data: targets.map((userId) => ({
+          userId,
+          channel: 'IN_APP' as const,
+          type: 'shop.offer',
+          payload: { serviceName: `${shop}: ${title}`, salonId, offerId },
+          status: 'SENT' as const,
+          sentAt: new Date(),
+          deepLink: link,
+        })),
+      });
+      await this.audit(tx, actorUserId, 'OFFER_SENT', offerId, {
+        salonId,
+        actedAs,
+        recipients: targets.length,
+      });
+      return targets;
+    });
+    // Phone notifications go out in the background; the in-app copy above is already saved.
+    void this.pushOffer(sent, shop, title, offerId);
+    return { sent: sent.length, total: userIds.length };
+  }
+
+  private async pushOffer(
+    userIds: string[],
+    shop: string,
+    title: string,
+    offerId: string,
+  ): Promise<void> {
+    if (!this.push) return;
+    const muted = await this.prisma.notificationPreference.findMany({
+      where: {
+        userId: { in: userIds },
+        category: 'PROMOTIONAL',
+        channel: 'PUSH',
+        enabled: false,
+      },
+      select: { userId: true },
+    });
+    const skip = new Set(muted.map((m) => m.userId));
+    for (const userId of userIds) {
+      if (skip.has(userId)) continue;
+      await this.push.dispatchToUser(userId, {
+        title: shop,
+        body: title,
+        data: { type: 'shop.offer', offerId },
+      });
+    }
+  }
+
+  private async lastSend(db: OffersDb, offerId: string): Promise<Date | null> {
+    const row = await db.auditLog.findFirst({
+      where: { action: 'OFFER_SENT', entityId: offerId },
+      orderBy: { createdAt: 'desc' },
+      select: { createdAt: true },
+    });
+    return row?.createdAt ?? null;
+  }
+
+  /** Account customers who have booked or joined the queue at this shop, limited to the offer's
+   * audience, without those who turned offers off. */
+  private async offerAudience(salonId: string, offerId: string) {
+    const offer = await this.prisma.offer.findFirst({
+      where: { id: offerId, salonId },
+      include: {
+        salon: {
+          select: {
+            name: true,
+            slug: true,
+            city: { select: { slug: true, countryCode: true } },
+          },
+        },
+      },
+    });
+    if (!offer) {
+      this.fail(
+        OfferErrorCode.NOT_PUBLISHABLE,
+        'Offer not found.',
+        HttpStatus.NOT_FOUND,
+      );
+    }
+    const now = new Date();
+    if (offer!.status !== 'ACTIVE' || offer!.validTo <= now) {
+      this.fail(
+        OfferErrorCode.NOT_PUBLISHABLE,
+        'Publish the offer first; an ended or paused offer cannot be sent.',
+        HttpStatus.CONFLICT,
+      );
+    }
+    const rows = await this.prisma.$queryRaw<
+      Array<{ customerId: string; name: string | null; phone: string | null }>
+    >(Prisma.sql`
+      SELECT u."id" AS "customerId",
+             (ARRAY_AGG(v."name" ORDER BY v."at" DESC) FILTER (WHERE v."name" IS NOT NULL))[1] AS "name",
+             COALESCE(u."phone", (ARRAY_AGG(v."phone" ORDER BY v."at" DESC) FILTER (WHERE v."phone" IS NOT NULL))[1]) AS "phone"
+      FROM (
+        SELECT "customerId", "guestName" AS "name", "guestPhone" AS "phone", "createdAt" AS "at"
+        FROM "bookings" WHERE "salonId" = ${salonId} AND "customerId" IS NOT NULL
+        UNION ALL
+        SELECT "customerId", "contactName", "contactPhone", "joinedAt"
+        FROM "queue_entries" WHERE "salonId" = ${salonId} AND "customerId" IS NOT NULL
+      ) v
+      JOIN "users" u ON u."id" = v."customerId" AND u."deletedAt" IS NULL AND u."status"::text = 'ACTIVE'
+      WHERE NOT EXISTS (
+        SELECT 1 FROM "notification_preferences" p
+        WHERE p."userId" = u."id" AND p."category"::text = 'PROMOTIONAL' AND p."enabled" = false
+      )
+      GROUP BY u."id", u."phone"
+      ORDER BY MAX(v."at") DESC
+      LIMIT 2000
+    `);
+    const recipients: OfferRecipientsDto['recipients'] = [];
+    for (const row of rows) {
+      const eligible = await this.isAudienceEligible(
+        this.prisma,
+        salonId,
+        row.customerId,
+        offer!.audience,
+        offer!.inactiveDays,
+        now,
+      );
+      if (eligible) {
+        recipients.push({
+          customerId: row.customerId,
+          name: row.name ?? 'Customer',
+          phone: row.phone,
+        });
+      }
+    }
+    const { salon } = offer!;
+    return {
+      shop: salon.name,
+      title: offer!.title,
+      link: `book/${salon.slug}?country=${salon.city.countryCode.toLowerCase()}&city=${salon.city.slug}&offer=${offerId}`,
+      recipients,
+    };
+  }
 
   async listForOwner(
     actorUserId: string,
@@ -99,7 +302,7 @@ export class OffersService {
       ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
       include: {
         services: { select: { serviceId: true } },
-        _count: { select: { redemptions: true } },
+        _count: { select: { redemptions: true, walkInSessions: true } },
       },
     });
     const hasMore = rows.length > query.limit;
@@ -307,6 +510,7 @@ export class OffersService {
       actorUserId,
       salonId,
     );
+    let wentLive = false;
     const row = await this.prisma.$transaction(async (tx) => {
       const current = await this.lockOffer(tx, salonId, offerId);
       const now = new Date();
@@ -343,6 +547,7 @@ export class OffersService {
         where: { id: offerId },
         data: { status: 'ACTIVE' },
       });
+      wentLive = true;
       await this.audit(tx, actorUserId, 'OFFER_PUBLISHED', offerId, {
         salonId,
         actedAs,
@@ -352,7 +557,31 @@ export class OffersService {
       });
       return this.getOffer(tx, salonId, offerId);
     });
+    if (wentLive) await this.announce(actorUserId, salonId, offerId);
     return this.toDto(row!);
+  }
+
+  /** The first time an offer goes live the shop's customers are told at once. Publishing it again
+   * after a pause sends nothing; the owner can still press Send. A failure here never undoes the
+   * publish. */
+  private async announce(
+    actorUserId: string,
+    salonId: string,
+    offerId: string,
+  ): Promise<void> {
+    try {
+      if (await this.lastSend(this.prisma, offerId)) return;
+      const { recipients } = await this.offerAudience(salonId, offerId);
+      // With nobody to tell, leave the manual Send free for later.
+      if (!recipients.length) return;
+      await this.send(actorUserId, salonId, offerId);
+    } catch (error) {
+      this.logger.warn(
+        `Offer ${offerId} was published but customers were not notified: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
   }
 
   async pause(
@@ -463,7 +692,13 @@ export class OffersService {
     await this.salonAccess.assertOwnerOrAdminAccess(actorUserId, salonId);
     const offer = await this.getOffer(this.prisma, salonId, offerId);
     if (!offer) this.notFound();
-    const [aggregate, customers, completedBookings, cancelledBookings] =
+    const [
+      aggregate,
+      customers,
+      completedBookings,
+      cancelledBookings,
+      visits,
+    ] =
       await Promise.all([
         this.prisma.offerRedemption.aggregate({
           where: { salonId, offerId },
@@ -481,14 +716,33 @@ export class OffersService {
         this.prisma.booking.count({
           where: { salonId, offerId, status: 'CANCELLED' },
         }),
+        // Live Queue visits this offer discounted (they have no booking).
+        this.prisma.serviceSession.findMany({
+          where: { offerId },
+          select: {
+            id: true,
+            discountAmount: true,
+            queueEntry: { select: { customerId: true, contactPhone: true } },
+          },
+        }),
       ]);
+    const people = new Set(customers.map((c) => c.customerId));
+    for (const visit of visits)
+      people.add(
+        visit.queueEntry.customerId ??
+          visit.queueEntry.contactPhone ??
+          visit.id,
+      );
     return {
       offerId,
-      redemptionCount: aggregate._count._all,
-      uniqueCustomers: customers.length,
+      redemptionCount: aggregate._count._all + visits.length,
+      uniqueCustomers: people.size,
       completedBookings,
       cancelledBookings,
-      recordedDiscount: Number(aggregate._sum.discountAmount ?? 0),
+      liveQueueVisits: visits.length,
+      recordedDiscount:
+        Number(aggregate._sum.discountAmount ?? 0) +
+        visits.reduce((sum, v) => sum + Number(v.discountAmount ?? 0), 0),
       currency: offer.currency,
     };
   }
@@ -562,7 +816,11 @@ export class OffersService {
     });
     const hasMore = rows.length > query.limit;
     const page = hasMore ? rows.slice(0, query.limit) : rows;
-    const items = await this.mapPublicOffers(page, query.service);
+    // A used-up offer is not shown: it can no longer be booked.
+    const items = await this.mapPublicOffers(
+      await withUsesLeft(this.prisma, page),
+      query.service,
+    );
     return { items, nextCursor: hasMore ? page[page.length - 1].id : null };
   }
 
@@ -586,7 +844,9 @@ export class OffersService {
           where: { salonId: offer.salonId, isActive: true },
         });
     if (activeServiceCount === 0) this.notFound();
-    const [publicOffer] = await this.mapPublicOffers([offer]);
+    const [publicOffer] = await this.mapPublicOffers(
+      await withUsesLeft(this.prisma, [offer]),
+    );
     if (!publicOffer || publicOffer.prices.length === 0) this.notFound();
     return publicOffer;
   }
@@ -886,9 +1146,7 @@ export class OffersService {
       );
     }
     if (checkLimits) {
-      const total = await db.offerRedemption.count({
-        where: { salonId, offerId },
-      });
+      const total = (await offerUses(db, [offerId])).get(offerId) ?? 0;
       if (offer.maxRedemptions !== null && total >= offer.maxRedemptions) {
         this.fail(
           OfferErrorCode.REDEMPTION_LIMIT,
@@ -896,9 +1154,7 @@ export class OffersService {
           HttpStatus.CONFLICT,
         );
       }
-      const customerTotal = await db.offerRedemption.count({
-        where: { salonId, offerId, customerId },
-      });
+      const customerTotal = await offerUsesBy(db, offerId, { customerId });
       if (customerTotal >= offer.perCustomerLimit) {
         this.fail(
           OfferErrorCode.REDEMPTION_LIMIT,
@@ -1098,7 +1354,7 @@ export class OffersService {
       where: { id: offerId, salonId },
       include: {
         services: { select: { serviceId: true } },
-        _count: { select: { redemptions: true } },
+        _count: { select: { redemptions: true, walkInSessions: true } },
       },
     });
   }
@@ -1144,7 +1400,7 @@ export class OffersService {
       applicableDays: row.applicableDays,
       dailyStartTime: row.dailyStartTime,
       dailyEndTime: row.dailyEndTime,
-      redemptionCount: row._count.redemptions,
+      redemptionCount: row._count.redemptions + row._count.walkInSessions,
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
     };

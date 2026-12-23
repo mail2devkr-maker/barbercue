@@ -7,6 +7,7 @@ import { getAllowance, keepLookForSalon, lookError, makeLooks } from "../../lib/
 import { Button, LinkButton } from "../ui/Button";
 import { PhotoPicker } from "./PhotoPicker";
 import { StyleCatalog } from "./StyleCatalog";
+import { QueuedLook } from "./QueuedLook";
 import styles from "./style-advisor.module.css";
 
 /**
@@ -22,6 +23,7 @@ export function GalleryTryOn() {
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<HairstylePreviewDto | null>(null);
   const [kept, setKept] = useState(false);
+  const [jobId, setJobId] = useState<string | null>(null);
   const [keeping, setKeeping] = useState(false);
   const panel = useRef<HTMLElement>(null);
 
@@ -32,6 +34,7 @@ export function GalleryTryOn() {
   function pick(s: CatalogStyle) {
     setStyle(s);
     setResult(null);
+    setJobId(null);
     setKept(false);
     setError(null);
     requestAnimationFrame(() => panel.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
@@ -44,6 +47,7 @@ export function GalleryTryOn() {
     setKept(false);
     try {
       const out = await makeLooks(file, style.id);
+      setJobId(out.jobId ?? null);
       setResult(out.results[0] ?? null);
       if (allowance && typeof out.freeLeftToday === "number") setAllowance({ ...allowance, freeLeftToday: out.freeLeftToday });
     } catch (err) {
@@ -91,7 +95,9 @@ export function GalleryTryOn() {
             </figure>
           </div>
           {error && <p className={styles.errorBanner}>{error}</p>}
-          {result ? (
+          {jobId ? (
+            <QueuedLook jobId={jobId} />
+          ) : result ? (
             <div className={styles.startOverWrap}>
               {kept ? (
                 <p className={styles.keptNote} role="status">✓ Your salon will see this at your next visit</p>
@@ -108,14 +114,14 @@ export function GalleryTryOn() {
           ) : canMake ? (
             <div className={styles.startOverWrap}>
               <Button type="button" variant="secondary" disabled={!file || busy} onClick={() => void tryOn()}>
-                {busy ? "Putting the look on you… (about 15 seconds)" : "Put this look on me"}
+                {busy ? (allowance.queued ? "Sending your photo…" : "Putting the look on you… (about 15 seconds)") : "Put this look on me"}
               </Button>
               <p className={styles.creditsNote}>Free today: <strong>{allowance.freeLeftToday}</strong> of {allowance.freePerDay}</p>
             </div>
           ) : (
             <p className={styles.hint}>Today&apos;s free looks are used up. Come back tomorrow for more.</p>
           )}
-          <p className={styles.privacyNote}>Your photo is sent to Google Gemini only to make this look. FastQue does not store it unless you save the look.</p>
+          <p className={styles.privacyNote}>{allowance?.queued ? "Your photo is sent to FastQue's own computer only to make this look, and is not kept. The finished picture is saved in My Looks." : "Your photo is sent to Google Gemini only to make this look. FastQue does not store it unless you save the look."}</p>
         </section>
       )}
       <StyleCatalog onTry={pick} />

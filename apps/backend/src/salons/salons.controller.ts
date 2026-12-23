@@ -16,9 +16,13 @@ import {
   Role,
   registerSalonSchema,
   salonSearchQuerySchema,
+  serviceCatalogueQuerySchema,
+  serviceMatchesQuerySchema,
   type AuthenticatedUser,
   type RegisterSalonInput,
   type SalonSearchQueryInput,
+  type ServiceCatalogueQueryInput,
+  type ServiceMatchesQueryInput,
 } from '@barbercue/shared';
 import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -27,6 +31,7 @@ import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { Idempotent } from '../common/decorators/idempotent.decorator';
 import { setRefreshCookie } from '../common/refresh-cookie';
 import { SalonsService } from './salons.service';
+import { ServiceCatalogueService } from './service-catalogue.service';
 
 // GET routes are public/unauthenticated, SEO-facing per API.md's Discovery section; POST (shop
 // registration, major-upgrade phase) is authenticated — same resource, same controller, each
@@ -36,7 +41,10 @@ import { SalonsService } from './salons.service';
 export class SalonsController {
   private readonly searchCache = new SearchResponseCache<Awaited<ReturnType<SalonsService['search']>>>();
 
-  constructor(private readonly salonsService: SalonsService) {}
+  constructor(
+    private readonly salonsService: SalonsService,
+    private readonly serviceCatalogue: ServiceCatalogueService,
+  ) {}
 
   @Public()
   @Get()
@@ -115,6 +123,21 @@ export class SalonsController {
       q,
       Number.isFinite(parsedLimit) ? parsedLimit : 8,
     );
+  }
+
+  // Service-first booking (customer "Services" tab): what is on offer in a city, then who offers it.
+  @Public()
+  @Get(DISCOVERY_PATHS.serviceCatalogue)
+  @UsePipes(new ZodValidationPipe(serviceCatalogueQuerySchema))
+  getServiceCatalogue(@Query() query: ServiceCatalogueQueryInput) {
+    return this.serviceCatalogue.getCatalogue(query);
+  }
+
+  @Public()
+  @Get(DISCOVERY_PATHS.serviceMatches)
+  @UsePipes(new ZodValidationPipe(serviceMatchesQuerySchema))
+  getServiceMatches(@Query() query: ServiceMatchesQueryInput) {
+    return this.serviceCatalogue.findSalons(query);
   }
 
   @Public()

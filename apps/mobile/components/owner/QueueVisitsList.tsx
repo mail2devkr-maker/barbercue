@@ -11,6 +11,7 @@ import { apiFetch, ApiError } from '../../lib/api';
 import { getRealtimeSocket, joinSalonRoom, onReconnect } from '../../lib/realtime';
 import { color, font, fontSize, space } from '../../lib/theme';
 import { Button, Card } from '../ui';
+import { VisitFeedback } from './VisitFeedback';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
 
 /**
@@ -91,6 +92,7 @@ export function QueueVisitsList({ salonId, filter, language }: { salonId: string
               {' · '}{entry.customerName?.trim() || `${hi ? 'ग्राहक' : 'Customer'} #${entry.tokenNumber}`}
               {entry.assignedStaffName ? ` · ${entry.assignedStaffName}` : ''}
             </Text>
+            <VisitFeedback feedback={entry.feedback} phone={entry.customerPhone} customerName={entry.customerName} language={language} />
           </Card>
         ))}
       {cursor && (

@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { type OfferDto, type OfferPreviewDto, type SalonServiceDto } from '@barbercue/shared';
+import { groupServicesByCategory, toggleServiceCategory, type OfferDto, type OfferPreviewDto, type SalonServiceDto } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../../lib/api';
 import { buildOfferBody, buildOfferPatch, canEditOffer, emptyOfferForm, formFromOffer, type OfferErrors, type OfferForm } from '../../lib/offers';
 import { color, font, fontSize, radius, space } from '../../lib/theme';
 import { Button, Card, EmptyState, InlineError } from '../ui';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
+import { OfferSendPanel } from './OfferSendPanel';
 
 export type MobileOffersCopy = {
   noOffers: string;
@@ -102,6 +103,7 @@ export function OffersPanel({ enabled, items, busyId, onAction, timeZone, servic
       {offer.status === 'ACTIVE' && <Text style={styles.muted}>{c.pauseBeforeEdit}</Text>}
       {offer.status === 'DRAFT' && <Button title={c.publish} disabled={busyId === offer.id || !!editor} onPress={() => onAction(offer, 'publish')} style={styles.action} />}
       {offer.status === 'ACTIVE' && <Button title={c.pause} variant="outline" disabled={busyId === offer.id || !!editor} onPress={() => onAction(offer, 'pause')} style={styles.action} />}
+      {offer.status === 'ACTIVE' && <OfferSendPanel base={'dashboard/salons/' + offer.salonId} offer={offer} />}
       <SavedOfferPreview offer={offer} services={services} timeZone={timeZone} base={'dashboard/salons/' + offer.salonId} c={c} />
     </Card>)}
   </View>;
@@ -167,11 +169,20 @@ function OfferEditor({ offer, base, timeZone, services, busy, onCancel, onSave, 
     <Field label={c.perCustomerLimit} value={form.perCustomerLimit} onChange={(value) => setField('perCustomerLimit', value)} error={errors.perCustomerLimit} keyboardType="number-pad" />
     <Text style={styles.heading}>{c.services}</Text>
     <Text style={styles.muted}>{c.allActiveServices}</Text>
-    {services.length === 0 ? <Text style={styles.muted}>{c.noActiveServices}</Text> : services.map((service) => {
-      const selected = form.serviceIds.includes(service.id);
-      return <Pressable key={service.id} accessibilityRole="checkbox" accessibilityLabel={service.name} accessibilityState={{ checked: selected }} onPress={() => toggleService(service.id)} style={styles.serviceChoice}>
-        <Text style={styles.line}>{(selected ? '☑ ' : '☐ ') + service.name}</Text>
-      </Pressable>;
+    {services.length === 0 ? <Text style={styles.muted}>{c.noActiveServices}</Text> : groupServicesByCategory(services).map((group) => {
+      const ids = group.services.map((service) => service.id);
+      const picked = ids.filter((id) => form.serviceIds.includes(id)).length;
+      return <View key={group.category}>
+        <Pressable accessibilityRole="checkbox" accessibilityLabel={group.category} accessibilityState={{ checked: picked === ids.length }} onPress={() => setField('serviceIds', toggleServiceCategory(form.serviceIds, ids))} style={styles.serviceChoice}>
+          <Text style={[styles.line, { fontWeight: '700' }]}>{(picked === ids.length ? '☑ ' : picked > 0 ? '▣ ' : '☐ ') + group.category + ' (' + picked + '/' + ids.length + ')'}</Text>
+        </Pressable>
+        {group.services.map((service) => {
+          const selected = form.serviceIds.includes(service.id);
+          return <Pressable key={service.id} accessibilityRole="checkbox" accessibilityLabel={service.name} accessibilityState={{ checked: selected }} onPress={() => toggleService(service.id)} style={[styles.serviceChoice, { marginLeft: 22 }]}>
+            <Text style={styles.line}>{(selected ? '☑ ' : '☐ ') + service.name}</Text>
+          </Pressable>;
+        })}
+      </View>;
     })}
     {!!errors.serviceIds && <Text style={styles.error}>{errors.serviceIds}</Text>}
     {!!previewError && <InlineError message={previewError} />}

@@ -3,6 +3,7 @@ import { randomBytes } from 'crypto';
 import { BookingErrorCode, SalonStatus } from '@barbercue/shared';
 import type { PublicQueueInfoDto } from '@barbercue/shared';
 import { AppException } from '../common/exceptions/app.exception';
+import { queueClosureMessage } from '../common/queue-closure';
 import { PrismaService } from '../prisma/prisma.service';
 
 /**
@@ -123,11 +124,12 @@ export class PublicQueueTokenService {
     status: SalonStatus;
     isClosedForToday?: boolean;
     queuePaused?: boolean;
+    queueClosedUntil?: Date | null;
   }): boolean {
     return (
       salon.status === SalonStatus.ACTIVE &&
       salon.isClosedForToday !== true &&
-      salon.queuePaused !== true
+      queueClosureMessage(salon) === null
     );
   }
 }

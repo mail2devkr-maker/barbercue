@@ -1,4 +1,5 @@
 import { OwnerShell } from "../../../../../components/owner/OwnerShell";
+import { SubscriptionGate } from "../../../../../components/owner/SubscriptionGate";
 
 // Every shop-management and operations page lives inside the Owner shell: a narrow icon rail, the
 // grouped navigation sidebar, a toolbar with search/notifications/account, and (on phones) a bottom
@@ -15,5 +16,9 @@ export default async function SalonSectionLayout({
   params: Promise<{ salonId: string }>;
 }) {
   const { salonId } = await params;
-  return <OwnerShell salonId={salonId}>{children}</OwnerShell>;
+  return (
+    <OwnerShell salonId={salonId}>
+      <SubscriptionGate salonId={salonId}>{children}</SubscriptionGate>
+    </OwnerShell>
+  );
 }

@@ -194,7 +194,8 @@ export class LocalVisionMenuExtractor implements MenuExtractor {
       this.logger.warn(
         `Menu extraction request failed: ${err instanceof Error ? err.message : 'unknown'}`,
       );
-      throw new MenuExtractorFailedError('Provider request failed');
+      // Not reachable or no answer: a configured backup may read this photo instead.
+      throw new MenuExtractorProviderUnavailableError('IRISH is unavailable');
     }
     try {
       // Same validation as every provider: rows go through parseExtractorJson.
@@ -217,7 +218,7 @@ export class LocalVisionMenuExtractor implements MenuExtractor {
   }
 }
 
-/** Gemini first; when Gemini cannot serve (credit/quota/rate limit), the same photo goes to IRISH.
+/** When the first reader cannot serve, the same photo goes to the second.
  * `provider` reports the one that answered last, for the extraction log. */
 export class FallbackMenuExtractor implements MenuExtractor {
   readonly isConfigured = true;
@@ -259,9 +260,13 @@ export function menuExtractorFromEnv(env: NodeJS.ProcessEnv = process.env): Menu
   if (env.ONBOARDING_MENU_EXTRACTION_ENABLED !== 'true') return new UnconfiguredMenuExtractor();
   if (env.ONBOARDING_MENU_EXTRACTION_PROVIDER === 'local') {
     const endpoint = localVisionEndpoint(env);
-    return 'error' in endpoint
-      ? new UnconfiguredMenuExtractor()
-      : new LocalVisionMenuExtractor(endpoint);
+    if ('error' in endpoint) return new UnconfiguredMenuExtractor();
+    const irish = new LocalVisionMenuExtractor(endpoint);
+    // Owner decision (20 Dec 2026): IRISH reads first; Gemini only when IRISH cannot be reached.
+    const backupKey = env.GEMINI_API_KEY?.trim();
+    return backupKey && geminiIrishFallbackEnabled(env)
+      ? new FallbackMenuExtractor(irish, new GeminiMenuExtractor(backupKey))
+      : irish;
   }
   const key = env.GEMINI_API_KEY?.trim();
   if (!key) return new UnconfiguredMenuExtractor();

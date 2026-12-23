@@ -17,6 +17,8 @@ import {
   reassignQueueEntrySchema,
   serviceBufferSchema,
   staffStatusSchema,
+  completeServiceSchema,
+  type CompleteServiceInput,
   type AddQueueEntryAddOnInput,
   type ServiceBufferInput,
   type AssignQueueEntryInput,
@@ -51,8 +53,9 @@ export class DashboardQueueController {
   getQueue(
     @CurrentUser() user: AuthenticatedUser,
     @Param('salonId') salonId: string,
+    @Query('date') date?: string,
   ) {
-    return this.queueService.getDashboardQueue(user.id, salonId);
+    return this.queueService.getDashboardQueue(user.id, salonId, date);
   }
 
   // Bookings combines appointment records with standalone Live Queue visits. The queue's normal
@@ -207,9 +210,20 @@ export class DashboardQueueController {
     return this.queueService.cancelByStaff(user.id, id);
   }
 
+  @Get(`${DASHBOARD_PATHS.serviceSessions}/:id/${DASHBOARD_PATHS.bill}`)
+  sessionBill(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.queueService.sessionBill(user.id, id);
+  }
+
   @Post(`${DASHBOARD_PATHS.serviceSessions}/:id/${DASHBOARD_PATHS.complete}`)
-  complete(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
-    return this.queueService.completeSession(user.id, id);
+  complete(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    // Older app versions send no body at all.
+    @Body(new ZodValidationPipe(completeServiceSchema.default({})))
+    body: CompleteServiceInput,
+  ) {
+    return this.queueService.completeSession(user.id, id, body);
   }
 
   @Patch(`${DASHBOARD_PATHS.staff}/:id/${DASHBOARD_PATHS.status}`)

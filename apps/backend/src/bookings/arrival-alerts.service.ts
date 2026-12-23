@@ -33,7 +33,7 @@ const arrivalCandidateSelect = {
       price: true,
     },
   },
-  salon: { select: { ownerUserId: true, currency: true } },
+  salon: { select: { ownerUserId: true, currency: true, noShowEnabled: true } },
 };
 
 /**
@@ -201,7 +201,8 @@ export class ArrivalAlertsService {
         // only phone/email). See ArrivalAlertDto's own doc comment.
         customerDisplayName: serviceName ? `Your ${serviceName} customer` : 'Your appointment customer',
         graceExpired,
-        noShowChargePreview: graceExpired
+        noShowEnabled: booking.salon.noShowEnabled,
+        noShowChargePreview: graceExpired && booking.salon.noShowEnabled
           ? computeCancellationCharge(policy, appointmentPrice, 0, true)
           : null,
         currency: booking.salon.currency,

@@ -37,12 +37,18 @@ function offer(over: Record<string, unknown> = {}) {
     dailyEndTime: null,
     updatedAt: new Date('2026-10-01T00:00:00Z'),
     services: [],
-    _count: { redemptions: 0 },
+    _count: { redemptions: 0, walkInSessions: 0 },
     ...over,
   };
 }
 
-function makeService(row: ReturnType<typeof offer>) {
+type Uses = { bookings?: number; visits?: number; mine?: number };
+
+function makeService(row: ReturnType<typeof offer>, uses: Uses = {}) {
+  const grouped = (n = 0) =>
+    jest
+      .fn()
+      .mockResolvedValue(n ? [{ offerId: row.id, _count: { _all: n } }] : []);
   const prisma = {
     offer: { findFirst: jest.fn().mockResolvedValue(row) },
     salon: {
@@ -51,7 +57,14 @@ function makeService(row: ReturnType<typeof offer>) {
         city: { countryCode: 'IN' },
       }),
     },
-    offerRedemption: { count: jest.fn().mockResolvedValue(0) },
+    offerRedemption: {
+      count: jest.fn().mockResolvedValue(0),
+      groupBy: grouped(uses.bookings),
+    },
+    serviceSession: {
+      count: jest.fn().mockResolvedValue(uses.mine ?? 0),
+      groupBy: grouped(uses.visits),
+    },
   };
   return new OffersService(prisma as never, {} as never);
 }
@@ -62,8 +75,9 @@ async function check(
   row: ReturnType<typeof offer>,
   appointmentAt: Date,
   services = [haircut],
+  uses: Uses = {},
 ) {
-  return makeService(row).previewForBooking(
+  return makeService(row, uses).previewForBooking(
     SALON,
     CUSTOMER,
     row.id,
@@ -132,5 +146,24 @@ describe('offer booking rules', () => {
     await expect(
       check(capped, new Date('2026-10-27T09:30:00Z'), [haircut, shave]),
     ).resolves.toMatchObject({ discountAmountPaise: 12000 });
+  });
+
+  it('counts Live Queue visits and bookings together towards the total limit', async () => {
+    const limited = offer({ maxRedemptions: 150 });
+    const at = new Date('2026-10-27T09:30:00Z');
+    await expect(
+      check(limited, at, [haircut], { bookings: 100, visits: 49 }),
+    ).resolves.toMatchObject({ discountAmountPaise: 10000 });
+    await expect(
+      check(limited, at, [haircut], { bookings: 100, visits: 50 }),
+    ).rejects.toMatchObject({ code: OfferErrorCode.REDEMPTION_LIMIT });
+  });
+
+  it('a Live Queue visit that used the offer counts towards the customer limit', async () => {
+    await expect(
+      check(offer(), new Date('2026-10-27T09:30:00Z'), [haircut], { mine: 1 }),
+    ).rejects.toMatchObject({
+      code: OfferErrorCode.REDEMPTION_LIMIT,
+    });
   });
 });

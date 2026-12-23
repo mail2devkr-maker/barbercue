@@ -36,6 +36,7 @@ import {
 } from '@barbercue/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import { AppException } from '../common/exceptions/app.exception';
+import { isQueueClosedToday, queueClosureMessage } from '../common/queue-closure';
 import { SalonAccessService } from '../common/salon-access/salon-access.service';
 import { TokenService } from '../auth/services/token.service';
 import { CitiesService } from './cities.service';
@@ -44,9 +45,15 @@ import {
   resolveSalonTimeZone,
   zonedDayAndMinutes,
 } from '../common/timezone/timezone';
+import {
+  currentOffers,
+  toVisitOffers,
+  withUsesLeft,
+} from '../offers/visit-offers';
 import { estimateQueueWait } from './queue-wait';
 import {
   bestCertainOfferFor,
+  toOfferRow,
   offerHeadline,
   summarizeOffers,
   type OfferRow,
@@ -797,6 +804,36 @@ export class SalonsService {
     return { items, nextCursor: hasMore ? page[page.length - 1].id : null };
   }
 
+  /**
+   * The shop's current published offers for its public profile (same summaries and wording as the
+   * search card): best first, the headline, and each service's own best certain discount. Display
+   * only — the booking flow always recalculates and revalidates on the server.
+   */
+  private async profileOffers(
+    salonId: string,
+    services: PricedService[],
+  ): Promise<
+    Pick<
+      SalonProfileDto,
+      'offers' | 'offerHeadline' | 'serviceOffers' | 'visitOffers'
+    >
+  > {
+    const rows = await currentOffers(this.prisma, salonId, new Date());
+    const offerRows: OfferRow[] = rows.map(toOfferRow);
+    const summaries = summarizeOffers(offerRows, services, undefined);
+    return {
+      offers: summaries.slice(0, 5),
+      offerHeadline: offerHeadline(summaries),
+      serviceOffers: services
+        .map((service) => {
+          const best = bestCertainOfferFor(offerRows, service);
+          return best ? { serviceId: service.id, ...best } : null;
+        })
+        .filter((entry) => entry !== null),
+      visitOffers: toVisitOffers(rows),
+    };
+  }
+
   async getProfile(
     countryCode: string,
     citySlug: string,
@@ -813,6 +850,10 @@ export class SalonsService {
         city: true,
         locality: true,
         photos: { orderBy: { sortOrder: 'asc' } },
+        videos: {
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+          select: { id: true, url: true },
+        },
         services: { where: { isActive: true }, orderBy: { name: 'asc' } },
         operatingHours: { orderBy: { dayOfWeek: 'asc' } },
         reviews: { orderBy: { createdAt: 'desc' }, take: RECENT_REVIEWS_LIMIT },
@@ -838,8 +879,17 @@ export class SalonsService {
 
     const { ratingAverage, ratingCount, priceMin, priceMax } =
       await this.aggregate(salon.id);
+    const profileOffers = await this.profileOffers(
+      salon.id,
+      salon.services.map((s) => ({
+        id: s.id,
+        name: s.name,
+        price: Number(s.price),
+      })),
+    );
 
     return {
+      ...profileOffers,
       id: salon.id,
       publicId: salon.publicId,
       name: salon.name,
@@ -867,7 +917,8 @@ export class SalonsService {
         ? false
         : isOpenNow(salon.operatingHours, salon),
       isClosedForToday: salon.isClosedForToday,
-      queuePaused: salon.queuePaused,
+      queuePaused: queueClosureMessage(salon) !== null,
+      queueClosedToday: !salon.queuePaused && isQueueClosedToday(salon),
       bookingsPaused: salon.bookingsPaused,
       // Pre-confirmation timezone fix: the salon's resolved IANA zone, so the booking flow (date
       // picker, slot times, pre-confirm summary) can render in the SALON's local time instead of
@@ -892,6 +943,8 @@ export class SalonsService {
         },
       }),
       onlineBookingDiscountPercent: salon.onlineBookingDiscountPercent,
+      salonType: salon.salonType,
+      salonTypeConfirmed: salon.salonTypeConfirmed,
       description: salon.description,
       // Owner-operations mission: the owner may choose not to publish the shop phone. The column
       // defaults to true (the phone was already public), so only an explicit opt-out hides it.
@@ -920,6 +973,7 @@ export class SalonsService {
         altText: p.altText,
         type: p.type,
       })),
+      videos: salon.videos,
       reviews: salon.reviews.map((r) => ({
         id: r.id,
         rating: r.rating,
@@ -1463,25 +1517,9 @@ export class SalonsService {
     }
     const waitData = await waitInputs;
     const offersBy = new Map<string, OfferRow[]>();
-    for (const row of offerRows) {
+    for (const row of await withUsesLeft(this.prisma, offerRows)) {
       const list = offersBy.get(row.salonId) ?? [];
-      // Booking rules (minimum spend, discount cap, Happy Hours) are not in the production schema
-      // yet, so every offer is shown without them — never a rule the booking flow would not enforce.
-      list.push({
-        id: row.id,
-        title: row.title,
-        description: row.description,
-        discountType: row.discountType,
-        discountValue: row.discountValue,
-        validTo: row.validTo,
-        audience: row.audience,
-        applicableDays: [],
-        dailyStartTime: null,
-        dailyEndTime: null,
-        minimumBookingAmount: null,
-        maximumDiscountAmount: null,
-        serviceIds: row.services.map((s) => s.serviceId),
-      });
+      list.push(toOfferRow(row));
       offersBy.set(row.salonId, list);
     }
 
@@ -1553,7 +1591,8 @@ export class SalonsService {
         opensNext:
           openNow === true ? null : nextOpeningOf(salon.operatingHours, salon),
         isClosedForToday: salon.isClosedForToday,
-        queuePaused: salon.queuePaused,
+        queuePaused: queueClosureMessage(salon, now) !== null,
+        queueClosedToday: !salon.queuePaused && isQueueClosedToday(salon, now),
         bookingsPaused: salon.bookingsPaused,
         verified: salon.verification?.status === VerificationStatus.APPROVED,
         waitingCount: waitingBy.get(salon.id) ?? 0,

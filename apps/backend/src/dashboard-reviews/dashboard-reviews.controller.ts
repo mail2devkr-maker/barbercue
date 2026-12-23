@@ -33,6 +33,14 @@ export class DashboardReviewsController {
     return this.reviews.list(user.id, salonId, cursor, limit, source);
   }
 
+  @Get(`${DASHBOARD_PATHS.salons}/:salonId/queue-feedback`)
+  listQueueFeedback(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('salonId') salonId: string,
+  ) {
+    return this.reviews.listQueueFeedback(user.id, salonId);
+  }
+
   @Get(`${DASHBOARD_PATHS.salons}/:salonId/${DASHBOARD_PATHS.reviewProfiles}`)
   getReviewProfiles(
     @CurrentUser() user: AuthenticatedUser,

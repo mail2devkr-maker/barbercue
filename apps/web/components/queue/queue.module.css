@@ -9,6 +9,10 @@
   margin: 0 auto;
 }
 
+/* Joining opens the full-width service dashboard; the ticket itself keeps the reading width. */
+.pageWide { max-width: 1280px; padding: 1.5rem 1rem 3rem; }
+.narrow { max-width: 852px; margin: 0 auto; }
+
 .pageTitle {
   font-family: var(--font-display);
   font-weight: 600;
@@ -528,4 +532,33 @@
   color: var(--bc-muted);
   cursor: pointer;
   text-decoration: underline;
+}
+
+.serviceFieldset {
+  border: 0;
+  margin: 0 0 var(--bc-space-3);
+  padding: 0;
+}
+
+.serviceCheck {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 6px;
+  border: 1px solid var(--bc-border);
+  border-radius: var(--bc-radius-sm);
+  color: var(--bc-ink);
+  font-size: var(--bc-text-base);
+  cursor: pointer;
+}
+
+.serviceCheck input {
+  width: 18px;
+  height: 18px;
+}
+
+.serviceTotal {
+  margin: 0.5rem 0 0;
+  font-weight: 600;
 }

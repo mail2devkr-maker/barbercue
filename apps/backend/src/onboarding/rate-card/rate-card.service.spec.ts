@@ -193,7 +193,7 @@ const RATE_CARD = JSON.stringify({
 
 const admin = (id = 'admin-1', roles: Role[] = [Role.PLATFORM_ADMIN]) => ({ id, roles }) as unknown as AuthenticatedUser;
 
-function setup(r: RateCardReader = reader([RATE_CARD])) {
+function setup(r: RateCardReader = reader([RATE_CARD]), autoAdd = false) {
   const ctx = makeDb();
   const app = ctx.apps.insert({ status: 'UNDER_REVIEW', version: 1, salonId: null, createdByUserId: 'emp-user', employeeUserId: 'emp-user' });
   const photo = ctx.media.insert({
@@ -208,6 +208,8 @@ function setup(r: RateCardReader = reader([RATE_CARD])) {
   ctx.media.insert({ applicationId: app.id, category: 'EXTERIOR', sha256: 'b'.repeat(64), storageKey: 'k2', mimeType: 'image/jpeg', deletedAt: null });
   const service = new RateCardService(ctx.db, storage as never, r);
   jest.spyOn(service, 'runInBackground').mockImplementation(() => undefined);
+  // The manual review path is tested with the automatic add switched off.
+  if (!autoAdd) jest.spyOn(service as any, 'autoAddClean').mockResolvedValue(undefined);
   return { ...ctx, app, photo, service };
 }
 
@@ -439,6 +441,8 @@ describe('RateCardService: admin review', () => {
     const s = setup();
     await enqueueAndRun(s);
     s.appServices.insert({ applicationId: s.app.id, serviceName: 'Services from menu photo', normalizedKey: 'default', sortOrder: 0 });
+    // A hand-typed row is replaced by what the menu photo says.
+    s.appServices.insert({ applicationId: s.app.id, serviceName: 'Typed by hand', normalizedKey: 'typed', sortOrder: 1, sourceType: 'MANUAL' });
     const [haircut, spa, bridal] = s.drafts.rows;
     const result = await s.service.publish(admin('co', [Role.CO_FOUNDER]), s.app.id, { acceptPending: true });
     expect(result.published).toBe(2);
@@ -465,7 +469,43 @@ describe('RateCardService: admin review', () => {
     expect(s.appServices.rows).toHaveLength(0);
   });
 
-  it('nothing is published without an explicit publish', async () => {
+  it('puts cleanly read services on a live shop by itself, and leaves doubtful ones as drafts', async () => {
+    const s = setup(reader([RATE_CARD]), true);
+    s.app.status = 'OWNER_INVITED';
+    s.app.salonId = 'salon-1';
+    s.services.insert({ salonId: 'salon-1', name: 'haircut' });
+    await enqueueAndRun(s);
+    expect(s.services.rows.map((r) => r.name)).toEqual(['haircut', 'Hair Spa (Long)']);
+    expect(s.drafts.rows.map((d) => d.status)).toEqual(['PENDING', 'PUBLISHED', 'PENDING']);
+  });
+
+  it('before approval puts cleanly read services on the application by itself', async () => {
+    const s = setup(reader([RATE_CARD]), true);
+    await enqueueAndRun(s);
+    expect(s.appServices.rows.map((r) => r.serviceName)).toEqual(['Haircut', 'Hair Spa (Long)']);
+    expect(s.services.rows).toHaveLength(0);
+  });
+
+  it('the automatic add keeps hand-typed services and removes only the placeholder', async () => {
+    const s = setup(reader([RATE_CARD]), true);
+    s.appServices.insert({ applicationId: s.app.id, serviceName: 'Services from menu photo', normalizedKey: 'default', sortOrder: 0, sourceType: 'MANUAL' });
+    s.appServices.insert({ applicationId: s.app.id, serviceName: 'Typed by hand', normalizedKey: 'typed', sortOrder: 1, sourceType: 'MANUAL' });
+    await enqueueAndRun(s);
+    expect(s.appServices.rows.map((r) => r.serviceName)).toEqual(['Typed by hand', 'Haircut', 'Hair Spa (Long)']);
+  });
+
+  it('the automatic add holds "(free)" combo offers for a reviewer', async () => {
+    const combo = { service: 'Haircut + Eyebrow (free)', gender: 'WOMEN', isSalonOrSpaService: true, priceKind: 'FIXED', priceText: '200', priceMin: 200, priceMax: null, durationText: '30 min' };
+    const card = JSON.parse(RATE_CARD);
+    const s = setup(reader([JSON.stringify({ ...card, items: [...card.items, combo] })]), true);
+    s.app.salonId = 'salon-1';
+    s.app.status = 'OWNER_INVITED';
+    await enqueueAndRun(s);
+    expect(s.services.rows.map((r) => r.name)).toEqual(['Haircut', 'Hair Spa (Long)']);
+    expect(s.drafts.rows.find((d) => d.serviceName === combo.service)?.status).toBe('PENDING');
+  });
+
+  it('with the automatic add off, nothing is published without an explicit publish', async () => {
     const s = setup();
     await enqueueAndRun(s);
     s.app.salonId = 'salon-1';

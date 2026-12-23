@@ -10,9 +10,11 @@ import { BookingsController } from './bookings.controller';
 import { AvailabilityService } from './availability.service';
 import { ReservationService } from './reservation.service';
 import { CancellationPolicyService } from './cancellation-policy.service';
+import { CancellationChargesController } from './cancellation-charges.controller';
 import { BookingsService } from './bookings.service';
 import { BookingExpiryService } from './booking-expiry.service';
 import { BookingNoShowService } from './booking-no-show.service';
+import { ServicePopularityService } from './service-popularity.service';
 import { BookingPaymentInfoService } from './booking-payment-info.service';
 import { ArrivalAlertsService } from './arrival-alerts.service';
 
@@ -28,7 +30,7 @@ import { ArrivalAlertsService } from './arrival-alerts.service';
     OffersModule,
     forwardRef(() => QueueModule),
   ],
-  controllers: [BookingInfoController, BookingsController],
+  controllers: [BookingInfoController, BookingsController, CancellationChargesController],
   providers: [
     AvailabilityService,
     ReservationService,
@@ -38,6 +40,7 @@ import { ArrivalAlertsService } from './arrival-alerts.service';
     BookingNoShowService,
     BookingPaymentInfoService,
     ArrivalAlertsService,
+    ServicePopularityService,
   ],
   // AvailabilityService is reused by Phase 3C's queue module (qualified-staff-pool logic for live
   // assignment) — exported so QueueModule can inject it without duplicating the StaffService rule.
@@ -59,6 +62,7 @@ import { ArrivalAlertsService } from './arrival-alerts.service';
     BookingNoShowService,
     ArrivalAlertsService,
     BookingsService,
+    ServicePopularityService,
   ],
 })
 export class BookingsModule {}

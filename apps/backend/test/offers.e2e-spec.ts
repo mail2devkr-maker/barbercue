@@ -602,4 +602,64 @@ maybe('offers/promotions/Daily Deals (e2e, disposable local database)', () => {
       ),
     ).toBe(false);
   });
+  it('sends a published offer to the shop’s own customers once a day, and only for its owner', async () => {
+    const offer = await prisma.offer.create({
+      data: {
+        salonId: ids.salon,
+        kind: 'DAILY_DEAL',
+        status: 'ACTIVE',
+        title: 'Send-to-customers deal',
+        discountType: 'PERCENT',
+        discountValue: '5.00',
+        currency: 'INR',
+        audience: 'ALL',
+        validFrom: new Date(Date.now() - 60_000),
+        validTo: new Date(Date.now() + 86_400_000),
+        perCustomerLimit: 1,
+        createdByUserId: ids.owner,
+      },
+    });
+    const base = `dashboard/salons/${ids.salon}/offers/${offer.id}`;
+    await api('get', `${base}/recipients`, tokens.outsider).expect(403);
+    await api('post', `${base}/send`, tokens.outsider).expect(403);
+    const list = await api('get', `${base}/recipients`, tokens.owner).expect(200);
+    expect(list.body.total).toBeGreaterThan(0);
+    expect(list.body.bookPath).toContain(`offer=${offer.id}`);
+    const sent = await api('post', `${base}/send`, tokens.owner).expect(201);
+    expect(sent.body.sent).toBe(list.body.total);
+    expect(await prisma.notification.count({ where: { type: 'shop.offer' } })).toBeGreaterThanOrEqual(sent.body.sent);
+    await api('post', `${base}/send`, tokens.owner).expect(409);
+  });
+  it('notifies customers once when an offer first goes live, not on a later republish', async () => {
+    const offer = await prisma.offer.create({
+      data: {
+        salonId: ids.salon,
+        kind: 'DAILY_DEAL',
+        status: 'DRAFT',
+        title: 'Publish-and-tell deal',
+        discountType: 'PERCENT',
+        discountValue: '5.00',
+        currency: 'INR',
+        audience: 'ALL',
+        validFrom: new Date(Date.now() - 60_000),
+        validTo: new Date(Date.now() + 86_400_000),
+        perCustomerLimit: 1,
+        createdByUserId: ids.owner,
+      },
+    });
+    const base = `dashboard/salons/${ids.salon}/offers/${offer.id}`;
+    const told = () =>
+      prisma.notification.count({
+        where: { type: 'shop.offer', payload: { path: ['offerId'], equals: offer.id } },
+      });
+    const list = async () =>
+      (await api('get', `${base}/recipients`, tokens.owner).expect(200)).body;
+    await api('post', `${base}/publish`, tokens.owner, `auto-publish-${run}`).expect(201);
+    const first = await told();
+    expect(first).toBe((await list()).total);
+    expect(first).toBeGreaterThan(0);
+    await api('post', `${base}/pause`, tokens.owner, `auto-pause-${run}`).expect(201);
+    await api('post', `${base}/publish`, tokens.owner, `auto-republish-${run}`).expect(201);
+    expect(await told()).toBe(first);
+  });
 });

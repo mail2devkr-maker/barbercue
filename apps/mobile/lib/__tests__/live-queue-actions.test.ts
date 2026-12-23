@@ -12,6 +12,7 @@ describe('liveQueuePaths - every operator action uses the authoritative /dashboa
     ['no-show', liveQueuePaths.noShow('q1'), 'dashboard/queue-entries/q1/no-show'],
     ['cancel', liveQueuePaths.cancel('q1'), 'dashboard/queue-entries/q1/cancel'],
     ['complete', liveQueuePaths.complete('s1'), 'dashboard/service-sessions/s1/complete'],
+    ['bill', liveQueuePaths.bill('s1'), 'dashboard/service-sessions/s1/bill'],
   ])('%s', (_name, actual, expected) => {
     expect(actual).toBe(expected);
   });

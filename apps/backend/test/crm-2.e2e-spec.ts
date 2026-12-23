@@ -683,7 +683,9 @@ maybe('Employee CRM 2.0 (authenticated, disposable PostgreSQL)', () => {
     const url = `dashboard/salons/${salon.id}/intake`;
     expect((await api('get', url, 'owner').expect(200)).body).toEqual({
       queuePaused: false,
+      queueClosedToday: false,
       bookingsPaused: false,
+      noShowEnabled: false,
     });
     await api('patch', url, 'customer').send({ queuePaused: true }).expect(403);
     await api('patch', url, 'owner').send({}).expect(400);

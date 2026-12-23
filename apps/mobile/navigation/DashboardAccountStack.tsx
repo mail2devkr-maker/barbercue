@@ -3,6 +3,7 @@ import DashboardAccountScreen from '../screens/dashboard/DashboardAccountScreen'
 import NotificationsScreen from '../screens/NotificationsScreen';
 import AssistantScreen from '../screens/AssistantScreen';
 import IssueDropBoxScreen from '../screens/IssueDropBoxScreen';
+import MyProfileScreen from '../screens/MyProfileScreen';
 import { useLanguage } from '../lib/language-context';
 import { useStackOptions } from './screenOptions';
 
@@ -11,6 +12,7 @@ export type DashboardAccountStackParamList = {
   Notifications: undefined;
   Assistant: { salonId?: string } | undefined;
   IssueDropBox: undefined;
+  MyProfile: undefined;
 };
 
 const Stack = createNativeStackNavigator<DashboardAccountStackParamList>();
@@ -30,6 +32,7 @@ export default function DashboardAccountStack() {
       <Stack.Screen name="Notifications" component={NotificationsScreen} options={{ title: t.notifications }} />
       <Stack.Screen name="Assistant" component={AssistantScreen} options={{ title: 'FastQue Assistant' }} />
       <Stack.Screen name="IssueDropBox" component={IssueDropBoxScreen} options={{ title: 'Issue DropBox' }} />
+      <Stack.Screen name="MyProfile" component={MyProfileScreen} options={{ title: 'My profile' }} />
     </Stack.Navigator>
   );
 }

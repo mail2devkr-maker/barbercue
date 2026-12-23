@@ -2,7 +2,9 @@ import {
   Body,
   Controller,
   Get,
+  Param,
   Post,
+  Query,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -15,6 +17,7 @@ import {
   type AuthenticatedUser,
   type StyleAdvisorAllowanceDto,
   type StyleAdvisorResultDto,
+  type StyleJobDto,
 } from '@barbercue/shared';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -49,17 +52,30 @@ export class StyleAdvisorController {
     @CurrentUser() user: AuthenticatedUser,
     @UploadedFile() file: Express.Multer.File | undefined,
     @Body('styleId') styleId: unknown,
+    @Body('prompt') prompt: unknown,
+    @Body('queued') queued: unknown,
   ): Promise<StyleAdvisorResultDto> {
     return this.styleAdvisorService.generate(
       user.id,
       file,
       typeof styleId === 'string' ? styleId.slice(0, 64) : undefined,
+      prompt,
+      queued === '1',
     );
+  }
+
+  /** How a picture that is being made later is getting on. */
+  @Get('jobs/:id')
+  job(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string): StyleJobDto {
+    return this.styleAdvisorService.jobStatus(user.id, id);
   }
 
   /** Free looks left today and whether making looks is switched on. */
   @Get(STYLE_ADVISOR_PATHS.allowance)
-  allowance(@CurrentUser() user: AuthenticatedUser): Promise<StyleAdvisorAllowanceDto> {
-    return this.styleAdvisorService.allowance(user.id);
+  allowance(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query('queued') queued?: string,
+  ): Promise<StyleAdvisorAllowanceDto> {
+    return this.styleAdvisorService.allowance(user.id, queued === '1');
   }
 }

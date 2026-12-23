@@ -24,6 +24,7 @@ import {
 } from "../../lib/voice-preference";
 import { Button } from "../ui/Button";
 import { ShopBookingActions } from "../owner/ShopBookingActions";
+import { VisitFeedback } from "../owner/VisitFeedback";
 import { OwnerQueueVisits } from "./OwnerQueueVisits";
 import { SalonLookThumb } from "../style-advisor/LookImage";
 import styles from "./bookings.module.css";
@@ -109,6 +110,7 @@ function BookingCard({ booking, isNew, onOutcome }: { booking: OwnerBookingDetai
           {STATUS_LABEL[booking.status] ?? booking.status}
         </span>
       </button>
+      <VisitFeedback feedback={booking.feedback} phone={booking.customerPhone} customerName={booking.guestName} />
 
       {open && (
         <dl className={styles.detail}>

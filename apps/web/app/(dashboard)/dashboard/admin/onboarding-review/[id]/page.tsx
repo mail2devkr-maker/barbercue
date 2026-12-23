@@ -16,8 +16,9 @@ import {
 } from "@barbercue/shared";
 import { ApiError, apiFetch } from "../../../../../../lib/api";
 import { useAuth } from "../../../../../../lib/auth-context";
-import { ADMIN_ONBOARDING, WEEK_DAYS, formatInr } from "../../../../../../lib/onboarding";
+import { ADMIN_ONBOARDING, WEEK_DAYS, formatInr, onboardingQrAddress } from "../../../../../../lib/onboarding";
 import { PrivateImage } from "../../../../../../components/onboarding/PrivateImage";
+import { readServiceSheet, SERVICE_SHEET_TEMPLATE_CSV } from "../../../../../../lib/service-sheet-import";
 import { OnboardingQueueQr } from "../../../../../../components/onboarding/OnboardingQueueQr";
 import { Button, LinkButton } from "../../../../../../components/ui/Button";
 import styles from "../../admin.module.css";
@@ -191,7 +192,7 @@ export default function AdminOnboardingReviewPage() {
     setNotice(null);
     try {
       const result = await apiFetch<AdminOnboardingApplicationDto | OnboardingApprovalResultDto>(`${ADMIN_ONBOARDING}/${app.id}/${path}`, {
-        method: path === "corrections" || path.startsWith("services/") ? "PATCH" : "POST",
+        method: path === "corrections" || (path.startsWith("services/") && path !== "services/import") ? "PATCH" : "POST",
         body: JSON.stringify(body ?? {}),
       });
       if ("application" in result) {
@@ -238,6 +239,31 @@ export default function AdminOnboardingReviewPage() {
   };
   const saveService = async (serviceId: string, changes: Json, reason: string) => {
     if (await act(`edit-service-${serviceId}`, `services/${serviceId}`, { changes, reason, applicationVersion: app.version }, "Service updated.")) setEditing(null);
+  };
+  // One step: choose a CSV / Excel file and its services replace this application's list.
+  const importSheet = async (file: File | undefined) => {
+    if (!file) return;
+    setError(null);
+    setNotice(null);
+    try {
+      const sheet = await readServiceSheet(file);
+      if (!sheet.rows.length) {
+        setError(sheet.notes.join(" ") || `No services found in ${file.name}.`);
+        return;
+      }
+      const incomplete = sheet.rows.filter((r) => r.basePrice === null || r.durationMinutes === null).length;
+      await act(
+        "import-services",
+        "services/import",
+        {
+          services: sheet.rows.map(({ uncertainFields, ...row }) => ({ ...row, uncertainFields: uncertainFields.slice(0, 10) })),
+          applicationVersion: app.version,
+        },
+        `Service list replaced from ${file.name}.${incomplete ? ` ${incomplete} have no price or duration: fill them in, or the owner will have to.` : ""}`,
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : `Could not read ${file.name}.`);
+    }
   };
   const sectionEditor = (section: EditSection, title: string) => (
     <ReviewSectionEditor
@@ -515,6 +541,29 @@ Login ID: ${loginId}` : shareLink).then(() => setCopied(true)).catch(() => setCo
           <section className={local.card}>
             <h2>Services and original menu ({app.services.length})</h2>
             {canAddPhotos && <ReviewPhotoUpload applicationId={app.id} kind="menu" disabled={!!busy} onUploaded={load} />}
+            {decide && reviewable && (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", margin: "6px 0" }}>
+                <label>
+                  Upload services CSV / Excel (replaces the current list){" "}
+                  <input
+                    type="file"
+                    accept=".csv,.xlsx,.tsv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                    disabled={!!busy}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = "";
+                      void importSheet(file);
+                    }}
+                  />
+                </label>
+                <a
+                  href={`data:text/csv;charset=utf-8,${encodeURIComponent("\uFEFF" + SERVICE_SHEET_TEMPLATE_CSV)}`}
+                  download="fastque-services-template.csv"
+                >
+                  Download CSV template
+                </a>
+              </div>
+            )}
             <div className={local.menuCompare}>
               <div className={local.menuImage}>
                 {menus.length ? (
@@ -667,7 +716,7 @@ Login ID: ${loginId}` : shareLink).then(() => setCopied(true)).catch(() => setCo
           {app.publicQueueUrl && (
             <section className={local.card}>
               <h2>Customer queue QR</h2>
-              <OnboardingQueueQr url={app.publicQueueUrl} salonName={app.salonName} />
+              <OnboardingQueueQr url={app.publicQueueUrl} salonName={app.salonName} address={onboardingQrAddress(app)} />
             </section>
           )}
 

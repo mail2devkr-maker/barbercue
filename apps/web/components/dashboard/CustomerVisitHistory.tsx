@@ -22,6 +22,7 @@ import {
   type HistoryFilter,
 } from "../../lib/customer-history";
 import { Button } from "../ui/Button";
+import { VisitFeedback } from "../owner/VisitFeedback";
 import styles from "./dashboard.module.css";
 
 /**
@@ -29,7 +30,7 @@ import styles from "./dashboard.module.css";
  * Live Queue visits, newest first, with the invoices and payments the shop recorded. Every row comes from the server;
  * nothing is merged by name or phone, and a visit's recorded label is shown as recorded, never as the account's name.
  */
-export function CustomerVisitHistory({ salonId, customerId }: { salonId: string; customerId: string }) {
+export function CustomerVisitHistory({ salonId, customerId, phone }: { salonId: string; customerId: string; phone?: string | null }) {
   const historyPath = `${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.salons}/${salonId}/${DASHBOARD_PATHS.customers}/${customerId}/history`;
   const [filter, setFilter] = useState<HistoryFilter>(EMPTY_FILTER);
   const [applied, setApplied] = useState<HistoryFilter>(EMPTY_FILTER);
@@ -152,6 +153,7 @@ export function CustomerVisitHistory({ salonId, customerId }: { salonId: string;
                 {entry.staffName && ` · With ${entry.staffName}`}
                 {entry.recordedName && ` · Recorded as “${entry.recordedName}”`}
               </div>
+              <div><VisitFeedback feedback={entry.feedback} phone={phone} customerName={entry.recordedName} /></div>
               {entry.invoices.length === 0 && entry.status === "COMPLETED" && (
                 <div className={styles.rowMeta}>No invoice recorded for this visit.</div>
               )}

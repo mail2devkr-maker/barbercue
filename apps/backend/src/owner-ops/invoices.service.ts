@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, OnModuleInit } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
   BookingStatus,
@@ -38,6 +38,10 @@ import {
 import { todayLocal } from './local-time';
 import { resolveEffectiveBookingServices } from '../bookings/effective-booking-services';
 import { renderInvoicePdf } from './invoice-pdf';
+import {
+  ServiceCompletedHook,
+  type ServiceCompletedEvent,
+} from '../queue/service-completed.hook';
 
 const TX = { timeout: 15_000 };
 
@@ -75,11 +79,15 @@ type InvoiceWithAll = Prisma.InvoiceGetPayload<{
  *    frozen by trigger;
  *  - tax is applied only when the owner configured it (enabled + a rate); no GSTIN is ever invented.
  */
+/** Rolls back the sequence number when another request invoiced the same visit first. */
+class AlreadyInvoiced extends Error {}
+
 @Injectable()
-export class InvoicesService {
+export class InvoicesService implements OnModuleInit {
   constructor(
     private readonly prisma: PrismaService,
     private readonly salonAccess: SalonAccessService,
+    private readonly serviceCompleted: ServiceCompletedHook,
   ) {}
 
   // ---------- Billing profile ----------
@@ -146,6 +154,47 @@ export class InvoicesService {
   }
 
   // ---------- Issue ----------
+
+  onModuleInit(): void {
+    this.serviceCompleted.register((event) => this.autoIssue(event));
+  }
+
+  /**
+   * Every completed service gets its invoice without anyone pressing a button: with GST when the
+   * owner has turned tax on in Billing settings, without it otherwise. A shop that never opened
+   * Billing settings is invoiced under its shop name, without tax.
+   */
+  async autoIssue(event: ServiceCompletedEvent): Promise<void> {
+    const [entry, salon, profile] = await Promise.all([
+      this.prisma.queueEntry.findUnique({
+        where: { id: event.queueEntryId },
+        select: { bookingId: true },
+      }),
+      this.prisma.salon.findUnique({
+        where: { id: event.salonId },
+        select: { name: true },
+      }),
+      this.prisma.salonBillingProfile.findUnique({
+        where: { salonId: event.salonId },
+        select: { legalName: true },
+      }),
+    ]);
+    if (!entry || !salon) return;
+    if (!profile?.legalName) {
+      await this.prisma.salonBillingProfile.upsert({
+        where: { salonId: event.salonId },
+        create: { salonId: event.salonId, legalName: salon.name },
+        update: { legalName: salon.name },
+      });
+    }
+    await this.issue(
+      event.actorUserId,
+      event.salonId,
+      entry.bookingId
+        ? { bookingId: entry.bookingId }
+        : { queueEntryId: event.queueEntryId },
+    );
+  }
 
   async issue(
     userId: string,
@@ -219,6 +268,19 @@ export class InvoicesService {
           data: { nextInvoiceSequence: { increment: 1 } },
           select: { nextInvoiceSequence: true, invoicePrefix: true },
         });
+        // The update above locks this shop's profile row, so issuances run one at a time: if the
+        // automatic invoice and a button press race, the later one sees the first and backs out.
+        const raced = await tx.invoice.findFirst({
+          where: {
+            salonId,
+            status: InvoiceStatus.ISSUED,
+            ...(source.bookingId
+              ? { bookingId: source.bookingId }
+              : { queueEntryId: source.queueEntryId }),
+          },
+          select: { id: true },
+        });
+        if (raced) throw new AlreadyInvoiced();
         const sequence = bumped.nextInvoiceSequence - 1;
         const created = await tx.invoice.create({
           data: {
@@ -285,8 +347,9 @@ export class InvoicesService {
       };
     } catch (err) {
       if (
-        err instanceof Prisma.PrismaClientKnownRequestError &&
-        err.code === 'P2002'
+        err instanceof AlreadyInvoiced ||
+        (err instanceof Prisma.PrismaClientKnownRequestError &&
+          err.code === 'P2002')
       ) {
         // A concurrent identical request (a double-click, a retry with a fresh key) won the race:
         // report the invoice it created instead of failing or duplicating.
@@ -811,7 +874,10 @@ export class InvoicesService {
               where: { status: ServiceSessionStatus.COMPLETED },
               orderBy: { endedAt: 'desc' },
               take: 1,
-              select: { staff: { select: { displayName: true } } },
+              select: {
+                discountAmount: true,
+                staff: { select: { displayName: true } },
+              },
             },
             addOns: {
               orderBy: { createdAt: 'asc' },
@@ -880,7 +946,10 @@ export class InvoicesService {
         booking.preferredStaff?.displayName ??
         null,
       serviceDate: booking.slotStart,
-      lines,
+      lines: applyVisitDiscount(
+        lines,
+        booking.queueEntries[0]?.serviceSessions[0]?.discountAmount,
+      ),
       serviceIds: [
         ...services.map((s) => s.serviceId),
         ...addOns.map((a) => a.serviceId),
@@ -955,7 +1024,7 @@ export class InvoicesService {
       customerPhone: entry.contactPhone ?? entry.customer?.phone ?? null,
       staffName: session.staff.displayName,
       serviceDate: entry.serviceCompletedAt ?? session.endedAt ?? new Date(),
-      lines,
+      lines: applyVisitDiscount(lines, session.discountAmount),
       serviceIds: [
         session.service.id,
         ...entry.addOns.map((addOn) => addOn.serviceId),
@@ -1077,6 +1146,23 @@ function sumPayments(payments: { kind: string; amount: Prisma.Decimal }[]): {
     else paidPaise += amount;
   }
   return { paidPaise, refundedPaise };
+}
+
+/** Spreads the discount given at completion over the lines, in proportion to what each costs. */
+function applyVisitDiscount(
+  lines: InvoiceLineInput[],
+  discountAmount: Prisma.Decimal | undefined,
+): InvoiceLineInput[] {
+  const net = lines.map((l) => l.unitPricePaise * l.quantity - l.discountPaise);
+  const total = net.reduce((a, b) => a + b, 0);
+  const given = discountAmount
+    ? decimalStringToPaise(discountAmount.toString())
+    : 0;
+  const parts = allocateProportionally(net, Math.min(total, given));
+  return lines.map((l, i) => ({
+    ...l,
+    discountPaise: l.discountPaise + parts[i],
+  }));
 }
 
 /** Splits `total` across `weights` proportionally in whole paise; the remainder goes to the earliest

@@ -6,10 +6,13 @@ import { SalonSetupController } from './salon-setup.controller';
 import { SalonServicesService } from './salon-services.service';
 import { ServiceCatalogImportService } from './service-catalog-import.service';
 import { SalonChairsService } from './salon-chairs.service';
+import { SalonSubscriptionService } from './salon-subscription.service';
 import { SalonStaffService } from './salon-staff.service';
 import { SalonActivationService } from './salon-activation.service';
 import { SalonOperatingHoursService } from './salon-operating-hours.service';
 import { SalonPhotosService } from './salon-photos.service';
+import { SalonVideosController } from './salon-videos.controller';
+import { SalonVideosService } from './salon-videos.service';
 import { StaffWorkingHoursService } from './staff-working-hours.service';
 import { SalonTimezoneService } from './salon-timezone.service';
 import { SalonPaymentQrService } from './salon-payment-qr.service';
@@ -34,6 +37,7 @@ import { AssignmentReleaseModule } from '../queue/assignment-release.module';
   imports: [AuthModule, StorageModule, AssignmentReleaseModule],
   controllers: [
     SalonSetupController,
+    SalonVideosController,
     PermanentDeletionController,
     SalonContactImportPreviewController,
     ContactLedgerController,
@@ -44,10 +48,12 @@ import { AssignmentReleaseModule } from '../queue/assignment-release.module';
     SalonServicesService,
     ServiceCatalogImportService,
     SalonChairsService,
+    SalonSubscriptionService,
     SalonStaffService,
     SalonActivationService,
     SalonOperatingHoursService,
     SalonPhotosService,
+    SalonVideosService,
     StaffWorkingHoursService,
     SalonTimezoneService,
     SalonPaymentQrService,

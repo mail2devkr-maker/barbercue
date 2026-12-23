@@ -18,8 +18,26 @@ import {
   type UpdateSalonStatusInput,
 } from '@barbercue/shared';
 import { AppException } from '../common/exceptions/app.exception';
+import { endOfBusinessDay, isQueueClosedToday } from '../common/queue-closure';
+import { resolveSalonTimeZone } from '../common/timezone/timezone';
 import { PrismaService } from '../prisma/prisma.service';
 import { SalonAccessService } from '../common/salon-access/salon-access.service';
+
+const INTAKE_SELECT = {
+  queuePaused: true,
+  queueClosedUntil: true,
+  bookingsPaused: true,
+  noShowEnabled: true,
+} as const;
+
+function toIntakeDto({
+  queueClosedUntil,
+  ...switches
+}: Omit<SalonIntakeDto, 'queueClosedToday'> & {
+  queueClosedUntil: Date | null;
+}): SalonIntakeDto {
+  return { ...switches, queueClosedToday: isQueueClosedToday({ queueClosedUntil }) };
+}
 
 /**
  * Owner self-activation — the fix for the Phase 11 blocker.
@@ -104,7 +122,7 @@ export class SalonActivationService {
     await this.salonAccess.assertOwnerAccess(userId, salonId);
     const salon = await this.prisma.salon.findUnique({
       where: { id: salonId },
-      select: { queuePaused: true, bookingsPaused: true },
+      select: INTAKE_SELECT,
     });
     if (!salon)
       throw new AppException(
@@ -112,7 +130,7 @@ export class SalonActivationService {
         'Salon not found.',
         HttpStatus.NOT_FOUND,
       );
-    return salon;
+    return toIntakeDto(salon);
   }
 
   /** Owner pauses/resumes NEW queue joins or online bookings; the shop itself stays open. */
@@ -122,11 +140,56 @@ export class SalonActivationService {
     input: SalonIntakeInput,
   ): Promise<SalonIntakeDto> {
     await this.salonAccess.assertOwnerAccess(userId, salonId);
-    return this.prisma.salon.update({
+    const { queueClosedToday, ...switches } = input;
+    const updated = await this.prisma.salon.update({
       where: { id: salonId },
-      data: input,
-      select: { queuePaused: true, bookingsPaused: true },
+      data: {
+        ...switches,
+        ...(queueClosedToday === undefined
+          ? {}
+          : {
+              queueClosedUntil: queueClosedToday
+                ? await this.endOfToday(salonId)
+                : null,
+            }),
+      },
+      select: INTAKE_SELECT,
     });
+    return toIntakeDto(updated);
+  }
+
+  /** The end of the shop's current working day, on the shop's own clock. */
+  private async endOfToday(salonId: string): Promise<Date> {
+    const salon = await this.prisma.salon.findUnique({
+      where: { id: salonId },
+      select: {
+        timezone: true,
+        city: { select: { countryCode: true } },
+        operatingHours: {
+          select: {
+            dayOfWeek: true,
+            isClosed: true,
+            openTime: true,
+            closeTime: true,
+          },
+        },
+      },
+    });
+    const timeZone =
+      salon &&
+      resolveSalonTimeZone({
+        timezone: salon.timezone,
+        countryCode: salon.city.countryCode,
+      });
+    const until =
+      timeZone && endOfBusinessDay(salon.operatingHours, timeZone);
+    if (!until)
+      throw new AppException(
+        BookingErrorCode.SALON_TIMEZONE_REQUIRED,
+        "Set your shop's time zone in Shop Settings first, so FastQue knows when today ends.",
+        HttpStatus.UNPROCESSABLE_ENTITY,
+      );
+    return until;
   }
 
   /** Platform-admin lifecycle control. The admin actor is never treated as the shop owner. */

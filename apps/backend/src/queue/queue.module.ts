@@ -12,6 +12,8 @@ import { QueueArrivalReminderService } from './queue-arrival-reminder.service';
 import { BookingCheckInController } from './booking-check-in.controller';
 import { DashboardQueueController } from './dashboard-queue.controller';
 import { QueueService } from './queue.service';
+import { QueueFeedbackService } from './queue-feedback.service';
+import { QueueFeedbackRequestService } from './queue-feedback-request.service';
 import { StaffStatusService } from './staff-status.service';
 import { QueueEntryExpiryService } from './queue-entry-expiry.service';
 import { ManualChairOccupancyController } from './manual-chair-occupancy.controller';
@@ -42,6 +44,8 @@ import { AssignmentReleaseModule } from './assignment-release.module';
   ],
   providers: [
     QueueService,
+    QueueFeedbackService,
+    QueueFeedbackRequestService,
     StaffStatusService,
     QueueEntryExpiryService,
     QueueArrivalReminderService,

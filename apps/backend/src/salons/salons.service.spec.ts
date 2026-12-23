@@ -1157,6 +1157,7 @@ describe('SalonsService', () => {
               type: 'COVER',
             },
           ],
+          videos: [{ id: 'v1', url: 'https://example.com/v.mp4' }],
           reviews: [
             {
               id: 'r1',
@@ -1201,6 +1202,9 @@ describe('SalonsService', () => {
         },
       ]);
       expect(profile.photos[0].url).toBe('https://example.com/a.jpg');
+      expect(profile.videos).toEqual([
+        { id: 'v1', url: 'https://example.com/v.mp4' },
+      ]);
       expect(profile.reviews[0]).toMatchObject({
         rating: 5,
         comment: 'Great!',

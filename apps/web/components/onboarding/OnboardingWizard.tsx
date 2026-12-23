@@ -29,6 +29,7 @@ import {
   ONBOARDING_STEPS,
   WEEK_DAYS,
   addressPreview,
+  onboardingQrAddress,
   backupDraft,
   clearDraftBackup,
   draftPayload,
@@ -526,7 +527,7 @@ export function OnboardingWizard({ applicationId }: Props) {
           Submitted for review as <span className={styles.ref}>{app.reference}</span>. The application is now read-only
           until the FastQue team reviews it.
         </p>
-        {app.publicQueueUrl && <OnboardingQueueQr url={app.publicQueueUrl} salonName={app.salonName} />}
+        {app.publicQueueUrl && <OnboardingQueueQr url={app.publicQueueUrl} salonName={app.salonName} address={onboardingQrAddress(app)} />}
         <div className={base.quickActions}>
           <Link className={base.primaryButton} href="/employee/onboarding">Back to Salon Onboarding</Link>
           <Link className={base.secondaryButton} href="/employee/onboarding/new">Start another</Link>
@@ -559,7 +560,7 @@ export function OnboardingWizard({ applicationId }: Props) {
       )}
       {app.publicQueueUrl && (
         <div className={styles.callout}>
-          <OnboardingQueueQr url={app.publicQueueUrl} salonName={app.salonName} />
+          <OnboardingQueueQr url={app.publicQueueUrl} salonName={app.salonName} address={onboardingQrAddress(app)} />
         </div>
       )}
       {app.changeRequest && app.status === "CHANGES_REQUESTED" && (

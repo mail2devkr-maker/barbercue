@@ -1,6 +1,7 @@
 /// <reference types="jest" />
 import { act, createElement } from 'react';
 import TestRenderer from 'react-test-renderer';
+import { QUEUE_PAUSED_MESSAGE } from '@barbercue/shared';
 import SalonProfileScreen from '../SalonProfileScreen';
 import { apiFetch } from '../../lib/api';
 
@@ -127,6 +128,22 @@ it('CASE 13b: deselecting a previously-added service removes it from what gets f
   const lastCall = navigate.mock.calls.at(-1);
   expect(lastCall[0]).toBe('StaffSelect');
   expect(lastCall[1].services).toEqual([{ id: 'haircut', name: 'Haircut', price: 300, durationMinutes: 30 }]);
+});
+
+it.each([
+  [true, 'This shop has closed its live queue for today. Please try again on its next working day.'],
+  [false, QUEUE_PAUSED_MESSAGE],
+])('a closed Live Queue (today only: %s) says so and offers no join button; booking still works', async (queueClosedToday, message) => {
+  (apiFetch as jest.Mock).mockImplementation(async (path: string) =>
+    path.includes('/status') ? null : { ...salon, queuePaused: true, queueClosedToday },
+  );
+  await act(async () => {
+    tree = TestRenderer.create(createElement(SalonProfileScreen, props as never));
+  });
+
+  expect(textOf(tree.root)).toContain(message);
+  expect(tree.root.findAll((node: any) => /join.*queue/i.test(node.props.title ?? ''))).toHaveLength(0);
+  expect(findButtonByText('Continue')).toBeTruthy();
 });
 
 it('CASE 13c: Continue is disabled with no services selected and becomes enabled once one is chosen', async () => {

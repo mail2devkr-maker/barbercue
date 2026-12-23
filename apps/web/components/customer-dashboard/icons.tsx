@@ -11,9 +11,10 @@ function Icon({ children, size = 20 }: { children: ReactNode; size?: number }) {
 
 export type IconName =
   | "home" | "search" | "calendar" | "heart" | "gift" | "star" | "invoice" | "settings"
-  | "queue" | "trophy" | "pin" | "clock" | "crown" | "sparkle" | "more" | "user" | "directions" | "history" | "chat";
+  | "queue" | "trophy" | "pin" | "clock" | "crown" | "sparkle" | "more" | "user" | "directions" | "history" | "chat" | "scissors";
 
 const PATHS: Record<IconName, ReactNode> = {
+  scissors: <><circle cx="6.5" cy="18" r="2.6" /><circle cx="17.5" cy="18" r="2.6" /><path d="M8 15.9 17 3.5M16 15.9 7 3.5" /></>,
   chat: <path d="M4 5.5h16v10H9l-4 3.5v-3.5H4z" />,
   home: <><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V21h14V9.5" /><path d="M10 21v-6h4v6" /></>,
   search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></>,

@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'crypto';
+import { InvoicesService } from '../src/owner-ops/invoices.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
@@ -162,6 +163,7 @@ maybe('Owner operations (e2e, disposable local database)', () => {
     const owner = await makeUser('owner', null, null);
     const salon = await prisma.salon.create({
       data: {
+        noShowEnabled: true,
         ownerUserId: owner.id,
         name: `Owner Ops Salon ${run}`,
         slug: `owner-ops-${run}`,
@@ -256,6 +258,11 @@ maybe('Owner operations (e2e, disposable local database)', () => {
       },
     });
     tok.outsider = tokens.signAccessToken(outsider.id, [Role.SALON_OWNER], SessionAudience.STAFF);
+
+    // This file covers issuing by hand (the button, voids, replacements). Automatic issue on
+    // completion would create a billing profile and invoices as a side effect of every completed
+    // service; it has its own test in live-visit-addons.
+    jest.spyOn(app.get(InvoicesService), 'autoIssue').mockResolvedValue();
   }, 120_000);
 
   afterAll(async () => {

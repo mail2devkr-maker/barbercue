@@ -187,3 +187,34 @@ export function prismaUrl(uri) {
 export function usageRow(u, live) {
   return `| ${live ? "**LIVE** " : ""}${u.name} | ${u.cuHours.toFixed(2)} | ${(u.pct * 100).toFixed(1)}% | ${(u.burnPerHour * 24).toFixed(2)} | ${u.resetAt.slice(0, 10)} |`;
 }
+
+// ---- Quiet the source database after the freeze (14 Dec 2026 fix) -------------------------------
+// The backend is stopped, but Neon's pooler (pgbouncer) keeps its idle server connections open for minutes,
+// so "zero client sessions" never happened and every switch attempt rolled back after a 3-minute wait while the
+// site showed the maintenance screen. Real in-flight work (active / idle in transaction) must still finish
+// by itself; connections that are plain idle cannot be used by anyone any more, so they are closed.
+export const SESSION_FILTER = "datname = current_database() and pid <> pg_backend_pid() and backend_type = 'client backend' and coalesce(usename,'') <> 'cloud_admin'";
+export const COUNT_ALL_SQL = `select count(*) from pg_stat_activity where ${SESSION_FILTER}`;
+export const COUNT_BUSY_SQL = `select count(*) from pg_stat_activity where ${SESSION_FILTER} and state <> 'idle'`;
+export const TERMINATE_IDLE_SQL = `select count(*) from (select pg_terminate_backend(pid) from pg_stat_activity where ${SESSION_FILTER} and state = 'idle') t`;
+
+/** sql(query) -> string; sleep(ms). Throws unless the database ends with zero client sessions. */
+export async function quiesceSessions(sql, sleep, { busyTries = 18, busyWaitMs = 10000, settleTries = 6, settleWaitMs = 5000 } = {}) {
+  let busy = -1;
+  for (let i = 0; i < busyTries; i++) {
+    busy = Number(await sql(COUNT_BUSY_SQL));
+    if (busy === 0) break;
+    await sleep(busyWaitMs);
+  }
+  if (busy !== 0) throw new Error(`source still has ${busy} busy client session(s) (active or in a transaction) after the freeze`);
+  let ended = 0;
+  let left = -1;
+  for (let j = 0; j < settleTries; j++) {
+    ended += Number(await sql(TERMINATE_IDLE_SQL));
+    left = Number(await sql(COUNT_ALL_SQL));
+    if (left === 0) break;
+    await sleep(settleWaitMs);
+  }
+  if (left !== 0) throw new Error(`source still has ${left} client session(s) after the freeze`);
+  return { endedIdle: ended };
+}

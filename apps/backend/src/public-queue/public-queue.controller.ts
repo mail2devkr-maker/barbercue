@@ -1,3 +1,6 @@
+import { bestCertainOfferFor, toOfferRow } from '../salons/offer-summary';
+import { currentOffers, toVisitOffers } from '../offers/visit-offers';
+import { resolveSalonTimeZone } from '../common/timezone/timezone';
 import { Body, Controller, Get, HttpStatus, Param, Post } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import {
@@ -6,14 +9,20 @@ import {
   PUBLIC_QUEUE_PATHS,
   QueueEntryStatus,
   Role,
+  SHOP_CLOSED_TODAY_MESSAGE,
   SalonStatus,
-  joinQueueSchema,
+  joinWalkInSchema,
+  offerHasSchedule,
+  visitOffersAt,
+  guestWalkInSchema,
   type AuthenticatedUser,
-  type JoinQueueInput,
+  type GuestWalkInInput,
+  type JoinWalkInInput,
   type PublicQueueInfoDto,
   type PublicQueueQrDto,
 } from '@barbercue/shared';
 import { AppException } from '../common/exceptions/app.exception';
+import { queueClosureMessage } from '../common/queue-closure';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -69,21 +78,67 @@ export class PublicQueueController {
     if (salon.status === SalonStatus.PENDING) return comingSoonInfo(salon.name);
 
     const queueAvailable = this.tokenService.isQueueAvailable(salon);
-    const [services, waitingCount] = await Promise.all([
+    const unavailableMessage =
+      salon.status !== SalonStatus.ACTIVE
+        ? null
+        : salon.isClosedForToday
+          ? SHOP_CLOSED_TODAY_MESSAGE
+          : queueClosureMessage(salon);
+    const now = new Date();
+    const [services, waitingCount, staff, offerRows] = await Promise.all([
       this.prisma.service.findMany({
         where: { salonId: salon.id, isActive: true },
         orderBy: { name: 'asc' },
-        select: { id: true, name: true, durationMinutes: true },
+        select: { id: true, name: true, durationMinutes: true, price: true },
       }),
       this.prisma.queueEntry.count({
         where: { salonId: salon.id, status: QueueEntryStatus.WAITING },
       }),
+      // Barbers the customer may ask for (names only). Login-revoked staff are never offered.
+      this.prisma.salonStaff.findMany({
+        where: { salonId: salon.id, accessRevokedAt: null },
+        orderBy: { displayName: 'asc' },
+        select: { id: true, displayName: true, services: { select: { serviceId: true } } },
+      }),
+      // The shop's published offers, so the join page can show what each service costs after the offer.
+      currentOffers(this.prisma, salon.id, now),
     ]);
+    const offers = offerRows.map(toOfferRow);
+    // Same rule as AvailabilityService: a service is restricted only when ANY barber is mapped to
+    // it; an unrestricted service can be done by every barber.
+    const restricted = new Set(
+      staff.flatMap((s) => s.services.map((x) => x.serviceId)),
+    );
+    const serviceOptions = services.map((svc) => {
+      const price = Number(svc.price);
+      const deal = bestCertainOfferFor(offers, { id: svc.id, name: svc.name, price });
+      return {
+        id: svc.id,
+        name: svc.name,
+        durationMinutes: svc.durationMinutes,
+        price,
+        ...(deal ? { offerPrice: deal.offerPrice } : {}),
+      };
+    });
+    const staffOptions = staff.map((s) => {
+      const mine = new Set(s.services.map((x) => x.serviceId));
+      return {
+        id: s.id,
+        displayName: s.displayName,
+        serviceIds: services
+          .filter((svc) => !restricted.has(svc.id) || mine.has(svc.id))
+          .map((svc) => svc.id),
+      };
+    });
 
     return {
       salonName: salon.name,
       queueAvailable,
-      services,
+      ...(unavailableMessage ? { unavailableMessage } : {}),
+      services: serviceOptions,
+      currency: salon.currency ?? null,
+      visitOffers: await this.offersNow(salon, offerRows, now),
+      staff: staffOptions,
       waitingCount,
       // Deliberately not the full estimateWaitMinutes algorithm here (that's QueueService's own,
       // staff/chair-derived computation) — the public pre-join page only needs a coarse waiting
@@ -91,6 +146,27 @@ export class PublicQueueController {
       // exactly like the existing authenticated walk-in flow.
       estimatedWaitMinutes: null,
     };
+  }
+
+  /** Offers a visit joined now gets, days/hours judged in the shop's own time zone. */
+  private async offersNow(
+    salon: { cityId: string; timezone: string | null },
+    offers: Awaited<ReturnType<typeof currentOffers>>,
+    now: Date,
+  ) {
+    const visit = toVisitOffers(offers);
+    if (!visit.some(offerHasSchedule)) return visit;
+    const city = await this.prisma.city.findUnique({
+      where: { id: salon.cityId },
+      select: { countryCode: true },
+    });
+    const timeZone = city
+      ? resolveSalonTimeZone({
+          timezone: salon.timezone,
+          countryCode: city.countryCode,
+        })
+      : null;
+    return visitOffersAt(visit, now, timeZone);
   }
 
   // Public route, but requires a real authenticated CUSTOMER — the customer completes phone-OTP
@@ -107,7 +183,7 @@ export class PublicQueueController {
   async join(
     @CurrentUser() user: AuthenticatedUser,
     @Param('token') token: string,
-    @Body(new ZodValidationPipe(joinQueueSchema)) body: JoinQueueInput,
+    @Body(new ZodValidationPipe(joinWalkInSchema)) body: JoinWalkInInput,
   ) {
     const salon = await this.tokenService.resolveToken(token);
     if (!salon) {
@@ -117,10 +193,13 @@ export class PublicQueueController {
         HttpStatus.NOT_FOUND,
       );
     }
-    return this.queueService.joinWalkIn(user.id, salon.id, body.serviceId, {
-      name: body.contactName,
-      phone: body.contactPhone,
-    });
+    return this.queueService.joinWalkIn(
+      user.id,
+      salon.id,
+      body.serviceIds ?? body.serviceId,
+      { name: body.contactName, phone: body.contactPhone },
+      body.preferredStaffId,
+    );
   }
 
   // QR guest entry requires only name, mobile and service. The queue ticket returned
@@ -131,11 +210,13 @@ export class PublicQueueController {
   @Post(`${PUBLIC_QUEUE_PATHS.publicQueue}/:token/guest-join`)
   async guestJoin(
     @Param('token') token: string,
-    @Body(new ZodValidationPipe(joinQueueSchema.required()))
-    body: Required<JoinQueueInput>,
+    @Body(new ZodValidationPipe(guestWalkInSchema))
+    body: GuestWalkInInput,
   ) {
     const salon = await this.tokenService.resolveToken(token);
-    if (!salon || !this.tokenService.isQueueAvailable(salon)) {
+    // A live shop that closed for today, or closed only its queue, goes on to QueueService, which
+    // refuses with the real reason instead of a misleading "link no longer available".
+    if (!salon || salon.status !== SalonStatus.ACTIVE) {
       throw new AppException(
         BookingErrorCode.SALON_NOT_FOUND,
         'This queue link is no longer available.',
@@ -144,9 +225,10 @@ export class PublicQueueController {
     }
     return this.queueService.joinGuestWalkIn(
       salon.id,
-      body.serviceId,
+      (body.serviceIds ?? body.serviceId) as string | string[],
       body.contactName,
       body.contactPhone,
+      body.preferredStaffId,
     );
   }
 

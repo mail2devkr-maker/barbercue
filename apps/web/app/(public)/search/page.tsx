@@ -48,6 +48,7 @@ export default async function SearchPage({
         initialCities={initialCities}
         initialResults={initialResults?.items}
         initialHasMore={initialResults ? initialResults.nextCursor !== null : undefined}
+        initialNextCursor={initialResults?.nextCursor ?? null}
       />
     </Suspense>
   );

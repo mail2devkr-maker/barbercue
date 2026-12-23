@@ -9,8 +9,12 @@
 .reel { position: relative; min-height: 76px; border-radius: 18px; overflow: hidden; background: linear-gradient(112deg, #241229, #35142b 55%, #211126); border: 1px solid #ffffff18; }
 .reel:has(video) { width: 100%; min-height: 0; height: min(56.25cqw, calc(100svh - var(--site-header-h, 77px))); background: radial-gradient(ellipse at center, #2e142a, #130a18 80%); }
 .reel video { width: 100%; height: 100%; display: block; object-fit: cover; object-position: center 42%; position: absolute; inset: 0; }
+.reelFront, .reelBack { transition: opacity .6s ease-in-out; }
+.reelFront { opacity: 1; z-index: 1; }
+.reelBack { opacity: 0; z-index: 0; }
+@media (prefers-reduced-motion: reduce) { .reelFront, .reelBack { transition: none; } }
 .reelControl:not(:focus-visible) { clip-path: inset(50%); }
-.reelControl { position: absolute; bottom: 12px; right: 12px; background: #130915e8; border: 1px solid #ffffff55; color: #fff; border-radius: 20px; padding: 8px 14px; font: inherit; }
+.reelControl { position: absolute; z-index: 2; bottom: 12px; right: 12px; background: #130915e8; border: 1px solid #ffffff55; color: #fff; border-radius: 20px; padding: 8px 14px; font: inherit; }
 .hero { display: grid; grid-template-columns: .92fr 1.08fr; gap: 20px; align-items: center; padding: 36px 0 27px; }
 .heroCopy { position: relative; z-index: 1; }
 .kicker { color: #ffc47c; letter-spacing: .16em; text-transform: uppercase; font-size: .76rem; font-weight: 750; margin: 0 0 15px; }
@@ -55,12 +59,9 @@
 .portrait img { object-fit: cover; }
 .split { position: absolute; inset-block: 0; width: 2px; background: #fff; }
 .before,.after { position: absolute; bottom: 6px; padding: 3px 5px; background: #140b15df; border-radius: 5px; font-size: .65rem; }
-.before { left: 6px; }.after { right: 6px; }
+.before { right: 6px; }.after { left: 6px; }
 .comparison input { width: 100%; accent-color: #ff93b5; }
-.looks { display: flex; justify-content: center; gap: 5px; }
-.looks button { display: grid; padding: 2px; border-radius: 7px; background: transparent; border: 1px solid #ffffff55; cursor: pointer; }
-.looks button[aria-pressed=true] { border-color: #ff95ba; }
-.looks img { border-radius: 5px; }
+.motionToggle { display: block; margin: 6px auto 0; min-height: 44px; padding: 8px 14px; color: #fff4f8; background: transparent; border: 1px solid #ffffff55; border-radius: 8px; font: inherit; font-size: .8rem; cursor: pointer; }
 .bottom { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 1px; border: 1px solid #fd95ad6b; border-radius: 15px; background: #e6a7c438; overflow: hidden; }
 .bottom a { display: grid; place-items: center; min-height: 54px; padding: 14px 8px; text-align: center; background: #2b172b; color: #fff1f7; font-size: .84rem; font-weight: 650; text-decoration: none; }
 .bottom a:hover { background: #4b2441; }
@@ -215,8 +216,7 @@
   box-shadow: 0 3px 12px #35132d8c;
   transform: translate(-50%, -50%);
 }
-.looks .motionToggle { align-self: center; min-height: 44px; padding: 8px 11px; color: #fff4f8; font: inherit; font-size: .8rem; border-radius: 8px; }
-@media(max-width: 540px) { .panel { gap: 12px; padding: 14px; }.panelCopy { gap: 12px; }.phone { padding: 4px; border-width: 3px; }.looks img { width: 34px; height: 34px; } }
+@media(max-width: 540px) { .panel { gap: 12px; padding: 14px; }.panelCopy { gap: 12px; }.phone { padding: 4px; border-width: 3px; }}
 @media(prefers-reduced-motion: reduce) { .phone { animation: none; } }
 
 .reelBackdrop {

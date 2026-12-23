@@ -229,9 +229,18 @@ maybe('Live-visit add-on services, service buffer, notification expiry and join 
     it('is billed on the visit invoice and can no longer change once the visit is completed', async () => {
       const entry = (await entryOnBoard(ids.firstEntry))!;
       await api('post', `dashboard/service-sessions/${entry.activeServiceSessionId}/complete`, tok.owner).expect(201);
+      // The invoice is now made by itself; give the background handler a moment.
+      let auto = 0;
+      for (let i = 0; i < 50 && auto === 0; i++) {
+        await settle();
+        auto = await prisma.invoice.count({ where: { queueEntryId: ids.firstEntry } });
+      }
+      expect(auto).toBe(1);
+      // Pressing the button afterwards returns that same invoice, never a second one.
       const invoice = await api('post', `dashboard/salons/${ids.salon}/invoices`, tok.owner)
         .send({ queueEntryId: ids.firstEntry })
-        .expect(201);
+        .expect(200);
+      expect(await prisma.invoice.count({ where: { queueEntryId: ids.firstEntry } })).toBe(1);
       expect(invoice.body.subtotal).toBe(400);
       expect(invoice.body.total).toBe(400);
       expect((invoice.body.lines as Array<{ description: string; lineTotal: number }>).map((l) => [l.description, l.lineTotal])).toEqual([
@@ -240,6 +249,31 @@ maybe('Live-visit add-on services, service buffer, notification expiry and join 
       ]);
       expect((await addOn(ids.firstEntry, ids.massage).expect(409)).body.error.code).toBe('ADD_ON_NOT_ALLOWED');
       expect((await removeAddOn(ids.firstEntry, ids.beard).expect(409)).body.error.code).toBe('ADD_ON_NOT_ALLOWED');
+    });
+  });
+
+  describe('a discount given at completion', () => {
+    it('is refused above the bill, and comes off the automatic invoice', async () => {
+      const visit = await join('cust3');
+      await api('post', `dashboard/queue-entries/${visit.id}/arrive`, tok.owner).expect(201);
+      await api('post', `dashboard/queue-entries/${visit.id}/assign`, tok.owner)
+        .send({ staffId: ids.raviStaff, chairId: ids['Chair 1'], startService: true })
+        .expect(201);
+      const session = (await entryOnBoard(visit.id))!.activeServiceSessionId;
+      const refused = await api('post', `dashboard/service-sessions/${session}/complete`, tok.ravi)
+        .send({ discountAmount: 9999 })
+        .expect(400);
+      expect(refused.body.error.code).toBe('DISCOUNT_TOO_LARGE');
+      await api('post', `dashboard/service-sessions/${session}/complete`, tok.ravi)
+        .send({ discountPercent: 20 })
+        .expect(201);
+      let invoice: { total: unknown; discountTotal: unknown } | null = null;
+      for (let i = 0; i < 50 && !invoice; i++) {
+        await settle();
+        invoice = await prisma.invoice.findFirst({ where: { queueEntryId: visit.id } });
+      }
+      expect(Number(invoice!.total)).toBe(200);
+      expect(Number(invoice!.discountTotal)).toBe(50);
     });
   });
 

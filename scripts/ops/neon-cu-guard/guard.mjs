@@ -7,7 +7,7 @@
 // any failure after -> restore the previous variables and redeploy; every outcome is reported.
 import { spawn } from "node:child_process";
 import {
-  AUTO_PROJECT_PREFIX, MAX_PROJECTS, autoProjectName, cleanupPlan, decide, describeDbUrl, istDay, newDatabaseName, pickStandby, prismaUrl, usageOf, usageRow,
+  AUTO_PROJECT_PREFIX, COUNT_ALL_SQL, MAX_PROJECTS, autoProjectName, cleanupPlan, decide, describeDbUrl, istDay, newDatabaseName, pickStandby, prismaUrl, quiesceSessions, usageOf, usageRow,
 } from "./lib.mjs";
 
 const NEON = "https://console.neon.tech/api/v2";
@@ -245,54 +245,62 @@ function run(cmd, args, env, input) {
   });
 }
 const sql = async (url, q, readonly = true) => (await run("psql", ["-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1", "-c", q], pgEnv(url, readonly))).trim();
-const SESSIONS_SQL = "select count(*) from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid() and backend_type = 'client backend' and coalesce(usename,'') <> 'cloud_admin'";
+const SESSIONS_SQL = COUNT_ALL_SQL;
 const TABLES_SQL = "select count(*) from information_schema.tables where table_schema='public' and table_type='BASE TABLE'";
 const ANY_TABLES_SQL = "select count(*) from information_schema.tables where table_schema='public'";
 const LEDGER_SQL = "select count(*)||'|'||md5(coalesce(string_agg(migration_name||':'||coalesce(finished_at::text,'-')||':'||coalesce(rolled_back_at::text,'-'), ',' order by migration_name),'')) from _prisma_migrations";
 async function digest(url) {
   const tables = (await sql(url, "select table_name from information_schema.tables where table_schema='public' and table_type='BASE TABLE' order by table_name")).split("\n").filter(Boolean);
+  // ONE query (one connection, one snapshot) for all tables. One psql process per table took ~10 min
+  // for 334 tables and kept the backend frozen that long (14-15 Dec).
   const lines = [];
   let rows = 0;
-  for (const t of tables) {
-    const r = await sql(url, `select count(*)||'|'||coalesce(md5(string_agg(md5(x::text), '' order by md5(x::text))), '-') from public."${t.replace(/"/g, '""')}" x`);
-    rows += Number(r.split("|")[0]);
-    lines.push(`${t}|${r}`);
+  if (tables.length) {
+    const q = tables.map((t) => `select '${t.replace(/'/g, "''")}'||'|'||count(*)||'|'||coalesce(md5(string_agg(md5(x::text), '' order by md5(x::text))), '-') from public."${t.replace(/"/g, '""')}" x`).join("\nunion all\n");
+    const byName = new Map();
+    for (const line of (await sql(url, q)).split("\n").filter(Boolean)) byName.set(line.slice(0, line.indexOf("|")), line);
+    for (const t of tables) {
+      const line = byName.get(t);
+      if (!line) throw new Error(`digest missing table ${t}`);
+      rows += Number(line.split("|")[1]);
+      lines.push(line);
+    }
   }
   const { createHash } = await import("node:crypto");
   return { tables: tables.length, rows, digest: createHash("md5").update(lines.join("\n")).digest("hex"), lines };
 }
-function copy(srcUrl, dstUrl) {
-  return new Promise((resolve, reject) => {
-    const dump = spawn("pg_dump", ["--format=custom", "--no-password"], { env: pgEnv(srcUrl, true), stdio: ["ignore", "pipe", "pipe"] });
-    const rest = spawn("pg_restore", ["--no-owner", "--no-acl", "--exit-on-error", "--single-transaction", "--no-password", "--dbname", new URL(dstUrl).pathname.slice(1)],
-      { env: pgEnv(dstUrl, false), stdio: ["pipe", "ignore", "pipe"] });
-    let err = "";
-    dump.stderr.on("data", (d) => { err += d; });
-    rest.stderr.on("data", (d) => { err += d; });
-    dump.stdout.pipe(rest.stdin);
-    const codes = {};
-    const done = () => {
-      if (!("dump" in codes) || !("restore" in codes)) return;
-      if (codes.dump === 0 && codes.restore === 0) resolve();
-      else reject(new Error(`copy failed (pg_dump ${codes.dump}, pg_restore ${codes.restore}): ${err.replace(/postgres(ql)?:\/\/\S+/g, "<url>").slice(0, 400)}`));
-    };
-    dump.on("close", (c) => { codes.dump = c; done(); });
-    rest.on("close", (c) => { codes.restore = c; done(); });
-    dump.on("error", reject);
-    rest.on("error", reject);
+const COPY_TIMEOUT_MS = Number(process.env.GUARD_COPY_TIMEOUT_MIN || 12) * 60000;
+// Dump to a directory with parallel jobs, then restore with parallel jobs. The old single-pipe,
+// single-transaction restore took ~11 min for 334 tables (every statement waited for the network);
+// the target is a NEW EMPTY database, so a failed restore simply drops it - no transaction needed.
+async function copy(srcUrl, dstUrl) {
+  const { mkdtemp, rm } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const dir = await mkdtemp(join(tmpdir(), "guard-dump-"));
+  const t0 = Date.now();
+  const beat = setInterval(() => log(`copy running: ${Math.round((Date.now() - t0) / 1000)} s`), 20000);
+  const withTimeout = (promise, what) => new Promise((resolve, reject) => {
+    const left = COPY_TIMEOUT_MS - (Date.now() - t0);
+    const t = setTimeout(() => reject(new Error(`copy timed out after ${COPY_TIMEOUT_MS / 60000} min during ${what}`)), Math.max(left, 1000));
+    promise.then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
   });
+  try {
+    await withTimeout(run("pg_dump", ["--format=directory", "--jobs=4", "--no-password", "--file", join(dir, "d")], pgEnv(srcUrl, true)), "dump");
+    log(`dump done in ${Math.round((Date.now() - t0) / 1000)} s`);
+    await withTimeout(run("pg_restore", ["--no-owner", "--no-acl", "--exit-on-error", "--jobs=8", "--no-password", "--dbname", new URL(dstUrl).pathname.slice(1), join(dir, "d")], pgEnv(dstUrl, false)), "restore");
+    log(`restore done in ${Math.round((Date.now() - t0) / 1000)} s`);
+  } finally {
+    clearInterval(beat);
+    await rm(dir, { recursive: true, force: true }).catch(() => {});
+  }
 }
 
 /** Copy src -> NEW EMPTY dst and prove it. Never writes src. Returns the parity facts. */
 async function copyAndProve(srcUrl, dstUrl, { requireFrozen }) {
   if (requireFrozen) {
-    let s = -1;
-    for (let i = 0; i < 18; i++) {
-      s = Number(await sql(srcUrl, SESSIONS_SQL));
-      if (s === 0) break;
-      await sleep(10000);
-    }
-    if (s !== 0) throw new Error(`source still has ${s} client session(s) after the freeze`);
+    const q = await quiesceSessions((query) => sql(srcUrl, query), sleep);
+    log(`source quiet: ${q.endedIdle} idle pooled connection(s) closed, 0 client sessions left`);
   }
   if (Number(await sql(dstUrl, ANY_TABLES_SQL)) !== 0) throw new Error("target database is not empty");
   const t0 = Date.now();
@@ -533,9 +541,28 @@ async function rehearse() {
   await post(`### 🧪 Rehearsal PASS\n${out.map((l) => `- ${l}`).join("\n")}\n\n${table(s)}\n\nAuto-switch is **${AUTOSWITCH ? "ON" : "OFF"}**.`);
 }
 
+// Real-size dry run: copies the LIVE database (read-only, no freeze, nothing stopped) into a temporary
+// database on the standby project, proves parity, times it, then removes the temporary database.
+async function copytest() {
+  const s = await status();
+  if (!s.otherCfg) throw new Error("no standby project to test against");
+  const sb = await defaultBranch(s.activeCfg.id), db = await defaultBranch(s.otherCfg.id);
+  const srcUrl = await connUri(s.activeCfg.id, sb.id, s.live.database);
+  const name = newDatabaseName(NOW);
+  await createDb(s.otherCfg.id, db.id, name);
+  try {
+    const dstUrl = await connUri(s.otherCfg.id, db.id, name);
+    const facts = await copyAndProve(srcUrl, dstUrl, { requireFrozen: false });
+    await post(`### 🧪 Live copy test PASS (nothing was stopped or changed)\nCopied \`${s.live.database}\` to a temporary database on the standby and proved it identical: ${JSON.stringify(facts)}. The temporary database was removed.`);
+  } finally {
+    try { await dropDb(s.otherCfg.id, db.id, name); log("temporary database removed"); } catch (e) { log("could not remove temporary database:", e.message); }
+  }
+}
+
 async function main() {
   log(`mode=${MODE} autoswitch=${AUTOSWITCH} now=${NOW.toISOString()}`);
   if (MODE === "rehearse") return rehearse();
+  if (MODE === "copytest") return copytest();
   const s = await status();
   const d = decide({ active: s.active, other: s.other, now: NOW, autoswitch: AUTOSWITCH });
   log("decision", JSON.stringify(d));

@@ -177,6 +177,7 @@ export const VERIFICATION_BADGE_CAPTION =
 // Exact customer-facing copy for an owner-paused shop. Shared so web/mobile cannot drift.
 export const SHOP_CLOSED_TODAY_MESSAGE = 'This shop is closed for today.';
 export const QUEUE_PAUSED_MESSAGE = 'This shop is not taking new live queue entries right now.';
+export const QUEUE_CLOSED_TODAY_MESSAGE = 'This shop has closed its live queue for today. Please try again on its next working day.';
 export const BOOKINGS_PAUSED_MESSAGE = 'This shop is not taking new online bookings right now.';
 
 // Name of the httpOnly cookie the backend sets/reads for web refresh-token delivery. Shared so
@@ -217,6 +218,9 @@ export const DISCOVERY_PATHS = {
   // salons/service-suggestions?q=... — public distinct active service names for the service-only
   // customer search typeahead. Never returns shop names.
   serviceSuggestions: 'service-suggestions',
+  // Service-first booking: every service on offer in a city, and the salons that offer the chosen ones.
+  serviceCatalogue: 'service-catalogue',
+  serviceMatches: 'service-matches',
   // Owner-scoped reads under salons/mine[/...] — literal 'mine' segment, registered before the
   // :citySlug/:salonSlug wildcard route in SalonsController so it can never be shadowed by it.
   mine: 'mine',
@@ -244,6 +248,7 @@ export const SALON_BOOKING_INFO_PATHS = {
   cancellationPolicy: 'cancellation-policy',
   // Public, read-only shop payment capability for the customer booking review/confirmation UI.
   paymentInfo: 'payment-info',
+  popularServices: 'popular-services',
 } as const;
 
 // BookingsController's `@Controller('bookings')` prefix.
@@ -469,12 +474,24 @@ export const SALON_PHOTO_UPLOAD = {
   maxBatchCount: 10,
 } as const;
 
+// Shop video upload rules ("Photos & Videos" in the owner dashboard). Same split as photos: the
+// browser copy is a courtesy, the server copy is the boundary. The owner's rule
+// (23 Dec 2026): at most three videos, and all of a shop's videos TOGETHER at most 3 MB.
+export const SALON_VIDEO_UPLOAD = {
+  maxPerSalon: 3,
+  maxTotalBytes: 3 * 1024 * 1024,
+  allowedExtensions: ['mp4', 'm4v', 'mov', 'webm'] as const,
+  accept: 'video/mp4,video/quicktime,video/webm,.mp4,.m4v,.mov,.webm',
+} as const;
+
 export const DASHBOARD_PATHS = {
   dashboard: 'dashboard',
   salons: 'salons',
   queue: 'queue',
   queueEntries: 'queue-entries',
+  subscription: 'subscription',
   serviceSessions: 'service-sessions',
+  bill: 'bill',
   staff: 'staff',
   call: 'call',
   assign: 'assign',
@@ -516,6 +533,8 @@ export const DASHBOARD_PATHS = {
   // Salon photos. URL-based for now — no object storage is configured, so an owner links an
   // image they already host rather than uploading a file.
   photos: 'photos',
+  // GET/POST dashboard/salons/:salonId/videos, DELETE .../videos/:videoId: up to three shop videos.
+  videos: 'videos',
   location: 'location',
   resendInvite: 'resend-invite',
   // Owner-only salon-scoped booking operations (Phase: owner booking dashboard) — mounted at

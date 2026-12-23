@@ -2,6 +2,9 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
   BookingErrorCode,
+  QueueEntryStatus,
+  type OwnerGuestCustomerDto,
+  type OwnerGuestCustomersDto,
   type OwnerCustomerDirectoryItemDto,
   type OwnerCustomerDirectoryPageDto,
   type OwnerCustomerDirectoryQuery,
@@ -12,6 +15,7 @@ import {
 import { AppException } from '../common/exceptions/app.exception';
 import { SalonAccessService } from '../common/salon-access/salon-access.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { queueVisitFeedback } from '../queue/feedback-link';
 import {
   decodeCustomerDirectoryCursor,
   decodeCustomerServicesCursor,
@@ -318,6 +322,55 @@ export class CustomerDirectoryQueryService {
     private readonly prisma: PrismaService,
     private readonly salonAccess: SalonAccessService,
   ) {}
+
+  /**
+   * Live Queue customers with no account (QR guests and counter-added walk-ins). Grouped by the phone they
+   * gave; segment uses the same completed-visit thresholds as the directory. Owner/admin only (phones).
+   */
+  async guests(actorId: string, salonId: string): Promise<OwnerGuestCustomersDto> {
+    await this.salonAccess.assertOwnerOrAdminAccess(actorId, salonId);
+    const LIMIT = 5000;
+    const rows = await this.prisma.queueEntry.findMany({
+      where: { salonId, customerId: null, bookingId: null, contactPhone: { not: null } },
+      orderBy: { joinedAt: 'desc' },
+      take: LIMIT,
+      select: {
+        id: true, contactPhone: true, contactName: true, status: true, joinedAt: true, createdByUserId: true,
+        serviceCompletedAt: true, queueFeedback: { select: { rating: true, comment: true } },
+      },
+    });
+    const byPhone = new Map<string, OwnerGuestCustomerDto>();
+    for (const r of rows) {
+      const phone = (r.contactPhone ?? '').trim();
+      if (!phone) continue;
+      let g = byPhone.get(phone);
+      if (!g) {
+        g = {
+          phone,
+          name: r.contactName?.trim() || null,
+          totalVisits: 0,
+          completedVisits: 0,
+          firstVisitAt: r.joinedAt.toISOString(),
+          lastVisitAt: r.joinedAt.toISOString(),
+          segment: null,
+          joinedVia: r.createdByUserId ? 'ADDED_BY_SHOP' : 'QR_GUEST',
+        };
+        byPhone.set(phone, g);
+      }
+      g.totalVisits += 1;
+      if (r.status === QueueEntryStatus.COMPLETED) {
+        g.completedVisits += 1;
+        g.feedback ??= queueVisitFeedback(r); // newest first, so this is the latest completed visit
+      }
+      g.firstVisitAt = r.joinedAt.toISOString(); // rows are newest-first, so the last one seen is the oldest
+      if (!g.name && r.contactName?.trim()) g.name = r.contactName.trim();
+    }
+    const items = [...byPhone.values()].map((g) => ({
+      ...g,
+      segment: (g.completedVisits >= 5 ? 'frequent' : g.completedVisits >= 2 ? 'repeat' : g.completedVisits === 1 ? 'new' : null) as OwnerGuestCustomerDto['segment'],
+    }));
+    return { salonId, items: items.slice(0, 500), truncated: rows.length >= LIMIT || items.length > 500 };
+  }
 
   async directory(
     actorId: string,

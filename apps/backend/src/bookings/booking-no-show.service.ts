@@ -83,6 +83,17 @@ export class BookingNoShowService {
       );
     }
     await this.salonAccess.assertAccessOrAdminAccess(userId, booking.salonId);
+    const salon = await this.prisma.salon.findUnique({
+      where: { id: booking.salonId },
+      select: { noShowEnabled: true },
+    });
+    if (!salon?.noShowEnabled) {
+      throw new AppException(
+        BookingErrorCode.NO_SHOW_DISABLED,
+        'No-show is switched off for this shop. The owner can switch it on in shop settings.',
+        HttpStatus.CONFLICT,
+      );
+    }
 
     if (booking.status !== BookingStatus.CONFIRMED) {
       throw new AppException(

@@ -38,8 +38,9 @@ import { ChairBulkRemoval, ChairDeleteAction } from '../../components/owner/Chai
 import { ShopLocationPanel } from '../../components/owner/ShopLocationPanel';
 import { ServiceCategoryManager } from '../../components/owner/ServiceCategoryManager';
 import { useAuth } from '../../lib/auth-context';
-import type { OwnerShopStackParamList } from '../../navigation/OwnerShopStack';
+import type { OwnerShopSection, OwnerShopStackParamList } from '../../navigation/OwnerShopStack';
 import { TabBackButton } from '../../components/TabBackButton';
+import { CancellationChargeSettings } from '../../components/owner/CancellationChargeSettings';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
 
 // Owner's day-to-day shop management (post-onboarding). Every form here is shared with
@@ -69,6 +70,8 @@ export default function OwnerShopScreen() {
   // Dashboard location nudge: open the location panel, then clear the param so a later visit
   // to the Shop tab starts closed again.
   const openLocation = route.params?.openLocation === true;
+  const section = route.params?.section;
+  const shows = (name: OwnerShopSection) => !section || section === name;
   useFocusEffect(
     useCallback(() => {
       if (!openLocation) return;
@@ -146,6 +149,9 @@ export default function OwnerShopScreen() {
       <SectionHeader eyebrow={t.ownerEyebrow} title={selectedSalon?.name ?? t.tabShop} subtitle={t.shopSubtitle} />
       {showLocation && locationFirst && <ShopLocationPanel salonId={selectedSalonId} language={language} />}
 
+      {section && <Button title={language === Language.HI ? 'पूरी दुकान देखें' : 'Show the full shop page'} variant="outline" onPress={() => navigation.setParams({ section: undefined })} style={sectionStyles.addButton} />}
+
+      {!section && (<>
       <Button
         title="Business reports and tools"
         variant="secondary"
@@ -162,7 +168,9 @@ export default function OwnerShopScreen() {
       <Text style={sectionStyles.sectionTitle}>{language === Language.HI ? 'इन्वेंटरी' : 'Inventory'}</Text>
       <Text style={sectionStyles.hint}>{language === Language.HI ? 'इस दुकान का स्टॉक और कम-स्टॉक उत्पाद प्रबंधित करें।' : 'Track stock, low-stock products, purchases and adjustments for this shop.'}</Text>
       <Button title={language === Language.HI ? 'इन्वेंटरी प्रबंधित करें' : 'Manage inventory'} variant="outline" onPress={() => navigation.navigate('OwnerInventory')} style={sectionStyles.addButton} />
+      </>)}
 
+      {shows('services') && (<>
       <Text style={sectionStyles.sectionTitle}>{t.servicesLabel}</Text>
       <Card style={sectionStyles.card}>
         {services.length === 0 ? (
@@ -175,7 +183,9 @@ export default function OwnerShopScreen() {
       <ImportServicesSheet salonId={selectedSalonId} existingNames={services.map((s) => s.name)} onAdded={() => void load()} />
       <Button title={showCategories ? (language === Language.HI ? 'श्रेणियाँ छिपाएँ' : 'Hide categories') : (language === Language.HI ? 'सेवा श्रेणियाँ प्रबंधित करें' : 'Manage service categories')} variant="outline" onPress={() => setShowCategories(!showCategories)} style={sectionStyles.addButton} />
       {showCategories && <Card style={sectionStyles.card}><ServiceCategoryManager salonId={selectedSalonId} onChanged={() => void load()} /></Card>}
+      </>)}
 
+      {shows('chairs') && (<>
       <Text style={sectionStyles.sectionTitle}>{t.chairsLabel}</Text>
       <Card style={sectionStyles.card}>
         {chairs.length === 0 ? (
@@ -191,7 +201,9 @@ export default function OwnerShopScreen() {
         <ChairBulkRemoval salonId={selectedSalonId} chairs={chairs} language={language} onChanged={() => void load()} />
       </Card>
       <AddChairForm salonId={selectedSalonId} onAdded={() => void load()} />
+      </>)}
 
+      {shows('staff') && (<>
       <Text style={sectionStyles.sectionTitle}>{t.staffLabel}</Text>
       {staffNotice && <Text style={sectionStyles.hint}>{staffNotice}</Text>}
       <Card style={sectionStyles.card}>
@@ -217,12 +229,16 @@ export default function OwnerShopScreen() {
         )}
       </Card>
       <AddStaffForm salonId={selectedSalonId} onAdded={() => void load()} />
+      </>)}
 
+      {shows('hours') && (<>
       <Text style={sectionStyles.sectionTitle}>{t.hoursLabel}</Text>
       <Card style={sectionStyles.card}>
         <HoursEditor salonId={selectedSalonId} hours={hours} onSaved={setHours} />
       </Card>
+      </>)}
 
+      {!section && (<>
       <PhotosSection salonId={selectedSalonId} photos={photos} onChanged={() => void load()} />
 
       <Text style={sectionStyles.sectionTitle}>{language === Language.HI ? 'नक्शे पर दुकान का स्थान' : 'Shop location on the map'}</Text>
@@ -241,9 +257,13 @@ export default function OwnerShopScreen() {
         onPress={() => navigation.navigate('OwnerQrPoster')}
         style={sectionStyles.addButton}
       />
+      </>)}
 
+      {shows('payment-qr') && (<>
       <PaymentQrSection salonId={selectedSalonId} paymentQr={paymentQr} onChanged={() => void load()} />
+      </>)}
 
+      {!section && (<>
       <Text style={sectionStyles.sectionTitle}>{t.customersLabel}</Text>
       <Text style={sectionStyles.hint}>{t.customersHint}</Text>
       <Button title={t.viewCustomers} variant="outline" onPress={() => navigation.navigate('OwnerCustomers')} style={sectionStyles.addButton} />
@@ -255,6 +275,9 @@ export default function OwnerShopScreen() {
       <Text style={sectionStyles.sectionTitle}>{language === 'HI' ? 'ऑफ़र और प्रचार' : 'Offers & promotions'}</Text>
       <Text style={sectionStyles.hint}>{language === 'HI' ? 'ऑनलाइन बुकिंग के लिए ड्राफ़्ट, दैनिक डील और प्रकाशित ऑफ़र प्रबंधित करें।' : 'Create drafts, daily deals and published offers for online bookings.'}</Text>
       <Button title={language === 'HI' ? 'ऑफ़र प्रबंधित करें' : 'Manage offers'} variant="outline" onPress={() => navigation.navigate('OwnerBusiness', { initialPanel: 'offers' })} style={sectionStyles.addButton} />
+
+      {selectedSalonId ? <CancellationChargeSettings salonId={selectedSalonId} /> : null}
+      </>)}
     </Screen>
   );
 }

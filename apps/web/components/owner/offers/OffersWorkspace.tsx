@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { DASHBOARD_PATHS } from "@barbercue/shared";
+import { DASHBOARD_PATHS, groupServicesByCategory, toggleServiceCategory } from "@barbercue/shared";
 import type { OfferDto, OfferPreviewDto, OfferRedemptionStatsDto, SalonServiceDto, SalonTimezoneResultDto } from "@barbercue/shared";
 import { apiFetch, ApiError } from "../../../lib/api";
 import { isUsable, unavailableMessage } from "../../../lib/capabilities";
@@ -39,6 +39,7 @@ import {
 } from "../../../lib/offers";
 import { Badge, Banner, Btn, Card, Dialog, EmptyState, Field, Skeleton } from "../parts";
 import { OfferPromoPanel } from "./OfferPromoPanel";
+import { OfferSendPanel } from "./OfferSendPanel";
 import ui from "../owner.module.css";
 import { useAssistantRefresh } from "../../../lib/assistant-events";
 
@@ -60,6 +61,7 @@ export function OffersWorkspace({ salonId }: { salonId: string }) {
 
   const [timeZone, setTimeZone] = useState<string | null | undefined>(undefined);
   const [services, setServices] = useState<SalonServiceDto[]>([]);
+  const [sendFor, setSendFor] = useState<string | null>(null);
   const [promoFor, setPromoFor] = useState<string | null>(null);
   const [kind, setKind] = useState("");
   const [status, setStatus] = useState("");
@@ -257,9 +259,11 @@ export function OffersWorkspace({ salonId }: { salonId: string }) {
                       <Btn small variant="quiet" onClick={() => void showPreview(offer)}>Preview prices</Btn>
                       <Btn small variant="quiet" onClick={() => void showStats(offer)}>See numbers</Btn>
                       <Btn small variant="quiet" onClick={() => setPromoFor((current) => (current === offer.id ? null : offer.id))}>{promoFor === offer.id ? "Hide post" : "Prepare a post"}</Btn>
+                      {offer.status === "ACTIVE" && <Btn small variant="primary" onClick={() => setSendFor((current) => (current === offer.id ? null : offer.id))}>{sendFor === offer.id ? "Close" : "Send to my customers"}</Btn>}
                     </div>
                     {previewFor?.offerId === offer.id && <PreviewPanel state={previewFor} />}
                     {statsFor?.offerId === offer.id && <StatsPanel state={statsFor} />}
+                    {sendFor === offer.id && offer.status === "ACTIVE" && <OfferSendPanel base={base} offer={offer} />}
                     {promoFor === offer.id && timeZone && <OfferPromoPanel salonId={salonId} offer={offer} services={services} timeZone={timeZone} />}
                   </li>
                 ))}
@@ -280,7 +284,7 @@ export function OffersWorkspace({ salonId }: { salonId: string }) {
         <Dialog title={confirm.action === "publish" ? "Publish this offer?" : "Pause this offer?"} onClose={() => (busy ? undefined : setConfirm(null))}>
           <p>
             {confirm.action === "publish"
-              ? `“${confirm.offer.title}” becomes visible to customers who qualify, and they can use it when booking online during its dates. It takes no payment and sends no message.`
+              ? `“${confirm.offer.title}” becomes visible to customers who qualify, and they can use it when booking online during its dates. The first time you publish it, your shop’s customers who qualify get a notification. It takes no payment.`
               : `Nobody can use “${confirm.offer.title}” until you publish it again. Bookings that already used it keep their price.`}
           </p>
           <div className={`${ui.rowWrap} ${ui.mt12}`}>
@@ -339,7 +343,7 @@ function StatsPanel({ state }: { state: { stats: OfferRedemptionStatsDto | null;
   const s = state.stats;
   return (
     <div className={ui.hint} role="status">
-      {s.redemptionCount} booking{s.redemptionCount === 1 ? "" : "s"} used this offer, by {s.uniqueCustomers} different customer{s.uniqueCustomers === 1 ? "" : "s"}.{" "}
+      {s.redemptionCount} visit{s.redemptionCount === 1 ? "" : "s"} used this offer, by {s.uniqueCustomers} different customer{s.uniqueCustomers === 1 ? "" : "s"}.{" "}
       {s.completedBookings} completed, {s.cancelledBookings} cancelled. Discount given in those bookings: {previewMoney(s.recordedDiscount, s.currency)}, as the price at the time of booking (not a payment or a refund). A cancelled booking does not give its use back.
     </div>
   );
@@ -408,6 +412,10 @@ function OfferEditor({
 
   const toggleDay = (day: number) => set({ applicableDays: form.applicableDays.includes(day) ? form.applicableDays.filter((d) => d !== day) : [...form.applicableDays, day] });
   const toggleService = (id: string) => set({ serviceIds: form.serviceIds.includes(id) ? form.serviceIds.filter((x) => x !== id) : [...form.serviceIds, id] });
+  const toggleCategory = (ids: string[]) => set({ serviceIds: toggleServiceCategory(form.serviceIds, ids) });
+  const serviceGroups = groupServicesByCategory(services);
+  // A shop with no categories keeps the plain list (no category checkbox to confuse it).
+  const hasCategories = services.some((s) => Boolean(s.category?.trim()));
 
   return (
     <div className={ui.mt16}>
@@ -486,13 +494,34 @@ function OfferEditor({
             {services.length === 0 ? (
               <div className={ui.hint}>You have no active services yet.</div>
             ) : (
-              <div className={ui.rowWrap} style={{ marginTop: 8 }}>
-                {services.map((s) => (
-                  <label key={s.id} style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
-                    <input type="checkbox" checked={form.serviceIds.includes(s.id)} onChange={() => toggleService(s.id)} />
-                    {s.name}
-                  </label>
-                ))}
+              <div style={{ marginTop: 8, display: "grid", gap: 12 }}>
+                {serviceGroups.map((group) => {
+                  const ids = group.services.map((s) => s.id);
+                  const picked = ids.filter((id) => form.serviceIds.includes(id)).length;
+                  return (
+                    <div key={group.category}>
+                      {hasCategories && (
+                        <label style={{ display: "inline-flex", gap: 6, alignItems: "center", fontWeight: 700 }}>
+                          <input
+                            type="checkbox"
+                            checked={picked === ids.length}
+                            ref={(el) => { if (el) el.indeterminate = picked > 0 && picked < ids.length; }}
+                            onChange={() => toggleCategory(ids)}
+                          />
+                          {group.category} <span className={ui.hint}>({picked}/{ids.length})</span>
+                        </label>
+                      )}
+                      <div className={ui.rowWrap} style={{ marginTop: hasCategories ? 6 : 0, marginLeft: hasCategories ? 22 : 0 }}>
+                        {group.services.map((s) => (
+                          <label key={s.id} style={{ display: "inline-flex", gap: 6, alignItems: "center" }}>
+                            <input type="checkbox" checked={form.serviceIds.includes(s.id)} onChange={() => toggleService(s.id)} />
+                            {s.name}
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </fieldset>

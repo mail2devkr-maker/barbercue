@@ -20,6 +20,7 @@ import { useLanguage } from '../lib/language-context';
 import { color, font, fontSize, lineHeightFor, radius, space } from '../lib/theme';
 import { Screen, SectionHeader, Card, Button } from '../components/ui';
 import { AppearanceCard } from '../components/AppearanceCard';
+import { AskFastQueOnWhatsApp } from '../components/whatsapp/AskOnWhatsApp';
 import { InlineError } from '../components/ui/ErrorState';
 import { OwnerVoiceSettingsCard } from '../components/owner/OwnerVoiceSettingsCard';
 import { AccountDeletionRequestCard } from '../components/account/AccountDeletionRequestCard';
@@ -221,6 +222,10 @@ export default function AccountScreen() {
           <Icon3D glyph="👀" tone="blue" size={38} style={styles.shortcutIcon} />
           <Text style={styles.shortcutTitle}>{language === 'HI' ? 'हाल में देखे गए' : 'Recently viewed'}</Text>
         </Pressable>
+        <Pressable style={styles.shortcutCard} onPress={() => navigation.navigate('MyProfile')} accessibilityRole="button">
+          <Icon3D glyph="👤" tone="blue" size={38} style={styles.shortcutIcon} />
+          <Text style={styles.shortcutTitle}>{language === 'HI' ? 'मेरी प्रोफ़ाइल' : 'My profile'}</Text>
+        </Pressable>
         <Pressable style={styles.shortcutCard} onPress={() => navigation.navigate('IssueDropBox')} accessibilityRole="button">
           <Icon3D glyph="📮" tone="gold" size={38} style={styles.shortcutIcon} />
           <Text style={styles.shortcutTitle}>Issue DropBox</Text>
@@ -331,6 +336,7 @@ export default function AccountScreen() {
       {needsRoleAwareDeletionRequest && (
         <AccountDeletionRequestCard />
       )}
+      <AskFastQueOnWhatsApp />
     </Screen>
   );
 }

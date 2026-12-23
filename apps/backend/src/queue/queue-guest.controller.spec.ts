@@ -10,6 +10,7 @@ describe('No-Google queue guest entry', () => {
   const controller = new QueueGuestController(
     { joinGuestWalkIn, getGuestEntry, cancelGuestEntry, respondArrival, registerGuestPush } as never,
     { salon: { findUnique: jest.fn() } } as never,
+    {} as never,
   );
 
   it('requires all three fields and validates every ID and mobile number', () => {
@@ -29,7 +30,7 @@ describe('No-Google queue guest entry', () => {
     await expect(controller.join('s1', {
       serviceId: 'svc1', contactName: 'Guest', contactPhone: '+919876543210',
     })).resolves.toEqual({ id: 'q1', guestAccessToken: 'secret' });
-    expect(joinGuestWalkIn).toHaveBeenCalledWith('s1', 'svc1', 'Guest', '+919876543210');
+    expect(joinGuestWalkIn).toHaveBeenCalledWith('s1', 'svc1', 'Guest', '+919876543210', undefined);
   });
 
   it('requires the guest token for status and cancellation; caller has no owner-user privileges', async () => {

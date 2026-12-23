@@ -34,6 +34,7 @@ describe('BookingNoShowService', () => {
   };
   let prisma: {
     booking: { findUnique: jest.Mock };
+    salon: { findUnique: jest.Mock };
     $transaction: jest.Mock;
   };
   let cancellationPolicy: { getEffectivePolicy: jest.Mock };
@@ -77,6 +78,7 @@ describe('BookingNoShowService', () => {
     };
     prisma = {
       booking: { findUnique: jest.fn().mockResolvedValue(overdueBooking()) },
+      salon: { findUnique: jest.fn().mockResolvedValue({ noShowEnabled: true }) },
       $transaction: jest.fn((callback: (transaction: typeof tx) => unknown) =>
         callback(tx),
       ),
@@ -103,7 +105,15 @@ describe('BookingNoShowService', () => {
   });
 
   describe('markNoShow', () => {
-    it('checks salon access for the caller before doing anything else', async () => {
+    it('refuses to mark a no-show while the shop has no-show switched off', async () => {
+    prisma.salon.findUnique.mockResolvedValue({ noShowEnabled: false });
+    await expect(service.markNoShow('owner-1', 'b1')).rejects.toMatchObject({
+      response: expect.objectContaining({ code: 'NO_SHOW_DISABLED' }),
+    });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('checks salon access for the caller before doing anything else', async () => {
       await service.markNoShow('op-1', 'b1');
       expect(salonAccess.assertAccessOrAdminAccess).toHaveBeenCalledWith('op-1', 's1');
     });

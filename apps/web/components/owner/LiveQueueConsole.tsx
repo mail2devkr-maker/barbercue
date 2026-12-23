@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { DASHBOARD_PATHS, SERVICE_BUFFER_CHOICES, StaffMemberStatus, queuePhaseOf } from "@barbercue/shared";
+import { type CompleteServiceInput, DASHBOARD_PATHS, SERVICE_BUFFER_CHOICES, StaffMemberStatus, queuePhaseOf } from "@barbercue/shared";
 import type { QueueEntryPhase } from "@barbercue/shared";
 import type {
   AutoAssignResultDto,
@@ -21,9 +21,11 @@ import { InvoiceAction } from "./InvoiceActions";
 import { AddOnServices, visitServiceLabel } from "./AddOnServices";
 import { NewQueueCustomerDialog } from "./NewQueueCustomerDialog";
 import { ServiceUsageDialog } from "./inventory/ServiceUsageDialog";
+import { CompletePaymentDialog } from "./CompletePaymentDialog";
+import { VisitFeedback } from "./VisitFeedback";
 import { useOwnerShell, useShopTimeZone } from "./OwnerShell";
 import { Badge, Banner, Btn, BtnLink, Card, Dialog, EmptyState, Field, PageHead, Skeleton, Tabs } from "./parts";
-import { IntakeControls } from "./IntakeControls";
+import { IntakeControls, QUEUE_INTAKE } from "./IntakeControls";
 import ui from "./owner.module.css";
 import { claimOwnerAlert } from "../../lib/owner-alert-dedupe";
 import { setVisibleInterval } from "../../lib/visible-interval";
@@ -84,7 +86,9 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { user } = useAuth();
-  const { kind, refreshCounts } = useOwnerShell();
+  const { kind, isAdmin, refreshCounts } = useOwnerShell();
+  // Only the shop's own owner may open or close the queue (the server refuses anyone else, admins included).
+  const canCloseQueue = kind === "owner" && !isAdmin;
   const voiceEnabled = useVoiceEnabled();
   const [confirmVoiceOff, setConfirmVoiceOff] = useState(false);
   const [arrivalSnoozes, setArrivalSnoozes] = useState<Record<string, number>>({});
@@ -104,8 +108,12 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   // Inventory Phase 2: "which products did you use?" before a service is completed.
-  const [usageFor, setUsageFor] = useState<{ entryId: string; sessionId: string; who: string } | null>(null);
+  const [usageFor, setUsageFor] = useState<{ entryId: string; sessionId: string; who: string; discount: CompleteServiceInput } | null>(null);
+  // First step of completing: full payment or discount.
+  const [payFor, setPayFor] = useState<{ entryId: string; sessionId: string; who: string } | null>(null);
   const [live, setLive] = useState(true);
+  // Owner date picker for the Completed / NO SHOW / Cancelled views ("" = today, the salon's own day).
+  const [pickedDate, setPickedDate] = useState("");
   const [freshIds, setFreshIds] = useState<string[]>([]);
   const [skipReasons, setSkipReasons] = useState<Record<string, string>>({});
 
@@ -182,13 +190,13 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
 
   const refetch = useCallback(
     (announce = true) =>
-      apiFetch<DashboardQueueDto>(`${base}/${DASHBOARD_PATHS.queue}`)
+      apiFetch<DashboardQueueDto>(`${base}/${DASHBOARD_PATHS.queue}${pickedDate ? `?date=${pickedDate}` : ""}`)
         .then((snapshot) => {
           apply(snapshot, announce);
           setError(null);
         })
         .catch((err) => setError(err instanceof ApiError ? err.message : "Could not refresh the queue. Retrying…")),
-    [base, apply],
+    [base, apply, pickedDate],
   );
 
   useEffect(() => {
@@ -258,6 +266,14 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
   }
 
   const entryPath = (id: string, action: string) => `${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.queueEntries}/${id}/${action}`;
+
+  function setQueueOpen(open: boolean) {
+    return run(
+      "queue-open",
+      () => apiFetch(`${base}/${DASHBOARD_PATHS.intake}`, { method: "PATCH", body: JSON.stringify(open ? QUEUE_INTAKE.open : QUEUE_INTAKE.closeForToday) }),
+      open ? "The live queue is open. Customers can join again." : "The live queue is closed for today.",
+    );
+  }
 
   async function assignAutomatically(entry?: QueueEntryDetailDto) {
     setNotice(null);
@@ -354,6 +370,11 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
             <BtnLink icon="calendar" href={`/dashboard/salons/${salonId}/bookings/new`}>
               New in-shop appointment
             </BtnLink>
+            {canCloseQueue && !data.queueClosed && (
+              <Btn disabled={busy !== null} onClick={() => void setQueueOpen(false)}>
+                {busy === "queue-open" ? "Closing…" : "Close queue for today"}
+              </Btn>
+            )}
             <Btn icon="scissors" disabled={busy !== null || waiting.length + called.length === 0} onClick={() => void assignAutomatically()}>
               {busy === "auto-all" ? "Starting…" : "Start next service"}
             </Btn>
@@ -395,6 +416,17 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
       )}
       {error && <Banner tone="error">{error}</Banner>}
       {notice && <Banner tone="ok">{notice}</Banner>}
+      {data.queueClosed && (
+        <Banner tone="warn">
+          {data.queueClosed === "TODAY"
+            ? "The live queue is closed for today. Customers cannot join; it opens again by itself on the next working day."
+            : "The live queue is closed. Customers cannot join until the owner opens it again."}
+          {" "}People already waiting keep their place, and you can still add customers here.
+          {canCloseQueue && <>{" "}<Btn small variant="secondary" disabled={busy !== null} onClick={() => void setQueueOpen(true)}>
+            {busy === "queue-open" ? "Opening…" : "Open the queue now"}
+          </Btn></>}
+        </Banner>
+      )}
       {data.autoAssignEnabled === false && (
         <Banner tone="warn">
           Automatic assignment is OFF for this shop. The manual Assign automatically button still works,
@@ -418,11 +450,24 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
           tabs={[
             { id: "waiting", label: "Waiting", count: counts.waiting },
             { id: "in-service", label: "In service", count: counts.inService },
-            { id: "completed", label: "Completed today", count: counts.completed },
+            { id: "completed", label: pickedDate ? "Completed" : "Completed today", count: counts.completed },
             { id: "no-show", label: "NO SHOW", count: counts.noShow },
             { id: "history", label: "Cancelled & expired", count: counts.history },
           ]}
         />
+        <div className={ui.queueDatePicker}>
+          <label htmlFor="queue-date-picker">Date</label>
+          <input
+            id="queue-date-picker"
+            type="date"
+            value={pickedDate || data?.selectedDate || ""}
+            max={data?.selectedDate && !pickedDate ? data.selectedDate : undefined}
+            onChange={(event) => setPickedDate(event.target.value)}
+          />
+          {pickedDate && (
+            <button type="button" onClick={() => setPickedDate("")}>Today</button>
+          )}
+        </div>
       </div>
 
       <div className={ui.queueLayout}>
@@ -454,9 +499,11 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
                     <Btn small onClick={() => setAssignFor(assignFor === entry.id ? null : entry.id)}>
                       Choose barber &amp; chair
                     </Btn>
+                    {data?.noShowEnabled !== false && (
                     <Btn small variant="danger" disabled={busy !== null} onClick={() => void run(`noshow-${entry.id}`, () => apiFetch(entryPath(entry.id, DASHBOARD_PATHS.noShow), { method: "POST" }))}>
                       Mark no-show
                     </Btn>
+                    )}
                     <Btn small variant="quiet" disabled={busy !== null} onClick={() => void run(`cancel-${entry.id}`, () => apiFetch(entryPath(entry.id, DASHBOARD_PATHS.cancel), { method: "POST" }))}>
                       Cancel
                     </Btn>
@@ -497,7 +544,7 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
                         Mark as in the shop
                       </Btn>
                     )}
-                    {entry.arrivedAt === null && (
+                    {entry.arrivedAt === null && data?.noShowEnabled !== false && (
                       <Btn small variant="danger" disabled={busy !== null} onClick={() => void run(`noshow-${entry.id}`, () => apiFetch(entryPath(entry.id, DASHBOARD_PATHS.noShow), { method: "POST" }), "Visitor marked NO SHOW.")}>
                         Mark NO SHOW
                       </Btn>
@@ -542,9 +589,11 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
                     <Btn small onClick={() => setAssignFor(assignFor === entry.id ? null : entry.id)}>
                       Change barber &amp; chair
                     </Btn>
+                    {data?.noShowEnabled !== false && (
                     <Btn small variant="danger" disabled={busy !== null} onClick={() => void run(`noshow-${entry.id}`, () => apiFetch(entryPath(entry.id, DASHBOARD_PATHS.noShow), { method: "POST" }))}>
                       Mark no-show
                     </Btn>
+                    )}
                     <Btn small variant="quiet" disabled={busy !== null} onClick={() => void run(`cancel-${entry.id}`, () => apiFetch(entryPath(entry.id, DASHBOARD_PATHS.cancel), { method: "POST" }))}>
                       Cancel
                     </Btn>
@@ -574,7 +623,7 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
                     }}
                   />
                   <div className={ui.entryActions}>
-                    <Btn variant="primary" small icon="check" disabled={busy !== null || !entry.activeServiceSessionId} onClick={() => entry.activeServiceSessionId && setUsageFor({ entryId: entry.id, sessionId: entry.activeServiceSessionId, who: whoLabel(entry) })}>
+                    <Btn variant="primary" small icon="check" disabled={busy !== null || !entry.activeServiceSessionId} onClick={() => entry.activeServiceSessionId && setPayFor({ entryId: entry.id, sessionId: entry.activeServiceSessionId, who: whoLabel(entry) })}>
                       Complete service
                     </Btn>
                     <Btn small onClick={() => setAssignFor(assignFor === entry.id ? null : entry.id)}>
@@ -594,13 +643,14 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
             <div className={ui.entryGrid}>
               {completed.length === 0 && (
                 <Card>
-                  <EmptyState title="Nothing completed yet today" />
+                  <EmptyState title={pickedDate ? "Nothing completed on this date" : "Nothing completed yet today"} />
                 </Card>
               )}
               {completed.map((entry) => (
                 <EntryCard key={entry.id} entry={entry} tone="done">
                   <div className={ui.entryActions}>
                     <InvoiceAction salonId={salonId} bookingId={entry.bookingId} queueEntryId={entry.bookingId ? null : entry.id} />
+                    <VisitFeedback feedback={entry.feedback} phone={entry.customerPhone} customerName={entry.customerName} />
                   </div>
                 </EntryCard>
               ))}
@@ -609,7 +659,7 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
 
           {view === "no-show" && (
             <div className={ui.entryGrid}>
-              {noShows.length === 0 && <Card><EmptyState title="No NO SHOW visits today" /></Card>}
+              {noShows.length === 0 && <Card><EmptyState title={pickedDate ? "No NO SHOW visits on this date" : "No NO SHOW visits today"} /></Card>}
               {noShows.map((entry) => <EntryCard key={entry.id} entry={entry} tone="done" />)}
             </div>
           )}
@@ -624,7 +674,7 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
               )}
               {history.length === 0 && (
                 <Card>
-                  <EmptyState title="No cancelled or expired visits today">These stay here for the day and are counted in Analytics.</EmptyState>
+                  <EmptyState title={pickedDate ? "No cancelled or expired visits on this date" : "No cancelled or expired visits today"}>These stay here for the day and are counted in Analytics.</EmptyState>
                 </Card>
               )}
               {history.map((entry) => (
@@ -682,7 +732,7 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
             )}
           </Card>
 
-          {kind === "owner" && <IntakeControls salonId={salonId} />}
+          {kind === "owner" && <IntakeControls salonId={salonId} refreshKey={data.queueClosed} onChanged={() => void refetch(false)} />}
 
           {kind === "owner" && (
             <Card title="Automatic assignment">
@@ -735,12 +785,24 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
         </div>
       </div>
 
+      {payFor && (
+        <CompletePaymentDialog
+          who={payFor.who}
+          sessionId={payFor.sessionId}
+          onClose={() => setPayFor(null)}
+          onConfirm={(discount) => {
+            setUsageFor({ ...payFor, discount });
+            setPayFor(null);
+          }}
+        />
+      )}
+
       {usageFor && (
         <ServiceUsageDialog
           queueEntryId={usageFor.entryId}
           mode="complete"
           onClose={() => setUsageFor(null)}
-          onComplete={() => run(`done-${usageFor.entryId}`, () => apiFetch(`${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.serviceSessions}/${usageFor.sessionId}/${DASHBOARD_PATHS.complete}`, { method: "POST" }), `${usageFor.who} — service completed.`)}
+          onComplete={() => run(`done-${usageFor.entryId}`, () => apiFetch(`${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.serviceSessions}/${usageFor.sessionId}/${DASHBOARD_PATHS.complete}`, { method: "POST", body: JSON.stringify(usageFor.discount) }), `${usageFor.who} — service completed.`)}
         />
       )}
 

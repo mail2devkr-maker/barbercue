@@ -145,7 +145,7 @@
     left: 0; right: 0; bottom: 0;
     z-index: 900;
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
     border-top: 1px solid var(--bc-border);
     background: rgba(255, 253, 249, 0.97);
@@ -163,7 +163,7 @@
     background: transparent;
     color: var(--bc-muted);
     font: inherit;
-    font-size: 0.7rem;
+    font-size: clamp(0.62rem, 2.9vw, 0.7rem);
     font-weight: 600;
     text-decoration: none;
     cursor: pointer;

@@ -24,6 +24,7 @@ interface NavItem {
 export const PRIMARY_NAV: NavItem[] = [
   { href: "/account", label: "Dashboard", icon: "home" },
   { href: "/account/discover", label: "Discover Salons", icon: "search" },
+  { href: "/account/services", label: "Services", icon: "scissors" },
   { href: "/account/bookings", label: "My Appointments", icon: "calendar" },
   ...(connectLinksEnabledFlag() ? [{ href: "/account/messages", label: "Messages", icon: "chat" } satisfies NavItem] : []),
   ...(connectLinksEnabledFlag() && process.env.NEXT_PUBLIC_CONNECT_RECRUITMENT_ENABLED === "true" ? [{ href: "/account/recruitment", label: "Work & Jobs", icon: "sparkle", also: ["/jobs"] } satisfies NavItem] : []),
@@ -48,6 +49,7 @@ const SECONDARY_NAV: NavItem[] = [
 const MOBILE_NAV: NavItem[] = [
   { href: "/account", label: "Home", icon: "home" },
   { href: "/account/discover", label: "Discover", icon: "search" },
+  { href: "/account/services", label: "Services", icon: "scissors" },
   { href: "/account/bookings", label: "Bookings", icon: "calendar" },
   { href: "/account/favorites", label: "Favourites", icon: "heart" },
 ];

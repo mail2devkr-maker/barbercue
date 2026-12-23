@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Optional } from '@nestjs/common';
 import { UserStatus } from '@prisma/client';
 import {
   AuthErrorCode,
@@ -12,6 +12,7 @@ import { PasswordService } from '../auth/services/password.service';
 import { isPhoneOtpConfigured } from '../auth/services/otp-config';
 import { markOwnerActivatedInTx } from './onboarding-invitation';
 import { OnboardingNotifierService } from './onboarding-notifier.service';
+import { OnboardingPublishService } from './onboarding-publish.service';
 
 // A code the owner asks for on /owner/activate is used straight away; the one sent at approval
 // lives as long as the invitation (see OnboardingApprovalService.deliverSms).
@@ -36,6 +37,7 @@ export class OnboardingOwnerActivationService {
     private readonly otp: OtpService,
     private readonly passwords: PasswordService,
     private readonly notifier: OnboardingNotifierService,
+    @Optional() private readonly publisher?: OnboardingPublishService,
   ) {}
 
   async requestCode(phone: string): Promise<{ expiresInSeconds: number }> {
@@ -134,6 +136,7 @@ export class OnboardingOwnerActivationService {
       accepted.applicationId,
       payload,
     );
+    await this.publisher?.publishAfterOwnerPassword(accepted.applicationId);
     return { success: true, hasEmail: target.hasEmail };
   }
 
