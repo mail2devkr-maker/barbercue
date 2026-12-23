@@ -201,7 +201,7 @@ export const istPlus = (days: number) => new Date(Date.now() + 330 * 60_000 + da
 /** "YYYY-MM-DDTHH:MM" typed as India time, as the instant the server stores. */
 export const istToIso = (local: string) => new Date(`${local}:00+05:30`).toISOString();
 export const isoToIst = (iso: string) => new Date(new Date(iso).getTime() + 330 * 60_000).toISOString().slice(0, 16);
-const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const dayText = (ymd: string) => `${Number(ymd.slice(8, 10))} ${MONTHS[Number(ymd.slice(5, 7)) - 1]?.slice(0, 3)} ${ymd.slice(0, 4)}`;
 export function timeText(hhmm: string): string {
   const h = Number(hhmm.slice(0, 2));
@@ -275,14 +275,15 @@ export function DateTimeField({ label, value, onChange, min, optional }: { label
 }
 
 /** A button that asks for a reason before acting. */
-export function AskReason({ label, reasonLabel, backLabel = 'Back', onSubmit, disabled, min = 5, start = '', max = 300 }: { label: string; reasonLabel: string; backLabel?: string; onSubmit: (reason: string) => void; disabled?: boolean; min?: number; start?: string; max?: number }) {
+export function AskReason({ label, reasonLabel, backLabel = 'Back', onSubmit, disabled, min = 5, start = '', max = 300, plain }: { plain?: boolean; label: string; reasonLabel: string; backLabel?: string; onSubmit: (reason: string) => void; disabled?: boolean; min?: number; start?: string; max?: number }) {
   const [open, setOpen] = useState(false);
   const [r, setR] = useState(start);
-  if (!open) return <Btn label={label} kind="danger" disabled={disabled} onPress={() => setOpen(true)} />;
+  const kind = plain ? 'ghost' : 'danger';
+  if (!open) return <Btn label={label} kind={kind} disabled={disabled} onPress={() => setOpen(true)} />;
   return (
     <View style={base.gap}>
       <Input label={reasonLabel} value={r} onChange={setR} max={max} />
-      <Row><Btn label={label} kind="danger" disabled={disabled || r.trim().length < min} onPress={() => { setOpen(false); onSubmit(r.trim()); }} /><Btn label={backLabel} onPress={() => setOpen(false)} /></Row>
+      <Row><Btn label={label} kind={kind} disabled={disabled || r.trim().length < min} onPress={() => { setOpen(false); onSubmit(r.trim()); }} /><Btn label={backLabel} onPress={() => setOpen(false)} /></Row>
     </View>
   );
 }
@@ -320,7 +321,7 @@ export const makeStyles = ({ color, fastQue, surface }: ThemeTokens) => StyleShe
   btnDangerText: { color: color.accent },
   off: { opacity: 0.45 },
   box: { backgroundColor: surface.card, borderRadius: radius.md, borderWidth: 1, borderColor: color.border, padding: space[4], gap: space[3] },
-  chip: { borderRadius: radius.pill, borderWidth: 1, borderColor: color.border, backgroundColor: color.surfaceTint, paddingHorizontal: space[3], paddingVertical: 3 },
+  chip: { maxWidth: '100%', flexShrink: 1, borderRadius: radius.pill, borderWidth: 1, borderColor: color.border, backgroundColor: color.surfaceTint, paddingHorizontal: space[3], paddingVertical: 3 },
   chipOk: { backgroundColor: color.successSoft, borderColor: color.success },
   chipHot: { backgroundColor: color.accentSoft, borderColor: color.accent },
   chipText: { fontFamily: font.bodyMedium, fontSize: 12, lineHeight: 18, color: color.ink },

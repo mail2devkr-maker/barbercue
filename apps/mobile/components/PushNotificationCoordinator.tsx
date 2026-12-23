@@ -17,7 +17,9 @@ import {
 import {
   parseOwnerBookingPushData,
   parseCustomerBookingPushData,
+  parseCustomerChatPushData,
   requestCustomerBookingPushNavigation,
+  requestCustomerChatPushNavigation,
   requestOwnerBookingPushNavigation,
   type OwnerBookingPushData,
 } from '../lib/push-navigation';
@@ -110,6 +112,11 @@ export function PushNotificationCoordinator() {
 
   function handleCustomerBookingResponse(response: Notifications.NotificationResponse, actor: MeResponse | null): boolean {
     if (!isCustomer(actor)) return false;
+    const chat = parseCustomerChatPushData(response.notification.request.content.data);
+    if (chat) {
+      requestCustomerChatPushNavigation(chat);
+      return true;
+    }
     const payload = parseCustomerBookingPushData(response.notification.request.content.data);
     if (!payload) return false;
     requestCustomerBookingPushNavigation(payload);

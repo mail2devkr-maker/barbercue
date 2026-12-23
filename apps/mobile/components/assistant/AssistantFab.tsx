@@ -15,7 +15,7 @@ const FAB_WIDTH = 132;
 const FAB_HEIGHT = 48;
 
 /** Routes where a floating launcher would cover the assistant itself or a full-screen task (a chat box). */
-const HIDDEN_ON = new Set(['Assistant', 'OwnerConnectChat']);
+const HIDDEN_ON = new Set(['Assistant', 'OwnerConnectChat', 'Conversation']);
 const TAB_BAR_HEIGHT = 60;
 
 /**

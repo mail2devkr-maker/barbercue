@@ -11,6 +11,21 @@ import CreditsHistoryScreen from '../screens/CreditsHistoryScreen';
 import RegisterShopScreen from '../screens/RegisterShopScreen';
 import AssistantScreen from '../screens/AssistantScreen';
 import IssueDropBoxScreen from '../screens/IssueDropBoxScreen';
+import MessagesScreen from '../screens/MessagesScreen';
+import ConversationScreen from '../screens/ConversationScreen';
+import JobsScreen from '../screens/jobs/JobsScreen';
+import JobSearchScreen from '../screens/jobs/JobSearchScreen';
+import JobDetailScreen from '../screens/jobs/JobDetailScreen';
+import ProfessionalsScreen, { ProfessionalDetailScreen } from '../screens/jobs/ProfessionalsScreen';
+import JobRegisterScreen from '../screens/jobs/JobRegisterScreen';
+import JobProfileScreen, { JobResumeScreen } from '../screens/jobs/JobProfileScreen';
+import ShiftCodeScreen from '../screens/jobs/ShiftCodeScreen';
+import HomeServicesScreen from '../screens/home-services/HomeServicesScreen';
+import HomeSearchScreen, { HomeProfessionalScreen } from '../screens/home-services/HomeSearchScreen';
+import HomeBookingScreen from '../screens/home-services/HomeBookingScreen';
+import HomeTrackingScreen from '../screens/home-services/HomeTrackingScreen';
+import HomeAccountScreen from '../screens/home-services/HomeAccountScreen';
+import HomeCommunityScreen from '../screens/home-services/HomeCommunityScreen';
 import { isCustomerActivityType } from '@barbercue/shared';
 import { useStackOptions } from './screenOptions';
 import { HomeHeaderButton } from './HomeHeaderButton';
@@ -27,7 +42,8 @@ function CustomerNotificationsScreen() {
 
 export default function AccountStack() {
   const stackOptions = useStackOptions();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const L = (en: string, hi: string) => (language === 'HI' ? hi : en);
   return (
     // Every header follows the theme (no light native default above a dark screen — owner video, 3 Dec).
     <Stack.Navigator screenOptions={stackOptions}>
@@ -60,6 +76,24 @@ export default function AccountStack() {
         <Stack.Screen name="CreditsHistory" component={CreditsHistoryScreen} options={{ ...stackOptions, title: t.fastQueCreditsLabel }} />
       )}
       <Stack.Screen name="RegisterShop" component={RegisterShopScreen} options={{ title: t.registerShopTitle }} />
+      <Stack.Screen name="Messages" component={MessagesScreen} options={{ title: L('Messages', 'संदेश') }} />
+      <Stack.Screen name="Conversation" component={ConversationScreen} options={{ title: L('Chat', 'चैट') }} />
+      <Stack.Screen name="Jobs" component={JobsScreen} options={{ title: L('Jobs', 'नौकरियाँ') }} />
+      <Stack.Screen name="JobSearch" component={JobSearchScreen} options={{ title: L('Find a job', 'नौकरी खोजें') }} />
+      <Stack.Screen name="JobDetail" component={JobDetailScreen} options={{ title: L('Job', 'नौकरी') }} />
+      <Stack.Screen name="Professionals" component={ProfessionalsScreen} options={{ title: L('Professionals', 'प्रोफ़ेशनल') }} />
+      <Stack.Screen name="ProfessionalDetail" component={ProfessionalDetailScreen} options={{ title: L('Professional', 'प्रोफ़ेशनल') }} />
+      <Stack.Screen name="JobRegister" component={JobRegisterScreen} options={{ title: L('My job profile', 'मेरी जॉब प्रोफ़ाइल') }} />
+      <Stack.Screen name="JobProfile" component={JobProfileScreen} options={{ title: L('My job profile', 'मेरी जॉब प्रोफ़ाइल') }} />
+      <Stack.Screen name="JobResume" component={JobResumeScreen} options={{ title: L('Résumé', 'रेज़्यूमे') }} />
+      <Stack.Screen name="ShiftCode" component={ShiftCodeScreen} options={{ title: L('Shift code', 'शिफ़्ट कोड') }} />
+      <Stack.Screen name="HomeServices" component={HomeServicesScreen} options={{ title: L('Home services', 'घर पर सेवा') }} />
+      <Stack.Screen name="HomeSearch" component={HomeSearchScreen} options={{ title: L('Find professionals', 'प्रोफ़ेशनल खोजें') }} />
+      <Stack.Screen name="HomeProfessional" component={HomeProfessionalScreen} options={{ title: L('Professional', 'प्रोफ़ेशनल') }} />
+      <Stack.Screen name="HomeBooking" component={HomeBookingScreen} options={{ title: L('Book a home service', 'घर पर सेवा बुक करें') }} />
+      <Stack.Screen name="HomeTracking" component={HomeTrackingScreen} options={{ title: L('Home booking', 'घर की बुकिंग') }} />
+      <Stack.Screen name="HomeAccount" component={HomeAccountScreen} options={{ title: L('My home bookings', 'मेरी घर की बुकिंग') }} />
+      <Stack.Screen name="HomeCommunity" component={HomeCommunityScreen} options={{ title: L('FastQue Home Community', 'FastQue Home Community') }} />
     </Stack.Navigator>
   );
 }

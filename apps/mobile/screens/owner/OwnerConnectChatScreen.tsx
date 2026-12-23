@@ -3,7 +3,7 @@ import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } fr
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { CONNECT_LANGUAGES, type ConnectMessageDto } from '@barbercue/shared';
+import { CONNECT_LANGUAGES, CONNECT_TEMPLATES, RECRUIT_STARTERS, type ConnectMessageDto } from '@barbercue/shared';
 import type { OwnerShopStackParamList } from '../../navigation/OwnerShopStack';
 import { ApiError, apiUploadImage, NativeUploadError } from '../../lib/api';
 import { connectApi, connectErrorText, dayLabel, useConversation, whenLabel, type ConnectDetail, type Pending } from '../../lib/connect';
@@ -11,13 +11,13 @@ import { recruitApi } from '../../lib/connect-recruitment';
 import { canPickPdf, pickPdf } from '../../lib/document-picker';
 import { ImageUploadPreparationError, uploadImageAsset } from '../../lib/image-upload';
 import { useOnlineStatus } from '../../lib/network-status';
-import { useSalon } from '../../lib/salon-context';
+import { useOptionalSalon } from '../../lib/salon-context';
 import { font, fontSize, radius, space } from '../../lib/theme';
 import { useThemedStyles, useThemeTokens, type ThemeTokens } from '../../lib/theme-mode';
 import { Screen } from '../../components/ui';
 import { FilterSheet } from '../../components/ui/FilterSheet';
-import { base, Btn, Chip, confirmAction, Expand, Input, Loading, Note, PageSheet, Row, Select, Split, Txt } from '../../components/owner/kit';
-import { BookingCard, lower, MessageBubble, type ActionDto, type LocationDto, type QuoteDto, type Run } from '../../components/owner/connect/MessageBubble';
+import { AskReason, base, Btn, Chip, confirmAction, Expand, Input, Loading, Note, PageSheet, Row, Select, Split, Txt } from '../../components/owner/kit';
+import { BookingCard, lower, MessageBubble, type ActionDto, type LocationDto, type QuoteDto, type Run, type Side } from '../../components/owner/connect/MessageBubble';
 import { ContextPanel } from '../../components/owner/connect/ContextPanel';
 import { RecruitCardMessage, RecruitHeader, RecruitPanel, useRecruitData } from '../../components/owner/connect/RecruitCards';
 
@@ -34,10 +34,11 @@ const uploadError = (e: unknown) => (e instanceof ImageUploadPreparationError ||
 
 /** One customer or job chat for the shop owner. The server decides who may read, send, block or assign. */
 export default function OwnerConnectChatScreen({ route, navigation }: Props) {
-  return <Chat key={route.params.conversationId} id={route.params.conversationId} navigation={navigation} />;
+  return <Chat key={route.params.conversationId} id={route.params.conversationId} side="SALON" navigation={navigation} />;
 }
 
-function Chat({ id, navigation }: { id: string; navigation: Props['navigation'] }) {
+/** The conversation itself, used by the shop (SALON) and by its customer or job applicant (CUSTOMER). */
+export function Chat({ id, side, navigation, onJob }: { id: string; side: Side; navigation: { setOptions: (o: { title?: string }) => void; goBack: () => void }; onJob?: (jobId: string) => void }) {
   const s = useThemedStyles(makeStyles);
   const { color } = useThemeTokens();
   const online = useOnlineStatus();
@@ -60,13 +61,15 @@ function Chat({ id, navigation }: { id: string; navigation: Props['navigation'] 
   const [saved, setSaved] = useState<{ id: string; title: string; body: string }[]>([]);
   const [translations, setTranslations] = useState<Record<string, string>>({});
   const [lang, setLang] = useState('en');
-  const { selectedSalonId } = useSalon();
+  const customer = side === 'CUSTOMER';
+  const shop = useOptionalSalon();
+  const selectedSalonId = customer ? null : shop?.selectedSalonId;
 
   const lastSeq = c.messages.length ? c.messages[c.messages.length - 1].seq : 0;
   const isRecruit = d?.kind === 'RECRUITMENT';
   const recruit = useRecruitData(id, !!isRecruit, lastSeq);
   const reloadRecruit = recruit.reload;
-  const title = d?.title;
+  const title = customer && d ? d.card?.salonName ?? d.title ?? 'Salon' : d?.title;
   useEffect(() => { if (title) navigation.setOptions({ title }); }, [navigation, title]);
   useEffect(() => {
     if (!selectedSalonId) return;
@@ -183,9 +186,9 @@ function Chat({ id, navigation }: { id: string; navigation: Props['navigation'] 
   if (!d) return <Screen edges={['bottom']}>{c.error ? <View style={base.gap}><Note text={c.error} tone="bad" /><Btn label="Try again" onPress={() => void refresh()} /></View> : <Loading />}</Screen>;
 
   const readOnly = d.lifecycle.status === 'READ_ONLY';
-  const blocked = d.blockedByOther || (isRecruit && d.blockedByMe);
+  const blocked = d.blockedByOther || ((isRecruit || customer) && d.blockedByMe);
   const ticket = complaints.find((x) => !['RESOLVED', 'CLOSED'].includes(x.status));
-  const status = c.typing ? 'typing…' : d.replyingNow ? `${d.replyingNow.name} is replying…` : d.presence.online ? 'Online' : d.presence.lastActiveAt ? `Last active ${whenLabel(d.presence.lastActiveAt)}` : d.card ? `${d.card.reference} · ${d.card.statusLabel}` : '';
+  const status = c.typing ? (customer ? 'The salon is typing…' : 'typing…') : d.replyingNow ? `${d.replyingNow.name} is replying…` : d.presence.online ? 'Online' : d.presence.lastActiveAt ? `Last active ${whenLabel(d.presence.lastActiveAt)}` : d.card ? `${d.card.reference} · ${d.card.statusLabel}` : '';
 
   return (
     <Screen scroll={false} edges={['bottom']} contentStyle={s.screen}>
@@ -222,10 +225,10 @@ function Chat({ id, navigation }: { id: string; navigation: Props['navigation'] 
             </View>
           );
           const m = item.m;
-          if (m.kind === 'RECRUITMENT_CARD') return <RecruitCardMessage m={m} data={recruit} conversationId={id} run={run} latest={latest[(m.meta?.card as { id?: string } | undefined)?.id ?? ''] === m.id} />;
+          if (m.kind === 'RECRUITMENT_CARD') return <RecruitCardMessage m={m} side={side} onJob={onJob} data={recruit} conversationId={id} run={run} latest={latest[(m.meta?.card as { id?: string } | undefined)?.id ?? ''] === m.id} />;
           return (
             <MessageBubble
-              m={m} conversationId={id} translated={translations[m.id]} canTranslate={d.flags.translation && !!m.body} readOnly={readOnly} run={run}
+              m={m} side={side} actionsEnabled={d.flags.actions} conversationId={id} translated={translations[m.id]} canTranslate={d.flags.translation && !!m.body} readOnly={readOnly} run={run}
               action={m.meta?.actionId ? actions.find((a) => a.id === m.meta!.actionId) : undefined}
               quote={m.meta?.quotationId ? quotes.find((x) => x.id === m.meta!.quotationId) : undefined}
               location={m.kind === 'LOCATION' ? places[0] : undefined}
@@ -237,6 +240,7 @@ function Chat({ id, navigation }: { id: string; navigation: Props['navigation'] 
 
       {!readOnly && !blocked && (
         <View style={s.composer}>
+          {customer && <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={base.tabs} accessibilityLabel={isRecruit ? 'Suggested questions' : 'Quick messages'}>{(isRecruit ? RECRUIT_STARTERS : CONNECT_TEMPLATES).map((q) => <Btn key={q.key} label={q.text} disabled={busy} onPress={() => void run(() => send(isRecruit ? { body: q.text } : { templateKey: q.key }))} />)}</ScrollView>}
           {saved.length > 0 && <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={base.tabs}>{saved.map((r) => <Btn key={r.id} label={r.title} a11y={`Use saved reply ${r.title}`} onPress={() => setText(r.body)} />)}</ScrollView>}
           {(replyTo || editing) && <Split><View style={base.grow}><Txt kind="muted" lines={2}>{editing ? 'Editing message' : `Replying to: ${replyTo?.body?.slice(0, 80) ?? 'attachment'}`}</Txt></View><Btn label="Cancel" onPress={() => { if (editing) setText(''); setReplyTo(null); setEditing(null); }} /></Split>}
           {suggested && <Txt kind="muted">Suggested draft: review and edit before sending.</Txt>}
@@ -258,17 +262,17 @@ function Chat({ id, navigation }: { id: string; navigation: Props['navigation'] 
         </View>
       </FilterSheet>
       <PageSheet visible={sheet === 'options'} onClose={() => setSheet(null)} title="Conversation options">
-        <Options d={d} isRecruit={!!isRecruit} readOnly={readOnly} lang={lang} setLang={setLang} onShareLocation={() => { setSheet(null); void sheetClosed().then(shareLocation); }} onUnread={() => void connectApi(`${path}/organise`, 'PATCH', { markedUnread: true }).then(() => navigation.goBack()).catch((e: unknown) => { setSheet(null); setBanner({ text: connectErrorText(e), bad: true }); })} run={(fn, ok) => { setSheet(null); return run(fn, ok); }} />
+        <Options d={d} customer={customer} canComplain={customer && !isRecruit && !ticket} isRecruit={!!isRecruit} readOnly={readOnly} lang={lang} setLang={setLang} onShareLocation={() => { setSheet(null); void sheetClosed().then(shareLocation); }} onUnread={() => void connectApi(`${path}/organise`, 'PATCH', { markedUnread: true }).then(() => navigation.goBack()).catch((e: unknown) => { setSheet(null); setBanner({ text: connectErrorText(e), bad: true }); })} run={(fn, ok) => { setSheet(null); return run(fn, ok); }} />
       </PageSheet>
       <PageSheet visible={sheet === 'details'} onClose={() => setSheet(null)} title="Details">
-        {d.card && <BookingCard card={d.card} />}
-        {isRecruit ? <><RecruitHeader conversationId={id} lastSeq={lastSeq} /><RecruitPanel conversationId={id} onSent={() => { void refresh(); void reloadRecruit(); }} /></> : <ContextPanel key={id} d={d} onChanged={() => void refresh()} onUseDraft={(t) => { setText(t); setSuggested(true); setSheet(null); }} />}
+        {d.card && <BookingCard card={d.card} showSalon={customer} />}
+        {isRecruit ? <><RecruitHeader conversationId={id} lastSeq={lastSeq} /><RecruitPanel conversationId={id} side={side} onSent={() => { void refresh(); void reloadRecruit(); }} /></> : !customer && <ContextPanel key={id} d={d} onChanged={() => void refresh()} onUseDraft={(t) => { setText(t); setSuggested(true); setSheet(null); }} />}
       </PageSheet>
     </Screen>
   );
 }
 
-function Options({ d, isRecruit, readOnly, lang, setLang, onShareLocation, onUnread, run }: { d: ConnectDetail; isRecruit: boolean; readOnly: boolean; lang: string; setLang: (l: string) => void; onShareLocation: () => void; onUnread: () => void; run: Run }) {
+function Options({ d, customer, canComplain, isRecruit, readOnly, lang, setLang, onShareLocation, onUnread, run }: { d: ConnectDetail; customer: boolean; canComplain: boolean; isRecruit: boolean; readOnly: boolean; lang: string; setLang: (l: string) => void; onShareLocation: () => void; onUnread: () => void; run: Run }) {
   const path = `conversations/${d.id}`;
   const [labels, setLabels] = useState((d.labels ?? []).join(', '));
   const [reason, setReason] = useState('ABUSE');
@@ -294,7 +298,8 @@ function Options({ d, isRecruit, readOnly, lang, setLang, onShareLocation, onUnr
         <Select label="Reason" value={reason} options={REASONS} onChange={setReason} />
         <Row><Btn label="Send report" kind="danger" onPress={() => void run(() => connectApi(`${path}/report`, 'POST', { reason }), 'Reported. FastQue will review it.')} /></Row>
       </Expand>
-      {(d.canAssign || isRecruit) && <Btn label={d.blockedByMe ? 'Unblock' : 'Block'} kind="danger" onPress={block} />}
+      {canComplain && <AskReason label="Report a problem" reasonLabel="Tell us what went wrong. A FastQue support ticket will be created." min={1} max={1000} plain onSubmit={(details) => void run(() => connectApi(`${path}/complaints`, 'POST', { category: 'OTHER', details }), 'Support ticket created.')} />}
+      {(customer || d.canAssign || isRecruit) && <Btn label={d.blockedByMe ? 'Unblock' : 'Block'} kind="danger" onPress={block} />}
     </View>
   );
 }

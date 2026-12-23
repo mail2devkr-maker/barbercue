@@ -7,9 +7,9 @@ import {
   type RecruitAgreementDto, type RecruitContextDto, type RecruitInterviewDto, type RecruitJobDto, type RecruitOffer, type RecruitShiftDto,
 } from '../../../lib/connect-recruitment';
 import { AskReason, base, Box, Btn, Check, Chip, confirmAction, DateField, DateTimeField, dayText, Expand, Facts, Input, isoToIst, istPlus, istToIso, Note, Row, Select, Split, TimeField, timeText, Txt, TopNote } from '../kit';
-import { lower, type Run } from './MessageBubble';
+import { lower, type Run, type Side } from './MessageBubble';
 
-/** Job chats from the salon's side. The `can` flags from the server decide which buttons exist. */
+/** Job chats: the salon's side, and the professional's side in the customer app. The `can` flags from the server decide which buttons exist. */
 const conv = (id: string) => `conversations/${id}`;
 const tone = (x: string) => (['CONFIRMED', 'COMPLETED'].includes(x) ? 'ok' : ['DECLINED', 'WITHDRAWN', 'EXPIRED', 'CANCELLED', 'NO_SHOW'].includes(x) ? 'hot' : 'plain');
 const paise = (s: string) => Math.round((Number(s) || 0) * 100);
@@ -34,21 +34,21 @@ export function useRecruitData(conversationId: string, enabled: boolean, lastSeq
 }
 
 /** Only the newest message about an offer, interview or agreement shows the live card. */
-export function RecruitCardMessage({ m, data, conversationId, run, latest }: { m: ConnectMessageDto; data: ReturnType<typeof useRecruitData>; conversationId: string; run: Run; latest: boolean }) {
+export function RecruitCardMessage({ m, side = 'SALON', data, conversationId, run, latest, onJob }: { side?: Side; onJob?: (jobId: string) => void; m: ConnectMessageDto; data: ReturnType<typeof useRecruitData>; conversationId: string; run: Run; latest: boolean }) {
   const card = (m.meta?.card ?? {}) as { type?: string; id?: string | null };
-  if (card.type === 'JOB' && card.id) return <JobMini id={card.id} body={m.body} />;
+  if (card.type === 'JOB' && card.id) return <JobMini id={card.id} body={m.body} onJob={onJob} />;
   if (latest && card.id) {
     const offer = card.type === 'SHIFT_OFFER' ? data.offers.find((x) => x.id === card.id) : undefined;
-    if (offer) return <OfferCard o={offer} conversationId={conversationId} run={run} />;
+    if (offer) return <OfferCard o={offer} side={side} conversationId={conversationId} run={run} />;
     const agreement = card.type === 'AGREEMENT' ? data.agreements[card.id] : undefined;
     if (agreement) return <AgreementCard a={agreement} conversationId={conversationId} run={run} note={m.body} />;
     const interview = card.type === 'INTERVIEW' ? data.interviews.find((x) => x.id === card.id) : undefined;
-    if (interview) return <InterviewCard i={interview} conversationId={conversationId} run={run} />;
+    if (interview) return <InterviewCard i={interview} side={side} conversationId={conversationId} run={run} />;
   }
   return <Box><Txt kind="muted">FastQue · automatic message</Txt><Txt>{m.body}</Txt></Box>;
 }
 
-function JobMini({ id, body }: { id: string; body: string | null }) {
+function JobMini({ id, body, onJob }: { id: string; body: string | null; onJob?: (jobId: string) => void }) {
   const [job, setJob] = useState<RecruitJobDto | null>(null);
   useEffect(() => {
     let alive = true;
@@ -58,7 +58,7 @@ function JobMini({ id, body }: { id: string; body: string | null }) {
   return (
     <Box>
       <Txt kind="muted">FastQue · job attached to this conversation</Txt>
-      {job ? <><Txt kind="strong">💼 {job.title}</Txt><Txt kind="muted">{job.employmentLabel} · {rupeesFromPaise(job.payMinPaise)}–{rupeesFromPaise(job.payMaxPaise)}/{PAY_UNIT[job.payUnit] ?? job.payUnit}{job.hours ? ` · ${job.hours}` : ''}</Txt></> : <Txt>{body}</Txt>}
+      {job ? <><Txt kind="strong">💼 {job.title}</Txt><Txt kind="muted">{job.employmentLabel} · {rupeesFromPaise(job.payMinPaise)}–{rupeesFromPaise(job.payMaxPaise)}/{PAY_UNIT[job.payUnit] ?? job.payUnit}{job.hours ? ` · ${job.hours}` : ''}</Txt>{onJob && <Row><Btn label="View job" onPress={() => onJob(job.id)} /></Row>}</> : <Txt>{body}</Txt>}
     </Box>
   );
 }
@@ -80,7 +80,7 @@ function Terms({ t, vacancies, expiresAt }: { t: RecruitTerms; vacancies: number
   );
 }
 
-function OfferCard({ o, conversationId, run }: { o: RecruitOffer; conversationId: string; run: Run }) {
+function OfferCard({ o, side, conversationId, run }: { o: RecruitOffer; side: Side; conversationId: string; run: Run }) {
   const [counter, setCounter] = useState<null | 'TIME' | 'PAY'>(null);
   const cur = o.revisions[o.revisions.length - 1];
   const t = cur?.terms;
@@ -89,11 +89,13 @@ function OfferCard({ o, conversationId, run }: { o: RecruitOffer; conversationId
   return (
     <Box>
       <Split><View style={base.grow}><Txt kind="strong">{o.kind === 'SHIFT' ? '🗓️ Shift offer' : '📝 Job offer'}{o.shift?.emergencyReplacement ? ' · emergency' : ''}</Txt></View><Chip text={`${lower(o.status)} · v${o.currentVersion}`} tone={tone(o.status)} /></Split>
+      {side === 'CUSTOMER' && <Txt kind="muted">{[o.salon.name, o.salon.city, o.salon.address].filter(Boolean).join(' · ')}</Txt>}
       {t && <Terms t={t} vacancies={o.shift ? o.shift.vacancies - o.shift.filled : null} expiresAt={o.expiresAt} />}
       {o.revisions.length > 1 && <Expand label={`History (${o.revisions.length} versions)`}>{o.revisions.map((r) => <Txt key={r.version} kind="muted">v{r.version} · {r.proposedBy === 'SALON' ? 'Salon' : 'Professional'} · {r.line}</Txt>)}</Expand>}
+      {Array.isArray(o.conflicts) && o.conflicts.length > 0 && <Note tone="bad" text={`This clashes with ${o.conflicts.length} confirmed shift${o.conflicts.length > 1 ? 's' : ''} you already have (${o.conflicts.map((c) => whenLabel(c.startsAt)).join(', ')}).`} />}
       {o.conflicts === true && <Note text="This professional already has a confirmed shift at an overlapping time." />}
-      {o.status === 'AGREED' && <Txt kind="muted">You accepted v{o.currentVersion}. Waiting for the professional to confirm.</Txt>}
-      {o.status === 'OPEN' && !o.can.accept && !o.can.confirm && <Txt kind="muted">Waiting for the professional to respond.</Txt>}
+      {o.status === 'AGREED' && side === 'SALON' && <Txt kind="muted">You accepted v{o.currentVersion}. Waiting for the professional to confirm.</Txt>}
+      {o.status === 'OPEN' && !o.can.accept && !o.can.confirm && <Txt kind="muted">Waiting for the {side === 'SALON' ? 'professional' : 'salon'} to respond.</Txt>}
       <Row>
         {o.can.confirm && <Btn label="Confirm booking" kind="primary" onPress={() => confirmAction(`Confirm and book: ${cur?.line}?`, () => decide('CONFIRM'))} />}
         {o.can.accept && <Btn label="Accept" kind="primary" onPress={() => confirmAction(`Accept version ${o.currentVersion}: ${cur?.line}?`, () => decide('ACCEPT'))} />}
@@ -168,14 +170,14 @@ function AgreementCard({ a, conversationId, run, note }: { a: RecruitAgreementDt
   );
 }
 
-function InterviewCard({ i, conversationId, run }: { i: RecruitInterviewDto; conversationId: string; run: Run }) {
+function InterviewCard({ i, side, conversationId, run }: { i: RecruitInterviewDto; side: Side; conversationId: string; run: Run }) {
   const [resched, setResched] = useState(false);
   const path = `${conv(conversationId)}/interviews/${i.id}`;
   const decide = (action: string, reason?: string) => void run(() => recruitApi(`${path}/decision`, 'POST', { action, version: i.version, reason: reason || undefined }));
   return (
     <Box>
       <Split><View style={base.grow}><Txt kind="strong">🤝 Interview · {i.modeLabel}</Txt></View><Chip text={`${lower(i.status)} · v${i.version}`} tone={tone(i.status)} /></Split>
-      <Facts rows={[['When', whenLabel(i.startsAt)], ['Length', `${i.durationMinutes} min`], ['Where', i.location], ['Proposed by', i.proposedBy === 'SALON' ? 'You' : 'Professional']]} />
+      <Facts rows={[['When', whenLabel(i.startsAt)], ['Length', `${i.durationMinutes} min`], ['Where', i.location], ['Proposed by', i.proposedBy === (side === 'SALON' ? 'SALON' : 'PROFESSIONAL') ? 'You' : i.proposedBy === 'SALON' ? 'Salon' : 'Professional']]} />
       {i.status === 'PROPOSED' && !i.can.confirm && <Txt kind="muted">Waiting for the other side to confirm.</Txt>}
       <Row>
         {i.can.confirm && <Btn label="Confirm" kind="primary" onPress={() => decide('CONFIRM')} />}
@@ -204,7 +206,7 @@ function InterviewForm({ initial, onSubmit, onCancel }: { initial?: RecruitInter
   );
 }
 
-/** Who the salon is talking to, with only the fields it may see. */
+/** Who you are talking to, with only the fields you may see. */
 export function RecruitHeader({ conversationId, lastSeq }: { conversationId: string; lastSeq: number }) {
   const [c, setC] = useState<RecruitContextDto | null>(null);
   useEffect(() => {
@@ -212,8 +214,22 @@ export function RecruitHeader({ conversationId, lastSeq }: { conversationId: str
     void recruitApi<RecruitContextDto>(`${conv(conversationId)}/context`).then((r) => { if (alive) setC(r); }).catch(() => undefined);
     return () => { alive = false; };
   }, [conversationId, lastSeq]);
-  const p = c?.professional;
-  if (!c || !p) return null;
+  if (!c) return null;
+  const p = c.professional;
+  if (c.viewerSide !== 'SALON') {
+    const j = c.activeJob;
+    return (
+      <Box>
+        <Split><View style={base.grow}><Txt kind="h2">{c.salon.name}</Txt></View>{c.salon.verified && <Chip tone="ok" text="Verified salon" />}</Split>
+        <Facts rows={[
+          ['Location', [c.salon.locality, c.salon.city].filter(Boolean).join(', ')], ['Active job', j && j.title],
+          ['Offered pay', j && `${rupeesFromPaise(j.payMinPaise)}–${rupeesFromPaise(j.payMaxPaise)}/${PAY_UNIT[j.payUnit] ?? j.payUnit}`], ['Working hours', j && j.hours],
+          ['Application', c.application && lower(c.application.status)], ['Phone', c.salon.phone], ['Type', c.categoryLabel],
+        ]} />
+      </Box>
+    );
+  }
+  if (!p) return null;
   return (
     <Expand label={`${p.displayName} · ${p.professionLabel}`}>
       <Row>{p.badges.map((b) => <Chip key={b.kind} text={b.kind === 'NEXT_SHIFT' && b.at ? `Next shift ${whenLabel(b.at)}` : b.label} tone={b.kind === 'UNAVAILABLE' ? 'plain' : 'ok'} />)}</Row>
@@ -232,7 +248,7 @@ type Suggested = { id: string; payload: { date: string | null; startTime: string
 type Summary = { confirmed: { line: string; version: number }[]; proposed: { line: string; version: number; proposedBy: string | null }[]; note: string };
 
 /** Offer a shift or job, propose an interview, suggestions found in the chat, and the terms so far. */
-export function RecruitPanel({ conversationId, onSent }: { conversationId: string; onSent: () => void }) {
+export function RecruitPanel({ conversationId, side = 'SALON', onSent }: { conversationId: string; side?: Side; onSent: () => void }) {
   const [salonId, setSalonId] = useState<string | null>(null);
   const [open, setOpen] = useState<null | 'SHIFT' | 'JOB' | 'INTERVIEW'>(null);
   const [shifts, setShifts] = useState<RecruitShiftDto[]>([]);
@@ -242,12 +258,13 @@ export function RecruitPanel({ conversationId, onSent }: { conversationId: strin
   const [prefill, setPrefill] = useState<Partial<RecruitShiftTerms> | null>(null);
   const [busy, setBusy] = useState(false);
   const c = conv(conversationId);
+  const salon = side === 'SALON';
   const load = useCallback(() => {
     void recruitApi<Summary>(`${c}/summary`).then(setSummary).catch(() => undefined);
-    void recruitApi<Suggested[]>(`${c}/suggestions`).then(setFound).catch(() => undefined);
+    if (salon) void recruitApi<Suggested[]>(`${c}/suggestions`).then(setFound).catch(() => undefined);
     if (salonId) void recruitApi<RecruitShiftDto[]>(`salons/${salonId}/shifts`).then(setShifts).catch(() => undefined);
-  }, [c, salonId]);
-  useEffect(() => { void recruitApi<RecruitContextDto>(`${c}/context`).then((r) => setSalonId(r.salon.id)).catch(() => undefined); }, [c]);
+  }, [c, salonId, salon]);
+  useEffect(() => { if (salon) void recruitApi<RecruitContextDto>(`${c}/context`).then((r) => setSalonId(r.salon.id)).catch(() => undefined); }, [c, salon]);
   useEffect(load, [load]);
   const act = async (fn: () => Promise<unknown>, ok: string) => {
     if (busy) return;
@@ -269,9 +286,9 @@ export function RecruitPanel({ conversationId, onSent }: { conversationId: strin
     <View style={base.gap}>
       <TopNote text={msg?.text} tone={msg?.bad ? 'bad' : 'good'} />
       <Row>
-        <Btn label="Offer a shift" kind="primary" disabled={!salonId} onPress={() => { setPrefill(null); setOpen('SHIFT'); }} />
-        <Btn label="Send job offer" onPress={() => setOpen('JOB')} />
-        <Btn label="Schedule interview" onPress={() => setOpen('INTERVIEW')} />
+        {salon && <Btn label="Offer a shift" kind="primary" disabled={!salonId} onPress={() => { setPrefill(null); setOpen('SHIFT'); }} />}
+        {salon && <Btn label="Send job offer" onPress={() => setOpen('JOB')} />}
+        <Btn label={salon ? 'Schedule interview' : 'Request interview'} onPress={() => setOpen('INTERVIEW')} />
       </Row>
       {open === 'SHIFT' && salonId && <ShiftOfferForm key={JSON.stringify(prefill)} salonId={salonId} shifts={shifts} prefill={prefill} busy={busy} onCancel={() => setOpen(null)} onSend={(make) => void act(async () => recruitApi(`${c}/offers`, 'POST', { kind: 'SHIFT', shiftId: await make() }), 'Shift offer sent.')} />}
       {open === 'JOB' && <JobOfferForm busy={busy} onCancel={() => setOpen(null)} onSend={(terms) => void act(() => recruitApi(`${c}/offers`, 'POST', { kind: 'EMPLOYMENT', terms }), 'Job offer sent.')} />}
