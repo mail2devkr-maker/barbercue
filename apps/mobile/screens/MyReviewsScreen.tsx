@@ -4,7 +4,7 @@ import type { CompositeNavigationProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Language, REVIEW_PATHS, type CustomerReviewDto, type PaginatedResult } from '@barbercue/shared';
+import { Language, REVIEW_PATHS, type CustomerReviewDto, type PaginatedResult, readsHindi } from '@barbercue/shared';
 import { apiFetch } from '../lib/api';
 import { useLanguage } from '../lib/language-context';
 import { reviewItems, salonProfileParams, starsText } from '../lib/customer-dashboard';
@@ -12,6 +12,7 @@ import { color, font, fontSize, radius, space } from '../lib/theme';
 import { EmptyState, InlineError, Screen, SectionHeader, Skeleton } from '../components/ui';
 import type { AccountStackParamList, TabParamList } from '../navigation/types';
 import { useThemedStyles, useThemeTokens, type ThemeTokens } from '../lib/theme-mode';
+import { hiDateLocale, hiText } from '../lib/hi-text';
 
 type Nav = CompositeNavigationProp<NativeStackNavigationProp<AccountStackParamList, 'MyReviews'>, BottomTabNavigationProp<TabParamList>>;
 
@@ -21,7 +22,7 @@ export default function MyReviewsScreen() {
   const styles = useThemedStyles(makeStyles);
   const navigation = useNavigation<Nav>();
   const { language } = useLanguage();
-  const hi = language === Language.HI;
+  const hi = readsHindi(language);
   const [items, setItems] = useState<CustomerReviewDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -31,7 +32,7 @@ export default function MyReviewsScreen() {
       setItems(reviewItems(await apiFetch<CustomerReviewDto[] | PaginatedResult<CustomerReviewDto>>(`${REVIEW_PATHS.reviews}/${REVIEW_PATHS.mine}`)));
       setError(null);
     } catch {
-      setError(hi ? 'आपकी समीक्षाएँ अभी लोड नहीं हो सकीं।' : "Couldn't load your reviews.");
+      setError(hi ? hiText('आपकी समीक्षाएँ अभी लोड नहीं हो सकीं।') : "Couldn't load your reviews.");
     } finally {
       setRefreshing(false);
     }
@@ -45,13 +46,13 @@ export default function MyReviewsScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} tintColor={color.accent} colors={[color.accent]} />}
       >
-        <SectionHeader eyebrow={hi ? 'डैशबोर्ड' : 'DASHBOARD'} title={hi ? 'मेरी समीक्षाएँ' : 'My reviews'} />
+        <SectionHeader eyebrow={hi ? hiText('डैशबोर्ड') : 'DASHBOARD'} title={hi ? hiText('मेरी समीक्षाएँ') : 'My reviews'} />
         {error && <InlineError message={error} />}
         {items === null && !error && (<><Skeleton style={styles.skeleton} /><Skeleton style={styles.skeleton} /></>)}
         {items && items.length === 0 && (
           <EmptyState
-            title={hi ? 'अभी कोई समीक्षा नहीं' : 'No reviews yet'}
-            message={hi ? 'विज़िट पूरी होने के बाद आप सैलून की समीक्षा लिख सकते हैं।' : 'After a visit is completed you can review the salon.'}
+            title={hi ? hiText('अभी कोई समीक्षा नहीं') : 'No reviews yet'}
+            message={hi ? hiText('विज़िट पूरी होने के बाद आप सैलून की समीक्षा लिख सकते हैं।') : 'After a visit is completed you can review the salon.'}
           />
         )}
         {items && items.map((r) => (
@@ -65,12 +66,12 @@ export default function MyReviewsScreen() {
             <Text style={styles.name}>{r.salonName}</Text>
             <Text style={styles.stars} accessibilityLabel={`${r.rating} / 5`}>{starsText(r.rating)}</Text>
             <Text style={styles.meta}>
-              {r.serviceName} · {new Date(r.visitDate).toLocaleDateString(hi ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+              {r.serviceName} · {new Date(r.visitDate).toLocaleDateString(hi ? hiDateLocale() : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
             </Text>
             {r.comment ? <Text style={styles.comment}>{r.comment}</Text> : null}
             {r.ownerResponse ? (
               <View style={styles.reply}>
-                <Text style={styles.replyLabel}>{hi ? 'सैलून का जवाब' : 'Salon reply'}</Text>
+                <Text style={styles.replyLabel}>{hi ? hiText('सैलून का जवाब') : 'Salon reply'}</Text>
                 <Text style={styles.replyText}>{r.ownerResponse}</Text>
               </View>
             ) : null}

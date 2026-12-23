@@ -7,6 +7,8 @@ import { FilterSheet } from '../../ui/FilterSheet';
 import { useLanguage } from '../../../lib/language-context';
 import { font, fontSize, radius, space } from '../../../lib/theme';
 import { useThemedStyles, useThemeTokens, type ThemeTokens } from '../../../lib/theme-mode';
+import { hiText } from '../../../lib/hi-text';
+import { readsHindi } from '@barbercue/shared';
 
 /**
  * Small form and card pieces shared by the owner's FastQue Connect, Photos & Videos and Hire Staff
@@ -24,8 +26,8 @@ export function confirmAction(message: string, onYes: () => void, yes = 'Yes', n
 
 /** The few words these pieces add themselves, in the owner's language. */
 function useWords() {
-  const hi = useLanguage().language === 'HI';
-  return (en: string, hindi: string) => (hi ? hindi : en);
+  const hi = readsHindi(useLanguage().language);
+  return (en: string, hindi: string) => (hi ? hiText(hindi) : en);
 }
 
 type Tone = 'ok' | 'hot' | 'plain';
@@ -203,7 +205,7 @@ export const istToIso = (local: string) => new Date(`${local}:00+05:30`).toISOSt
 export const isoToIst = (iso: string) => new Date(new Date(iso).getTime() + 330 * 60_000).toISOString().slice(0, 16);
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const MONTHS_HI = ['जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून', 'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर'];
-export const dayText = (ymd: string, hi = false) => `${Number(ymd.slice(8, 10))} ${hi ? MONTHS_HI[Number(ymd.slice(5, 7)) - 1] : MONTHS[Number(ymd.slice(5, 7)) - 1]?.slice(0, 3)} ${ymd.slice(0, 4)}`;
+export const dayText = (ymd: string, hi = false) => `${Number(ymd.slice(8, 10))} ${hi ? hiText(MONTHS_HI[Number(ymd.slice(5, 7)) - 1]) : MONTHS[Number(ymd.slice(5, 7)) - 1]?.slice(0, 3)} ${ymd.slice(0, 4)}`;
 export function timeText(hhmm: string): string {
   const h = Number(hhmm.slice(0, 2));
   return `${h % 12 || 12}:${hhmm.slice(3, 5)} ${h >= 12 ? 'PM' : 'AM'}`;
@@ -238,11 +240,11 @@ export function DateField({ label, value, onChange, min, max, optional }: { labe
         <View style={base.sheet}>
           <View style={base.split}>
             <Pressable onPress={() => setYm(shiftMonth(ym, -1))} hitSlop={12} accessibilityRole="button" accessibilityLabel={w('Previous month', 'पिछला महीना')} style={base.arrow}><Text style={s.optionText}>‹</Text></Pressable>
-            <Text style={s.optionText}>{(hi ? MONTHS_HI : MONTHS)[Number(ym.slice(5, 7)) - 1]} {ym.slice(0, 4)}</Text>
+            <Text style={s.optionText}>{(hi ? hiText(MONTHS_HI) : MONTHS)[Number(ym.slice(5, 7)) - 1]} {ym.slice(0, 4)}</Text>
             <Pressable onPress={() => setYm(shiftMonth(ym, 1))} hitSlop={12} accessibilityRole="button" accessibilityLabel={w('Next month', 'अगला महीना')} style={base.arrow}><Text style={s.optionText}>›</Text></Pressable>
           </View>
           <View style={base.month}>
-            {(hi ? ['सो', 'मं', 'बु', 'गु', 'शु', 'श', 'र'] : ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']).map((d) => <View key={d} style={base.cell}><Text style={s.sheetMuted}>{d}</Text></View>)}
+            {(hi ? hiText(['सो', 'मं', 'बु', 'गु', 'शु', 'श', 'र']) : ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']).map((d) => <View key={d} style={base.cell}><Text style={s.sheetMuted}>{d}</Text></View>)}
             {monthCells(ym).map((d, i) => {
               const off = !d || (min !== undefined && d < min) || (max !== undefined && max !== '' && d > max);
               return (

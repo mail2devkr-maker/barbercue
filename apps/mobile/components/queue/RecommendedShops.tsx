@@ -7,6 +7,7 @@ import {
   withViewerDistance,
   type PaginatedResult,
   type SalonListItemDto,
+  readsHindi,
 } from '@barbercue/shared';
 import { apiFetch } from '../../lib/api';
 import { font, space } from '../../lib/theme';
@@ -16,6 +17,7 @@ import { DEFAULT_DISCOVERY_FILTERS, buildDiscoveryQuery } from '../../lib/discov
 import { cityQueryParams, getLocationChoice } from '../../lib/location-choice';
 import { getViewerCoordinatesIfAllowed } from '../../lib/nearby-city-fallback';
 import { SafeImage, Skeleton } from '../ui';
+import { hiText } from '../../lib/hi-text';
 
 export const QUEUE_ART = {
   hero: require('../../assets/dashboard/queue_hero.png') as ImageSourcePropType,
@@ -64,17 +66,17 @@ export function RecommendedShops({
   onSeeAll: () => void;
 }) {
   const { language } = useLanguage();
-  const hi = language === Language.HI;
+  const hi = readsHindi(language);
   const { fastQue } = useThemeTokens(); // drawn on PremiumScreen
   return (
     <View testID="recommended-shops">
       <View style={styles.headRow}>
         <Text style={styles.headStar}>★</Text>
         <Text style={[styles.headTitle, { color: fastQue.text }]} accessibilityRole="header">
-          {hi ? 'आपके पास के सुझाए गए सैलून' : 'Recommended Shops Near You'}
+          {hi ? hiText('आपके पास के सुझाए गए सैलून') : 'Recommended Shops Near You'}
         </Text>
         <Pressable onPress={onSeeAll} hitSlop={8} accessibilityRole="link">
-          <Text style={styles.seeAll}>{hi ? 'सभी देखें →' : 'See All →'}</Text>
+          <Text style={styles.seeAll}>{hi ? hiText('सभी देखें →') : 'See All →'}</Text>
         </Pressable>
       </View>
       {shops.state === 'loading' && (
@@ -84,10 +86,10 @@ export function RecommendedShops({
         </View>
       )}
       {shops.state === 'error' && (
-        <Text style={[styles.muted, { color: fastQue.textSecondary }]}>{hi ? 'सैलून लोड नहीं हो सके।' : "Couldn't load nearby shops."}</Text>
+        <Text style={[styles.muted, { color: fastQue.textSecondary }]}>{hi ? hiText('सैलून लोड नहीं हो सके।') : "Couldn't load nearby shops."}</Text>
       )}
       {shops.state === 'ready' && shops.data.length === 0 && (
-        <Text style={[styles.muted, { color: fastQue.textSecondary }]}>{hi ? 'अभी आपके पास कोई सैलून नहीं मिला।' : 'No shops found near you yet.'}</Text>
+        <Text style={[styles.muted, { color: fastQue.textSecondary }]}>{hi ? hiText('अभी आपके पास कोई सैलून नहीं मिला।') : 'No shops found near you yet.'}</Text>
       )}
       {shops.state === 'ready' &&
         shops.data.map((shop) => <ShopCard key={shop.id} shop={shop} hi={hi} onOpen={onOpen} />)}
@@ -100,8 +102,8 @@ function ShopCard({ shop, hi, onOpen }: { shop: SalonListItemDto; hi: boolean; o
   const bookOpen = !shop.bookingsPaused;
   const meta: string[] = [];
   if (shop.distanceKm !== null) meta.push(`${shop.distanceKm} km`);
-  if (shop.isOpenNow === true) meta.push(hi ? 'अभी खुला' : 'Open now');
-  else if (shop.isOpenNow === false) meta.push(hi ? 'अभी बंद' : 'Closed now');
+  if (shop.isOpenNow === true) meta.push(hi ? hiText('अभी खुला') : 'Open now');
+  else if (shop.isOpenNow === false) meta.push(hi ? hiText('अभी बंद') : 'Closed now');
   const tag = shop.selectedService?.name ?? null;
   return (
     <Pressable style={styles.card} onPress={() => onOpen(shop, 'book')} accessibilityRole="button" accessibilityLabel={shop.name}>
@@ -129,7 +131,7 @@ function ShopCard({ shop, hi, onOpen }: { shop: SalonListItemDto; hi: boolean; o
           <Text style={styles.meta}>⭐ {shop.ratingAverage.toFixed(1)} ({shop.ratingCount})</Text>
         )}
         {shop.waitingCount > 0 && (
-          <Text style={styles.waiting}>{hi ? `${shop.waitingCount} लोग कतार में` : `${shop.waitingCount} in queue`}</Text>
+          <Text style={styles.waiting}>{hi ? hiText(`${shop.waitingCount} लोग कतार में`) : `${shop.waitingCount} in queue`}</Text>
         )}
         {tag && <Text style={styles.tag} numberOfLines={1}>{tag}</Text>}
       </View>
@@ -141,11 +143,11 @@ function ShopCard({ shop, hi, onOpen }: { shop: SalonListItemDto; hi: boolean; o
           style={({ pressed }) => [styles.btn, styles.btnJoin, !queueOpen && styles.btnOff, pressed && styles.btnPressed]}
           accessibilityRole="button"
           accessibilityState={{ disabled: !queueOpen }}
-          accessibilityLabel={`${hi ? 'कतार में जुड़ें' : 'Join queue'}: ${shop.name}`}
+          accessibilityLabel={`${hi ? hiText('कतार में जुड़ें') : 'Join queue'}: ${shop.name}`}
         >
           <View style={[styles.btnFace, styles.btnFaceJoin]}>
             <Text style={styles.btnIcon}>👥</Text>
-            <Text style={styles.btnText}>{hi ? 'कतार\nजुड़ें' : 'Join\nQueue'}</Text>
+            <Text style={styles.btnText}>{hi ? hiText('कतार\nजुड़ें') : 'Join\nQueue'}</Text>
           </View>
         </Pressable>
         <Pressable
@@ -155,11 +157,11 @@ function ShopCard({ shop, hi, onOpen }: { shop: SalonListItemDto; hi: boolean; o
           style={({ pressed }) => [styles.btn, styles.btnBook, !bookOpen && styles.btnOff, pressed && styles.btnPressed]}
           accessibilityRole="button"
           accessibilityState={{ disabled: !bookOpen }}
-          accessibilityLabel={`${hi ? 'बुक करें' : 'Book now'}: ${shop.name}`}
+          accessibilityLabel={`${hi ? hiText('बुक करें') : 'Book now'}: ${shop.name}`}
         >
           <View style={[styles.btnFace, styles.btnFaceBook]}>
             <Text style={styles.btnIcon}>📅</Text>
-            <Text style={styles.btnText}>{hi ? 'अभी\nबुक' : 'Book\nNow'}</Text>
+            <Text style={styles.btnText}>{hi ? hiText('अभी\nबुक') : 'Book\nNow'}</Text>
           </View>
         </Pressable>
       </View>

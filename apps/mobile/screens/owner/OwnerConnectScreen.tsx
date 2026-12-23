@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { CONNECT_INBOX_CATEGORIES, CONNECT_INBOX_CATEGORY_LABEL, type ConnectConversationSummaryDto } from '@barbercue/shared';
+import { CONNECT_INBOX_CATEGORIES, CONNECT_INBOX_CATEGORY_LABEL, type ConnectConversationSummaryDto, readsHindi } from '@barbercue/shared';
 import type { OwnerShopStackParamList } from '../../navigation/OwnerShopStack';
 import { connectApi, connectErrorText, whenLabel } from '../../lib/connect';
 import { getRealtimeSocket } from '../../lib/realtime';
@@ -13,6 +13,7 @@ import { useThemedStyles, useThemeTokens, type ThemeTokens } from '../../lib/the
 import { EmptyState, Screen } from '../../components/ui';
 import { base, Btn, Chip, DateField, Expand, Input, Loading, Note, NoteHost, Row, Split, Tabs, Txt } from '../../components/owner/kit';
 import { ConnectAnalytics, ConnectSettings } from '../../components/owner/connect/ConnectAdmin';
+import { hiText } from '../../lib/hi-text';
 
 const FOLDERS: { id: string; label: string }[] = [
   ['all', 'All'], ['awaiting_salon', 'Unread / awaiting you'], ['new', 'New booking chats'], ['upcoming', 'Upcoming'], ['queue', 'Live queue'],
@@ -34,10 +35,10 @@ type Page = 'inbox' | 'settings' | 'analytics';
 export default function OwnerConnectScreen({ navigation }: Props) {
   const { selectedSalonId } = useSalon();
   const { language } = useLanguage();
-  const hi = language === 'HI';
+  const hi = readsHindi(language);
   const [page, setPage] = useState<Page>('inbox');
-  if (!selectedSalonId) return <Screen edges={['bottom']} contentStyle={base.page}><EmptyState title={hi ? 'दुकान चुनें' : 'Select a shop'} /></Screen>;
-  const tabs = <Tabs label="Connect sections" value={page} onChange={setPage} tabs={[{ id: 'inbox', label: hi ? 'इनबॉक्स' : 'Inbox' }, { id: 'settings', label: hi ? 'सेटिंग' : 'Settings' }, { id: 'analytics', label: hi ? 'आँकड़े' : 'Analytics' }]} />;
+  if (!selectedSalonId) return <Screen edges={['bottom']} contentStyle={base.page}><EmptyState title={hi ? hiText('दुकान चुनें') : 'Select a shop'} /></Screen>;
+  const tabs = <Tabs label="Connect sections" value={page} onChange={setPage} tabs={[{ id: 'inbox', label: hi ? hiText('इनबॉक्स') : 'Inbox' }, { id: 'settings', label: hi ? hiText('सेटिंग') : 'Settings' }, { id: 'analytics', label: hi ? hiText('आँकड़े') : 'Analytics' }]} />;
   if (page === 'inbox') return <Inbox key={selectedSalonId} salonId={selectedSalonId} tabs={tabs} onOpen={(c) => navigation.navigate('OwnerConnectChat', { conversationId: c.id, title: c.title })} />;
   return <NoteHost><Screen scroll edges={['bottom']} contentStyle={base.page} topKey={page}><View style={base.gap}>{tabs}{page === 'settings' ? <ConnectSettings key={selectedSalonId} salonId={selectedSalonId} /> : <ConnectAnalytics key={selectedSalonId} salonId={selectedSalonId} />}</View></Screen></NoteHost>;
 }

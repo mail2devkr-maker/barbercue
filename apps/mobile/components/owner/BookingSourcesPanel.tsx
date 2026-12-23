@@ -9,6 +9,7 @@ import {
   type CreateBookingAttributionCampaignDto,
   type PaginatedResult,
   type SalonTimezoneResultDto,
+  readsHindi,
 } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../../lib/api';
 import {
@@ -34,6 +35,7 @@ import { color, font, fontSize, radius, space } from '../../lib/theme';
 import { Button, Card, EmptyState, InlineError } from '../ui';
 import { QrMatrixView } from './QrMatrixView';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
+import { hiText } from '../../lib/hi-text';
 
 /**
  * Website parity for apps/web/components/owner/BookingSources.tsx: where bookings came from for any
@@ -52,7 +54,7 @@ const PRESETS: ReadonlyArray<{ id: PresetId; label: string }> = [
 
 export function BookingSourcesPanel({ salonId, language }: { salonId: string; language: Language }) {
   const styles = useThemedStyles(makeStyles);
-  const hi = language === Language.HI;
+  const hi = readsHindi(language);
   const base = `${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.salons}/${salonId}`;
   const attributionBase = `${base}/${OWNER_OPS_PATHS.bookingAttribution}`;
   const [zone, setZone] = useState<string | null | undefined>(undefined);
@@ -112,7 +114,7 @@ export function BookingSourcesPanel({ salonId, language }: { salonId: string; la
 
   if (zone === undefined) return <Text style={styles.muted}>…</Text>;
   if (zone === null) {
-    return <InlineError message={hi ? 'दुकान का समय क्षेत्र सेट नहीं है, इसलिए बुकिंग तारीखें सुरक्षित रूप से नहीं गिनी जा सकतीं। सेटिंग में समय क्षेत्र सेट करें।' : 'Your shop has no timezone yet, so booking dates cannot be computed safely. Set the timezone in Shop Settings.'} />;
+    return <InlineError message={hi ? hiText('दुकान का समय क्षेत्र सेट नहीं है, इसलिए बुकिंग तारीखें सुरक्षित रूप से नहीं गिनी जा सकतीं। सेटिंग में समय क्षेत्र सेट करें।') : 'Your shop has no timezone yet, so booking dates cannot be computed safely. Set the timezone in Shop Settings.'} />;
   }
 
   const create = async () => {
@@ -164,7 +166,7 @@ export function BookingSourcesPanel({ salonId, language }: { salonId: string; la
   return (
     <>
       <Card>
-        <Text style={styles.heading}>{hi ? 'बुकिंग कहाँ से आईं' : 'Where bookings came from'}</Text>
+        <Text style={styles.heading}>{hi ? hiText('बुकिंग कहाँ से आईं') : 'Where bookings came from'}</Text>
         <View style={styles.chips}>
           {PRESETS.map((p) => (
             <Pressable key={p.id} accessibilityRole="button" onPress={() => void loadSummary(presetRange(p.id, todayInZone(zone)))} style={styles.chip}>
@@ -173,21 +175,21 @@ export function BookingSourcesPanel({ salonId, language }: { salonId: string; la
           ))}
         </View>
         {!!summaryError && <InlineError message={summaryError} />}
-        {summary && range && (total === 0 ? <EmptyState title={hi ? 'इस सीमा में कोई बुकिंग नहीं' : 'No bookings in this range'} message={hi ? 'बड़ी सीमा चुनें।' : 'Try a wider range.'} /> : (
+        {summary && range && (total === 0 ? <EmptyState title={hi ? hiText('इस सीमा में कोई बुकिंग नहीं') : 'No bookings in this range'} message={hi ? hiText('बड़ी सीमा चुनें।') : 'Try a wider range.'} /> : (
           <>
             <Text style={styles.muted}>{`${summary.from} → ${summary.to}`}</Text>
             {bySource.map((row) => <Row key={row.source} title={sourceLabel(row.source)} value={String(row.bookingCount)} />)}
-            {byCampaign.length > 0 && <Text style={styles.sub}>{hi ? 'कैंपेन लिंक के अनुसार' : 'By campaign link'}</Text>}
+            {byCampaign.length > 0 && <Text style={styles.sub}>{hi ? hiText('कैंपेन लिंक के अनुसार') : 'By campaign link'}</Text>}
             {byCampaign.map((row) => <Row key={row.campaignId} title={row.label} note={sourceLabel(row.source)} value={String(row.bookingCount)} />)}
           </>
         ))}
-        <Text style={styles.muted}>{hi ? 'स्रोत दर्ज होने से पहले की पुरानी बुकिंग "दर्ज नहीं" दिखती हैं। उनका अनुमान नहीं लगाया जाता।' : 'Older bookings made before sources were recorded show as “Not recorded”. They are never guessed.'}</Text>
+        <Text style={styles.muted}>{hi ? hiText('स्रोत दर्ज होने से पहले की पुरानी बुकिंग "दर्ज नहीं" दिखती हैं। उनका अनुमान नहीं लगाया जाता।') : 'Older bookings made before sources were recorded show as “Not recorded”. They are never guessed.'}</Text>
       </Card>
 
       <Card>
-        <Text style={styles.heading}>{hi ? 'कैंपेन लिंक' : 'Campaign links'}</Text>
-        <Text style={styles.muted}>{hi ? 'हर जगह के लिए एक कोड बनाएँ जहाँ आप दुकान शेयर करते हैं। कोड एक ही बार दिखता है।' : 'Create one code for each place you share your shop (a Facebook post, an Instagram bio, a ChatGPT answer). The code is shown once, so copy it when it appears.'}</Text>
-        <Text style={styles.label}>{hi ? 'कहाँ शेयर किया' : 'Shared on'}</Text>
+        <Text style={styles.heading}>{hi ? hiText('कैंपेन लिंक') : 'Campaign links'}</Text>
+        <Text style={styles.muted}>{hi ? hiText('हर जगह के लिए एक कोड बनाएँ जहाँ आप दुकान शेयर करते हैं। कोड एक ही बार दिखता है।') : 'Create one code for each place you share your shop (a Facebook post, an Instagram bio, a ChatGPT answer). The code is shown once, so copy it when it appears.'}</Text>
+        <Text style={styles.label}>{hi ? hiText('कहाँ शेयर किया') : 'Shared on'}</Text>
         <View style={styles.chips}>
           {CAMPAIGN_SOURCES.map((s) => (
             <Pressable key={s.value} accessibilityRole="button" accessibilityState={{ selected: form.source === s.value }} onPress={() => setForm({ ...form, source: s.value })} style={[styles.chip, form.source === s.value && styles.chipOn]}>
@@ -195,55 +197,55 @@ export function BookingSourcesPanel({ salonId, language }: { salonId: string; la
             </Pressable>
           ))}
         </View>
-        <TextInput accessibilityLabel="Campaign name" placeholder={hi ? 'कैंपेन का नाम (जैसे दिवाली ऑफ़र पोस्ट)' : 'Campaign name (e.g. Diwali offer post)'} value={form.label} onChangeText={(v) => setForm({ ...form, label: v })} maxLength={MAX_LABEL_LENGTH} style={styles.input} />
+        <TextInput accessibilityLabel="Campaign name" placeholder={hi ? hiText('कैंपेन का नाम (जैसे दिवाली ऑफ़र पोस्ट)') : 'Campaign name (e.g. Diwali offer post)'} value={form.label} onChangeText={(v) => setForm({ ...form, label: v })} maxLength={MAX_LABEL_LENGTH} style={styles.input} />
         {!!formErrors.label && <Text style={styles.error}>{formErrors.label}</Text>}
         <View style={styles.row}>
-          <TextInput accessibilityLabel="First day" placeholder={hi ? 'पहला दिन YYYY-MM-DD (वैकल्पिक)' : 'First day YYYY-MM-DD (optional)'} value={form.firstDay} onChangeText={(v) => setForm({ ...form, firstDay: v })} maxLength={10} style={[styles.input, styles.flex]} />
-          <TextInput accessibilityLabel="Last day" placeholder={hi ? 'अंतिम दिन (वैकल्पिक)' : 'Last day (optional)'} value={form.lastDay} onChangeText={(v) => setForm({ ...form, lastDay: v })} maxLength={10} style={[styles.input, styles.flex]} />
+          <TextInput accessibilityLabel="First day" placeholder={hi ? hiText('पहला दिन YYYY-MM-DD (वैकल्पिक)') : 'First day YYYY-MM-DD (optional)'} value={form.firstDay} onChangeText={(v) => setForm({ ...form, firstDay: v })} maxLength={10} style={[styles.input, styles.flex]} />
+          <TextInput accessibilityLabel="Last day" placeholder={hi ? hiText('अंतिम दिन (वैकल्पिक)') : 'Last day (optional)'} value={form.lastDay} onChangeText={(v) => setForm({ ...form, lastDay: v })} maxLength={10} style={[styles.input, styles.flex]} />
         </View>
         {!!(formErrors.firstDay || formErrors.lastDay || formErrors.source) && <Text style={styles.error}>{formErrors.firstDay ?? formErrors.lastDay ?? formErrors.source}</Text>}
-        <Button title={busy === 'create' ? (hi ? 'बनाया जा रहा है…' : 'Creating…') : (hi ? 'कैंपेन कोड बनाएँ' : 'Create campaign code')} onPress={() => void create()} disabled={busy !== null} />
+        <Button title={busy === 'create' ? (hi ? hiText('बनाया जा रहा है…') : 'Creating…') : (hi ? hiText('कैंपेन कोड बनाएँ') : 'Create campaign code')} onPress={() => void create()} disabled={busy !== null} />
 
         {created && (
           <View style={styles.created} accessibilityLabel="New campaign link">
-            <Text style={styles.lineStrong}>{`${created.label}: ${hi ? 'तैयार। कोड केवल एक बार दिखेगा।' : 'ready. The code is shown only once and cannot be recovered. Share or save the link now.'}`}</Text>
-            {createdLink === undefined && <Text style={styles.muted}>{hi ? 'लिंक तैयार हो रहा है…' : 'Preparing your link…'}</Text>}
+            <Text style={styles.lineStrong}>{`${created.label}: ${hi ? hiText('तैयार। कोड केवल एक बार दिखेगा।') : 'ready. The code is shown only once and cannot be recovered. Share or save the link now.'}`}</Text>
+            {createdLink === undefined && <Text style={styles.muted}>{hi ? hiText('लिंक तैयार हो रहा है…') : 'Preparing your link…'}</Text>}
             {createdLink && (
               <>
                 <Text selectable style={styles.code}>{createdLink}</Text>
-                <View style={styles.qr}><QrMatrixView value={createdLink} label={hi ? 'कैंपेन लिंक का QR कोड' : 'QR code for this campaign link'} /></View>
-                <Button title={hi ? 'लिंक शेयर / कॉपी करें' : 'Share / copy link'} variant="outline" onPress={() => void Share.share({ message: createdLink })} />
+                <View style={styles.qr}><QrMatrixView value={createdLink} label={hi ? hiText('कैंपेन लिंक का QR कोड') : 'QR code for this campaign link'} /></View>
+                <Button title={hi ? hiText('लिंक शेयर / कॉपी करें') : 'Share / copy link'} variant="outline" onPress={() => void Share.share({ message: createdLink })} />
               </>
             )}
-            {createdLink === null && <Text style={styles.muted}>{hi ? 'दुकान का सार्वजनिक पता अभी उपलब्ध नहीं, इसलिए लिंक नहीं बन सका। नीचे का कोड कॉपी करें।' : "FastQue could not build a link right now because your shop's public address is not available. You can still copy the code below."}</Text>}
-            <Text style={styles.label}>{hi ? 'कैंपेन कोड' : 'Campaign code'}</Text>
+            {createdLink === null && <Text style={styles.muted}>{hi ? hiText('दुकान का सार्वजनिक पता अभी उपलब्ध नहीं, इसलिए लिंक नहीं बन सका। नीचे का कोड कॉपी करें।') : "FastQue could not build a link right now because your shop's public address is not available. You can still copy the code below."}</Text>}
+            <Text style={styles.label}>{hi ? hiText('कैंपेन कोड') : 'Campaign code'}</Text>
             <Text selectable style={styles.code} testID="campaign-code">{created.token}</Text>
             <View style={styles.row}>
-              <Button title={hi ? 'कोड शेयर / कॉपी करें' : 'Share / copy code'} variant="outline" onPress={() => void Share.share({ message: created.token })} style={styles.flex} />
-              <Button title={hi ? 'मैंने सहेज लिया' : 'I have saved it'} variant="secondary" onPress={() => setCreated(null)} style={styles.flex} />
+              <Button title={hi ? hiText('कोड शेयर / कॉपी करें') : 'Share / copy code'} variant="outline" onPress={() => void Share.share({ message: created.token })} style={styles.flex} />
+              <Button title={hi ? hiText('मैंने सहेज लिया') : 'I have saved it'} variant="secondary" onPress={() => setCreated(null)} style={styles.flex} />
             </View>
           </View>
         )}
 
         {!!listError && <InlineError message={listError} />}
-        {campaigns.length === 0 && !listError ? <Text style={styles.muted}>{hi ? 'अभी कोई कैंपेन लिंक नहीं।' : 'No campaign links yet. Create your first one above.'}</Text> : campaigns.map((c) => {
+        {campaigns.length === 0 && !listError ? <Text style={styles.muted}>{hi ? hiText('अभी कोई कैंपेन लिंक नहीं।') : 'No campaign links yet. Create your first one above.'}</Text> : campaigns.map((c) => {
           const status = campaignStatus(c);
           return (
             <View key={c.id} style={styles.campaign}>
               <Row title={c.label} note={`${sourceLabel(c.source)} · ${formatShopDate(c.startsAt, zone)} – ${formatLastDay(c.endsAt, zone)} · ${STATUS_LABEL[status]}`} value={String(c.bookingCount)} />
               {status !== 'REVOKED' && (confirmRevoke === c.id ? (
                 <View style={styles.row}>
-                  <Button title={busy === c.id ? '…' : hi ? 'हाँ, बंद करें' : 'Yes, turn off'} onPress={() => void revoke(c.id)} disabled={busy !== null} style={styles.flex} />
-                  <Button title={hi ? 'रखें' : 'Keep'} variant="outline" onPress={() => setConfirmRevoke(null)} disabled={busy !== null} style={styles.flex} />
+                  <Button title={busy === c.id ? '…' : hi ? hiText('हाँ, बंद करें') : 'Yes, turn off'} onPress={() => void revoke(c.id)} disabled={busy !== null} style={styles.flex} />
+                  <Button title={hi ? hiText('रखें') : 'Keep'} variant="outline" onPress={() => setConfirmRevoke(null)} disabled={busy !== null} style={styles.flex} />
                 </View>
               ) : (
-                <Button title={hi ? 'बंद करें' : `Turn off ${c.label}`} variant="outline" onPress={() => setConfirmRevoke(c.id)} />
+                <Button title={hi ? hiText('बंद करें') : `Turn off ${c.label}`} variant="outline" onPress={() => setConfirmRevoke(c.id)} />
               ))}
             </View>
           );
         })}
-        {nextCursor && <Button title={hi ? 'और दिखाएँ' : 'Load more'} variant="outline" onPress={() => void loadCampaigns(nextCursor)} />}
-        <Text style={styles.muted}>{hi ? 'कैंपेन बंद करने पर नई बुकिंग उससे नहीं जुड़तीं। पुरानी बुकिंग का रिकॉर्ड रहता है।' : 'Turning a campaign off stops new bookings from being linked to it. Past bookings keep their record.'}</Text>
+        {nextCursor && <Button title={hi ? hiText('और दिखाएँ') : 'Load more'} variant="outline" onPress={() => void loadCampaigns(nextCursor)} />}
+        <Text style={styles.muted}>{hi ? hiText('कैंपेन बंद करने पर नई बुकिंग उससे नहीं जुड़तीं। पुरानी बुकिंग का रिकॉर्ड रहता है।') : 'Turning a campaign off stops new bookings from being linked to it. Past bookings keep their record.'}</Text>
       </Card>
     </>
   );

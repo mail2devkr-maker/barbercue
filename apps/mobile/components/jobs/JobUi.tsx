@@ -5,6 +5,7 @@ import { date, experience, payRange, talentError, talentSend, useTalentCopy, wor
 import { Screen } from '../ui';
 import { base, Box, Btn, Chip, Input, MONTHS, Note, NoteHost, Row, Select, Txt } from '../owner/kit';
 import { wordOptions } from '../owner/hire/Profile';
+import { hiText } from '../../lib/hi-text';
 
 export const jobUrl = (id: string) => `https://fastque.com/talent/jobs/${id}`;
 export const profileUrl = (slug: string) => `https://fastque.com/talent/professionals/${slug}`;
@@ -34,7 +35,7 @@ export function JobCard({ job, onOpen }: { job: TalentVacancyCard; onOpen: (id: 
         {job.immediateJoining && <Chip text={t('immediate')} />}
       </Row>
       <Txt kind="muted">{t('applyBy')} {date(job.applyBy)}</Txt>
-      <Btn label={hi ? 'नौकरी देखें' : 'View job'} a11y={`${hi ? 'नौकरी देखें' : 'View job'}: ${job.title}`} onPress={() => onOpen(job.id)} />
+      <Btn label={hi ? hiText('नौकरी देखें') : 'View job'} a11y={`${hi ? hiText('नौकरी देखें') : 'View job'}: ${job.title}`} onPress={() => onOpen(job.id)} />
     </Box>
   );
 }
@@ -51,7 +52,7 @@ export function ReportForm({ targetType, targetId }: { targetType: 'VACANCY' | '
   const send = () => {
     setBusy(true);
     talentSend('reports', { targetType, targetId, reason, details })
-      .then(() => setMsg({ ok: true, text: hi ? '✓ शिकायत भेज दी गई' : '✓ Report sent' }))
+      .then(() => setMsg({ ok: true, text: hi ? hiText('✓ शिकायत भेज दी गई') : '✓ Report sent' }))
       .catch((e: unknown) => setMsg({ ok: false, text: talentError(e) }))
       .finally(() => setBusy(false));
   };
@@ -86,7 +87,7 @@ export function MonthField({ label, value, onChange, withDay, from, to, optional
     setSeen(full);
     onChange(full);
   };
-  const w = (en: string, hindi: string) => (hi ? hindi : en);
+  const w = (en: string, hindi: string) => (hi ? hiText(hindi) : en);
   return (
     <View style={base.gap}>
       <Txt kind="strong">{label}</Txt>

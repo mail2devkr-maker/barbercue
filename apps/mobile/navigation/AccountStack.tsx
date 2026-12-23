@@ -26,12 +26,13 @@ import HomeBookingScreen from '../screens/home-services/HomeBookingScreen';
 import HomeTrackingScreen from '../screens/home-services/HomeTrackingScreen';
 import HomeAccountScreen from '../screens/home-services/HomeAccountScreen';
 import HomeCommunityScreen from '../screens/home-services/HomeCommunityScreen';
-import { isCustomerActivityType } from '@barbercue/shared';
+import { isCustomerActivityType, readsHindi } from '@barbercue/shared';
 import { useStackOptions } from './screenOptions';
 import { HomeHeaderButton } from './HomeHeaderButton';
 import { useLanguage } from '../lib/language-context';
 import { isCreditsEnabled } from '../lib/feature-flags';
 import type { AccountStackParamList } from './types';
+import { hiText } from '../lib/hi-text';
 
 const Stack = createNativeStackNavigator<AccountStackParamList>();
 
@@ -43,7 +44,7 @@ function CustomerNotificationsScreen() {
 export default function AccountStack() {
   const stackOptions = useStackOptions();
   const { t, language } = useLanguage();
-  const L = (en: string, hi: string) => (language === 'HI' ? hi : en);
+  const L = (en: string, hi: string) => (readsHindi(language) ? hiText(hi) : en);
   return (
     // Every header follows the theme (no light native default above a dark screen — owner video, 3 Dec).
     <Stack.Navigator screenOptions={stackOptions}>

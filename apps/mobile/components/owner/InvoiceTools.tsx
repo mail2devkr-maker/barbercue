@@ -8,12 +8,14 @@ import {
   Language,
   type BillingProfileDto,
   type InvoiceDetailDto,
+  readsHindi,
 } from '@barbercue/shared';
 import { apiDownloadFile, apiFetch, ApiError } from '../../lib/api';
 import { newIdempotencyKey } from '../../lib/idempotency';
 import { color, font, fontSize, radius, space } from '../../lib/theme';
 import { Button, Card, InlineError } from '../ui';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
+import { hiText } from '../../lib/hi-text';
 
 /**
  * Website parity for Billing & invoices (apps/web/components/owner/InvoicesPanel.tsx and
@@ -66,7 +68,7 @@ const COPY = {
   },
 } as const;
 type Copy = (typeof COPY)['en'];
-const copyFor = (language: Language): Copy => (language === Language.HI ? (COPY.hi as unknown as Copy) : COPY.en);
+const copyFor = (language: Language): Copy => (readsHindi(language) ? hiText((COPY.hi as unknown as Copy)) : COPY.en);
 
 function errorText(err: unknown, fallback: string): string {
   return err instanceof ApiError ? err.message : fallback;

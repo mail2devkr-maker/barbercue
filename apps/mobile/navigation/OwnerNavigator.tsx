@@ -4,7 +4,7 @@ import { ActivityIndicator, Linking, StyleSheet, View } from 'react-native';
 import { AssistantFab } from '../components/assistant/AssistantFab';
 import { ThemeFab } from '../components/ThemeFab';
 import { OwnerLiveAlerts } from '../components/owner/OwnerLiveAlerts';
-import { SalonStatus, type OwnerBookingFilter } from '@barbercue/shared';
+import { SalonStatus, type OwnerBookingFilter, readsHindi } from '@barbercue/shared';
 import OwnerDashboardScreen from '../screens/owner/OwnerDashboardScreen';
 import OwnerQueueScreen from '../screens/owner/OwnerQueueScreen';
 import OwnerBookingsScreen from '../screens/owner/OwnerBookingsScreen';
@@ -27,6 +27,7 @@ import { subscribeToOwnerBookingPushNavigation } from '../lib/push-navigation';
 import { subscribeQueueArrivalNavigation } from '../lib/queue-push-navigation';
 import { OwnerArrivalPromptCoordinator } from '../components/owner/OwnerArrivalPromptCoordinator';
 import { statusBarStyleFor, useThemedStyles, useThemeTokens, type ThemeTokens } from '../lib/theme-mode';
+import { hiText } from '../lib/hi-text';
 
 export type OwnerTabParamList = {
   OwnerDashboardTab: undefined;
@@ -55,7 +56,7 @@ type BusinessPanel = NonNullable<NonNullable<OwnerShopStackParamList['OwnerBusin
 // Same groups, order and wording as the website's sidebar (apps/web/components/owner/owner-nav.ts).
 // The few sections the app has no page for open on the website.
 function ownerMenuSections(hi: boolean, nav: () => TabNav | null, shopId: () => string | null): AppMenuSection[] {
-  const L = (en: string, hin: string) => (hi ? hin : en);
+  const L = (en: string, hin: string) => (hi ? hiText(hin) : en);
   const tab = (name: string, params?: object) => () => nav()?.navigate(name, params);
   const shop = (screen: string, params?: object) => () => nav()?.navigate('OwnerShopTab', { screen, params, initial: false });
   const panel = (p: BusinessPanel) => shop('OwnerBusiness', { initialPanel: p });
@@ -267,7 +268,7 @@ function OwnerTabs() {
       <Tab.Screen
         name="OwnerMenuTab"
         component={OwnerMenuTabPlaceholder}
-        options={tabOptions(language === 'HI' ? 'मेन्यू' : 'Menu', 'menu')}
+        options={tabOptions(readsHindi(language) ? hiText('मेन्यू') : 'Menu', 'menu')}
         listeners={({ navigation }) => ({
           tabPress: (e) => {
             e.preventDefault();
@@ -280,8 +281,8 @@ function OwnerTabs() {
     <AppMenuSheet
       visible={menuOpen}
       onClose={() => setMenuOpen(false)}
-      title={language === 'HI' ? 'मेन्यू' : 'Menu'}
-      sections={ownerMenuSections(language === 'HI', () => tabNav.current, () => selectedSalonId)}
+      title={readsHindi(language) ? hiText('मेन्यू') : 'Menu'}
+      sections={ownerMenuSections(readsHindi(language), () => tabNav.current, () => selectedSalonId)}
     />
     <ThemeFab tabBarHeight={60 + insets.bottom} includeBottomInset />
     <AssistantFab tabBarHeight={60 + insets.bottom} includeBottomInset onOpen={() => navigationRef.navigate('OwnerAccountTab', { screen: 'Assistant', initial: false, params: { salonId: selectedSalonId ?? undefined } })} />

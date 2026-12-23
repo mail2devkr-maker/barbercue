@@ -15,6 +15,7 @@ import {
 import { font, fontSize, space } from '../../lib/theme';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
 import { CustomValueRow, ScaleSlider } from './ScaleSlider';
+import { hiText } from '../../lib/hi-text';
 
 const rupees = (n: number) => `₹${new Intl.NumberFormat('en-IN').format(n)}`;
 
@@ -48,15 +49,15 @@ export function DistanceScale({
   const [error, setError] = useState<string | null>(null);
   useEffect(() => setPosition(positionFromDistance(radiusKm)), [radiusKm]);
 
-  const anyLabel = hi ? 'कोई भी दूरी' : 'Any distance';
+  const anyLabel = hi ? hiText('कोई भी दूरी') : 'Any distance';
   const describe = (p: number) => {
     const km = distanceFromPosition(p);
-    return km === null ? anyLabel : `${hi ? 'अंदर' : 'Within'} ${formatDistanceKm(km)}`;
+    return km === null ? anyLabel : `${hi ? hiText('अंदर') : 'Within'} ${formatDistanceKm(km)}`;
   };
   // A custom radius off the marks (e.g. 35 km) is shown as itself, not as the thumb's end mark.
   const offScale = radiusKm !== null && !DISTANCE_SCALE_KM.includes(radiusKm as (typeof DISTANCE_SCALE_KM)[number]);
   const label = offScale && position === positionFromDistance(radiusKm)
-    ? `${hi ? 'अंदर' : 'Within'} ${formatDistanceKm(radiusKm)}`
+    ? `${hi ? hiText('अंदर') : 'Within'} ${formatDistanceKm(radiusKm)}`
     : describe(position);
 
   const commit = useCallback((v: number[]) => onSelect(distanceFromPosition(v[0])), [onSelect]);
@@ -76,14 +77,14 @@ export function DistanceScale({
         values={[position]}
         onChange={(v) => setPosition(v[0])}
         onCommit={commit}
-        accessibilityLabels={[hi ? 'दूरी' : 'Distance']}
+        accessibilityLabels={[hi ? hiText('दूरी') : 'Distance']}
         describe={describe}
         testID="distance-scale"
       />
       <CustomValueRow
-        label={hi ? 'कस्टम दूरी (km, 500 तक)' : 'Custom distance (km, up to 500)'}
-        fields={[{ placeholder: hi ? 'जैसे 35' : 'e.g. 35', value: text, onChange: setText, accessibilityLabel: hi ? 'कस्टम दूरी km में' : 'Custom distance in km', testID: 'distance-custom' }]}
-        applyLabel={hi ? 'लगाएं' : 'Apply'}
+        label={hi ? hiText('कस्टम दूरी (km, 500 तक)') : 'Custom distance (km, up to 500)'}
+        fields={[{ placeholder: hi ? hiText('जैसे 35') : 'e.g. 35', value: text, onChange: setText, accessibilityLabel: hi ? hiText('कस्टम दूरी km में') : 'Custom distance in km', testID: 'distance-custom' }]}
+        applyLabel={hi ? hiText('लगाएं') : 'Apply'}
         onApply={applyCustom}
         error={error}
       />
@@ -112,7 +113,7 @@ export function PriceScale({
   useEffect(() => setRange(fromProps()), [priceMin, priceMax]);
 
   const describe = (v: number) => (v >= PRICE_SCALE.max ? `${rupees(PRICE_SCALE.max)}+` : rupees(v));
-  const anyLabel = hi ? 'कोई भी कीमत' : 'Any price';
+  const anyLabel = hi ? hiText('कोई भी कीमत') : 'Any price';
   // Custom values beyond the scale are shown exactly (the thumbs sit at the ends).
   const shownMin = priceMin !== null && priceMin > PRICE_SCALE.max ? priceMin : range[0];
   const shownMax = priceMax !== null && priceMax > PRICE_SCALE.max ? priceMax : range[1];
@@ -128,10 +129,10 @@ export function PriceScale({
   function applyCustom() {
     const lo = parseCustomNumber(minText, { min: 0 });
     const hiV = parseCustomNumber(maxText, { min: 0 });
-    if ('error' in lo) return setError(`${hi ? 'न्यूनतम' : 'Min'}: ${lo.error}`);
-    if ('error' in hiV) return setError(`${hi ? 'अधिकतम' : 'Max'}: ${hiV.error}`);
+    if ('error' in lo) return setError(`${hi ? hiText('न्यूनतम') : 'Min'}: ${lo.error}`);
+    if ('error' in hiV) return setError(`${hi ? hiText('अधिकतम') : 'Max'}: ${hiV.error}`);
     if (lo.value !== null && hiV.value !== null && lo.value > hiV.value) {
-      return setError(hi ? 'न्यूनतम, अधिकतम से ज़्यादा नहीं हो सकता' : 'Min can’t be more than max');
+      return setError(hi ? hiText('न्यूनतम, अधिकतम से ज़्यादा नहीं हो सकता') : 'Min can’t be more than max');
     }
     setError(null);
     onSelect(lo.value, hiV.value);
@@ -147,17 +148,17 @@ export function PriceScale({
         values={range}
         onChange={setRange}
         onCommit={commit}
-        accessibilityLabels={[hi ? 'न्यूनतम कीमत' : 'Minimum price', hi ? 'अधिकतम कीमत' : 'Maximum price']}
+        accessibilityLabels={[hi ? hiText('न्यूनतम कीमत') : 'Minimum price', hi ? hiText('अधिकतम कीमत') : 'Maximum price']}
         describe={describe}
         testID="price-scale"
       />
       <CustomValueRow
-        label={hi ? 'कस्टम कीमत (कोई भी रकम)' : 'Custom price (any amount)'}
+        label={hi ? hiText('कस्टम कीमत (कोई भी रकम)') : 'Custom price (any amount)'}
         fields={[
-          { placeholder: hi ? 'न्यूनतम ₹' : 'Min ₹', value: minText, onChange: setMinText, accessibilityLabel: hi ? 'न्यूनतम कीमत' : 'Custom minimum price', testID: 'price-custom-min' },
-          { placeholder: hi ? 'अधिकतम ₹' : 'Max ₹', value: maxText, onChange: setMaxText, accessibilityLabel: hi ? 'अधिकतम कीमत' : 'Custom maximum price', testID: 'price-custom-max' },
+          { placeholder: hi ? hiText('न्यूनतम ₹') : 'Min ₹', value: minText, onChange: setMinText, accessibilityLabel: hi ? hiText('न्यूनतम कीमत') : 'Custom minimum price', testID: 'price-custom-min' },
+          { placeholder: hi ? hiText('अधिकतम ₹') : 'Max ₹', value: maxText, onChange: setMaxText, accessibilityLabel: hi ? hiText('अधिकतम कीमत') : 'Custom maximum price', testID: 'price-custom-max' },
         ]}
-        applyLabel={hi ? 'लगाएं' : 'Apply'}
+        applyLabel={hi ? hiText('लगाएं') : 'Apply'}
         onApply={applyCustom}
         error={error}
       />
@@ -180,13 +181,13 @@ export function RatingScale({
   const [error, setError] = useState<string | null>(null);
   useEffect(() => setPosition(positionFromRating(minRating)), [minRating]);
 
-  const anyLabel = hi ? 'कोई भी रेटिंग' : 'Any rating';
+  const anyLabel = hi ? hiText('कोई भी रेटिंग') : 'Any rating';
   const describe = (p: number) => {
     const r = ratingFromPosition(p);
-    return r === null ? anyLabel : `${r}★ ${hi ? 'और ऊपर' : '& up'}`;
+    return r === null ? anyLabel : `${r}★ ${hi ? hiText('और ऊपर') : '& up'}`;
   };
   const exact = minRating !== null && !RATING_SCALE.includes(minRating as (typeof RATING_SCALE)[number]);
-  const label = exact && position === positionFromRating(minRating) ? `${minRating}★ ${hi ? 'और ऊपर' : '& up'}` : describe(position);
+  const label = exact && position === positionFromRating(minRating) ? `${minRating}★ ${hi ? hiText('और ऊपर') : '& up'}` : describe(position);
 
   const commit = useCallback((v: number[]) => onSelect(ratingFromPosition(v[0])), [onSelect]);
   function applyCustom() {
@@ -205,14 +206,14 @@ export function RatingScale({
         values={[position]}
         onChange={(v) => setPosition(v[0])}
         onCommit={commit}
-        accessibilityLabels={[hi ? 'न्यूनतम रेटिंग' : 'Minimum rating']}
+        accessibilityLabels={[hi ? hiText('न्यूनतम रेटिंग') : 'Minimum rating']}
         describe={describe}
         testID="rating-scale"
       />
       <CustomValueRow
-        label={hi ? 'कस्टम रेटिंग (1 से 5, जैसे 4.2)' : 'Custom rating (1 to 5, e.g. 4.2)'}
-        fields={[{ placeholder: '4.2', value: text, onChange: setText, accessibilityLabel: hi ? 'कस्टम न्यूनतम रेटिंग' : 'Custom minimum rating', testID: 'rating-custom' }]}
-        applyLabel={hi ? 'लगाएं' : 'Apply'}
+        label={hi ? hiText('कस्टम रेटिंग (1 से 5, जैसे 4.2)') : 'Custom rating (1 to 5, e.g. 4.2)'}
+        fields={[{ placeholder: '4.2', value: text, onChange: setText, accessibilityLabel: hi ? hiText('कस्टम न्यूनतम रेटिंग') : 'Custom minimum rating', testID: 'rating-custom' }]}
+        applyLabel={hi ? hiText('लगाएं') : 'Apply'}
         onApply={applyCustom}
         error={error}
       />

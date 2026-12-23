@@ -1,4 +1,5 @@
-import { createOfferSchema, DASHBOARD_PATHS, type CreateOfferInput, type OfferDto } from '@barbercue/shared';
+import { createOfferSchema, DASHBOARD_PATHS, type CreateOfferInput, type OfferDto, readsHindi } from '@barbercue/shared';
+import { hiDateLocale } from './hi-text';
 
 export type OwnerOfferForm = {
   kind: CreateOfferInput['kind'];
@@ -161,7 +162,7 @@ export function ownerOfferTimeText(iso: string, timeZone: string, language: stri
   const ms = Date.parse(iso);
   if (!Number.isFinite(ms)) return iso;
   try {
-    return new Intl.DateTimeFormat(language === 'HI' ? 'hi-IN' : 'en-IN', {
+    return new Intl.DateTimeFormat(readsHindi(language) ? hiDateLocale() : 'en-IN', {
       timeZone,
       dateStyle: 'medium',
       timeStyle: 'short',

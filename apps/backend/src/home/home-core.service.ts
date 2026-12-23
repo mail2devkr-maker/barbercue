@@ -5,6 +5,8 @@ import {
   HOME_DEFAULT_SETTINGS,
   NotificationCategory,
   homeHindi,
+  readsHindi,
+  toHinglish,
   homeSettingsSchema,
   type HomeSettings,
   type NotificationType,
@@ -110,20 +112,20 @@ export class HomeCoreService {
   }
 
   /** A failed lookup never stops the notice; it goes out in English. */
-  private async wantsHindi(userId: string): Promise<boolean> {
+  private async languageOf(userId: string): Promise<string | null> {
     const user = await this.prisma.user
       .findUnique({
         where: { id: userId },
         select: { preferredLanguage: true },
       })
       .catch(() => null);
-    return user?.preferredLanguage === 'HI';
+    return user?.preferredLanguage ?? null;
   }
 
   /**
    * Deduplicated by event key through the existing delivery ledger (in-app + push, with retries).
    * Called after the business transaction commits and never fails it. No SMS/email/WhatsApp is sent.
-   * Worded in Hindi when the recipient's account language is Hindi; staff admin notices stay English.
+   * Worded in Hindi or Hinglish when that is the recipient's account language; staff admin notices stay English.
    */
   async notify(
     userId: string | null | undefined,
@@ -136,12 +138,14 @@ export class HomeCoreService {
   ): Promise<void> {
     if (!userId) return;
     try {
-      if (
-        !deepLink.startsWith('/dashboard/admin') &&
-        (await this.wantsHindi(userId))
-      ) {
-        title = homeHindi(title);
-        body = homeHindi(body);
+      const language = deepLink.startsWith('/dashboard/admin')
+        ? null
+        : await this.languageOf(userId);
+      if (readsHindi(language)) {
+        const word = (text: string) =>
+          language === 'HINGLISH' ? toHinglish(homeHindi(text)) : homeHindi(text);
+        title = word(title);
+        body = word(body);
       }
       await this.delivery.deliverToUser({
         dedupeKey: `${type}:${key}:${userId}`,

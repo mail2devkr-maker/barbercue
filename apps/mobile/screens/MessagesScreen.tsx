@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { CONNECT_INBOX_CATEGORIES, CONNECT_INBOX_CATEGORY_LABEL, type ConnectConversationSummaryDto } from '@barbercue/shared';
+import { CONNECT_INBOX_CATEGORIES, CONNECT_INBOX_CATEGORY_LABEL, type ConnectConversationSummaryDto, readsHindi } from '@barbercue/shared';
 import type { AccountStackParamList } from '../navigation/types';
 import { connectApi, connectErrorText, whenLabel } from '../lib/connect';
 import { getRealtimeSocket } from '../lib/realtime';
@@ -10,6 +10,7 @@ import { useLanguage } from '../lib/language-context';
 import { radius, space } from '../lib/theme';
 import { useThemedStyles, useThemeTokens, type ThemeTokens } from '../lib/theme-mode';
 import { base, Box, Btn, Check, Chip, Expand, Input, Loading, Note, Row, Split, Tabs, Txt } from '../components/owner/kit';
+import { hiText } from '../lib/hi-text';
 
 type Category = 'ALL' | (typeof CONNECT_INBOX_CATEGORIES)[number] | 'ARCHIVED';
 const CATEGORIES: Category[] = ['ALL', ...CONNECT_INBOX_CATEGORIES.filter((c) => (c as string) !== 'ARCHIVED'), 'ARCHIVED'];
@@ -30,7 +31,7 @@ type Props = NativeStackScreenProps<AccountStackParamList, 'Messages'>;
 export default function MessagesScreen({ navigation }: Props) {
   const s = useThemedStyles(makeStyles);
   const { color } = useThemeTokens();
-  const hi = useLanguage().language === 'HI';
+  const hi = readsHindi(useLanguage().language);
   const [category, setCategory] = useState<Category>('ALL');
   const [q, setQ] = useState('');
   const [list, setList] = useState<ConnectConversationSummaryDto[] | null>(null);
@@ -76,16 +77,16 @@ export default function MessagesScreen({ navigation }: Props) {
         <View style={base.gap}>
           {error && <Note text={error} tone="bad" />}
           <Tabs label="Inbox categories" value={category} onChange={(c) => { setList(null); setCategory(c); }} tabs={CATEGORIES.map((id) => ({ id, label: labelOf(id), count: counts[id]?.unread }))} />
-          <Input label={hi ? 'खोजें' : 'Search'} value={q} onChange={setQ} placeholder={hi ? 'सैलून या संदेश खोजें' : 'Search salons or messages'} />
-          <Expand label={hi ? 'प्राइवेसी और सूचनाएँ' : 'Privacy & notifications'}><PrefsForm /></Expand>
+          <Input label={hi ? hiText('खोजें') : 'Search'} value={q} onChange={setQ} placeholder={hi ? hiText('सैलून या संदेश खोजें') : 'Search salons or messages'} />
+          <Expand label={hi ? hiText('प्राइवेसी और सूचनाएँ') : 'Privacy & notifications'}><PrefsForm /></Expand>
         </View>
       }
       ListEmptyComponent={
-        !list ? (error ? null : <Loading />) : q.trim() || category !== 'ALL' ? <Box><Txt kind="muted">{hi ? 'यहाँ कोई चैट नहीं है।' : 'No conversations here.'}</Txt></Box> : (
+        !list ? (error ? null : <Loading />) : q.trim() || category !== 'ALL' ? <Box><Txt kind="muted">{hi ? hiText('यहाँ कोई चैट नहीं है।') : 'No conversations here.'}</Txt></Box> : (
           <Box>
-            <Txt kind="strong">{hi ? 'अभी कोई चैट नहीं है।' : 'No conversations yet.'}</Txt>
-            <Txt kind="muted">{hi ? 'बुकिंग करते ही चैट अपने आप खुल जाती है। किसी भी बुकिंग पर “सैलून से चैट करें” भी दबा सकते हैं।' : 'A chat opens automatically when you book. You can also tap “Chat with Salon” on any booking.'}</Txt>
-            <Btn kind="primary" label={hi ? 'मेरी अपॉइंटमेंट' : 'My appointments'} onPress={() => navigation.getParent()?.navigate('BookingsTab', { screen: 'MyBookings' })} />
+            <Txt kind="strong">{hi ? hiText('अभी कोई चैट नहीं है।') : 'No conversations yet.'}</Txt>
+            <Txt kind="muted">{hi ? hiText('बुकिंग करते ही चैट अपने आप खुल जाती है। किसी भी बुकिंग पर “सैलून से चैट करें” भी दबा सकते हैं।') : 'A chat opens automatically when you book. You can also tap “Chat with Salon” on any booking.'}</Txt>
+            <Btn kind="primary" label={hi ? hiText('मेरी अपॉइंटमेंट') : 'My appointments'} onPress={() => navigation.getParent()?.navigate('BookingsTab', { screen: 'MyBookings' })} />
           </Box>
         )
       }

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { TALENT_COPY, TALENT_WORDS, talentProfessionLabel, type TalentCopyKey, type TalentVacancyCard } from '@barbercue/shared';
+import { TALENT_COPY, TALENT_WORDS, talentProfessionLabel, type TalentCopyKey, type TalentVacancyCard, readsHindi } from '@barbercue/shared';
 import { ApiError, apiFetch } from './api';
 import { useLanguage } from './language-context';
+import { hiText } from './hi-text';
 
 /** FastQue Talent helpers, same as the website's lib/talent.ts. The backend decides every rule. */
 export const talentGet = <T,>(path: string) => apiFetch<T>(`talent/${path}`);
@@ -42,24 +43,24 @@ export function useTalentLoad<T>(path: string | null) {
 /** Wording in the app's own language setting (the website keeps a separate choice for these pages). */
 export function useTalentCopy() {
   const { language } = useLanguage();
-  const lang = language === 'HI' ? ('hi' as const) : ('en' as const);
-  return { lang, hi: lang === 'hi', t: (k: TalentCopyKey) => TALENT_COPY[lang][k], prof: (slug: string) => talentProfessionLabel(slug, lang === 'hi') };
+  const lang = readsHindi(language) ? ('hi' as const) : ('en' as const);
+  return { lang, hi: lang === 'hi', t: (k: TalentCopyKey) => hiText(TALENT_COPY[lang][k]), prof: (slug: string) => hiText(talentProfessionLabel(slug, lang === 'hi')) };
 }
 
 export const rupees = (paise: number) => `₹${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(paise / 100)}`;
 const PER: Record<string, [string, string]> = { MONTH: ['month', 'महीना'], DAY: ['day', 'दिन'], HOUR: ['hour', 'घंटा'] };
 export function payRange(v: Pick<TalentVacancyCard, 'salaryMinPaise' | 'salaryMaxPaise' | 'payPeriod'>, hi = false): string {
   const range = v.salaryMaxPaise && v.salaryMaxPaise !== v.salaryMinPaise ? `${rupees(v.salaryMinPaise)} – ${rupees(v.salaryMaxPaise)}` : rupees(v.salaryMinPaise);
-  return `${range} / ${PER[v.payPeriod]?.[hi ? 1 : 0] ?? ''}`;
+  return `${range} / ${hiText(PER[v.payPeriod]?.[hi ? 1 : 0]) ?? ''}`;
 }
 export const date = (iso: string) => new Date(iso.length === 10 ? `${iso}T00:00:00` : iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 export const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 export function experience(months: number, hi = false): string {
-  if (!months) return hi ? 'फ्रेशर' : 'Fresher';
+  if (!months) return hi ? hiText('फ्रेशर') : 'Fresher';
   const y = Math.round(months / 1.2) / 10;
-  return hi ? `${y} साल` : `${y} ${y === 1 ? 'year' : 'years'}`;
+  return hi ? hiText(`${y} साल`) : `${y} ${y === 1 ? 'year' : 'years'}`;
 }
-export const word = (k: string, hi = false) => TALENT_WORDS[k]?.[hi ? 1 : 0] ?? k.toLowerCase().replace(/_/g, ' ');
+export const word = (k: string, hi = false) => hiText(TALENT_WORDS[k]?.[hi ? 1 : 0]) ?? k.toLowerCase().replace(/_/g, ' ');
 export const list = (s: string) => s.split(',').map((x) => x.trim()).filter(Boolean);
 /** Rupee text field to paise; empty means "not given". */
 export const toPaise = (s: string): number | null => (s.trim() === '' ? null : Math.round(Number(s) * 100));

@@ -1,11 +1,12 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { StyleSheet, Text } from 'react-native';
-import { DASHBOARD_PATHS, Language } from '@barbercue/shared';
+import { DASHBOARD_PATHS, Language, readsHindi } from '@barbercue/shared';
 import { apiFetch } from '../../lib/api';
 import { locationNudge, parseLocation, type LocationNudge } from '../../lib/location-proposal';
 import { fastQue, font, fontSize, lineHeightFor, space } from '../../lib/theme';
 import { PremiumButton, PremiumCard } from '../ui';
+import { hiText } from '../../lib/hi-text';
 
 const COPY: Record<LocationNudge, { en: string; hi: string; actionEn: string | null; actionHi: string | null }> = {
   missing: {
@@ -55,11 +56,11 @@ export function OwnerLocationNudge({ salonId, language, onSetLocation }: { salon
 
   if (!nudge) return null;
   const copy = COPY[nudge];
-  const hi = language === Language.HI;
-  const action = hi ? copy.actionHi : copy.actionEn;
+  const hi = readsHindi(language);
+  const action = hi ? hiText(copy.actionHi) : copy.actionEn;
   return (
     <PremiumCard style={styles.card}>
-      <Text style={styles.text}>📍 {hi ? copy.hi : copy.en}</Text>
+      <Text style={styles.text}>📍 {hi ? hiText(copy.hi) : copy.en}</Text>
       {action && <PremiumButton title={action} onPress={onSetLocation} style={styles.button} />}
     </PremiumCard>
   );

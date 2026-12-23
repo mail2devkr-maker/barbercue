@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { DISCOVERY_PATHS, Language, QUEUE_CLOSED_TODAY_MESSAGE, QUEUE_PAUSED_MESSAGE, SHOP_CLOSED_TODAY_MESSAGE, VERIFICATION_BADGE_CAPTION, formatMoney, salonOfferHeadline, searchSalonServices, summarizeServiceNames } from '@barbercue/shared';
+import { DISCOVERY_PATHS, Language, QUEUE_CLOSED_TODAY_MESSAGE, QUEUE_PAUSED_MESSAGE, SHOP_CLOSED_TODAY_MESSAGE, VERIFICATION_BADGE_CAPTION, formatMoney, salonOfferHeadline, searchSalonServices, summarizeServiceNames, readsHindi } from '@barbercue/shared';
 import type { PublicSalonStatusDto, SalonProfileDto, ServiceDto } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../lib/api';
 import { useRecordSalonView } from '../lib/record-salon-view';
@@ -15,6 +15,7 @@ import { AskOnWhatsApp } from '../components/whatsapp/AskOnWhatsApp';
 import { shopChatWhatsAppText } from '../lib/whatsapp';
 import type { SearchStackParamList } from '../navigation/types';
 import { useThemedStyles, useThemeTokens, type ThemeTokens } from '../lib/theme-mode';
+import { hiText } from '../lib/hi-text';
 
 type Props = NativeStackScreenProps<SearchStackParamList, 'SalonProfile'>;
 
@@ -236,7 +237,7 @@ export default function SalonProfileScreen({ route, navigation }: Props) {
               ? salon.offers?.map((o) => `\n• ${[
                   o.title,
                   o.schedule,
-                  o.minimumBookingAmount !== null ? `${language === Language.HI ? 'न्यूनतम बिल' : 'minimum bill'} ${formatMoney(o.minimumBookingAmount, salon.currency, salon.countryCode)}` : null,
+                  o.minimumBookingAmount !== null ? `${readsHindi(language) ? hiText('न्यूनतम बिल') : 'minimum bill'} ${formatMoney(o.minimumBookingAmount, salon.currency, salon.countryCode)}` : null,
                 ].filter(Boolean).join(' · ')}`)
               : ''}
           </Text>

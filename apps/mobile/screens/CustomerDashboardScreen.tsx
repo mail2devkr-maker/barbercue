@@ -16,6 +16,7 @@ import {
   type PaginatedResult,
   type QueueEntryDetailDto,
   type RecentSalonDto,
+  readsHindi,
 } from '@barbercue/shared';
 import { apiFetch } from '../lib/api';
 import { directionsUrl } from '../lib/booking-actions';
@@ -30,6 +31,7 @@ import { QueueStatusPanel } from '../components/QueueStatusPanel';
 import { GradientView } from '../components/ui/GradientView';
 import type { AccountStackParamList, TabParamList } from '../navigation/types';
 import { useThemedStyles, useThemeTokens, type ThemeTokens } from '../lib/theme-mode';
+import { hiText } from '../lib/hi-text';
 
 type Nav = CompositeNavigationProp<NativeStackNavigationProp<AccountStackParamList, 'CustomerDashboard'>, BottomTabNavigationProp<TabParamList>>;
 type Load<T> = { state: 'loading' } | { state: 'error' } | { state: 'ready'; data: T };
@@ -45,7 +47,7 @@ export default function CustomerDashboardScreen() {
   const styles = useThemedStyles(makeStyles);
   const navigation = useNavigation<Nav>();
   const { language } = useLanguage();
-  const hi = language === Language.HI;
+  const hi = readsHindi(language);
   const [queue, setQueue] = useState<QueueEntryDetailDto | null>(null);
   const [next, setNext] = useState<Load<BookingDetailDto | null>>({ state: 'loading' });
   const [credits, setCredits] = useState<Load<number>>({ state: 'loading' });
@@ -75,24 +77,24 @@ export default function CustomerDashboardScreen() {
   const quick: Array<{ key: string; title: string; art: ImageSourcePropType; onPress: () => void }> = [
     {
       key: 'book',
-      title: hi ? 'अपॉइंटमेंट बुक करें' : 'Book an Appointment',
+      title: hi ? hiText('अपॉइंटमेंट बुक करें') : 'Book an Appointment',
       art: DASHBOARD_ART.calendar,
       onPress: () => navigation.navigate('SearchTab', { screen: 'SalonSearch', initial: false }),
     },
     {
       key: 'queue',
-      title: hi ? 'लाइव क्यू जॉइन करें' : 'Join Live Queue',
+      title: hi ? hiText('लाइव क्यू जॉइन करें') : 'Join Live Queue',
       art: DASHBOARD_ART.live,
       onPress: () => navigation.navigate('QueueTab', { screen: 'QueueHome', initial: false }),
     },
     {
       key: 'appts',
-      title: hi ? 'मेरे अपॉइंटमेंट' : 'View Appointments',
+      title: hi ? hiText('मेरे अपॉइंटमेंट') : 'View Appointments',
       art: DASHBOARD_ART.calendar,
       onPress: () => navigation.navigate('BookingsTab', { screen: 'MyBookings', initial: false }),
     },
     ...(creditsOn
-      ? [{ key: 'rewards', title: hi ? 'मेरे रिवॉर्ड' : 'My Rewards', art: DASHBOARD_ART.gift, onPress: () => navigation.navigate('AccountTab', { screen: 'CreditsHistory', initial: false }) }]
+      ? [{ key: 'rewards', title: hi ? hiText('मेरे रिवॉर्ड') : 'My Rewards', art: DASHBOARD_ART.gift, onPress: () => navigation.navigate('AccountTab', { screen: 'CreditsHistory', initial: false }) }]
       : []),
   ];
 
@@ -106,9 +108,9 @@ export default function CustomerDashboardScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); load(); }} tintColor={color.accent} colors={[color.accent]} />}
       >
         <PremiumHero
-          eyebrow={hi ? 'डैशबोर्ड' : 'DASHBOARD'}
+          eyebrow={hi ? hiText('डैशबोर्ड') : 'DASHBOARD'}
           greeting={greetingText(new Date().getHours(), language)}
-          subtitle={hi ? 'अपने अगले शानदार लुक के लिए तैयार?' : 'Ready for your next great look?'}
+          subtitle={hi ? hiText('अपने अगले शानदार लुक के लिए तैयार?') : 'Ready for your next great look?'}
         />
 
         <View style={styles.quickGrid}>
@@ -135,30 +137,30 @@ export default function CustomerDashboardScreen() {
 
         {queue && (
           <Card style={styles.card}>
-            <Text style={styles.cardTitle}>{hi ? 'आपकी लाइव क्यू' : 'Your Live Queue'}</Text>
+            <Text style={styles.cardTitle}>{hi ? hiText('आपकी लाइव क्यू') : 'Your Live Queue'}</Text>
             <QueueStatusPanel entry={queue} onEntryChange={setQueue} />
-            <Button title={hi ? 'लाइव क्यू ट्रैक करें' : 'Track live queue'} variant="outline" onPress={() => navigation.navigate('QueueTab', { screen: 'QueueHome', initial: false })} style={styles.action} />
+            <Button title={hi ? hiText('लाइव क्यू ट्रैक करें') : 'Track live queue'} variant="outline" onPress={() => navigation.navigate('QueueTab', { screen: 'QueueHome', initial: false })} style={styles.action} />
           </Card>
         )}
 
         <View style={premium.nextCard}>
           {/* Owner reference: title left, date/time pill right, in one slim ribbon. */}
           <View style={premium.ribbon}>
-            <Text style={premium.ribbonText} numberOfLines={1}>{hi ? 'आपका अगला अपॉइंटमेंट' : 'Your Next Appointment'}</Text>
+            <Text style={premium.ribbonText} numberOfLines={1}>{hi ? hiText('आपका अगला अपॉइंटमेंट') : 'Your Next Appointment'}</Text>
             {nextBooking && arrival ? (
               <View style={premium.whenPill}>
-                <Text style={premium.whenText} numberOfLines={1}>{`${arrival.date} · ${arrival.time}${arrival.isDeviceLocalTimezone ? '' : hi ? ' (दुकान का समय)' : ' (shop time)'}`}</Text>
+                <Text style={premium.whenText} numberOfLines={1}>{`${arrival.date} · ${arrival.time}${arrival.isDeviceLocalTimezone ? '' : hi ? hiText(' (दुकान का समय)') : ' (shop time)'}`}</Text>
               </View>
             ) : null}
           </View>
           <View style={premium.nextBody}>
             {next.state === 'loading' && <Skeleton style={styles.skeleton} />}
-            {next.state === 'error' && <Text style={premium.nextMeta}>{hi ? 'अपॉइंटमेंट अभी लोड नहीं हो सके।' : "Couldn't load your appointments."}</Text>}
+            {next.state === 'error' && <Text style={premium.nextMeta}>{hi ? hiText('अपॉइंटमेंट अभी लोड नहीं हो सके।') : "Couldn't load your appointments."}</Text>}
             {nextBooking && arrival && (
               <>
                 <Text style={premium.salon}>{nextBooking.salonName}</Text>
                 <Text style={premium.nextMeta}>{nextBooking.services.map((s) => s.name).join(' + ') || nextBooking.serviceName}</Text>
-                {nextBooking.preferredStaffName ? <Text style={premium.nextMeta}>{`${hi ? 'साथ में' : 'With'} ${nextBooking.preferredStaffName}`}</Text> : null}
+                {nextBooking.preferredStaffName ? <Text style={premium.nextMeta}>{`${hi ? hiText('साथ में') : 'With'} ${nextBooking.preferredStaffName}`}</Text> : null}
                 <View style={premium.pricePill}>
                   <Text style={premium.priceText}>{formatMoney(nextBooking.payableAmount, nextBooking.currency)}</Text>
                 </View>
@@ -168,27 +170,27 @@ export default function CustomerDashboardScreen() {
                     accessibilityRole="button"
                     onPress={() => navigation.navigate('BookingsTab', { screen: 'MyBookings', initial: false })}
                   >
-                    <Text style={premium.btnDarkText}>{hi ? 'विवरण' : 'View Details'}</Text>
+                    <Text style={premium.btnDarkText}>{hi ? hiText('विवरण') : 'View Details'}</Text>
                   </Pressable>
                   <Pressable
                     style={({ pressed }) => [premium.btnGold, pressed && premium.pressed]}
                     accessibilityRole="button"
                     onPress={() => void Linking.openURL(directionsUrl(nextBooking))}
                   >
-                    <Text style={premium.btnGoldText}>{hi ? 'दिशा' : 'Directions'}</Text>
+                    <Text style={premium.btnGoldText}>{hi ? hiText('दिशा') : 'Directions'}</Text>
                   </Pressable>
                 </View>
               </>
             )}
             {next.state === 'ready' && !nextBooking && (
               <>
-                <Text style={premium.nextMeta}>{hi ? 'आपका अगला शानदार लुक इंतज़ार कर रहा है।' : 'Your next great look is waiting.'}</Text>
+                <Text style={premium.nextMeta}>{hi ? hiText('आपका अगला शानदार लुक इंतज़ार कर रहा है।') : 'Your next great look is waiting.'}</Text>
                 <Pressable
                   style={({ pressed }) => [premium.btnGold, premium.btnSolo, pressed && premium.pressed]}
                   accessibilityRole="button"
                   onPress={() => navigation.navigate('SearchTab', { screen: 'SalonSearch', initial: false })}
                 >
-                  <Text style={premium.btnGoldText}>{hi ? 'सैलून ढूँढें' : 'Find a Salon'}</Text>
+                  <Text style={premium.btnGoldText}>{hi ? hiText('सैलून ढूँढें') : 'Find a Salon'}</Text>
                 </Pressable>
               </>
             )}
@@ -199,17 +201,17 @@ export default function CustomerDashboardScreen() {
           <Card style={styles.card}>
             <View style={premium.titleRow}>
               <FloatingArt source={DASHBOARD_ART.gift} size={40} delay={500} />
-              <Text style={[styles.cardTitle, premium.titleFlex]}>{hi ? 'आपके रिवॉर्ड' : 'Your Rewards'}</Text>
+              <Text style={[styles.cardTitle, premium.titleFlex]}>{hi ? hiText('आपके रिवॉर्ड') : 'Your Rewards'}</Text>
             </View>
             {credits.state === 'loading' && <Skeleton style={styles.skeletonSm} />}
-            {credits.state === 'error' && <Text style={styles.meta}>{hi ? 'क्रेडिट अभी लोड नहीं हो सके।' : "Couldn't load your credits right now."}</Text>}
+            {credits.state === 'error' && <Text style={styles.meta}>{hi ? hiText('क्रेडिट अभी लोड नहीं हो सके।') : "Couldn't load your credits right now."}</Text>}
             {credits.state === 'ready' && (
               <>
                 <Text style={styles.big}>{formatMoney(credits.data, 'INR', 'IN')}</Text>
-                <Text style={styles.meta}>{hi ? 'FastQue क्रेडिट उपलब्ध' : 'FastQue Credits available'}</Text>
+                <Text style={styles.meta}>{hi ? hiText('FastQue क्रेडिट उपलब्ध') : 'FastQue Credits available'}</Text>
               </>
             )}
-            <Button title={hi ? 'रिवॉर्ड देखें' : 'View Rewards'} variant="outline" onPress={() => navigation.navigate('AccountTab', { screen: 'CreditsHistory', initial: false })} style={styles.action} />
+            <Button title={hi ? hiText('रिवॉर्ड देखें') : 'View Rewards'} variant="outline" onPress={() => navigation.navigate('AccountTab', { screen: 'CreditsHistory', initial: false })} style={styles.action} />
           </Card>
         )}
 
@@ -217,23 +219,23 @@ export default function CustomerDashboardScreen() {
           {/* Owner reference image: purple/pink banner — gift, "Let's get you back!", robot. */}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={hi ? 'जहाँ छोड़ा था वहीं से' : 'Pick up where you left off'}
+            accessibilityLabel={hi ? hiText('जहाँ छोड़ा था वहीं से') : 'Pick up where you left off'}
             onPress={() => navigation.navigate('AccountTab', { screen: 'RecentlyViewed', initial: false })}
             style={({ pressed }) => [premium.backBanner, pressed && premium.pressed]}
           >
             <GradientView colors={['#3a0f6e', '#7a1fa8', '#d1086f']} stops={[0, 0.55, 1]} style={premium.backBannerFill}>
               <FloatingArt source={DASHBOARD_ART.gift} size={52} delay={300} />
               <View style={premium.backBannerText}>
-                <Text style={premium.backBannerKicker}>{hi ? 'जहाँ छोड़ा था वहीं से…' : 'Pick up where you left off…'}</Text>
-                <Text style={premium.backBannerTitle}>{hi ? 'चलिए वापस चलें!' : 'Let’s get you back!'}</Text>
+                <Text style={premium.backBannerKicker}>{hi ? hiText('जहाँ छोड़ा था वहीं से…') : 'Pick up where you left off…'}</Text>
+                <Text style={premium.backBannerTitle}>{hi ? hiText('चलिए वापस चलें!') : 'Let’s get you back!'}</Text>
               </View>
               <FloatingArt source={DASHBOARD_ART.robot} size={56} delay={900} />
             </GradientView>
           </Pressable>
           {recent.state === 'loading' && <Skeleton style={styles.skeleton} />}
-          {recent.state === 'error' && <Text style={styles.meta}>{hi ? 'हाल में देखे सैलून लोड नहीं हो सके।' : "Couldn't load your recently viewed salons."}</Text>}
+          {recent.state === 'error' && <Text style={styles.meta}>{hi ? hiText('हाल में देखे सैलून लोड नहीं हो सके।') : "Couldn't load your recently viewed salons."}</Text>}
           {recent.state === 'ready' && recent.data.length === 0 && (
-            <Text style={styles.meta}>{hi ? 'जो सैलून आप देखेंगे वे यहाँ दिखेंगे।' : 'Salons you look at will show up here.'}</Text>
+            <Text style={styles.meta}>{hi ? hiText('जो सैलून आप देखेंगे वे यहाँ दिखेंगे।') : 'Salons you look at will show up here.'}</Text>
           )}
           {recent.state === 'ready' && recent.data.map((s) => (
             <Pressable key={s.id} style={styles.recentRow} accessibilityRole="button" accessibilityLabel={s.name}
@@ -245,7 +247,7 @@ export default function CustomerDashboardScreen() {
               </View>
             </Pressable>
           ))}
-          <Button title={hi ? 'सारे हाल में देखे गए' : 'All recently viewed'} variant="outline" onPress={() => navigation.navigate('AccountTab', { screen: 'RecentlyViewed', initial: false })} style={styles.action} />
+          <Button title={hi ? hiText('सारे हाल में देखे गए') : 'All recently viewed'} variant="outline" onPress={() => navigation.navigate('AccountTab', { screen: 'RecentlyViewed', initial: false })} style={styles.action} />
         </Card>
 
         {/* Owner (7 Dec): My Reviews and Recent Activity removed from the dashboard (still under Account). */}

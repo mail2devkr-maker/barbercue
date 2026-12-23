@@ -1,9 +1,10 @@
 import { Alert, Linking, StyleSheet, Text } from 'react-native';
-import { Language, type VisitFeedbackDto } from '@barbercue/shared';
+import { Language, type VisitFeedbackDto, readsHindi } from '@barbercue/shared';
 import { feedbackWhatsAppText, whatsappLink } from '../../lib/whatsapp';
 import { font, fontSize } from '../../lib/theme';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
 import { Button } from '../ui';
+import { hiText } from '../../lib/hi-text';
 
 /** Website parity (VisitFeedback.tsx): a finished visit's rating, or a button to ask for it on WhatsApp. */
 export function VisitFeedback({ feedback, phone, customerName, language }: {
@@ -26,7 +27,7 @@ export function VisitFeedback({ feedback, phone, customerName, language }: {
   if (!link) return null;
   return (
     <Button
-      title={language === Language.HI ? 'फ़ीडबैक माँगें' : 'Ask for feedback'}
+      title={readsHindi(language) ? hiText('फ़ीडबैक माँगें') : 'Ask for feedback'}
       variant="outline"
       onPress={() => void Linking.openURL(whatsappLink(feedbackWhatsAppText({ customerName, link }), phone))
         .catch(() => Alert.alert('WhatsApp', 'WhatsApp could not be opened on this phone.'))}

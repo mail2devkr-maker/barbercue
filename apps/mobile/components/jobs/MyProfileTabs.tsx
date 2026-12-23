@@ -10,6 +10,7 @@ import { Checks, Reviews } from '../owner/hire/Trust';
 import { AvailabilityPicker } from './Availability';
 import { JobCard, MonthField, profileUrl, share } from './JobUi';
 import type { ProfileAct } from './MyPortfolio';
+import { hiText } from '../../lib/hi-text';
 
 type Tab = { p: TalentProfileDto; act: ProfileAct };
 
@@ -60,7 +61,7 @@ export function Applications({ openJob, find }: { openJob: (id: string) => void;
             <TitleChip title={a.vacancy.title} chip={word(a.stage, hi)} ok={open} />
             <Txt kind="muted">{a.vacancy.employer.displayName} · {a.vacancy.city}</Txt>
             <Timeline rows={a.history.map((h) => `${word(h.stage, hi)} · ${date(h.at)}`)} />
-            <Btn label={hi ? 'नौकरी देखें' : 'View job'} onPress={() => openJob(a.vacancy.id)} />
+            <Btn label={hi ? hiText('नौकरी देखें') : 'View job'} onPress={() => openJob(a.vacancy.id)} />
             {['APPLIED', 'UNDER_REVIEW', 'SHORTLISTED'].includes(a.stage) && <Btn label={a.interviewRequestedAt ? t('interviewRequested') : t('requestInterview')} disabled={busy || !!a.interviewRequestedAt} onPress={() => run(talentSend(`me/applications/${a.id}/request-interview`))} />}
             {open && <Btn kind="danger" label={t('withdraw')} disabled={busy} onPress={() => sure(t('withdraw'), () => run(talentSend(`me/applications/${a.id}/withdraw`)))} />}
             <Btn label={t('block')} disabled={busy} onPress={() => sure(`${t('block')}: ${a.vacancy.employer.displayName}`, () => run(talentSend(`me/blocks/${a.vacancy.employer.id}`, undefined, 'PUT'), `${t('blocked')}: ${a.vacancy.employer.displayName}`))} />
@@ -92,10 +93,10 @@ export function WorkHistory({ p, act }: Tab) {
       <Box>
         <Txt kind="h2">{t('history')}</Txt>
         {p.history.map((x) => <View key={x.id} style={base.gap}><Txt kind="strong">{x.title}</Txt><Txt kind="muted">{x.employerName} · {x.fromMonth} – {x.toMonth ?? '…'} · {t('selfDeclared')}</Txt><Btn label={t('remove')} a11y={`${t('remove')}: ${x.title}`} onPress={() => remove(`me/history/${x.id}`)} /></View>)}
-        <Input label={hi ? 'सैलून / व्यवसाय' : 'Salon / business'} value={h.employerName} max={120} onChange={(employerName) => setH({ ...h, employerName })} />
+        <Input label={hi ? hiText('सैलून / व्यवसाय') : 'Salon / business'} value={h.employerName} max={120} onChange={(employerName) => setH({ ...h, employerName })} />
         <Input label={t('work')} value={h.title} max={100} onChange={(title) => setH({ ...h, title })} />
-        <MonthField label={hi ? 'कब से' : 'From'} value={h.fromMonth} from={year - 60} to={year} onChange={(fromMonth) => setH({ ...h, fromMonth })} />
-        <MonthField optional label={hi ? 'कब तक (अभी भी हैं तो खाली छोड़ें)' : 'To (leave empty if you still work there)'} value={h.toMonth} from={year - 60} to={year} onChange={(toMonth) => setH({ ...h, toMonth })} />
+        <MonthField label={hi ? hiText('कब से') : 'From'} value={h.fromMonth} from={year - 60} to={year} onChange={(fromMonth) => setH({ ...h, fromMonth })} />
+        <MonthField optional label={hi ? hiText('कब तक (अभी भी हैं तो खाली छोड़ें)') : 'To (leave empty if you still work there)'} value={h.toMonth} from={year - 60} to={year} onChange={(toMonth) => setH({ ...h, toMonth })} />
         <Input label={t('description')} value={h.description} multiline max={600} onChange={(description) => setH({ ...h, description })} />
         <Check label={t('showPublicly')} checked={h.isPublic} onChange={(isPublic) => setH({ ...h, isPublic })} />
         <Btn kind="primary" label={t('add')} a11y={`${t('add')}: ${t('history')}`} disabled={h.employerName.trim().length < 2 || h.title.trim().length < 2 || !h.fromMonth} onPress={() => void act(talentSend('me/history', { ...h, toMonth: h.toMonth || null })).then((ok) => { if (ok) setH(NO_JOB); })} />
@@ -105,9 +106,9 @@ export function WorkHistory({ p, act }: Tab) {
         <Txt kind="muted">{t('privacyNote')}</Txt>
         {p.references.map((x) => <View key={x.id} style={base.gap}><Txt kind="strong">{x.name}</Txt><Txt kind="muted">{x.relationship} · {x.phone}</Txt><Btn label={t('remove')} a11y={`${t('remove')}: ${x.name}`} onPress={() => remove(`me/references/${x.id}`)} /></View>)}
         <Input label={t('fullName')} value={r.name} onChange={(name) => setR({ ...r, name })} />
-        <Input label={hi ? 'रिश्ता' : 'Relationship'} value={r.relationship} onChange={(relationship) => setR({ ...r, relationship })} />
-        <Input label={hi ? 'मोबाइल' : 'Mobile'} value={r.phone} keyboard="phone-pad" onChange={(phone) => setR({ ...r, phone })} />
-        <Check label={hi ? 'इस व्यक्ति ने मेरा रेफ़रेंस बनने की सहमति दी है' : 'This person agreed to be my reference'} checked={r.consented} onChange={(consented) => setR({ ...r, consented })} />
+        <Input label={hi ? hiText('रिश्ता') : 'Relationship'} value={r.relationship} onChange={(relationship) => setR({ ...r, relationship })} />
+        <Input label={hi ? hiText('मोबाइल') : 'Mobile'} value={r.phone} keyboard="phone-pad" onChange={(phone) => setR({ ...r, phone })} />
+        <Check label={hi ? hiText('इस व्यक्ति ने मेरा रेफ़रेंस बनने की सहमति दी है') : 'This person agreed to be my reference'} checked={r.consented} onChange={(consented) => setR({ ...r, consented })} />
         <Btn kind="primary" label={t('add')} a11y={`${t('add')}: ${t('references')}`} disabled={!r.consented || r.name.trim().length < 2 || r.relationship.trim().length < 2 || !r.phone.trim()} onPress={() => void act(talentSend('me/references', r)).then((ok) => { if (ok) setR(NO_REF); })} />
       </Box>
     </View>

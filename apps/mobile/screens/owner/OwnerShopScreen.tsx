@@ -13,6 +13,7 @@ import {
   type SalonServiceCategoryDto,
   type SalonStaffDto,
   type ServiceDto,
+  readsHindi,
 } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../../lib/api';
 import { useSalon } from '../../lib/salon-context';
@@ -42,6 +43,7 @@ import type { OwnerShopSection, OwnerShopStackParamList } from '../../navigation
 import { TabBackButton } from '../../components/TabBackButton';
 import { CancellationChargeSettings } from '../../components/owner/CancellationChargeSettings';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
+import { hiText } from '../../lib/hi-text';
 
 // Owner's day-to-day shop management (post-onboarding). Every form here is shared with
 // OwnerOnboardingScreen (Mobile Shop Owner Onboarding mission) via ShopSetupSections — this
@@ -149,7 +151,7 @@ export default function OwnerShopScreen() {
       <SectionHeader eyebrow={t.ownerEyebrow} title={selectedSalon?.name ?? t.tabShop} subtitle={t.shopSubtitle} />
       {showLocation && locationFirst && <ShopLocationPanel salonId={selectedSalonId} language={language} />}
 
-      {section && <Button title={language === Language.HI ? 'पूरी दुकान देखें' : 'Show the full shop page'} variant="outline" onPress={() => navigation.setParams({ section: undefined })} style={sectionStyles.addButton} />}
+      {section && <Button title={readsHindi(language) ? hiText('पूरी दुकान देखें') : 'Show the full shop page'} variant="outline" onPress={() => navigation.setParams({ section: undefined })} style={sectionStyles.addButton} />}
 
       {!section && (<>
       <Button
@@ -159,15 +161,15 @@ export default function OwnerShopScreen() {
         style={sectionStyles.addButton}
       />
       <Button
-        title={language === 'HI' ? 'दुकान की सेटिंग' : 'Shop settings'}
+        title={readsHindi(language) ? hiText('दुकान की सेटिंग') : 'Shop settings'}
         variant="outline"
         onPress={() => navigation.navigate('OwnerSettings')}
         style={sectionStyles.addButton}
       />
 
-      <Text style={sectionStyles.sectionTitle}>{language === Language.HI ? 'इन्वेंटरी' : 'Inventory'}</Text>
-      <Text style={sectionStyles.hint}>{language === Language.HI ? 'इस दुकान का स्टॉक और कम-स्टॉक उत्पाद प्रबंधित करें।' : 'Track stock, low-stock products, purchases and adjustments for this shop.'}</Text>
-      <Button title={language === Language.HI ? 'इन्वेंटरी प्रबंधित करें' : 'Manage inventory'} variant="outline" onPress={() => navigation.navigate('OwnerInventory')} style={sectionStyles.addButton} />
+      <Text style={sectionStyles.sectionTitle}>{readsHindi(language) ? hiText('इन्वेंटरी') : 'Inventory'}</Text>
+      <Text style={sectionStyles.hint}>{readsHindi(language) ? hiText('इस दुकान का स्टॉक और कम-स्टॉक उत्पाद प्रबंधित करें।') : 'Track stock, low-stock products, purchases and adjustments for this shop.'}</Text>
+      <Button title={readsHindi(language) ? hiText('इन्वेंटरी प्रबंधित करें') : 'Manage inventory'} variant="outline" onPress={() => navigation.navigate('OwnerInventory')} style={sectionStyles.addButton} />
       </>)}
 
       {shows('services') && (<>
@@ -181,7 +183,7 @@ export default function OwnerShopScreen() {
       </Card>
       <AddServiceForm salonId={selectedSalonId} categories={serviceCategories} onAdded={() => void load()} />
       <ImportServicesSheet salonId={selectedSalonId} existingNames={services.map((s) => s.name)} onAdded={() => void load()} />
-      <Button title={showCategories ? (language === Language.HI ? 'श्रेणियाँ छिपाएँ' : 'Hide categories') : (language === Language.HI ? 'सेवा श्रेणियाँ प्रबंधित करें' : 'Manage service categories')} variant="outline" onPress={() => setShowCategories(!showCategories)} style={sectionStyles.addButton} />
+      <Button title={showCategories ? (readsHindi(language) ? hiText('श्रेणियाँ छिपाएँ') : 'Hide categories') : (readsHindi(language) ? hiText('सेवा श्रेणियाँ प्रबंधित करें') : 'Manage service categories')} variant="outline" onPress={() => setShowCategories(!showCategories)} style={sectionStyles.addButton} />
       {showCategories && <Card style={sectionStyles.card}><ServiceCategoryManager salonId={selectedSalonId} onChanged={() => void load()} /></Card>}
       </>)}
 
@@ -194,7 +196,7 @@ export default function OwnerShopScreen() {
           chairs.map((c) => (
             <View key={c.id}>
               <ChairRow salonId={selectedSalonId} chair={c} onChanged={() => void load()} />
-              {mayDelete && <ChairDeleteAction salonId={selectedSalonId} chair={c} language={language} onDeleted={() => { setStaffNotice(language === Language.HI ? `${c.label} स्थायी रूप से हटाई गई।` : `${c.label} was permanently deleted.`); void load(); }} />}
+              {mayDelete && <ChairDeleteAction salonId={selectedSalonId} chair={c} language={language} onDeleted={() => { setStaffNotice(readsHindi(language) ? hiText(`${c.label} स्थायी रूप से हटाई गई।`) : `${c.label} was permanently deleted.`); void load(); }} />}
             </View>
           ))
         )}
@@ -241,18 +243,18 @@ export default function OwnerShopScreen() {
       {!section && (<>
       <PhotosSection salonId={selectedSalonId} photos={photos} onChanged={() => void load()} />
 
-      <Text style={sectionStyles.sectionTitle}>{language === Language.HI ? 'नक्शे पर दुकान का स्थान' : 'Shop location on the map'}</Text>
-      <Button title={showLocation ? (language === Language.HI ? 'छिपाएँ' : 'Hide') : (language === Language.HI ? 'स्थान देखें / प्रस्तावित करें' : 'View or propose location')} variant="outline" onPress={() => { setLocationFirst(false); setShowLocation(!showLocation); }} style={sectionStyles.addButton} />
+      <Text style={sectionStyles.sectionTitle}>{readsHindi(language) ? hiText('नक्शे पर दुकान का स्थान') : 'Shop location on the map'}</Text>
+      <Button title={showLocation ? (readsHindi(language) ? hiText('छिपाएँ') : 'Hide') : (readsHindi(language) ? hiText('स्थान देखें / प्रस्तावित करें') : 'View or propose location')} variant="outline" onPress={() => { setLocationFirst(false); setShowLocation(!showLocation); }} style={sectionStyles.addButton} />
       {showLocation && !locationFirst && <ShopLocationPanel salonId={selectedSalonId} language={language} />}
 
-      <Text style={sectionStyles.sectionTitle}>{language === Language.HI ? 'दुकान का QR पोस्टर' : 'Public shop QR poster'}</Text>
+      <Text style={sectionStyles.sectionTitle}>{readsHindi(language) ? hiText('दुकान का QR पोस्टर') : 'Public shop QR poster'}</Text>
       <Text style={sectionStyles.hint}>
-        {language === Language.HI
-          ? 'अपनी दुकान के सार्वजनिक FastQue पेज का QR पूर्वावलोकन करें या लिंक साझा करें।'
+        {readsHindi(language)
+          ? hiText('अपनी दुकान के सार्वजनिक FastQue पेज का QR पूर्वावलोकन करें या लिंक साझा करें।')
           : 'Preview the QR and share your shop’s canonical public FastQue link.'}
       </Text>
       <Button
-        title={language === Language.HI ? 'QR पोस्टर खोलें' : 'Open QR poster'}
+        title={readsHindi(language) ? hiText('QR पोस्टर खोलें') : 'Open QR poster'}
         variant="outline"
         onPress={() => navigation.navigate('OwnerQrPoster')}
         style={sectionStyles.addButton}
@@ -272,9 +274,9 @@ export default function OwnerShopScreen() {
       <Text style={sectionStyles.hint}>Review issued invoices and payment records. Payments are never inferred from a QR code.</Text>
       <Button title="Shop invoices" variant="outline" onPress={() => navigation.navigate('OwnerBusiness', { initialPanel: 'invoices' })} style={sectionStyles.addButton} />
 
-      <Text style={sectionStyles.sectionTitle}>{language === 'HI' ? 'ऑफ़र और प्रचार' : 'Offers & promotions'}</Text>
-      <Text style={sectionStyles.hint}>{language === 'HI' ? 'ऑनलाइन बुकिंग के लिए ड्राफ़्ट, दैनिक डील और प्रकाशित ऑफ़र प्रबंधित करें।' : 'Create drafts, daily deals and published offers for online bookings.'}</Text>
-      <Button title={language === 'HI' ? 'ऑफ़र प्रबंधित करें' : 'Manage offers'} variant="outline" onPress={() => navigation.navigate('OwnerBusiness', { initialPanel: 'offers' })} style={sectionStyles.addButton} />
+      <Text style={sectionStyles.sectionTitle}>{readsHindi(language) ? hiText('ऑफ़र और प्रचार') : 'Offers & promotions'}</Text>
+      <Text style={sectionStyles.hint}>{readsHindi(language) ? hiText('ऑनलाइन बुकिंग के लिए ड्राफ़्ट, दैनिक डील और प्रकाशित ऑफ़र प्रबंधित करें।') : 'Create drafts, daily deals and published offers for online bookings.'}</Text>
+      <Button title={readsHindi(language) ? hiText('ऑफ़र प्रबंधित करें') : 'Manage offers'} variant="outline" onPress={() => navigation.navigate('OwnerBusiness', { initialPanel: 'offers' })} style={sectionStyles.addButton} />
 
       {selectedSalonId ? <CancellationChargeSettings salonId={selectedSalonId} /> : null}
       </>)}

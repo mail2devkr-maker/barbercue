@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, TextInput, View, StyleSheet } from 'react-native';
-import { DASHBOARD_PATHS, updateSalonProfileSchema, updateSalonTimezoneSchema, type SalonProfileDetailDto, type SalonTimezoneResultDto } from '@barbercue/shared';
+import { DASHBOARD_PATHS, updateSalonProfileSchema, updateSalonTimezoneSchema, type SalonProfileDetailDto, type SalonTimezoneResultDto, readsHindi } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../../lib/api';
 import { useSalon } from '../../lib/salon-context';
 import { useLanguage } from '../../lib/language-context';
 import { color, font, fontSize, radius, space } from '../../lib/theme';
 import { Button, Card, EmptyState, InlineError, Screen, SectionHeader, Skeleton } from '../../components/ui';
 import { useThemedStyles, useThemeTokens, type ThemeTokens } from '../../lib/theme-mode';
+import { hiText } from '../../lib/hi-text';
 
 const salonPath = (salonId: string, resource: string) =>
   `${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.salons}/${salonId}/${resource}`;
@@ -23,7 +24,7 @@ export default function OwnerSettingsScreen() {
   const styles = useThemedStyles(makeStyles);
   const { selectedSalonId, selectedSalon } = useSalon();
   const { language } = useLanguage();
-  const copy = language === 'HI' ? {
+  const copy = readsHindi(language) ? hiText({
     eyebrow: 'दुकान', title: 'दुकान की सेटिंग', subtitle: 'व्यवसाय की जानकारी और स्थानीय समय क्षेत्र बदलें।',
     selectShop: 'दुकान चुनें', chooseShop: 'सेटिंग बदलने से पहले दुकान चुनें।', retry: 'फिर कोशिश करें',
     business: 'व्यवसाय की जानकारी', name: 'दुकान का नाम', phone: 'फ़ोन', email: 'ईमेल', address: 'पता', postal: 'पिन कोड', description: 'विवरण',
@@ -31,7 +32,7 @@ export default function OwnerSettingsScreen() {
     timezone: 'दुकान का समय क्षेत्र', timezoneHelp: 'बुकिंग और एनालिटिक्स की सही स्थानीय तारीख़ों के लिए यह ज़रूरी है। सुझाया गया समय क्षेत्र आपकी पुष्टि के बिना सहेजा नहीं जाएगा।',
     suggested: 'सुझाव', confidence: 'विश्वसनीयता', useSuggested: 'सुझाया गया समय क्षेत्र चुनें', timezoneField: 'IANA समय क्षेत्र', timezonePlaceholder: 'जैसे Asia/Kolkata', saveTimezone: 'समय क्षेत्र सहेजें', timezoneSaved: 'दुकान का समय क्षेत्र सहेजा गया।',
     loadError: 'दुकान की सेटिंग लोड नहीं हो सकीं।', profileError: 'दुकान की जानकारी सहेजी नहीं जा सकी।', timezoneError: 'समय क्षेत्र सहेजा नहीं जा सका।', invalidProfile: 'जानकारी जाँचें और फिर कोशिश करें।', invalidTimezone: 'मान्य IANA समय क्षेत्र दर्ज करें।',
-  } : {
+  }) : {
     eyebrow: 'SHOP', title: 'Shop settings', subtitle: 'Edit business details and local time.',
     selectShop: 'Select a shop', chooseShop: 'Choose a shop before editing its settings.', retry: 'Retry',
     business: 'Business details', name: 'Shop name', phone: 'Phone', email: 'Email', address: 'Address', postal: 'Postal code', description: 'Description',

@@ -12,6 +12,7 @@ import {
   Role,
   type AuthSession,
   type PremiumEntitlementDto,
+  readsHindi,
 } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../lib/api';
 import { CustomerInvoicesCard, NotificationPreferencesCard, PhoneLinkCard, PremiumPlansCard } from '../components/account/CustomerAccountExtras';
@@ -30,6 +31,7 @@ import type { AccountStackParamList, TabParamList } from '../navigation/types';
 import { TabBackButton } from '../components/TabBackButton';
 import { useThemedStyles, type ThemeTokens } from '../lib/theme-mode';
 import { Icon3D, ICON_ART } from '../components/dashboard/Icon3D';
+import { hiText } from '../lib/hi-text';
 
 type Nav = CompositeNavigationProp<
   NativeStackNavigationProp<AccountStackParamList, 'Account'>,
@@ -153,7 +155,7 @@ export default function AccountScreen() {
           style={({ pressed }) => [styles.logoutTop, pressed && styles.logoutTopPressed]}
           testID="account-logout"
         >
-          <Text style={styles.logoutTopText}>{language === 'HI' ? 'लॉग आउट ⎋' : 'Log out ⎋'}</Text>
+          <Text style={styles.logoutTopText}>{readsHindi(language) ? hiText('लॉग आउट ⎋') : 'Log out ⎋'}</Text>
         </Pressable>
       </View>
       <SectionHeader eyebrow={t.tabAccount} title={t.yourAccount} subtitle={t.contactDetailsSubtitle} />
@@ -212,7 +214,7 @@ export default function AccountScreen() {
       <View style={styles.shortcutGrid}>
         <Pressable style={styles.shortcutCard} onPress={() => navigation.navigate('CustomerDashboard')} accessibilityRole="button">
           <Icon3D art={ICON_ART.live} tone="purple" size={38} style={styles.shortcutIcon} />
-          <Text style={styles.shortcutTitle}>{language === 'HI' ? 'मेरा डैशबोर्ड' : 'My dashboard'}</Text>
+          <Text style={styles.shortcutTitle}>{readsHindi(language) ? hiText('मेरा डैशबोर्ड') : 'My dashboard'}</Text>
         </Pressable>
         <Pressable style={styles.shortcutCard} onPress={() => navigation.navigate('BookingsTab', { screen: 'MyBookings' })}>
           <Icon3D art={ICON_ART.calendar} tone="pink" size={38} style={styles.shortcutIcon} />
@@ -220,23 +222,23 @@ export default function AccountScreen() {
         </Pressable>
         <Pressable style={styles.shortcutCard} onPress={() => navigation.navigate('Messages')} accessibilityRole="button">
           <Icon3D glyph="💬" tone="blue" size={38} style={styles.shortcutIcon} />
-          <Text style={styles.shortcutTitle}>{language === 'HI' ? 'संदेश' : 'Messages'}</Text>
+          <Text style={styles.shortcutTitle}>{readsHindi(language) ? hiText('संदेश') : 'Messages'}</Text>
         </Pressable>
         <Pressable style={styles.shortcutCard} onPress={() => navigation.navigate('HomeServices')} accessibilityRole="button">
           <Icon3D glyph="🏠" tone="green" size={38} style={styles.shortcutIcon} />
-          <Text style={styles.shortcutTitle}>{language === 'HI' ? 'घर पर सेवा' : 'Home services'}</Text>
+          <Text style={styles.shortcutTitle}>{readsHindi(language) ? hiText('घर पर सेवा') : 'Home services'}</Text>
         </Pressable>
         <Pressable style={styles.shortcutCard} onPress={() => navigation.navigate('Jobs')} accessibilityRole="button">
           <Icon3D glyph="💼" tone="gold" size={38} style={styles.shortcutIcon} />
-          <Text style={styles.shortcutTitle}>{language === 'HI' ? 'नौकरियाँ' : 'Jobs'}</Text>
+          <Text style={styles.shortcutTitle}>{readsHindi(language) ? hiText('नौकरियाँ') : 'Jobs'}</Text>
         </Pressable>
         <Pressable style={styles.shortcutCard} onPress={() => navigation.navigate('RecentlyViewed')} accessibilityRole="button">
           <Icon3D glyph="👀" tone="blue" size={38} style={styles.shortcutIcon} />
-          <Text style={styles.shortcutTitle}>{language === 'HI' ? 'हाल में देखे गए' : 'Recently viewed'}</Text>
+          <Text style={styles.shortcutTitle}>{readsHindi(language) ? hiText('हाल में देखे गए') : 'Recently viewed'}</Text>
         </Pressable>
         <Pressable style={styles.shortcutCard} onPress={() => navigation.navigate('MyProfile')} accessibilityRole="button">
           <Icon3D glyph="👤" tone="blue" size={38} style={styles.shortcutIcon} />
-          <Text style={styles.shortcutTitle}>{language === 'HI' ? 'मेरी प्रोफ़ाइल' : 'My profile'}</Text>
+          <Text style={styles.shortcutTitle}>{readsHindi(language) ? hiText('मेरी प्रोफ़ाइल') : 'My profile'}</Text>
         </Pressable>
         <Pressable style={styles.shortcutCard} onPress={() => navigation.navigate('IssueDropBox')} accessibilityRole="button">
           <Icon3D glyph="📮" tone="gold" size={38} style={styles.shortcutIcon} />
@@ -244,7 +246,7 @@ export default function AccountScreen() {
         </Pressable>
         <Pressable style={styles.shortcutCard} onPress={() => navigation.navigate('MyReviews')} accessibilityRole="button">
           <Icon3D glyph="⭐" tone="gold" size={38} style={styles.shortcutIcon} />
-          <Text style={styles.shortcutTitle}>{language === 'HI' ? 'मेरी समीक्षाएँ' : 'My reviews'}</Text>
+          <Text style={styles.shortcutTitle}>{readsHindi(language) ? hiText('मेरी समीक्षाएँ') : 'My reviews'}</Text>
         </Pressable>
         <Pressable style={styles.shortcutCard} onPress={() => navigation.navigate('BookingsTab', { screen: 'MyInvoices' })} accessibilityRole="button">
           <Icon3D glyph="🧾" tone="green" size={38} style={styles.shortcutIcon} />

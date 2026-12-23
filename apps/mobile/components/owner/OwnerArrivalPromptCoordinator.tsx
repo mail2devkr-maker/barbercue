@@ -5,6 +5,7 @@ import {
   DASHBOARD_PATHS,
   Language,
   type ArrivalAlertDto,
+  readsHindi,
 } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../../lib/api';
 import { useLanguage } from '../../lib/language-context';
@@ -26,6 +27,7 @@ import {
 import { Button } from '../ui';
 import { color, font, fontSize, radius, space } from '../../lib/theme';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
+import { hiDateLocale, hiText } from '../../lib/hi-text';
 
 const SAFETY_REFRESH_MS = 30_000;
 const SNOOZE_MS = 2 * 60_000;
@@ -43,14 +45,14 @@ function noShowPath(bookingId: string): string {
 }
 
 function formatTime(iso: string, language: Language): string {
-  return new Date(iso).toLocaleTimeString(language === Language.HI ? 'hi-IN' : 'en-IN', {
+  return new Date(iso).toLocaleTimeString(readsHindi(language) ? hiDateLocale() : 'en-IN', {
     hour: 'numeric',
     minute: '2-digit',
   });
 }
 
 function copyFor(language: Language) {
-  if (language === Language.HI) {
+  if (readsHindi(language)) {
     return {
       eyebrow: 'अपॉइंटमेंट आगमन जांच',
       title: 'क्या ग्राहक आ गया है?',
@@ -114,7 +116,7 @@ export function OwnerArrivalPromptCoordinator() {
   const [error, setError] = useState<string | null>(null);
   const snoozedUntilRef = useRef<Map<string, number>>(new Map());
   const snoozeTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
-  const copy = copyFor(language);
+  const copy = hiText(copyFor(language));
   const languageRef = useRef(language);
   useEffect(() => {
     languageRef.current = language;
@@ -147,7 +149,7 @@ export function OwnerArrivalPromptCoordinator() {
     if (userInitiated) {
       markArrivalAlerted(next.bookingId);
     } else {
-      const activeCopy = copyFor(languageRef.current);
+      const activeCopy = hiText(copyFor(languageRef.current));
       void alertArrivalOnce({
         bookingId: next.bookingId,
         salonId: next.salonId,

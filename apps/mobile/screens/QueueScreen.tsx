@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
-import { Language, QUEUE_ENTRIES_PATH, type QueueEntryDetailDto, type SalonListItemDto } from '@barbercue/shared';
+import { Language, QUEUE_ENTRIES_PATH, type QueueEntryDetailDto, type SalonListItemDto, readsHindi } from '@barbercue/shared';
 import { apiFetch } from '../lib/api';
 import { Skeleton, ErrorState, PremiumScreen } from '../components/ui';
 import { QueueStatusPanel } from '../components/QueueStatusPanel';
@@ -14,13 +14,14 @@ import { TabBackButton } from '../components/TabBackButton';
 import { useThemeTokens } from '../lib/theme-mode';
 import { FloatingArt } from '../components/dashboard/FloatingArt';
 import { QUEUE_ART, RecommendedShops, useRecommendedShops, type ShopIntent } from '../components/queue/RecommendedShops';
+import { hiText } from '../lib/hi-text';
 
 const ACTIVE_QUEUE_STATUSES = new Set(['WAITING', 'CALLED', 'IN_SERVICE']);
 
 export default function QueueScreen() {
   const navigation = useNavigation<BottomTabNavigationProp<TabParamList>>();
   const { t, language } = useLanguage();
-  const hi = language === Language.HI;
+  const hi = readsHindi(language);
   const [entry, setEntry] = useState<QueueEntryDetailDto | null>(null);
   // A just-finished Live Queue visit that still has no feedback: `mine/active` is empty after completion.
   const [pendingFeedbackId, setPendingFeedbackId] = useState<string | null>(null);
@@ -87,7 +88,7 @@ export default function QueueScreen() {
             <Text style={styles.livePillText}>{t.liveQueue}</Text>
           </View>
           <Text style={[styles.title, ink]} accessibilityRole="header">{t.queueStatusTitle}</Text>
-          <Text style={[styles.subtitle, muted]}>{hi ? 'आपके पास के सैलून की लाइव जानकारी' : 'Real-time updates for your nearby shops'}</Text>
+          <Text style={[styles.subtitle, muted]}>{hi ? hiText('आपके पास के सैलून की लाइव जानकारी') : 'Real-time updates for your nearby shops'}</Text>
         </View>
         <FloatingArt source={QUEUE_ART.hero} size={132} style={styles.heroArt} />
       </View>
@@ -104,7 +105,7 @@ export default function QueueScreen() {
             <View style={styles.ring}><Text style={styles.ringIcon}>👥</Text></View>
             <View style={styles.statTextWrap}>
               <Text style={styles.statNum}>{waiting ?? '—'}</Text>
-              <Text style={styles.statLabel}>{hi ? 'पास में कतार में लोग' : 'People in queue nearby'}</Text>
+              <Text style={styles.statLabel}>{hi ? hiText('पास में कतार में लोग') : 'People in queue nearby'}</Text>
             </View>
           </View>
           <View style={styles.divider} />
@@ -112,14 +113,14 @@ export default function QueueScreen() {
             <Text style={styles.clock}>🕒</Text>
             <View style={styles.statTextWrap}>
               <Text style={styles.statNum}>{openNow ?? '—'}</Text>
-              <Text style={styles.statLabel}>{hi ? 'अभी खुले सैलून' : 'Shops open now'}</Text>
+              <Text style={styles.statLabel}>{hi ? hiText('अभी खुले सैलून') : 'Shops open now'}</Text>
             </View>
           </View>
         </View>
       )}
       {!loading && !error && !entry && pendingFeedbackId && <QueueFeedbackCard entryId={pendingFeedbackId} />}
       {!loading && !error && !entry && (
-        <Text style={[styles.noQueue, muted]}>{hi ? 'आप अभी किसी कतार में नहीं हैं। नीचे से कोई सैलून चुनें।' : "You're not in a queue right now. Pick a shop below."}</Text>
+        <Text style={[styles.noQueue, muted]}>{hi ? hiText('आप अभी किसी कतार में नहीं हैं। नीचे से कोई सैलून चुनें।') : "You're not in a queue right now. Pick a shop below."}</Text>
       )}
 
       <RecommendedShops

@@ -18,6 +18,7 @@ import {
   type SalonServiceDto,
   type SalonTimezoneResultDto,
   type VerificationRequestDto,
+  readsHindi,
 } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../../lib/api';
 import { newIdempotencyKey } from '../../lib/idempotency';
@@ -36,6 +37,7 @@ import { useSalon } from '../../lib/salon-context';
 import { color, font, fontSize, radius, space } from '../../lib/theme';
 import { Button, Card, EmptyState, InlineError, Screen, SectionHeader } from '../../components/ui';
 import { ON_ACCENT, useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
+import { hiText } from '../../lib/hi-text';
 
 type Panel = 'analytics' | 'insights' | 'report' | 'sources' | 'team' | 'schedule' | 'subscription' | 'contacts' | 'demo' | 'cancellations' | 'invoices' | 'payments' | 'reviews' | 'offers' | 'verification';
 const SELF_LOADING: readonly Panel[] = ['insights', 'report', 'sources', 'team', 'schedule', 'subscription', 'contacts', 'demo'];
@@ -112,7 +114,7 @@ export default function OwnerBusinessScreen({ route }: { route?: { params?: { in
   const styles = useThemedStyles(makeStyles);
   const { selectedSalonId, selectedSalon } = useSalon();
   const { language } = useLanguage();
-  const c: Copy = language === Language.HI ? COPY.hi : COPY.en;
+  const c: Copy = readsHindi(language) ? hiText(COPY.hi) : COPY.en;
   const [panel, setPanel] = useState<Panel>(route?.params?.openInvoiceId ? 'invoices' : route?.params?.initialPanel ?? 'analytics');
   const [range, setRange] = useState<'7d' | '30d' | '90d'>('30d');
   const [analytics, setAnalytics] = useState<OwnerAnalyticsDto | null>(null);

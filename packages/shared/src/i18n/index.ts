@@ -16,6 +16,14 @@
 
 import { Language } from '../enums';
 import { NOTIFICATION_TYPES, type NotificationType } from '../types';
+import { hinglishCopy } from './hinglish';
+
+export { hinglishCopy, toHinglish } from './hinglish';
+
+/** True for both ways of reading Hindi: Devanagari (HI) and Roman letters (HINGLISH). */
+export function readsHindi(language: string | null | undefined): boolean {
+  return language === Language.HI || language === Language.HINGLISH;
+}
 
 export interface VoiceAnnouncements {
   /** Customer: a booked appointment's queue turn is about to come up. */
@@ -184,6 +192,8 @@ export function speechLocaleForVoiceStyle(style: OwnerVoiceStyle, accountLanguag
 export const VOICE_ANNOUNCEMENTS: Readonly<Record<Language, VoiceAnnouncements>> = {
   [Language.EN]: en,
   [Language.HI]: hi,
+  // Spoken, not read: a hi-IN voice needs the Devanagari text.
+  [Language.HINGLISH]: hi,
 };
 
 /** Never throws on an unrecognised value — falls back to English, matching every other
@@ -198,6 +208,7 @@ export function voiceAnnouncementsFor(language: Language | null | undefined): Vo
 export const SPEECH_LOCALE: Readonly<Record<Language, string>> = {
   [Language.EN]: 'en-IN',
   [Language.HI]: 'hi-IN',
+  [Language.HINGLISH]: 'hi-IN',
 };
 
 /**
@@ -207,19 +218,28 @@ export const SPEECH_LOCALE: Readonly<Record<Language, string>> = {
  * language the viewer has chosen. Physical Build 10 retest found FastQue-generated weekday/month
  * labels (e.g. booking slot times on Owner Bookings) still rendering in English while Hindi was
  * selected, because every call site passed `undefined` as the locale argument — which resolves to
- * the *device's* locale, not this app's language selection. Same values as SPEECH_LOCALE today,
+ * the *device's* locale, not this app's language selection. Close to SPEECH_LOCALE,
  * but named and documented for its own (date-formatting, not speech) call sites so the two don't
  * have to be conceptually the same constant just because they happen to share values.
  */
 export const DATE_LOCALE: Readonly<Record<Language, string>> = {
   [Language.EN]: 'en-IN',
   [Language.HI]: 'hi-IN',
+  [Language.HINGLISH]: 'en-IN', // Roman month and weekday names
 };
 
 /** Shown in the language switcher itself — each language's own name, in its own script. */
 export const LANGUAGE_LABELS: Readonly<Record<Language, string>> = {
   [Language.EN]: 'English',
   [Language.HI]: 'हिन्दी',
+  [Language.HINGLISH]: 'Hinglish',
+};
+
+/** The same, for a switcher with very little room. */
+export const LANGUAGE_SHORT_LABELS: Readonly<Record<Language, string>> = {
+  [Language.EN]: 'EN',
+  [Language.HI]: 'HI',
+  [Language.HINGLISH]: 'HIN',
 };
 
 /** "1st" / "2nd" / "3rd" / "4th" ... "11th"-"13th" are always -th regardless of the last digit. */
@@ -2720,6 +2740,7 @@ const hiUi: UiStrings = {
 export const UI_STRINGS: Readonly<Record<Language, UiStrings>> = {
   [Language.EN]: enUi,
   [Language.HI]: hiUi,
+  [Language.HINGLISH]: hinglishCopy(hiUi),
 };
 
 /** Never throws on an unrecognised value — same "unknown/unset -> English" default as
@@ -2878,6 +2899,7 @@ const hiNotificationTypeLabels: NotificationTypeLabels = {
 export const NOTIFICATION_TYPE_LABELS: Readonly<Record<Language, NotificationTypeLabels>> = {
   [Language.EN]: enNotificationTypeLabels,
   [Language.HI]: hiNotificationTypeLabels,
+  [Language.HINGLISH]: hinglishCopy(hiNotificationTypeLabels),
 };
 
 /** Never throws on an unrecognised type/language — falls back to English labels, then to the raw
@@ -3005,6 +3027,7 @@ const hiPush: PushCopy = {
 export const PUSH_COPY: Readonly<Record<Language, PushCopy>> = {
   [Language.EN]: enPush,
   [Language.HI]: hiPush,
+  [Language.HINGLISH]: hinglishCopy(hiPush),
 };
 
 /** Same never-throws fallback-to-English convention as voiceAnnouncementsFor/uiStringsFor. */

@@ -4,7 +4,7 @@ import type { CompositeNavigationProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
 import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Language, RECENTLY_VIEWED_PATHS, formatMoney, type RecentSalonDto } from '@barbercue/shared';
+import { Language, RECENTLY_VIEWED_PATHS, formatMoney, type RecentSalonDto, readsHindi } from '@barbercue/shared';
 import { apiFetch } from '../lib/api';
 import { useLanguage } from '../lib/language-context';
 import { lastViewedLabel, salonProfileParams } from '../lib/customer-dashboard';
@@ -12,6 +12,7 @@ import { color, font, fontSize, radius, space } from '../lib/theme';
 import { Button, EmptyState, InlineError, SafeImage, Screen, SectionHeader, Skeleton } from '../components/ui';
 import type { AccountStackParamList, TabParamList } from '../navigation/types';
 import { useThemedStyles, useThemeTokens, type ThemeTokens } from '../lib/theme-mode';
+import { hiText } from '../lib/hi-text';
 
 type Nav = CompositeNavigationProp<NativeStackNavigationProp<AccountStackParamList, 'RecentlyViewed'>, BottomTabNavigationProp<TabParamList>>;
 
@@ -21,7 +22,7 @@ export default function RecentlyViewedScreen() {
   const styles = useThemedStyles(makeStyles);
   const navigation = useNavigation<Nav>();
   const { language } = useLanguage();
-  const hi = language === Language.HI;
+  const hi = readsHindi(language);
   const [items, setItems] = useState<RecentSalonDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -31,7 +32,7 @@ export default function RecentlyViewedScreen() {
       setItems(await apiFetch<RecentSalonDto[]>(RECENTLY_VIEWED_PATHS.recentlyViewed));
       setError(null);
     } catch {
-      setError(hi ? 'हाल में देखे गए सैलून अभी लोड नहीं हो सके।' : "Couldn't load your recently viewed salons.");
+      setError(hi ? hiText('हाल में देखे गए सैलून अभी लोड नहीं हो सके।') : "Couldn't load your recently viewed salons.");
     } finally {
       setRefreshing(false);
     }
@@ -46,25 +47,25 @@ export default function RecentlyViewedScreen() {
       await apiFetch(`${RECENTLY_VIEWED_PATHS.recentlyViewed}/${salon.id}`, { method: 'DELETE' });
     } catch {
       setItems(before);
-      setError(hi ? 'वह सैलून हटाया नहीं जा सका। दोबारा कोशिश करें।' : "Couldn't remove that salon. Try again.");
+      setError(hi ? hiText('वह सैलून हटाया नहीं जा सका। दोबारा कोशिश करें।') : "Couldn't remove that salon. Try again.");
     }
   }
 
   function clearAll() {
     Alert.alert(
-      hi ? 'सारा इतिहास हटाएँ?' : 'Clear all?',
-      hi ? 'आपके हाल में देखे सैलून की सूची खाली हो जाएगी।' : 'Your recently viewed list will be emptied.',
+      hi ? hiText('सारा इतिहास हटाएँ?') : 'Clear all?',
+      hi ? hiText('आपके हाल में देखे सैलून की सूची खाली हो जाएगी।') : 'Your recently viewed list will be emptied.',
       [
-        { text: hi ? 'रद्द करें' : 'Cancel', style: 'cancel' },
+        { text: hi ? hiText('रद्द करें') : 'Cancel', style: 'cancel' },
         {
-          text: hi ? 'हटाएँ' : 'Clear',
+          text: hi ? hiText('हटाएँ') : 'Clear',
           style: 'destructive',
           onPress: () => {
             const before = items;
             setItems([]);
             apiFetch(RECENTLY_VIEWED_PATHS.recentlyViewed, { method: 'DELETE' }).catch(() => {
               setItems(before);
-              setError(hi ? 'इतिहास हटाया नहीं जा सका।' : "Couldn't clear your history.");
+              setError(hi ? hiText('इतिहास हटाया नहीं जा सका।') : "Couldn't clear your history.");
             });
           },
         },
@@ -82,13 +83,13 @@ export default function RecentlyViewedScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); void load(); }} tintColor={color.accent} colors={[color.accent]} />}
       >
-        <SectionHeader eyebrow={hi ? 'डैशबोर्ड' : 'DASHBOARD'} title={hi ? 'हाल में देखे गए' : 'Recently viewed'} />
+        <SectionHeader eyebrow={hi ? hiText('डैशबोर्ड') : 'DASHBOARD'} title={hi ? hiText('हाल में देखे गए') : 'Recently viewed'} />
         {error && <InlineError message={error} />}
         {items === null && !error && (<><Skeleton style={styles.skeleton} /><Skeleton style={styles.skeleton} /></>)}
         {items && items.length === 0 && (
           <EmptyState
-            title={hi ? 'अभी कुछ नहीं' : 'Nothing here yet'}
-            message={hi ? 'जो सैलून आप देखेंगे वे यहाँ दिखेंगे।' : 'Salons you look at will show up here.'}
+            title={hi ? hiText('अभी कुछ नहीं') : 'Nothing here yet'}
+            message={hi ? hiText('जो सैलून आप देखेंगे वे यहाँ दिखेंगे।') : 'Salons you look at will show up here.'}
           />
         )}
         {items && items.length > 0 && (
@@ -103,18 +104,18 @@ export default function RecentlyViewedScreen() {
                     <Text style={styles.meta} numberOfLines={1}>
                       {[
                         salon.ratingAverage !== null ? `★ ${salon.ratingAverage.toFixed(1)}` : null,
-                        salon.priceMin !== null ? `${hi ? 'से' : 'From'} ${formatMoney(salon.priceMin, salon.currency, salon.countryCode)}` : null,
+                        salon.priceMin !== null ? `${hi ? hiText('से') : 'From'} ${formatMoney(salon.priceMin, salon.currency, salon.countryCode)}` : null,
                         lastViewedLabel(salon.viewedAt, language),
                       ].filter(Boolean).join(' · ')}
                     </Text>
                   </View>
                 </Pressable>
-                <Pressable onPress={() => void remove(salon)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`${hi ? 'हटाएँ' : 'Remove'} ${salon.name}`} style={styles.remove}>
+                <Pressable onPress={() => void remove(salon)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`${hi ? hiText('हटाएँ') : 'Remove'} ${salon.name}`} style={styles.remove}>
                   <Text style={styles.removeText}>✕</Text>
                 </Pressable>
               </View>
             ))}
-            <Button title={hi ? 'सब हटाएँ' : 'Clear all'} variant="outline" onPress={clearAll} style={styles.clear} />
+            <Button title={hi ? hiText('सब हटाएँ') : 'Clear all'} variant="outline" onPress={clearAll} style={styles.clear} />
           </>
         )}
       </ScrollView>

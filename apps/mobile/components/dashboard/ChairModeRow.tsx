@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { color, font, fontSize, space } from '../../lib/theme';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
+import { hiText } from '../../lib/hi-text';
 
 export type ChairOccupancy = 'FREE' | 'LOCAL' | 'ONLINE';
 
@@ -20,7 +21,7 @@ export function ChairModeRow({ label, occupancy, tokenNumber, busy, hi, onGoOffl
   onGoOnline: () => void;
 }) {
   const styles = useThemedStyles(makeStyles);
-  const state = occupancy === 'FREE' ? 'FREE' : occupancy === 'LOCAL' ? (hi ? 'सिर्फ़ लोकल' : 'LOCAL ONLY') : `Token #${tokenNumber ?? '?'}`;
+  const state = occupancy === 'FREE' ? 'FREE' : occupancy === 'LOCAL' ? (hi ? hiText('सिर्फ़ लोकल') : 'LOCAL ONLY') : `Token #${tokenNumber ?? '?'}`;
   return (
     <View style={styles.line}>
       <Text style={styles.name} numberOfLines={1}>{label}</Text>

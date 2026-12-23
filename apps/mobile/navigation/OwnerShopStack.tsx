@@ -12,6 +12,8 @@ import OwnerConnectChatScreen from '../screens/owner/OwnerConnectChatScreen';
 import OwnerHireStaffScreen from '../screens/owner/OwnerHireStaffScreen';
 import { useLanguage } from '../lib/language-context';
 import { useThemeTokens } from '../lib/theme-mode';
+import { hiText } from '../lib/hi-text';
+import { readsHindi } from '@barbercue/shared';
 
 export type OwnerShopSection = 'services' | 'chairs' | 'staff' | 'hours' | 'payment-qr';
 
@@ -39,7 +41,7 @@ const Stack = createNativeStackNavigator<OwnerShopStackParamList>();
 // Photos all stay on the root screen (they're forms/lists, not a drill-down flow).
 export default function OwnerShopStack() {
   const { t, language } = useLanguage();
-  const hi = language === 'HI';
+  const hi = readsHindi(language);
   const { color, surface } = useThemeTokens();
   return (
     <Stack.Navigator screenOptions={{ headerShown: false, headerStyle: { backgroundColor: surface.card }, headerTintColor: color.ink, contentStyle: { backgroundColor: color.surface } }}>
@@ -48,10 +50,10 @@ export default function OwnerShopStack() {
       <Stack.Screen name="OwnerBusiness" component={OwnerBusinessScreen} options={{ headerShown: true, title: 'Business center' }} />
       <Stack.Screen name="OwnerSettings" component={OwnerSettingsScreen} options={{ headerShown: true, title: 'Shop settings' }} />
       <Stack.Screen name="OwnerQrPoster" component={OwnerQrPosterScreen} options={{ headerShown: true, title: 'Shop QR poster' }} />
-      <Stack.Screen name="OwnerPhotosVideos" component={OwnerPhotosVideosScreen} options={{ headerShown: true, title: hi ? 'फ़ोटो और वीडियो' : 'Photos & Videos' }} />
+      <Stack.Screen name="OwnerPhotosVideos" component={OwnerPhotosVideosScreen} options={{ headerShown: true, title: hi ? hiText('फ़ोटो और वीडियो') : 'Photos & Videos' }} />
       <Stack.Screen name="OwnerConnect" component={OwnerConnectScreen} options={{ headerShown: true, title: 'FastQue Connect' }} />
       <Stack.Screen name="OwnerConnectChat" component={OwnerConnectChatScreen} options={({ route }) => ({ headerShown: true, title: route.params.title ?? 'Chat' })} />
-      <Stack.Screen name="OwnerHireStaff" component={OwnerHireStaffScreen} options={{ headerShown: true, title: hi ? 'स्टाफ़ भर्ती' : 'Hire Staff' }} />
+      <Stack.Screen name="OwnerHireStaff" component={OwnerHireStaffScreen} options={{ headerShown: true, title: hi ? hiText('स्टाफ़ भर्ती') : 'Hire Staff' }} />
       <Stack.Screen name="OwnerCustomers" component={OwnerCustomersScreen} options={{ headerShown: true, title: t.customersLabel }} />
       <Stack.Screen
         name="OwnerCustomerDetail"

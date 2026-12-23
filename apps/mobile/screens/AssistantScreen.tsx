@@ -12,6 +12,7 @@ import {
   type AssistantCapabilitiesDto,
   type AssistantSurface,
   type AssistantTurnDto,
+  readsHindi,
 } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../lib/api';
 import {
@@ -33,6 +34,7 @@ import { useOptionalSalon } from '../lib/salon-context';
 import { fastQue, font, fontSize, radius, space } from '../lib/theme';
 import { PremiumButton, PremiumCard, PremiumScreen, PremiumSectionHeader, PremiumTextField } from '../components/ui';
 import { useThemedStyles, type ThemeTokens } from '../lib/theme-mode';
+import { hiDateLocale } from '../lib/hi-text';
 
 export interface AssistantScreenParams {
   salonId?: string;
@@ -523,7 +525,7 @@ export default function AssistantScreen({ route }: { route?: { params?: Assistan
                     {turn.assistant.status === 'NEEDS_INPUT' ? turn.assistant.options?.map((option) => (
                       <PremiumButton key={option.text} title={option.label} variant="secondary" onPress={() => void send(option.text)} style={styles.option} />
                     )) : null}
-                    <Pressable accessibilityRole="button" onPress={() => Speech.speak(turn.assistant!.message, { language: user?.preferredLanguage === Language.HI ? 'hi-IN' : 'en-US' })} style={styles.listen}>
+                    <Pressable accessibilityRole="button" onPress={() => Speech.speak(turn.assistant!.message, { language: readsHindi(user?.preferredLanguage) ? hiDateLocale() : 'en-US' })} style={styles.listen}>
                       <Text style={styles.listenText}>Read reply aloud</Text>
                     </Pressable>
                   </PremiumCard> : null}

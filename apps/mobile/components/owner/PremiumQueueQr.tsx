@@ -32,6 +32,7 @@ import { color, font, fontSize, space } from '../../lib/theme';
 import { Button, Card, InlineError } from '../ui';
 import { QrMatrixView } from './QrMatrixView';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
+import { hiText } from '../../lib/hi-text';
 
 const LOGO = require('../../assets/brand/fastque-clean-lockup.png');
 const MARK = require('../../assets/brand/fastque-clean-mark.png');
@@ -67,10 +68,10 @@ export function PremiumQueueQr({ salonId, salonName, hindi }: { salonId: string;
         if (cancelled) return;
         const url = trustedQueueUrl(dto?.publicQueueUrl);
         if (url) setQueueUrl(url);
-        else setError(hindi ? 'क्यू QR लिंक उपलब्ध नहीं है।' : 'The queue QR link is not available.');
+        else setError(hindi ? hiText('क्यू QR लिंक उपलब्ध नहीं है।') : 'The queue QR link is not available.');
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof ApiError ? err.message : hindi ? 'क्यू QR लोड नहीं हो सका।' : 'Could not load the queue QR.');
+        if (!cancelled) setError(err instanceof ApiError ? err.message : hindi ? hiText('क्यू QR लोड नहीं हो सका।') : 'Could not load the queue QR.');
       });
     apiFetch<SalonProfileDetailDto>(`${base}/${DASHBOARD_PATHS.profile}`)
       .then((profile) => {
@@ -90,9 +91,9 @@ export function PremiumQueueQr({ salonId, salonName, hindi }: { salonId: string;
       const uri = await captureRef(posterRef, { format: 'png', quality: 1, result: 'tmpfile', fileName: queueQrFileName(salonName) });
       if (!(await Sharing.isAvailableAsync())) throw new Error('sharing unavailable');
       await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: salonName });
-      setNotice(hindi ? 'QR पोस्टर सहेजने, प्रिंट करने या भेजने के लिए तैयार है।' : 'QR poster ready to save, print or send.');
+      setNotice(hindi ? hiText('QR पोस्टर सहेजने, प्रिंट करने या भेजने के लिए तैयार है।') : 'QR poster ready to save, print or send.');
     } catch {
-      setActionError(hindi ? 'QR पोस्टर नहीं बन सका।' : 'Could not prepare the QR poster.');
+      setActionError(hindi ? hiText('QR पोस्टर नहीं बन सका।') : 'Could not prepare the QR poster.');
     } finally {
       setAction(null);
     }
@@ -104,19 +105,19 @@ export function PremiumQueueQr({ salonId, salonName, hindi }: { salonId: string;
     try {
       await Share.share({ message: queueUrl, url: queueUrl });
     } catch {
-      setActionError(hindi ? 'लिंक साझा नहीं हो सका।' : 'Could not open the share sheet.');
+      setActionError(hindi ? hiText('लिंक साझा नहीं हो सका।') : 'Could not open the share sheet.');
     } finally {
       setAction(null);
     }
   }
 
-  if (error) return <Card><Text style={styles.heading}>{hindi ? 'ग्राहक क्यू QR' : 'Customer Queue QR'}</Text><InlineError message={error} /></Card>;
-  if (!queueUrl) return <Card><Text style={styles.heading}>{hindi ? 'ग्राहक क्यू QR' : 'Customer Queue QR'}</Text><Text style={styles.muted}>…</Text></Card>;
+  if (error) return <Card><Text style={styles.heading}>{hindi ? hiText('ग्राहक क्यू QR') : 'Customer Queue QR'}</Text><InlineError message={error} /></Card>;
+  if (!queueUrl) return <Card><Text style={styles.heading}>{hindi ? hiText('ग्राहक क्यू QR') : 'Customer Queue QR'}</Text><Text style={styles.muted}>…</Text></Card>;
 
   return (
     <Card>
-      <Text style={styles.heading}>{hindi ? 'ग्राहक क्यू QR' : 'Customer Queue QR'}</Text>
-      <Text style={styles.muted}>{hindi ? 'ग्राहक दुकान पर यह QR स्कैन करके क्यू में जुड़ सकते हैं।' : 'Customers can scan this QR code at your shop to join the queue.'}</Text>
+      <Text style={styles.heading}>{hindi ? hiText('ग्राहक क्यू QR') : 'Customer Queue QR'}</Text>
+      <Text style={styles.muted}>{hindi ? hiText('ग्राहक दुकान पर यह QR स्कैन करके क्यू में जुड़ सकते हैं।') : 'Customers can scan this QR code at your shop to join the queue.'}</Text>
       <View ref={posterRef} collapsable={false} style={styles.poster} testID="premium-queue-qr">
         <Image source={LOGO} style={styles.logo} resizeMode="contain" accessibilityLabel="FastQue" />
         <Text style={styles.name} accessibilityLabel={salonName}>
@@ -138,13 +139,13 @@ export function PremiumQueueQr({ salonId, salonName, hindi }: { salonId: string;
         <Text style={styles.powered}>Powered by FastQue</Text>
         {address ? <Text style={styles.address}>{address}</Text> : null}
       </View>
-      <Text style={styles.hint}>{hindi ? 'सार्वजनिक क्यू लिंक' : 'Public queue URL'}</Text>
+      <Text style={styles.hint}>{hindi ? hiText('सार्वजनिक क्यू लिंक') : 'Public queue URL'}</Text>
       <Text style={styles.url} selectable>{queueUrl}</Text>
       {!addressLoading && !address ? (
-        <Text style={styles.hint}>{hindi ? 'दुकान का पता लोड नहीं हुआ। प्रोफ़ाइल में पता जाँचें।' : 'The shop address could not be loaded. Check the address in your shop profile before printing.'}</Text>
+        <Text style={styles.hint}>{hindi ? hiText('दुकान का पता लोड नहीं हुआ। प्रोफ़ाइल में पता जाँचें।') : 'The shop address could not be loaded. Check the address in your shop profile before printing.'}</Text>
       ) : null}
-      <Button title={hindi ? 'QR पोस्टर सहेजें / भेजें (PNG)' : 'Save / share QR poster (PNG)'} onPress={() => void savePoster()} loading={action === 'image'} disabled={action !== null || addressLoading || !address} style={styles.button} />
-      <Button title={hindi ? 'क्यू लिंक साझा करें' : 'Share queue link'} variant="outline" onPress={() => void shareLink()} loading={action === 'link'} disabled={action !== null} style={styles.button} />
+      <Button title={hindi ? hiText('QR पोस्टर सहेजें / भेजें (PNG)') : 'Save / share QR poster (PNG)'} onPress={() => void savePoster()} loading={action === 'image'} disabled={action !== null || addressLoading || !address} style={styles.button} />
+      <Button title={hindi ? hiText('क्यू लिंक साझा करें') : 'Share queue link'} variant="outline" onPress={() => void shareLink()} loading={action === 'link'} disabled={action !== null} style={styles.button} />
       {actionError ? <InlineError message={actionError} /> : null}
       {notice ? <Text accessibilityLiveRegion="polite" style={styles.notice}>{notice}</Text> : null}
     </Card>

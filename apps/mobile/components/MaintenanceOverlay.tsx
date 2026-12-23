@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { MAINTENANCE_COPY, MAINTENANCE_RETRY_MS } from '@barbercue/shared';
+import { MAINTENANCE_COPY, MAINTENANCE_RETRY_MS, readsHindi } from '@barbercue/shared';
 import { getApiBaseUrl } from '../lib/api';
 import { setMaintenance, subscribeMaintenance, isMaintenance } from '../lib/maintenance';
 import { useLanguage } from '../lib/language-context';
+import { hiText } from '../lib/hi-text';
 
 /**
  * Full-screen "under maintenance" notice while the backend is unreachable (for example during the
@@ -29,7 +30,7 @@ export function MaintenanceOverlay() {
   }, [down]);
 
   if (!down) return null;
-  const copy = language === 'HI' ? MAINTENANCE_COPY.HI : MAINTENANCE_COPY.EN;
+  const copy = readsHindi(language) ? hiText(MAINTENANCE_COPY.HI) : MAINTENANCE_COPY.EN;
   return (
     <View style={styles.layer} accessibilityRole="alert" accessibilityLiveRegion="assertive">
       <Text style={styles.title}>{copy.title}</Text>

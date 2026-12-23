@@ -8,6 +8,7 @@ import { base as kit, Box, Btn, Check, Chip, DateField, Expand, Input, istPlus, 
 import { Page } from '../../components/jobs/JobUi';
 import { AddressForm, addressBody, addressReady, EMPTY_ADDRESS, type Addr } from '../../components/home-services/AddressForm';
 import { Checked, Loading, OptionHead, PriceLines, useAct } from '../../components/home-services/HomeUi';
+import { hiText } from '../../lib/hi-text';
 
 /** Bag items grouped by who performs them: one group = one appointment, shown before checkout. */
 export function groupBag(bag: BagItem[]): { key: string; title: string; items: BagItem[] }[] {
@@ -207,7 +208,7 @@ export default function HomeBookingScreen({ navigation, route }: NativeStackScre
           {!anyOne && <Check label={t('alternatives')} checked={alt} onChange={setAlt} />}
           {kids ? <Note text={tr('This service is for a child.')} /> : <Check label={tr('This service is for a child')} checked={child} onChange={setChild} />}
           {forChild && <Check label={t('guardian')} checked={guardian} onChange={setGuardian} />}
-          <Expand label={tr('Cancellation policy')}><Txt>{lang === 'hi' ? quote.policies.cancellationHi : quote.policies.cancellation}</Txt><Txt>{tr(quote.policies.reService)}</Txt></Expand>
+          <Expand label={tr('Cancellation policy')}><Txt>{lang === 'hi' ? hiText(quote.policies.cancellationHi) : quote.policies.cancellation}</Txt><Txt>{tr(quote.policies.reService)}</Txt></Expand>
           <Check label={t('policies')} checked={agree} onChange={setAgree} />
           <Txt kind="muted">{t('notConfirmed')}</Txt>
           <Split><Txt kind="strong">{t('total')}</Txt><Txt kind="big">{money(choice.price.totalPaise)}</Txt></Split>

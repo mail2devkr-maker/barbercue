@@ -13,6 +13,7 @@ import {
   type SalonStatusResultDto,
   type SalonSetupReadinessDto,
   type SalonTimezoneResultDto,
+  readsHindi,
 } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../../lib/api';
 import { getRealtimeSocket, joinSalonRoom, onReconnect } from '../../lib/realtime';
@@ -30,6 +31,7 @@ import { DASHBOARD_ART } from '../../components/dashboard/FloatingArt';
 import { OwnerLocationNudge } from '../../components/owner/OwnerLocationNudge';
 import type { OwnerTabParamList } from '../../navigation/OwnerNavigator';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
+import { hiText } from '../../lib/hi-text';
 
 const SUMMARY_COUNT_LIMIT = 50;
 
@@ -269,21 +271,21 @@ export default function OwnerDashboardScreen() {
     );
   }
 
-  const hiLang = language === 'HI';
+  const hiLang = readsHindi(language);
   const quickLinks: Array<{ key: string; title: string; art?: ImageSourcePropType; glyph?: string; tone: Icon3DTone; onPress: () => void }> = [
     { key: 'bookings', title: t.tabBookings, art: DASHBOARD_ART.calendar, tone: 'pink', onPress: () => navigation.navigate('OwnerBookingsTab', undefined) },
     { key: 'queue', title: t.liveQueue, art: DASHBOARD_ART.live, tone: 'purple', onPress: () => navigation.navigate('OwnerQueueTab') },
     { key: 'shop', title: t.manageShop, glyph: '🏪', tone: 'blue', onPress: () => navigation.navigate('OwnerShopTab') },
-    { key: 'analytics', title: hiLang ? 'व्यावसायिक विश्लेषण' : 'Business analytics', glyph: '📊', tone: 'green', onPress: () => navigation.navigate('OwnerShopTab', { screen: 'OwnerBusiness', params: { initialPanel: 'analytics' } }) },
+    { key: 'analytics', title: hiLang ? hiText('व्यावसायिक विश्लेषण') : 'Business analytics', glyph: '📊', tone: 'green', onPress: () => navigation.navigate('OwnerShopTab', { screen: 'OwnerBusiness', params: { initialPanel: 'analytics' } }) },
     ...(showDashboardPanelLink('report')
-      ? [{ key: 'report', title: hiLang ? 'आय रिपोर्ट' : 'Revenue report', glyph: '💰', tone: 'gold' as Icon3DTone, onPress: () => navigation.navigate('OwnerShopTab', { screen: 'OwnerBusiness', params: { initialPanel: 'report' } }) }]
+      ? [{ key: 'report', title: hiLang ? hiText('आय रिपोर्ट') : 'Revenue report', glyph: '💰', tone: 'gold' as Icon3DTone, onPress: () => navigation.navigate('OwnerShopTab', { screen: 'OwnerBusiness', params: { initialPanel: 'report' } }) }]
       : []),
-    { key: 'inventory', title: hiLang ? 'इन्वेंटरी' : 'Inventory', glyph: '📦', tone: 'purple', onPress: () => navigation.navigate('OwnerShopTab', { screen: 'OwnerInventory' }) },
+    { key: 'inventory', title: hiLang ? hiText('इन्वेंटरी') : 'Inventory', glyph: '📦', tone: 'purple', onPress: () => navigation.navigate('OwnerShopTab', { screen: 'OwnerInventory' }) },
     ...(showDashboardPanelLink('cancellations')
-      ? [{ key: 'cancellations', title: hiLang ? 'रद्दीकरण' : 'Cancellations', glyph: '✖️', tone: 'pink' as Icon3DTone, onPress: () => navigation.navigate('OwnerShopTab', { screen: 'OwnerBusiness', params: { initialPanel: 'cancellations' } }) }]
+      ? [{ key: 'cancellations', title: hiLang ? hiText('रद्दीकरण') : 'Cancellations', glyph: '✖️', tone: 'pink' as Icon3DTone, onPress: () => navigation.navigate('OwnerShopTab', { screen: 'OwnerBusiness', params: { initialPanel: 'cancellations' } }) }]
       : []),
     ...(showDashboardPanelLink('reviews')
-      ? [{ key: 'reviews', title: hiLang ? 'समीक्षाएँ' : 'Reviews', glyph: '⭐', tone: 'gold' as Icon3DTone, onPress: () => navigation.navigate('OwnerShopTab', { screen: 'OwnerBusiness', params: { initialPanel: 'reviews' } }) }]
+      ? [{ key: 'reviews', title: hiLang ? hiText('समीक्षाएँ') : 'Reviews', glyph: '⭐', tone: 'gold' as Icon3DTone, onPress: () => navigation.navigate('OwnerShopTab', { screen: 'OwnerBusiness', params: { initialPanel: 'reviews' } }) }]
       : []),
   ];
 

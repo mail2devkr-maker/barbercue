@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Alert, Image, Linking, Modal, Pressable, StyleSheet, Text, Vibration, View } from 'react-native';
 import * as Speech from 'expo-speech';
-import { Language, QUEUE_ENTRIES_PATH, SPEECH_LOCALE, voiceAnnouncementsFor, type QueueEntryDetailDto, type UiStrings } from '@barbercue/shared';
+import { Language, QUEUE_ENTRIES_PATH, SPEECH_LOCALE, voiceAnnouncementsFor, type QueueEntryDetailDto, type UiStrings, readsHindi } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../lib/api';
 import { useAuth } from '../lib/auth-context';
 import { useLanguage } from '../lib/language-context';
@@ -11,6 +11,7 @@ import { useThemedStyles, type ThemeTokens, useThemeTokens } from '../lib/theme-
 import { QueueFeedbackCard } from './queue/QueueFeedbackCard';
 import { ChatWithSalonButton } from './connect/ChatWithSalonButton';
 import { queueShareWhatsAppText, whatsappLink, whatsappNumber } from '../lib/whatsapp';
+import { hiText } from '../lib/hi-text';
 
 const ACTIVE_STATUSES = new Set(['WAITING', 'CALLED', 'IN_SERVICE']);
 
@@ -214,7 +215,7 @@ export function QueueStatusPanel({
       )}
       {(entry.addOns ?? []).length > 0 && (
         <Text style={styles.detail}>
-          {language === Language.HI ? 'दुकान पर जोड़ी गई सेवाएँ: ' : 'Added at the shop: '}
+          {readsHindi(language) ? hiText('दुकान पर जोड़ी गई सेवाएँ: ') : 'Added at the shop: '}
           {(entry.addOns ?? []).map((a) => `${a.name} (+${a.durationMinutes} ${t.minutesAbbrev})`).join(', ')}
         </Text>
       )}

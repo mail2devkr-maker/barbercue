@@ -12,11 +12,13 @@ import {
   type SalonStaffDto,
   type StaffInviteResultDto,
   type VerificationRequestDto,
+  readsHindi,
 } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../../lib/api';
 import { color, font, fontSize, radius, space } from '../../lib/theme';
 import { Button, InlineError } from '../ui';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
+import { hiText } from '../../lib/hi-text';
 
 /**
  * Website parity for the owner Staff page (apps/web .../staff/page.tsx): working / not working,
@@ -41,7 +43,7 @@ export function StaffManageActions({ salonId, member, language, canDelete, onCha
   onChanged: (message: string) => void;
 }) {
   const styles = useThemedStyles(makeStyles);
-  const hi = language === Language.HI;
+  const hi = readsHindi(language);
   const base = `${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.salons}/${salonId}/${DASHBOARD_PATHS.staff}/${member.id}`;
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -56,14 +58,14 @@ export function StaffManageActions({ salonId, member, language, canDelete, onCha
       await request();
       onChanged(message);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : hi ? 'बदलाव नहीं हो सका।' : 'Could not update that staff member.');
+      setError(err instanceof ApiError ? err.message : hi ? hiText('बदलाव नहीं हो सका।') : 'Could not update that staff member.');
     } finally {
       setBusy(null);
     }
   };
 
   const toggleWorking = (next: boolean) => run('status', () => apiFetch(base, { method: 'PATCH', body: JSON.stringify({ status: next ? StaffMemberStatus.ACTIVE : StaffMemberStatus.INACTIVE }) }),
-    next ? (hi ? `${member.displayName} अब काम पर हैं।` : `${member.displayName} is now working.`) : (hi ? `${member.displayName} अब काम पर नहीं हैं।` : `${member.displayName} is marked not working.`));
+    next ? (hi ? hiText(`${member.displayName} अब काम पर हैं।`) : `${member.displayName} is now working.`) : (hi ? hiText(`${member.displayName} अब काम पर नहीं हैं।`) : `${member.displayName} is marked not working.`));
 
   const resend = async () => {
     setBusy('invite');
@@ -71,9 +73,9 @@ export function StaffManageActions({ salonId, member, language, canDelete, onCha
     try {
       const result = await apiFetch<StaffInviteResultDto>(`${base}/${DASHBOARD_PATHS.resendInvite}`, { method: 'POST' });
       setInviteUrl(result.inviteUrl ?? null);
-      onChanged(hi ? `नया निमंत्रण ${member.email ?? 'ईमेल'} पर भेजा गया।` : `New invitation sent to ${member.email ?? 'their email'}.`);
+      onChanged(hi ? hiText(`नया निमंत्रण ${member.email ?? 'ईमेल'} पर भेजा गया।`) : `New invitation sent to ${member.email ?? 'their email'}.`);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : hi ? 'निमंत्रण दोबारा नहीं भेजा जा सका।' : 'Could not resend that invitation.');
+      setError(err instanceof ApiError ? err.message : hi ? hiText('निमंत्रण दोबारा नहीं भेजा जा सका।') : 'Could not resend that invitation.');
     } finally {
       setBusy(null);
     }
@@ -82,15 +84,15 @@ export function StaffManageActions({ salonId, member, language, canDelete, onCha
   const changeAccess = () => {
     const revoke = !member.accessRevoked;
     Alert.alert(
-      revoke ? (hi ? `${member.displayName} की पहुँच हटाएँ?` : `Remove ${member.displayName}'s access?`) : (hi ? `${member.displayName} की पहुँच लौटाएँ?` : `Restore ${member.displayName}'s access?`),
+      revoke ? (hi ? hiText(`${member.displayName} की पहुँच हटाएँ?`) : `Remove ${member.displayName}'s access?`) : (hi ? hiText(`${member.displayName} की पहुँच लौटाएँ?`) : `Restore ${member.displayName}'s access?`),
       revoke
-        ? (hi ? 'वे इस दुकान में लॉग इन नहीं कर पाएँगे। उनका रिकॉर्ड और इतिहास बना रहेगा।' : 'They will no longer be able to sign in to this shop. Their record and history are kept, and you can restore access later.')
-        : (hi ? 'वे फिर से इस दुकान में लॉग इन कर पाएँगे।' : 'They will be able to sign in to this shop again.'),
+        ? (hi ? hiText('वे इस दुकान में लॉग इन नहीं कर पाएँगे। उनका रिकॉर्ड और इतिहास बना रहेगा।') : 'They will no longer be able to sign in to this shop. Their record and history are kept, and you can restore access later.')
+        : (hi ? hiText('वे फिर से इस दुकान में लॉग इन कर पाएँगे।') : 'They will be able to sign in to this shop again.'),
       [
-        { text: hi ? 'रद्द करें' : 'Cancel', style: 'cancel' },
-        { text: revoke ? (hi ? 'पहुँच हटाएँ' : 'Remove access') : (hi ? 'पहुँच लौटाएँ' : 'Restore access'), style: revoke ? 'destructive' : 'default',
+        { text: hi ? hiText('रद्द करें') : 'Cancel', style: 'cancel' },
+        { text: revoke ? (hi ? hiText('पहुँच हटाएँ') : 'Remove access') : (hi ? hiText('पहुँच लौटाएँ') : 'Restore access'), style: revoke ? 'destructive' : 'default',
           onPress: () => void run('access', () => apiFetch(`${base}/access/${revoke ? 'revoke' : 'restore'}`, { method: 'POST', body: JSON.stringify({}) }),
-            revoke ? (hi ? 'पहुँच हटाई गई।' : 'Access removed.') : (hi ? 'पहुँच लौटाई गई।' : 'Access restored.')) },
+            revoke ? (hi ? hiText('पहुँच हटाई गई।') : 'Access removed.') : (hi ? hiText('पहुँच लौटाई गई।') : 'Access restored.')) },
       ],
     );
   };
@@ -98,23 +100,23 @@ export function StaffManageActions({ salonId, member, language, canDelete, onCha
   return (
     <View style={styles.wrap}>
       <View style={styles.switchRow}>
-        <Text style={styles.label}>{working ? (hi ? 'काम पर' : 'Working') : (hi ? 'काम पर नहीं' : 'Not working')}{member.accessRevoked ? (hi ? ' · पहुँच हटाई गई' : ' · access removed') : ''}</Text>
-        <Switch accessibilityLabel={`${member.displayName} ${hi ? 'काम पर' : 'working'}`} value={working} disabled={busy !== null} onValueChange={(v) => void toggleWorking(v)} />
+        <Text style={styles.label}>{working ? (hi ? hiText('काम पर') : 'Working') : (hi ? hiText('काम पर नहीं') : 'Not working')}{member.accessRevoked ? (hi ? hiText(' · पहुँच हटाई गई') : ' · access removed') : ''}</Text>
+        <Switch accessibilityLabel={`${member.displayName} ${hi ? hiText('काम पर') : 'working'}`} value={working} disabled={busy !== null} onValueChange={(v) => void toggleWorking(v)} />
       </View>
       <View style={styles.row}>
         {member.email && !member.hasPassword && (
-          <Button title={busy === 'invite' ? '…' : hi ? 'निमंत्रण फिर भेजें' : 'Resend invitation'} variant="outline" onPress={() => void resend()} disabled={busy !== null} style={styles.btn} />
+          <Button title={busy === 'invite' ? '…' : hi ? hiText('निमंत्रण फिर भेजें') : 'Resend invitation'} variant="outline" onPress={() => void resend()} disabled={busy !== null} style={styles.btn} />
         )}
-        <Button title={member.accessRevoked ? (hi ? 'पहुँच लौटाएँ' : 'Restore access') : (hi ? 'पहुँच हटाएँ' : 'Remove access')} variant="outline" onPress={changeAccess} disabled={busy !== null} style={styles.btn} />
-        <Button title={hi ? 'सत्यापन' : 'Verification'} variant="outline" onPress={() => setPanel(panel === 'verification' ? null : 'verification')} style={styles.btn} />
-        {canDelete && <Button title={hi ? 'स्थायी रूप से हटाएँ' : 'Delete permanently'} variant="outline" onPress={() => setPanel(panel === 'delete' ? null : 'delete')} style={styles.btn} />}
+        <Button title={member.accessRevoked ? (hi ? hiText('पहुँच लौटाएँ') : 'Restore access') : (hi ? hiText('पहुँच हटाएँ') : 'Remove access')} variant="outline" onPress={changeAccess} disabled={busy !== null} style={styles.btn} />
+        <Button title={hi ? hiText('सत्यापन') : 'Verification'} variant="outline" onPress={() => setPanel(panel === 'verification' ? null : 'verification')} style={styles.btn} />
+        {canDelete && <Button title={hi ? hiText('स्थायी रूप से हटाएँ') : 'Delete permanently'} variant="outline" onPress={() => setPanel(panel === 'delete' ? null : 'delete')} style={styles.btn} />}
       </View>
       {!!inviteUrl && <Text selectable style={styles.muted}>{inviteUrl}</Text>}
       {!!error && <InlineError message={error} />}
       {panel === 'verification' && <StaffVerification salonId={salonId} staffId={member.id} language={language} />}
       {panel === 'delete' && (
         <PermanentDeletePanel kind="staff" salonId={salonId} targetId={member.id} language={language} onClose={() => setPanel(null)}
-          onDeleted={() => { setPanel(null); onChanged(hi ? `${member.displayName} स्थायी रूप से हटाए गए।` : `${member.displayName} was permanently deleted.`); }} />
+          onDeleted={() => { setPanel(null); onChanged(hi ? hiText(`${member.displayName} स्थायी रूप से हटाए गए।`) : `${member.displayName} was permanently deleted.`); }} />
       )}
     </View>
   );
@@ -122,7 +124,7 @@ export function StaffManageActions({ salonId, member, language, canDelete, onCha
 
 export function StaffVerification({ salonId, staffId, language }: { salonId: string; staffId: string; language: Language }) {
   const styles = useThemedStyles(makeStyles);
-  const hi = language === Language.HI;
+  const hi = readsHindi(language);
   const path = `${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.salons}/${salonId}/${DASHBOARD_PATHS.staff}/${staffId}/${DASHBOARD_PATHS.verification}`;
   const [current, setCurrent] = useState<VerificationRequestDto | null | undefined>(undefined);
   const [notes, setNotes] = useState('');
@@ -140,7 +142,7 @@ export function StaffVerification({ salonId, staffId, language }: { salonId: str
 
   const submit = async () => {
     const evidenceUrls = urls.split('\n').map((u) => u.trim()).filter(Boolean);
-    if (!notes.trim() && evidenceUrls.length === 0) { setError(hi ? 'साक्ष्य विवरण या लिंक जोड़ें।' : 'Add evidence notes or at least one HTTPS link.'); return; }
+    if (!notes.trim() && evidenceUrls.length === 0) { setError(hi ? hiText('साक्ष्य विवरण या लिंक जोड़ें।') : 'Add evidence notes or at least one HTTPS link.'); return; }
     setBusy(true);
     setError(null);
     try {
@@ -162,12 +164,12 @@ export function StaffVerification({ salonId, staffId, language }: { salonId: str
           <Text style={styles.strong}>{current.status}</Text>
           {current.reviewNotes ? <Text style={styles.muted}>{current.reviewNotes}</Text> : null}
         </>
-      ) : <Text style={styles.muted}>{hi ? 'अभी कोई सत्यापन अनुरोध नहीं।' : 'No verification request yet.'}</Text>}
+      ) : <Text style={styles.muted}>{hi ? hiText('अभी कोई सत्यापन अनुरोध नहीं।') : 'No verification request yet.'}</Text>}
       {canSubmit && (
         <>
-          <TextInput accessibilityLabel="Evidence notes" placeholder={hi ? 'साक्ष्य विवरण' : 'Evidence notes'} value={notes} onChangeText={setNotes} multiline maxLength={2000} style={styles.input} />
-          <TextInput accessibilityLabel="Evidence links" placeholder={hi ? 'HTTPS लिंक, हर पंक्ति में एक (वैकल्पिक)' : 'HTTPS links, one per line (optional)'} value={urls} onChangeText={setUrls} multiline autoCapitalize="none" style={styles.input} />
-          <Button title={busy ? '…' : hi ? 'समीक्षा हेतु जमा करें' : 'Submit for review'} onPress={() => void submit()} disabled={busy} />
+          <TextInput accessibilityLabel="Evidence notes" placeholder={hi ? hiText('साक्ष्य विवरण') : 'Evidence notes'} value={notes} onChangeText={setNotes} multiline maxLength={2000} style={styles.input} />
+          <TextInput accessibilityLabel="Evidence links" placeholder={hi ? hiText('HTTPS लिंक, हर पंक्ति में एक (वैकल्पिक)') : 'HTTPS links, one per line (optional)'} value={urls} onChangeText={setUrls} multiline autoCapitalize="none" style={styles.input} />
+          <Button title={busy ? '…' : hi ? hiText('समीक्षा हेतु जमा करें') : 'Submit for review'} onPress={() => void submit()} disabled={busy} />
         </>
       )}
       {!!error && <InlineError message={error} />}
@@ -184,7 +186,7 @@ export function PermanentDeletePanel({ kind, salonId, targetId, language, onClos
   onDeleted: (result: PermanentDeletionResultDto) => void;
 }) {
   const styles = useThemedStyles(makeStyles);
-  const hi = language === Language.HI;
+  const hi = readsHindi(language);
   const base = `${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.salons}/${salonId}/${PATH[kind]}/${targetId}`;
   const [preview, setPreview] = useState<PermanentDeletionPreviewDto | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -221,22 +223,22 @@ export function PermanentDeletePanel({ kind, salonId, targetId, language, onClos
 
   return (
     <View style={styles.box}>
-      <Text style={styles.strong}>{kind === 'staff' ? (hi ? 'कर्मचारी को स्थायी रूप से हटाएँ' : 'Delete staff member permanently') : (hi ? 'कुर्सी को स्थायी रूप से हटाएँ' : 'Delete chair permanently')}</Text>
-      {!preview && !error && <Text style={styles.muted}>{hi ? 'जाँच हो रही है…' : 'Checking whether this can be deleted…'}</Text>}
+      <Text style={styles.strong}>{kind === 'staff' ? (hi ? hiText('कर्मचारी को स्थायी रूप से हटाएँ') : 'Delete staff member permanently') : (hi ? hiText('कुर्सी को स्थायी रूप से हटाएँ') : 'Delete chair permanently')}</Text>
+      {!preview && !error && <Text style={styles.muted}>{hi ? hiText('जाँच हो रही है…') : 'Checking whether this can be deleted…'}</Text>}
       {!!error && <InlineError message={error} />}
-      {!!error && preview && <Button title={hi ? 'फिर जाँचें' : 'Check again'} variant="outline" onPress={() => { setPreview(null); setTyped(''); setAck(false); setBusy(false); setRound((r) => r + 1); }} />}
+      {!!error && preview && <Button title={hi ? hiText('फिर जाँचें') : 'Check again'} variant="outline" onPress={() => { setPreview(null); setTyped(''); setAck(false); setBusy(false); setRound((r) => r + 1); }} />}
       {preview && (
         <>
           <Text style={styles.label}>{`${preview.target.name} · ${preview.salon.name}`}</Text>
           {preview.deletable ? (
             <>
               {preview.effects.map((e) => <Text key={e} style={styles.muted}>{`• ${e}`}</Text>)}
-              <Text style={styles.warn}>{hi ? 'इसे वापस नहीं किया जा सकता।' : 'This cannot be undone.'}</Text>
-              <Text style={styles.label}>{hi ? `पुष्टि के लिए "${preview.confirmName}" लिखें` : `Type "${preview.confirmName}" to confirm`}</Text>
+              <Text style={styles.warn}>{hi ? hiText('इसे वापस नहीं किया जा सकता।') : 'This cannot be undone.'}</Text>
+              <Text style={styles.label}>{hi ? hiText(`पुष्टि के लिए "${preview.confirmName}" लिखें`) : `Type "${preview.confirmName}" to confirm`}</Text>
               <TextInput accessibilityLabel="Type the name to confirm" value={typed} onChangeText={setTyped} autoCorrect={false} autoCapitalize="none" style={styles.input} />
               <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: ack }} onPress={() => setAck(!ack)} style={styles.ackRow}>
                 <View style={[styles.box16, ack && styles.box16On]} />
-                <Text style={styles.ackText}>{hi ? 'मैं समझता/समझती हूँ कि यह स्थायी है।' : 'I understand this is permanent.'}</Text>
+                <Text style={styles.ackText}>{hi ? hiText('मैं समझता/समझती हूँ कि यह स्थायी है।') : 'I understand this is permanent.'}</Text>
               </Pressable>
             </>
           ) : (
@@ -246,8 +248,8 @@ export function PermanentDeletePanel({ kind, salonId, targetId, language, onClos
             </>
           )}
           <View style={styles.row}>
-            <Button title={hi ? 'रद्द करें' : 'Cancel'} variant="outline" onPress={onClose} disabled={busy} style={styles.btn} />
-            {preview.deletable && <Button title={busy ? '…' : hi ? 'हटाने की पुष्टि करें' : 'Confirm Delete'} onPress={() => void confirm()} disabled={!canConfirm} style={styles.btn} />}
+            <Button title={hi ? hiText('रद्द करें') : 'Cancel'} variant="outline" onPress={onClose} disabled={busy} style={styles.btn} />
+            {preview.deletable && <Button title={busy ? '…' : hi ? hiText('हटाने की पुष्टि करें') : 'Confirm Delete'} onPress={() => void confirm()} disabled={!canConfirm} style={styles.btn} />}
           </View>
         </>
       )}

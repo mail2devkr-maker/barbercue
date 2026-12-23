@@ -4,7 +4,7 @@ import type { CompositeScreenProps } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import type * as ImagePicker from 'expo-image-picker';
-import { Language } from '@barbercue/shared';
+import { Language, readsHindi } from '@barbercue/shared';
 import type { HairstylePreviewDto, StyleAdvisorAllowanceDto } from '@barbercue/shared';
 import { useLanguage } from '../lib/language-context';
 import { font, fontSize, radius, space } from '../lib/theme';
@@ -12,6 +12,7 @@ import { Screen, SectionHeader, Card, Button, InlineError, Skeleton, SafeImage }
 import type { HomeStackParamList, TabParamList } from '../navigation/types';
 import { useThemedStyles, type ThemeTokens } from '../lib/theme-mode';
 import { getAllowance, lookError, makeLooks, pickPhoto } from '../lib/style-looks-api';
+import { hiText } from '../lib/hi-text';
 
 // Registered in both HomeStack and AccountStack with the identical route shape.
 type Props = CompositeScreenProps<NativeStackScreenProps<HomeStackParamList, 'StyleAdvisor'>, BottomTabScreenProps<TabParamList>>;
@@ -31,8 +32,8 @@ const SUGGESTIONS = [
 export default function StyleAdvisorScreen({ navigation }: Props) {
   const styles = useThemedStyles(makeStyles);
   const { t, language } = useLanguage();
-  const hi = language === Language.HI;
-  const L = (en: string, hin: string) => (hi ? hin : en);
+  const hi = readsHindi(language);
+  const L = (en: string, hin: string) => (hi ? hiText(hin) : en);
   const [asset, setAsset] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [prompt, setPrompt] = useState('');
   const [status, setStatus] = useState<Status>('idle');

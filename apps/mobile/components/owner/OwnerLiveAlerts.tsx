@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { DASHBOARD_PATHS, Language, formatVoiceDateTime, type OwnerBookingDetailDto } from '@barbercue/shared';
+import { DASHBOARD_PATHS, Language, formatVoiceDateTime, type OwnerBookingDetailDto, readsHindi } from '@barbercue/shared';
 import { apiFetch } from '../../lib/api';
 import { claimBookingVoiceEvent } from '../../lib/booking-voice-dedupe';
 import { useLanguage } from '../../lib/language-context';
@@ -11,6 +11,7 @@ import { speakBooking } from '../../lib/voice-announce';
 import { navigationRef } from '../../navigation/navigation-ref';
 import { fastQue, font, fontSize, radius, space } from '../../lib/theme';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
+import { hiText } from '../../lib/hi-text';
 
 /** Realtime payload for a new Live Queue join (backend `queue.entry.joined`). Ids + token only. */
 export interface QueueJoinedPayload {
@@ -63,7 +64,7 @@ export function OwnerLiveAlerts() {
     const salonId = selectedSalonId;
     const socket = getRealtimeSocket();
     joinSalonRoom(salonId);
-    const hindi = () => languageRef.current === Language.HI;
+    const hindi = () => readsHindi(languageRef.current);
 
     function onBookingCreated(payload: { salonId?: string; bookingId?: string }) {
       if (payload?.salonId !== salonId || !payload.bookingId) return;
@@ -74,7 +75,7 @@ export function OwnerLiveAlerts() {
           // The Bookings screen shows its own toast; elsewhere this banner is the visible alert.
           if (currentRouteName() !== 'OwnerBookingsTab') {
             const what = detail.serviceName ? ` · ${detail.serviceName}` : '';
-            show({ kind: 'booking', key: `b:${bookingId}`, text: hindi() ? `नई बुकिंग आई${what}` : `New booking${what}` });
+            show({ kind: 'booking', key: `b:${bookingId}`, text: hindi() ? hiText(`नई बुकिंग आई${what}`) : `New booking${what}` });
           }
           if (!claimBookingVoiceEvent('booking.created', bookingId)) return;
           const { date, time } = detail.slotStart && detail.salonTimezone
@@ -93,7 +94,7 @@ export function OwnerLiveAlerts() {
         })
         .catch(() => {
           if (currentRouteName() !== 'OwnerBookingsTab') {
-            show({ kind: 'booking', key: `b:${bookingId}`, text: hindi() ? 'नई बुकिंग आई' : 'New booking' });
+            show({ kind: 'booking', key: `b:${bookingId}`, text: hindi() ? hiText('नई बुकिंग आई') : 'New booking' });
           }
         });
     }
@@ -107,7 +108,7 @@ export function OwnerLiveAlerts() {
       show({
         kind: 'queue',
         key: `q:${payload.queueEntryId}`,
-        text: hindi() ? `Live Queue में नया ग्राहक${tokenText}${serviceText}` : `New customer in Live Queue${tokenText}${serviceText}`,
+        text: hindi() ? hiText(`Live Queue में नया ग्राहक${tokenText}${serviceText}`) : `New customer in Live Queue${tokenText}${serviceText}`,
       });
       if (token === null || !claimBookingVoiceEvent('queue.joined', payload.queueEntryId)) return;
       speakBooking({ event: 'queue.joined', bookingId: payload.queueEntryId, language: languageRef.current, tokenNumber: token, serviceName: service });
@@ -140,7 +141,7 @@ export function OwnerLiveAlerts() {
       >
         <Text style={styles.icon}>{banner.kind === 'queue' ? '👥' : '📅'}</Text>
         <Text style={styles.text} numberOfLines={2}>{banner.text}</Text>
-        <Text style={styles.open}>{languageRef.current === Language.HI ? 'देखें' : 'Open'}</Text>
+        <Text style={styles.open}>{readsHindi(languageRef.current) ? hiText('देखें') : 'Open'}</Text>
       </Pressable>
     </View>
   );

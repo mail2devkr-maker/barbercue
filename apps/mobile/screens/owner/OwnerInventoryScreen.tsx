@@ -10,6 +10,7 @@ import {
   type InventoryPageDto,
   type InventoryProductDto,
   type InventoryReportDto,
+  readsHindi,
 } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../../lib/api';
 import { newIdempotencyKey } from '../../lib/idempotency';
@@ -26,6 +27,7 @@ import { useLanguage } from '../../lib/language-context';
 import { color, font, fontSize, radius, space } from '../../lib/theme';
 import { Button, Card, EmptyState, InlineError, Screen, SectionHeader, Skeleton } from '../../components/ui';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
+import { hiText } from '../../lib/hi-text';
 
 const COPY = {
   en: {
@@ -79,7 +81,7 @@ export default function OwnerInventoryScreen() {
   const styles = useThemedStyles(makeStyles);
   const { selectedSalonId } = useSalon();
   const { language } = useLanguage();
-  const copy = COPY[language === Language.HI ? 'hi' : 'en'];
+  const copy = hiText(COPY[readsHindi(language) ? 'hi' : 'en']);
   const requestSequence = useRef(0);
   const [tab, setTab] = useState<'overview' | 'scan' | 'stock' | 'categories' | 'suppliers' | 'recipes' | 'usage' | 'predictions' | 'reports' | 'history'>('stock');
   const [editing, setEditing] = useState<string | null>(null);

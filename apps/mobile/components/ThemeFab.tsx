@@ -8,6 +8,8 @@ import { useLanguage } from '../lib/language-context';
 import { useThemeChoice, useThemedStyles, type ThemeChoice, type ThemeTokens } from '../lib/theme-mode';
 import { useRealInsets } from './TopBrandBar';
 import { navigationRef } from '../navigation/navigation-ref';
+import { hiText } from '../lib/hi-text';
+import { readsHindi } from '@barbercue/shared';
 
 const POSITION_KEY = 'theme_fab_offset_v1';
 const SIZE = 46;
@@ -31,7 +33,7 @@ export function ThemeFab({ tabBarHeight, includeBottomInset = false }: { tabBarH
   const insets = useSafeAreaInsets();
   const real = useRealInsets();
   const { language } = useLanguage();
-  const hi = language === 'HI';
+  const hi = readsHindi(language);
   const { choice, setChoice } = useThemeChoice();
   const [open, setOpen] = useState(false);
   const [keyboardOpen, setKeyboardOpen] = useState(false);
@@ -94,7 +96,7 @@ export function ThemeFab({ tabBarHeight, includeBottomInset = false }: { tabBarH
         <Animated.View {...pan.panHandlers} style={{ transform: offset.getTranslateTransform() }}>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={hi ? 'थीम बदलें' : 'Change theme'}
+            accessibilityLabel={hi ? hiText('थीम बदलें') : 'Change theme'}
             onPress={() => setOpen(true)}
             style={({ pressed }) => [styles.button, pressed && styles.pressed]}
             testID="theme-fab"
@@ -107,9 +109,9 @@ export function ThemeFab({ tabBarHeight, includeBottomInset = false }: { tabBarH
         </Animated.View>
       </View>
       <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
-        <Pressable style={styles.backdrop} onPress={() => setOpen(false)} accessibilityLabel={hi ? 'बंद करें' : 'Close'}>
+        <Pressable style={styles.backdrop} onPress={() => setOpen(false)} accessibilityLabel={hi ? hiText('बंद करें') : 'Close'}>
           <View style={[styles.sheet, { marginBottom: real.bottom + space[4] }]}>
-            <Text style={styles.title}>{hi ? 'थीम' : 'Theme'}</Text>
+            <Text style={styles.title}>{hi ? hiText('थीम') : 'Theme'}</Text>
             {OPTIONS.map((o) => {
               const selected = choice === o.id;
               return (
@@ -120,7 +122,7 @@ export function ThemeFab({ tabBarHeight, includeBottomInset = false }: { tabBarH
                   onPress={() => { setChoice(o.id); setOpen(false); }}
                   style={[styles.option, selected && styles.optionSelected]}
                 >
-                  <Text style={[styles.optionText, selected && styles.optionTextSelected]}>{hi ? o.hi : o.en}</Text>
+                  <Text style={[styles.optionText, selected && styles.optionTextSelected]}>{hi ? hiText(o.hi) : o.en}</Text>
                   {selected && <Text style={styles.check}>✓</Text>}
                 </Pressable>
               );

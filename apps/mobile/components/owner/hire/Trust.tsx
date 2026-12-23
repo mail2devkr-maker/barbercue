@@ -8,13 +8,14 @@ import { date, rupees, talentError, talentSend, useTalentCopy, useTalentLoad, wo
 import { base, Box, Btn, Chip, confirmAction, DateField, Facts, Input, Loading, Note, Row, Select, Split, Tiles, TopNote, Txt } from '../kit';
 import { Ask } from './Hiring';
 import { checkLabel, Empty, ErrorNote, TitleChip } from './Profile';
+import { hiText } from '../../../lib/hi-text';
 
 type P = { e: TalentEmployerDto };
 const LABEL: Record<string, [string, string]> = {
   skills: ['Skills', 'कौशल'], punctuality: ['Punctuality', 'समय पर आना'], communication: ['Communication', 'बातचीत'], conduct: ['Conduct', 'व्यवहार'], reliability: ['Reliability', 'भरोसा'],
   environment: ['Work environment', 'काम का माहौल'], paymentReliability: ['Paid on time', 'समय पर भुगतान'], descriptionAccuracy: ['Job as described', 'नौकरी वैसी ही थी'], conditions: ['Working conditions', 'काम की स्थिति'],
 };
-const crit = (k: string, hi: boolean) => LABEL[k]?.[hi ? 1 : 0] ?? k;
+const crit = (k: string, hi: boolean) => hiText(LABEL[k]?.[hi ? 1 : 0]) ?? k;
 
 export const EmployerTrust = ({ e }: P) => <View style={base.gap}><Checks root={`employers/${e.id}`} types={TALENT_EMPLOYER_CHECKS} /><Reviews root={`employers/${e.id}`} criteria={TALENT_EMPLOYER_CRITERIA} /></View>;
 
@@ -49,7 +50,7 @@ export function Checks({ root, types, files, skills }: { root: string; types: re
         <Select label={t('askCheck')} value={type} options={types.map((x) => ({ id: x, label: checkLabel(x, hi) }))} onChange={setType} />
         {type === 'SKILL' && skills && <Select label={t('skills')} value={skill} options={skills.map((k) => ({ id: k, label: k }))} onChange={setSkill} />}
         {files && <><Select label={t('evidence')} value={fileId} options={[{ id: '', label: '—' }, ...files.map((x) => ({ id: x.id, label: `${word(x.kind, hi)}${x.caption ? `: ${x.caption}` : ''}` }))]} onChange={setFileId} /><Txt kind="muted">{t('evidenceNote')}</Txt></>}
-        <Input label={hi ? 'FastQue के लिए जानकारी (कम से कम 5 अक्षर)' : 'Details for FastQue (at least 5 letters)'} value={note} multiline max={800} onChange={setNote} />
+        <Input label={hi ? hiText('FastQue के लिए जानकारी (कम से कम 5 अक्षर)') : 'Details for FastQue (at least 5 letters)'} value={note} multiline max={800} onChange={setNote} />
         <TopNote tone="bad" text={msg} />
         <Btn kind="primary" label={t('askCheck')} disabled={busy || note.trim().length < 5 || (type === 'SKILL' && !skill)} onPress={() => act(talentSend(`${root}/checks`, { type, skill: type === 'SKILL' ? skill : null, fileId: fileId || null, note }), () => setNote(''))} />
       </Box>
@@ -137,7 +138,7 @@ export function EmployerPlans({ e }: P) {
   if (error) return <ErrorNote error={error} retry={reload} />;
   if (!data) return <Loading />;
   const c = data.fees.config;
-  const month = hi ? 'महीना' : 'month';
+  const month = hi ? hiText('महीना') : 'month';
   // These requests create an invoice, so each one is asked about first.
   const ask = (label: string, path: string, body?: object) => confirmAction(`${label}?`, () => {
     setBusy(true);
@@ -191,8 +192,8 @@ export function EmployerAnalytics({ e }: P) {
       {error ? <ErrorNote error={error} retry={reload} /> : !data ? <Loading /> : (
         <>
           <Txt kind="muted">{date(data.range.from)} – {date(data.range.to)}</Txt>
-          <Tiles items={[...KPI.map(([k, en, hin]): [string, number] => [hi ? hin : en, data.counts[k] ?? 0]), ...(data.counts.tempSpendPaise !== undefined ? [[hi ? 'शिफ्ट का भुगतान (मिला)' : 'Shift pay confirmed received', rupees(data.counts.tempSpendPaise)] as [string, string]] : [])]} />
-          <Tiles items={[...Object.entries(data.rates).map(([k, v]): [string, string] => [k.replace(/([A-Z])/g, ' $1').toLowerCase(), v === null ? '—' : `${v}%`]), [hi ? 'भर्ती में औसत दिन' : 'median days to hire', data.medianDaysToHire ?? '—']]} />
+          <Tiles items={[...KPI.map(([k, en, hin]): [string, number] => [hi ? hiText(hin) : en, data.counts[k] ?? 0]), ...(data.counts.tempSpendPaise !== undefined ? [[hi ? hiText('शिफ्ट का भुगतान (मिला)') : 'Shift pay confirmed received', rupees(data.counts.tempSpendPaise)] as [string, string]] : [])]} />
+          <Tiles items={[...Object.entries(data.rates).map(([k, v]): [string, string] => [k.replace(/([A-Z])/g, ' $1').toLowerCase(), v === null ? '—' : `${v}%`]), [hi ? hiText('भर्ती में औसत दिन') : 'median days to hire', data.medianDaysToHire ?? '—']]} />
         </>
       )}
     </View>

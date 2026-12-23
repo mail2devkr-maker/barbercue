@@ -40,6 +40,18 @@ describe('FastQue Home notifications', () => {
     expect(sent.dedupeKey).toBe('home.booking.update:b1:confirmed:u1');
   });
 
+  it('are in Roman letters for a Hinglish account', async () => {
+    const sent = await setup(() =>
+      Promise.resolve({ preferredLanguage: 'HINGLISH' }),
+    )();
+    const words = {
+      title: 'Ghar ki booking pakki hui',
+      body: 'Ravi aapko service denge.',
+    };
+    expect(sent.push).toMatchObject(words);
+    expect(sent.inAppPayload).toEqual({ ...words, code: 'FQH-1' });
+  });
+
   it.each([
     ['an English account', () => Promise.resolve({ preferredLanguage: 'EN' })],
     ['a failed language lookup', () => Promise.reject(new Error('down'))],

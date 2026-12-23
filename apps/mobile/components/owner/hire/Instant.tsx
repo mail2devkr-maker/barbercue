@@ -9,6 +9,7 @@ import { base, Box, Btn, Check, Chip, confirmAction, DateTimeField, Expand, Fact
 import { QrMatrixView } from '../QrMatrixView';
 import { Ask } from './Hiring';
 import { Empty, ErrorNote, missing, num, Phone, ProCard, professionOptions, Timeline, TitleChip, wordOptions } from './Profile';
+import { hiText } from '../../../lib/hi-text';
 
 type P = { e: TalentEmployerDto };
 export type Act = (path: string, body?: unknown) => Promise<boolean>;
@@ -21,13 +22,13 @@ const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { timeZ
 
 export function ShiftFacts({ c }: { c: TalentShiftCard }) {
   const { t, hi, prof } = useTalentCopy();
-  const hour = hi ? 'घंटा' : 'hour';
+  const hour = hi ? hiText('घंटा') : 'hour';
   return (
     <View style={base.gap}>
       <Split><View style={base.grow}><Txt kind="h2">{c.title}</Txt></View>{c.urgent && <Chip tone="hot" text={t('urgent')} />}</Split>
       <Txt kind="muted">{prof(c.profession)} · {c.employerName}{c.verified ? ' ✓' : ''} · {[c.locality, c.city].filter(Boolean).join(', ')}{c.distanceKm !== null ? ` · ${c.distanceKm} ${t('away')}` : ''}</Txt>
       <Txt kind="strong">{when(c.startsAt)} – {clock(c.endsAt)}</Txt>
-      <Txt kind="strong">{rupees(c.ratePaise)}{c.payType === 'HOURLY' ? ` / ${hour}` : ` ${hi ? 'पूरी शिफ्ट' : 'for the shift'}`}</Txt>
+      <Txt kind="strong">{rupees(c.ratePaise)}{c.payType === 'HOURLY' ? ` / ${hour}` : ` ${hi ? hiText('पूरी शिफ्ट') : 'for the shift'}`}</Txt>
       <Row>
         <Chip text={word(c.kind, hi)} />
         {c.breakMinutes > 0 && <Chip text={`${c.breakMinutes} min ${t('breakTime')}`} />}
@@ -247,7 +248,7 @@ function ShiftForm({ e, done }: P & { done: () => void }) {
       <DateTimeField label={t('from')} value={f.startsAt} min={istToday()} onChange={(startsAt) => set({ startsAt })} />
       <DateTimeField label={t('to')} value={f.endsAt} min={f.startsAt.slice(0, 10) || istToday()} onChange={(endsAt) => set({ endsAt })} />
       {text('breakMinutes', `${t('breakTime')} (min)`, n)}{text('positions', t('openings'), n)}
-      <Select label={t('payKind')} value={f.payType} options={[{ id: 'HOURLY', label: hi ? 'प्रति घंटा' : 'Per hour' }, { id: 'FIXED', label: hi ? 'पूरी शिफ्ट' : 'Fixed for the shift' }]} onChange={(payType) => set({ payType })} />
+      <Select label={t('payKind')} value={f.payType} options={[{ id: 'HOURLY', label: hi ? hiText('प्रति घंटा') : 'Per hour' }, { id: 'FIXED', label: hi ? hiText('पूरी शिफ्ट') : 'Fixed for the shift' }]} onChange={(payType) => set({ payType })} />
       {text('rate', `${t('guaranteed')} (₹)`, n)}{text('ot', `${t('overtime')} (₹ / h)`, n)}{text('travel', `${t('travel')} (₹)`, n)}{text('late', `${t('lateCancel')} (₹)`, n)}{text('freeCancelHours', t('freeCancel'), n)}
       <Select label={t('howChosen')} value={f.mode} options={[{ id: 'SELECT', label: t('iChoose') }, { id: 'INSTANT', label: t('firstTakes') }]} onChange={(mode) => set({ mode })} />
       {f.mode === 'SELECT' && text('acceptMinutes', t('acceptMinutes'), n)}{text('repeatDays', t('repeatDays'), n)}

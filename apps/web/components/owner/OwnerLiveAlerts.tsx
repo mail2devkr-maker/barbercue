@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { DASHBOARD_PATHS, formatVoiceDateTime, type OwnerBookingDetailDto } from "@barbercue/shared";
+import { DASHBOARD_PATHS, formatVoiceDateTime, Language, readsHindi, toHinglish, type OwnerBookingDetailDto } from "@barbercue/shared";
 import { apiFetch } from "../../lib/api";
 import { useAuth } from "../../lib/auth-context";
 import { getRealtimeSocket, joinSalonRoom } from "../../lib/realtime";
@@ -22,6 +22,12 @@ const TOAST_MS = 8000;
 
 function notificationsSupported(): boolean {
   return typeof window !== "undefined" && "Notification" in window;
+}
+
+/** The alert wording in the account language; Hinglish is the Hindi text in Roman letters. */
+function inLanguage(language: string | null | undefined, english: string, hindi: string): string {
+  if (!readsHindi(language)) return english;
+  return language === Language.HINGLISH ? toHinglish(hindi) : hindi;
 }
 
 /**
@@ -110,7 +116,7 @@ export function OwnerLiveAlerts({ salonId, basePath }: { salonId: string; basePa
   useEffect(() => {
     const socket = getRealtimeSocket();
     joinSalonRoom(salonId);
-    const hindi = () => languageRef.current === "HI";
+    const words = (english: string, hindi: string) => inLanguage(languageRef.current, english, hindi);
     const bookingsHref = `${basePath}/bookings`;
     const queueHref = `${basePath}/queue`;
 
@@ -124,8 +130,8 @@ export function OwnerLiveAlerts({ salonId, basePath }: { salonId: string; basePa
           raise({
             id: `booking:${bookingId}`,
             kind: "booking",
-            title: hindi() ? "नई बुकिंग" : "New booking",
-            body: `${detail.salonName ?? ""}${what}`.replace(/^ · /, "") || (hindi() ? "आपकी दुकान में नई बुकिंग आई।" : "A new booking was made for your shop."),
+            title: words("New booking", "नई बुकिंग"),
+            body: `${detail.salonName ?? ""}${what}`.replace(/^ · /, "") || words("A new booking was made for your shop.", "आपकी दुकान में नई बुकिंग आई।"),
             href: bookingsHref,
           }, onPage);
           if (!getVoiceEnabled() || !claimOwnerAlert("booking.created", bookingId)) return;
@@ -145,7 +151,7 @@ export function OwnerLiveAlerts({ salonId, basePath }: { salonId: string; basePa
           );
         })
         .catch(() => {
-          raise({ id: `booking:${bookingId}`, kind: "booking", title: hindi() ? "नई बुकिंग" : "New booking", body: "", href: bookingsHref }, onPage);
+          raise({ id: `booking:${bookingId}`, kind: "booking", title: words("New booking", "नई बुकिंग"), body: "", href: bookingsHref }, onPage);
         });
     }
 
@@ -157,7 +163,7 @@ export function OwnerLiveAlerts({ salonId, basePath }: { salonId: string; basePa
       raise({
         id: `queue:${payload.queueEntryId}`,
         kind: "queue",
-        title: hindi() ? "Live Queue में नया ग्राहक" : "New customer in Live Queue",
+        title: words("New customer in Live Queue", "Live Queue में नया ग्राहक"),
         body: [token !== null ? `#${token}` : null, service].filter(Boolean).join(" · "),
         href: `${queueHref}?view=waiting`,
       }, onPage);
@@ -187,7 +193,7 @@ export function OwnerLiveAlerts({ salonId, basePath }: { salonId: string; basePa
           onClick={askPermission}
           style={{ justifySelf: "end", border: "1px solid #F20A83", background: "rgba(20,12,18,0.92)", color: "#fff", borderRadius: 999, padding: "6px 12px", fontSize: 13, cursor: "pointer" }}
         >
-          {user?.preferredLanguage === "HI" ? "🔔 बुकिंग/कतार अलर्ट चालू करें" : "🔔 Turn on booking & queue alerts"}
+          {inLanguage(user?.preferredLanguage, "🔔 Turn on booking & queue alerts", "🔔 बुकिंग/कतार अलर्ट चालू करें")}
         </button>
       ) : null}
       {toasts.map((toast) => (

@@ -7,6 +7,7 @@ import {
   parseKnownCustomerLines,
   type KnownCustomersImportResultDto,
   type KnownCustomersPageDto,
+  readsHindi,
 } from '@barbercue/shared';
 import type * as DocumentPickerModule from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -17,6 +18,7 @@ import { hasExpoNativeModule } from '../../lib/native-availability';
 import { font, fontSize, radius, space } from '../../lib/theme';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
 import { Button, Card, InlineError } from '../ui';
+import { hiText } from '../../lib/hi-text';
 
 const EN = {
   title: 'Your existing customers',
@@ -85,7 +87,7 @@ function loadDocumentPicker(): typeof DocumentPickerModule | null {
 export function KnownCustomersPanel({ salonId, onChanged }: { salonId: string; onChanged: () => void }) {
   const styles = useThemedStyles(makeStyles);
   const { language } = useLanguage();
-  const l = language === Language.HI ? HI : EN;
+  const l = readsHindi(language) ? hiText(HI) : EN;
   const base = `${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.salons}/${salonId}/${DASHBOARD_PATHS.knownCustomers}`;
   const [page, setPage] = useState<KnownCustomersPageDto | null>(null);
   const [open, setOpen] = useState(false);

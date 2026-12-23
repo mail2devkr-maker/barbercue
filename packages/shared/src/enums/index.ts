@@ -71,6 +71,8 @@ export type AccountDeletionResolution =
 export const Language = {
   EN: 'EN',
   HI: 'HI',
+  // Hindi in Roman letters. The wording comes from the Hindi copy (i18n/hinglish.ts).
+  HINGLISH: 'HINGLISH',
 } as const;
 export type Language = (typeof Language)[keyof typeof Language];
 

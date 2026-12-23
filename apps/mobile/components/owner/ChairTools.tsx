@@ -7,6 +7,7 @@ import {
   type BulkChairDeactivationPreviewDto,
   type BulkChairDeactivationResultDto,
   type SalonChairDto,
+  readsHindi,
 } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../../lib/api';
 import {
@@ -21,6 +22,7 @@ import { color, font, fontSize, radius, space } from '../../lib/theme';
 import { Button, InlineError } from '../ui';
 import { PermanentDeletePanel } from './StaffAdmin';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
+import { hiText } from '../../lib/hi-text';
 
 /**
  * Website parity for apps/web/components/dashboard/ChairBulkActions.tsx (+ the chairs page's
@@ -42,7 +44,7 @@ export function ChairBulkRemoval({ salonId, chairs, language, onChanged }: {
   onChanged: () => void;
 }) {
   const styles = useThemedStyles(makeStyles);
-  const hi = language === Language.HI;
+  const hi = readsHindi(language);
   const base = `${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.salons}/${salonId}/${DASHBOARD_PATHS.chairs}`;
   const selectable = chairs.filter((c) => c.status === ChairStatus.ACTIVE);
   const [chosen, setChosen] = useState<Set<string>>(new Set());
@@ -63,7 +65,7 @@ export function ChairBulkRemoval({ salonId, chairs, language, onChanged }: {
       setPhase('review');
     } catch (err) {
       setPlan(null);
-      setError(err instanceof ApiError ? err.message : hi ? 'जाँच नहीं हो सकी। कुछ नहीं हटाया गया।' : 'Could not check which chairs are in use. Nothing was removed.');
+      setError(err instanceof ApiError ? err.message : hi ? hiText('जाँच नहीं हो सकी। कुछ नहीं हटाया गया।') : 'Could not check which chairs are in use. Nothing was removed.');
       setPhase('idle');
     }
   };
@@ -81,13 +83,13 @@ export function ChairBulkRemoval({ salonId, chairs, language, onChanged }: {
   };
 
   return (
-    <View style={styles.box} accessibilityLabel={hi ? 'कई कुर्सियाँ एक साथ' : 'Bulk chair actions'}>
+    <View style={styles.box} accessibilityLabel={hi ? hiText('कई कुर्सियाँ एक साथ') : 'Bulk chair actions'}>
       {selectable.length > 0 && phase !== 'review' && (
         <>
-          <Text style={styles.strong}>{hi ? 'कई कुर्सियाँ एक साथ हटाएँ' : 'Take several chairs out of use'}</Text>
+          <Text style={styles.strong}>{hi ? hiText('कई कुर्सियाँ एक साथ हटाएँ') : 'Take several chairs out of use'}</Text>
           <View style={styles.chips}>
             <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: chosen.size === selectable.length }} onPress={() => setChosen(chosen.size === selectable.length ? new Set() : new Set(selectable.map((c) => c.id)))} style={[styles.chip, chosen.size === selectable.length && styles.chipOn]}>
-              <Text style={styles.chipText}>{`${hi ? 'सभी चुनें' : 'Select all'} (${selectable.length})`}</Text>
+              <Text style={styles.chipText}>{`${hi ? hiText('सभी चुनें') : 'Select all'} (${selectable.length})`}</Text>
             </Pressable>
             {selectable.map((c) => (
               <Pressable key={c.id} accessibilityRole="checkbox" accessibilityLabel={c.label} accessibilityState={{ checked: chosen.has(c.id) }} onPress={() => toggle(c.id)} style={[styles.chip, chosen.has(c.id) && styles.chipOn]}>
@@ -95,33 +97,33 @@ export function ChairBulkRemoval({ salonId, chairs, language, onChanged }: {
               </Pressable>
             ))}
           </View>
-          <Button title={phase === 'checking' ? (hi ? 'जाँच हो रही है…' : 'Checking…') : `${hi ? 'हटाने की समीक्षा' : 'Review removal'}${chosen.size ? ` (${chosen.size})` : ''}`} variant="outline" onPress={() => void review()} disabled={chosen.size === 0 || phase === 'checking' || phase === 'running'} />
+          <Button title={phase === 'checking' ? (hi ? hiText('जाँच हो रही है…') : 'Checking…') : `${hi ? hiText('हटाने की समीक्षा') : 'Review removal'}${chosen.size ? ` (${chosen.size})` : ''}`} variant="outline" onPress={() => void review()} disabled={chosen.size === 0 || phase === 'checking' || phase === 'running'} />
         </>
       )}
       {!!error && <InlineError message={error} />}
       {plan && phase === 'review' && (
         <>
-          <Text style={styles.strong}>{hi ? `${plan.items.length} कुर्सियों की समीक्षा` : `Review removal of ${plan.items.length} chair${plan.items.length === 1 ? '' : 's'}`}</Text>
-          <Text style={styles.muted}>{hi ? 'कुर्सियाँ हटाई नहीं जातीं, सिर्फ़ उपयोग से बाहर होती हैं। इतिहास बना रहता है।' : 'Chairs are taken out of active capacity, not deleted. Past bookings and service history stay intact, and you can restore a chair later.'}</Text>
-          {plan.leavesNoActiveChairs && <Text style={styles.warn}>{hi ? 'इसके बाद कोई कुर्सी उपयोग में नहीं रहेगी।' : 'After this, none of your chairs will be in use. Customers cannot be seated until you restore or add a chair.'}</Text>}
+          <Text style={styles.strong}>{hi ? hiText(`${plan.items.length} कुर्सियों की समीक्षा`) : `Review removal of ${plan.items.length} chair${plan.items.length === 1 ? '' : 's'}`}</Text>
+          <Text style={styles.muted}>{hi ? hiText('कुर्सियाँ हटाई नहीं जातीं, सिर्फ़ उपयोग से बाहर होती हैं। इतिहास बना रहता है।') : 'Chairs are taken out of active capacity, not deleted. Past bookings and service history stay intact, and you can restore a chair later.'}</Text>
+          {plan.leavesNoActiveChairs && <Text style={styles.warn}>{hi ? hiText('इसके बाद कोई कुर्सी उपयोग में नहीं रहेगी।') : 'After this, none of your chairs will be in use. Customers cannot be seated until you restore or add a chair.'}</Text>}
           {plan.items.map((item) => (
             <View key={item.chairId} style={styles.item}>
-              <Text style={styles.label}>{`${item.label} — ${VERDICT[item.verdict][hi ? 'hi' : 'en']}`}</Text>
+              <Text style={styles.label}>{`${item.label} — ${hiText(VERDICT[item.verdict][hi ? 'hi' : 'en'])}`}</Text>
               {item.messages.map((m, i) => <Text key={i} style={styles.muted}>{m}</Text>)}
             </View>
           ))}
           <View style={styles.row}>
-            <Button title={hi ? `${plan.removableIds.length} हटाएँ` : `Remove ${plan.removableIds.length} chair${plan.removableIds.length === 1 ? '' : 's'}`} variant="secondary" onPress={() => void confirm()} disabled={plan.removableIds.length === 0} style={styles.btn} />
-            <Button title={hi ? 'रद्द करें' : 'Cancel'} variant="outline" onPress={() => { setPlan(null); setPhase('idle'); }} style={styles.btn} />
+            <Button title={hi ? hiText(`${plan.removableIds.length} हटाएँ`) : `Remove ${plan.removableIds.length} chair${plan.removableIds.length === 1 ? '' : 's'}`} variant="secondary" onPress={() => void confirm()} disabled={plan.removableIds.length === 0} style={styles.btn} />
+            <Button title={hi ? hiText('रद्द करें') : 'Cancel'} variant="outline" onPress={() => { setPlan(null); setPhase('idle'); }} style={styles.btn} />
           </View>
         </>
       )}
-      {phase === 'running' && <Text style={styles.muted}>{hi ? 'हटाया जा रहा है…' : 'Removing chairs…'}</Text>}
+      {phase === 'running' && <Text style={styles.muted}>{hi ? hiText('हटाया जा रहा है…') : 'Removing chairs…'}</Text>}
       {summary && phase === 'done' && (
         <>
-          <Text style={styles.strong}>{`${summary.removed} ${hi ? 'हटाई गईं' : 'removed'}${summary.blocked ? `, ${summary.blocked} ${hi ? 'नहीं हटीं' : 'not removed'}` : ''}${summary.failed ? `, ${summary.failed} ${hi ? 'विफल' : 'failed'}` : ''}${summary.skipped ? `, ${summary.skipped} ${hi ? 'पहले से' : 'already removed'}` : ''}`}</Text>
+          <Text style={styles.strong}>{`${summary.removed} ${hi ? hiText('हटाई गईं') : 'removed'}${summary.blocked ? `, ${summary.blocked} ${hi ? hiText('नहीं हटीं') : 'not removed'}` : ''}${summary.failed ? `, ${summary.failed} ${hi ? hiText('विफल') : 'failed'}` : ''}${summary.skipped ? `, ${summary.skipped} ${hi ? hiText('पहले से') : 'already removed'}` : ''}`}</Text>
           {summary.results.filter((r) => r.outcome !== 'REMOVED').map((r) => <Text key={r.chairId} style={styles.muted}>{`${r.label}: ${r.message}`}</Text>)}
-          <Button title={hi ? 'ठीक है' : 'Done'} variant="outline" onPress={() => { setSummary(null); setPhase('idle'); }} />
+          <Button title={hi ? hiText('ठीक है') : 'Done'} variant="outline" onPress={() => { setSummary(null); setPhase('idle'); }} />
         </>
       )}
     </View>
@@ -131,10 +133,10 @@ export function ChairBulkRemoval({ salonId, chairs, language, onChanged }: {
 export function ChairDeleteAction({ salonId, chair, language, onDeleted }: { salonId: string; chair: SalonChairDto; language: Language; onDeleted: () => void }) {
   const styles = useThemedStyles(makeStyles);
   const [open, setOpen] = useState(false);
-  const hi = language === Language.HI;
+  const hi = readsHindi(language);
   return open
     ? <PermanentDeletePanel kind="chair" salonId={salonId} targetId={chair.id} language={language} onClose={() => setOpen(false)} onDeleted={() => { setOpen(false); onDeleted(); }} />
-    : <Pressable accessibilityRole="button" accessibilityLabel={`${hi ? 'स्थायी रूप से हटाएँ' : 'Delete permanently'} ${chair.label}`} onPress={() => setOpen(true)}><Text style={styles.link}>{hi ? 'स्थायी रूप से हटाएँ' : 'Delete permanently'}</Text></Pressable>;
+    : <Pressable accessibilityRole="button" accessibilityLabel={`${hi ? hiText('स्थायी रूप से हटाएँ') : 'Delete permanently'} ${chair.label}`} onPress={() => setOpen(true)}><Text style={styles.link}>{hi ? hiText('स्थायी रूप से हटाएँ') : 'Delete permanently'}</Text></Pressable>;
 }
 
 const makeStyles = ({ color }: ThemeTokens) => StyleSheet.create({

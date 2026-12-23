@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Language, NOTIFICATION_PATHS, notificationTypeLabel } from '@barbercue/shared';
+import { Language, NOTIFICATION_PATHS, notificationTypeLabel, readsHindi } from '@barbercue/shared';
 import type { NotificationDto, UiStrings } from '@barbercue/shared';
 import { apiFetch } from '../lib/api';
 import { useLanguage } from '../lib/language-context';
@@ -9,6 +9,7 @@ import { color, font, fontSize, radius, space } from '../lib/theme';
 import { requestOwnerArrivalPrompt } from '../lib/arrival-prompt';
 import { Screen, SectionHeader, Button, EmptyState, Skeleton } from '../components/ui';
 import { useThemedStyles, useThemeTokens, type ThemeTokens } from '../lib/theme-mode';
+import { hiText } from '../lib/hi-text';
 
 function timeAgo(t: UiStrings, iso: string): string {
   const ms = Date.now() - new Date(iso).getTime();
@@ -149,7 +150,7 @@ export default function NotificationsScreen({ onlyTypes }: Props = {}) {
                 )}
                 {n.type === 'owner.booking.arrival_check' && (
                   <Text style={styles.actionHint}>
-                    {language === Language.HI ? 'जवाब देने के लिए टैप करें' : 'Tap to respond'}
+                    {readsHindi(language) ? hiText('जवाब देने के लिए टैप करें') : 'Tap to respond'}
                   </Text>
                 )}
                 <Text style={styles.time}>{timeAgo(t, n.createdAt)}</Text>

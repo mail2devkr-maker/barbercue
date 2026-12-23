@@ -7,6 +7,7 @@ import { radius, space } from '../../lib/theme';
 import { Box, Btn, Check, Facts, Input, Note, Row, Select, Txt } from '../../components/owner/kit';
 import { Page } from '../../components/jobs/JobUi';
 import { BagBar, Checked, KindBadge, Loading, Person, PlacePicker, ProfessionalCard, ratingText, useAct } from '../../components/home-services/HomeUi';
+import { hiText } from '../../lib/hi-text';
 
 const SORTS = [{ id: 'RECOMMENDED', label: 'Recommended' }, { id: 'FASTEST', label: 'Available first' }, { id: 'PRICE', label: 'Lowest price' }, { id: 'RATING', label: 'Highest rating' }];
 const SENT: [string, string][] = [['service', 'service'], ['q', 'q'], ['kind', 'kind'], ['sort', 'sort'], ['max', 'maxPricePaise'], ['language', 'language'], ['page', 'page']];
@@ -101,7 +102,7 @@ export function HomeProfessionalScreen({ navigation, route }: NativeStackScreenP
       {p.services.map((x) => {
         const mine = (b: { offeringId?: string; professionalId?: string }) => b.offeringId === x.offeringId && b.professionalId === p.id;
         const inBag = bag.some(mine);
-        const name = lang === 'hi' ? x.nameHi : x.name;
+        const name = lang === 'hi' ? hiText(x.nameHi) : x.name;
         return (
           <Box key={x.offeringId}>
             <Txt kind="strong">{name}</Txt>
