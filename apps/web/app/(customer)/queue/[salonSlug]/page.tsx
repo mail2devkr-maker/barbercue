@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { DISCOVERY_PATHS } from "@barbercue/shared";
 import type { SalonProfileDto } from "@barbercue/shared";
 import { fetchDiscoveryOrNull } from "../../../../lib/discovery-api";
+import { queueClosedMessage } from "../../../../lib/queue-closure";
 import { WalkInJoinFlow } from "../../../../components/queue/WalkInJoinFlow";
 import styles from "../../../../components/queue/queue.module.css";
 
@@ -36,7 +37,7 @@ export default async function QueuePage({
     <main className={styles.page}>
       <h1 className={styles.pageTitle}>Join the queue at {salon.name}</h1>
       <p className={styles.pageSubtitle}>{salon.addressLine}</p>
-      <WalkInJoinFlow salonId={salon.id} services={salon.services} currency={salon.currency} countryCode={salon.countryCode} />
+      <WalkInJoinFlow salonId={salon.id} services={salon.services} currency={salon.currency} countryCode={salon.countryCode} closedMessage={queueClosedMessage(salon)} />
     </main>
   );
 }
