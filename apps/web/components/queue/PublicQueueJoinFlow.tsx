@@ -121,7 +121,7 @@ export function PublicQueueJoinFlow({ token }: { token: string }) {
         ) : info?.comingSoon ? (
           <p role="status">This shop is coming soon to FastQue. Its Live Queue will open here once the shop is live.</p>
         ) : !info || !info.queueAvailable ? (
-          <p role="alert">{error ?? "The shop's Live Queue is unavailable right now."}</p>
+          <p role="alert">{error ?? info?.unavailableMessage ?? "The shop's Live Queue is unavailable right now."}</p>
         ) : (
           <>
             <p className={styles.publicIntro}>Name, mobile number and service are all you need. No Google login.</p>

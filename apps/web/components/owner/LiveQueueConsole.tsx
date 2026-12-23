@@ -24,7 +24,7 @@ import { ServiceUsageDialog } from "./inventory/ServiceUsageDialog";
 import { CompletePaymentDialog } from "./CompletePaymentDialog";
 import { useOwnerShell, useShopTimeZone } from "./OwnerShell";
 import { Badge, Banner, Btn, BtnLink, Card, Dialog, EmptyState, Field, PageHead, Skeleton, Tabs } from "./parts";
-import { IntakeControls } from "./IntakeControls";
+import { IntakeControls, QUEUE_INTAKE } from "./IntakeControls";
 import ui from "./owner.module.css";
 import { claimOwnerAlert } from "../../lib/owner-alert-dedupe";
 import { setVisibleInterval } from "../../lib/visible-interval";
@@ -85,7 +85,9 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { user } = useAuth();
-  const { kind, refreshCounts } = useOwnerShell();
+  const { kind, isAdmin, refreshCounts } = useOwnerShell();
+  // Only the shop's own owner may open or close the queue (the server refuses anyone else, admins included).
+  const canCloseQueue = kind === "owner" && !isAdmin;
   const voiceEnabled = useVoiceEnabled();
   const [confirmVoiceOff, setConfirmVoiceOff] = useState(false);
   const [arrivalSnoozes, setArrivalSnoozes] = useState<Record<string, number>>({});
@@ -262,6 +264,14 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
 
   const entryPath = (id: string, action: string) => `${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.queueEntries}/${id}/${action}`;
 
+  function setQueueOpen(open: boolean) {
+    return run(
+      "queue-open",
+      () => apiFetch(`${base}/${DASHBOARD_PATHS.intake}`, { method: "PATCH", body: JSON.stringify(open ? QUEUE_INTAKE.open : QUEUE_INTAKE.closeForToday) }),
+      open ? "The live queue is open. Customers can join again." : "The live queue is closed for today.",
+    );
+  }
+
   async function assignAutomatically(entry?: QueueEntryDetailDto) {
     setNotice(null);
     if (entry) {
@@ -357,6 +367,11 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
             <BtnLink icon="calendar" href={`/dashboard/salons/${salonId}/bookings/new`}>
               New in-shop appointment
             </BtnLink>
+            {canCloseQueue && !data.queueClosed && (
+              <Btn disabled={busy !== null} onClick={() => void setQueueOpen(false)}>
+                {busy === "queue-open" ? "Closing…" : "Close queue for today"}
+              </Btn>
+            )}
             <Btn icon="scissors" disabled={busy !== null || waiting.length + called.length === 0} onClick={() => void assignAutomatically()}>
               {busy === "auto-all" ? "Starting…" : "Start next service"}
             </Btn>
@@ -398,6 +413,17 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
       )}
       {error && <Banner tone="error">{error}</Banner>}
       {notice && <Banner tone="ok">{notice}</Banner>}
+      {data.queueClosed && (
+        <Banner tone="warn">
+          {data.queueClosed === "TODAY"
+            ? "The live queue is closed for today. Customers cannot join; it opens again by itself on the next working day."
+            : "The live queue is closed. Customers cannot join until the owner opens it again."}
+          {" "}People already waiting keep their place, and you can still add customers here.
+          {canCloseQueue && <>{" "}<Btn small variant="secondary" disabled={busy !== null} onClick={() => void setQueueOpen(true)}>
+            {busy === "queue-open" ? "Opening…" : "Open the queue now"}
+          </Btn></>}
+        </Banner>
+      )}
       {data.autoAssignEnabled === false && (
         <Banner tone="warn">
           Automatic assignment is OFF for this shop. The manual Assign automatically button still works,
@@ -689,7 +715,7 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
             )}
           </Card>
 
-          {kind === "owner" && <IntakeControls salonId={salonId} />}
+          {kind === "owner" && <IntakeControls salonId={salonId} refreshKey={data.queueClosed} onChanged={() => void refetch(false)} />}
 
           {kind === "owner" && (
             <Card title="Automatic assignment">

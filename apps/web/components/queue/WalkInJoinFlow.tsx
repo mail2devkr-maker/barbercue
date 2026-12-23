@@ -26,11 +26,13 @@ import styles from "./queue.module.css";
 // in-page button/overlay, never a full-page redirect, so `selectedServiceIds` below is never lost
 // across sign-in — the exact same pattern PublicQueueJoinFlow (the QR entry point) already proved
 // out for this queue engine.
-export function WalkInJoinFlow({ salonId, services, currency = null, countryCode }: {
+export function WalkInJoinFlow({ salonId, services, currency = null, countryCode, closedMessage = null }: {
   salonId: string;
   services: ServiceDto[];
   currency?: string | null;
   countryCode?: string | null;
+  /** The queue takes no new customers now. Someone already in it still sees their own ticket. */
+  closedMessage?: string | null;
 }) {
   const { status: authStatus, user } = useAuth();
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
@@ -166,6 +168,15 @@ export function WalkInJoinFlow({ salonId, services, currency = null, countryCode
 
   if (entry) {
     return <QueueStatusPanel entry={entry} guestAccessToken={guestAccessToken} onEntryChange={setEntry} />;
+  }
+
+  if (closedMessage) {
+    return (
+      <div className={styles.joinCard}>
+        {pendingFeedbackId && <QueueFeedbackCard entryId={pendingFeedbackId} />}
+        <p role="status">{closedMessage}</p>
+      </div>
+    );
   }
 
   return (

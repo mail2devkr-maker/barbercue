@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import type { SalonListItemDto, SalonOfferSummaryDto } from "@barbercue/shared";
+import { queueClosedMessage } from "../../lib/queue-closure";
 import { SALON_TYPE_LABELS, SHOP_CLOSED_TODAY_MESSAGE, VERIFICATION_BADGE_CAPTION, formatDistance, formatMoney } from "@barbercue/shared";
 import { SalonImage } from "../ui/SalonImage";
 import { FavoriteButton } from "./FavoriteButton";
@@ -331,7 +332,9 @@ export function SalonResultCard({ salon, styleName }: { salon: SalonListItemDto;
         ) : (
           <>
             <Link href={bookingHref} className={styles.book}>Book Now</Link>
-            {salon.isOpenNow === false ? (
+            {salon.queuePaused ? (
+              <span className={styles.queueClosed} title={queueClosedMessage(salon) ?? undefined}>Queue closed</span>
+            ) : salon.isOpenNow === false ? (
               <span className={styles.queueClosed} title="The live queue opens when the salon opens">Queue closed</span>
             ) : (
               <Link
