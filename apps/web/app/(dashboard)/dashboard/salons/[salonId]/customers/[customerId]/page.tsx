@@ -265,7 +265,7 @@ export default function DashboardCustomerDetailPage({
 
       <CustomerServiceHistory salonId={salonId} customerId={customerId} />
 
-      <CustomerVisitHistory salonId={salonId} customerId={customerId} />
+      <CustomerVisitHistory salonId={salonId} customerId={customerId} phone={summary.phone} />
 
       {pendingAction && (
         <div style={{ position: "fixed", inset: 0, background: "rgba(20,16,12,0.45)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 50 }}>

@@ -2,12 +2,16 @@
 
 import { useEffect, useState } from "react";
 import {
+  bestVisitOffer,
+  visitOffersAt,
   MAX_WALK_IN_SERVICES,
   QUEUE_ENTRIES_PATH,
   SALON_QUEUE_PATHS,
   type QueueEntryDetailDto,
+  type SalonProfileDto,
   type ServiceDto,
   type StaffOptionDto,
+  type VisitOfferDto,
 } from "@barbercue/shared";
 import { apiFetch, ApiError } from "../../lib/api";
 import { newIdempotencyKey } from "../../lib/idempotency";
@@ -26,11 +30,14 @@ import styles from "./queue.module.css";
 // in-page button/overlay, never a full-page redirect, so `selectedServiceIds` below is never lost
 // across sign-in — the exact same pattern PublicQueueJoinFlow (the QR entry point) already proved
 // out for this queue engine.
-export function WalkInJoinFlow({ salonId, services, currency = null, countryCode }: {
+export function WalkInJoinFlow({ salonId, services, currency = null, countryCode, visitOffers, serviceOffers, salonTimezone }: {
   salonId: string;
   services: ServiceDto[];
   currency?: string | null;
   countryCode?: string | null;
+  visitOffers?: VisitOfferDto[];
+  serviceOffers?: SalonProfileDto["serviceOffers"];
+  salonTimezone?: string | null;
 }) {
   const { status: authStatus, user } = useAuth();
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
@@ -42,6 +49,11 @@ export function WalkInJoinFlow({ salonId, services, currency = null, countryCode
   const [guestAccessToken, setGuestAccessToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [entry, setEntry] = useState<QueueEntryDetailDto | null>(null);
+
+  const best = bestVisitOffer(
+    visitOffersAt(visitOffers, new Date(), salonTimezone),
+    services.filter((service) => selectedServiceIds.includes(service.id)),
+  );
 
   // A customer can only hold one active token anywhere (assertNotAlreadyInQueue) — only checkable
   // once actually signed in, so this waits for authStatus rather than firing unconditionally on
@@ -179,6 +191,8 @@ export function WalkInJoinFlow({ salonId, services, currency = null, countryCode
         )}
         currency={currency}
         countryCode={countryCode}
+        shopOffer={best && { title: best.offer.title, saving: best.saving }}
+        serviceOffers={serviceOffers}
         showStepNumber={false}
         maxServices={MAX_WALK_IN_SERVICES}
         disabled={submitting}

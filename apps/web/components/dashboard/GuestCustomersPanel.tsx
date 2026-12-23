@@ -5,6 +5,7 @@ import { DASHBOARD_PATHS } from "@barbercue/shared";
 import type { OwnerGuestCustomersDto } from "@barbercue/shared";
 import { apiFetch, ApiError } from "../../lib/api";
 import { segmentLabel } from "../../lib/customer-crm";
+import { VisitFeedback } from "../owner/VisitFeedback";
 import styles from "./dashboard.module.css";
 
 /**
@@ -41,6 +42,7 @@ export function GuestCustomersPanel({ salonId }: { salonId: string }) {
                 <div className={styles.rowMeta}>
                   {g.completedVisits} completed of {g.totalVisits} visit{g.totalVisits === 1 ? "" : "s"} · {g.joinedVia === "QR_GUEST" ? "Joined by QR" : "Added by shop"} · Last visit {new Date(g.lastVisitAt).toLocaleDateString()}
                 </div>
+                <VisitFeedback feedback={g.feedback} phone={g.phone} customerName={g.name} />
               </div>
               {seg && (
                 <span style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.03em", padding: "3px 10px", borderRadius: 999, color: "var(--bc-muted)", background: "var(--bc-surface)", border: "1px solid var(--bc-border)" }}>

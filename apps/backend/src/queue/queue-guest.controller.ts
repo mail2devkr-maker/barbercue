@@ -68,6 +68,22 @@ export class QueueGuestController {
     return this.feedback.submit(id, { guestToken: guestToken ?? '' }, body);
   }
 
+  @Get('queue-entries/:id/link-feedback')
+  @Throttle(GUEST_READ_LIMIT)
+  getLinkFeedback(@Param('id') id: string, @Headers('x-feedback-token') token: string) {
+    return this.feedback.getByLink(id, token ?? '');
+  }
+
+  @Post('queue-entries/:id/link-feedback')
+  @Throttle(GUEST_MUTATION_LIMIT)
+  submitLinkFeedback(
+    @Param('id') id: string,
+    @Headers('x-feedback-token') token: string,
+    @Body(new ZodValidationPipe(queueFeedbackSchema)) body: QueueFeedbackInput,
+  ) {
+    return this.feedback.submit(id, { linkToken: token ?? '' }, body);
+  }
+
   @Post('queue-entries/:id/guest-cancel')
   @Throttle(GUEST_MUTATION_LIMIT)
   cancel(

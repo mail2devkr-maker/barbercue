@@ -76,3 +76,27 @@ describe('booking service search', () => {
     expect(listedNames(tree)).toHaveLength(5);
   });
 });
+
+describe('shop offer prices on the service list', () => {
+  const list = (percent) => {
+    let tree;
+    act(() => {
+      tree = TestRenderer.create(
+        <ServiceStep services={services} selectedServiceIds={[]} onToggle={jest.fn()} currency="INR" countryCode="IN" onlineBookingDiscountPercent={percent}
+          serviceOffers={[{ serviceId: 'd', offerId: 'o1', offerPrice: 160, saving: 40 }]} />,
+      );
+    });
+    return tree;
+  };
+
+  it('strikes the usual price and shows the offer price only for covered services', () => {
+    const tree = list(0);
+    const struck = tree.root.findAllByType('s');
+    expect(struck.map(textOf)).toEqual(['₹200']);
+    expect(textOf(struck[0].parent)).toContain('₹160');
+  });
+
+  it('stays with the usual price when the website discount is larger', () => {
+    expect(list(30).root.findAllByType('s')).toHaveLength(0);
+  });
+});

@@ -13,6 +13,8 @@ export const liveQueuePaths = {
   assign: (entryId: string): string => entryPath(entryId, DASHBOARD_PATHS.assign),
   noShow: (entryId: string): string => entryPath(entryId, DASHBOARD_PATHS.noShow),
   cancel: (entryId: string): string => entryPath(entryId, DASHBOARD_PATHS.cancel),
+  bill: (sessionId: string): string =>
+    `${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.serviceSessions}/${sessionId}/${DASHBOARD_PATHS.bill}`,
   complete: (sessionId: string): string =>
     `${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.serviceSessions}/${sessionId}/${DASHBOARD_PATHS.complete}`,
 } as const;

@@ -188,4 +188,25 @@ describe('BookingFlow with an offer', () => {
     expect(JSON.parse(second.opts.body).offerId).toBeUndefined();
     expect(first.opts.headers['Idempotency-Key']).not.toBe(second.opts.headers['Idempotency-Key']);
   });
+
+  describe('a shop offer applies by itself (no offer link)', () => {
+    const visitOffer = (extra = {}) => ({ id: OFFER_ID, title: 'Diwali 15% off', discountType: 'PERCENT', discountValue: 15, serviceIds: [],
+      minimumBookingAmount: null, maximumDiscountAmount: null, perCustomerLimit: 1, applicableDays: [], dailyStartTime: null, dailyEndTime: null, ...extra });
+    const props = (offers, more = {}) => ({ offerId: undefined, visitOffers: offers, salonTimezone: 'Asia/Kolkata', initialServiceIds: ['svc'], ...more });
+    const offerReads = () => calls.filter((c) => c.path.endsWith(`offers/${OFFER_ID}`)).length;
+
+    it('uses it when it beats the website discount, and keeps the website discount when that is better', async () => {
+      await renderFlow(props([visitOffer()], { onlineBookingDiscountPercent: 5 }));
+      expect(offerReads()).toBe(1);
+      await act(async () => tree.unmount());
+      calls.length = 0;
+      await renderFlow(props([visitOffer()], { onlineBookingDiscountPercent: 20 }));
+      expect(offerReads()).toBe(0);
+    });
+
+    it('does not use an offer whose minimum bill is not reached', async () => {
+      await renderFlow(props([visitOffer({ minimumBookingAmount: 1000 })]));
+      expect(offerReads()).toBe(0);
+    });
+  });
 });

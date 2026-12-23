@@ -82,6 +82,7 @@ export default async function BookPage({
         // An offer chosen on the public Offers page; the booking flow looks it up and the server decides eligibility.
         offerId={isOfferId(offer) ? offer : undefined}
         offerCity={city}
+        visitOffers={salon.visitOffers}
         serviceOffers={salon.serviceOffers}
         salonId={salon.id}
         services={salon.services}

@@ -1551,6 +1551,15 @@
   flex: 1;
   min-width: 0;
 }
+/* On a phone the status goes under the name, so it never covers the customer's number. */
+@media (max-width: 480px) {
+  .entryHead {
+    flex-wrap: wrap;
+  }
+  .entryWho {
+    flex-basis: calc(100% - 64px);
+  }
+}
 .entryName {
   font-size: 16px;
   font-weight: 800;

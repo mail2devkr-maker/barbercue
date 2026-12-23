@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { DISCOVERY_PATHS, SHOP_CLOSED_TODAY_MESSAGE, VERIFICATION_BADGE_CAPTION, formatMoney, salonOfferHeadline, searchSalonServices, summarizeServiceNames } from '@barbercue/shared';
+import { DISCOVERY_PATHS, Language, SHOP_CLOSED_TODAY_MESSAGE, VERIFICATION_BADGE_CAPTION, formatMoney, salonOfferHeadline, searchSalonServices, summarizeServiceNames } from '@barbercue/shared';
 import type { PublicSalonStatusDto, SalonProfileDto, ServiceDto } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../lib/api';
 import { useRecordSalonView } from '../lib/record-salon-view';
@@ -52,19 +52,9 @@ function TeamPhoto({ url, displayName }: { url: string | null; displayName: stri
 export default function SalonProfileScreen({ route, navigation }: Props) {
   const { color } = useThemeTokens();
   const styles = useThemedStyles(makeStyles);
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { countryCode, citySlug, salonSlug, selectedStyleName, offerId, offerTitle, intent } = route.params;
   const joinIntentHandled = useRef(false);
-  // The offer sent with the booking: the one the customer opened, else (automatically) the shop offer
-  // that gives every selected service a certain discount. FastQue still revalidates it when booking.
-  const appliedOffer = (serviceIds: string[]): { offerId?: string; offerTitle?: string } => {
-    if (offerId) return { offerId, offerTitle };
-    const deals = serviceIds.map((id) => salon?.serviceOffers?.find((o) => o.serviceId === id));
-    if (serviceIds.length === 0 || deals.some((deal) => !deal)) return {};
-    const common = deals[0]!.offerId;
-    if (!deals.every((deal) => deal!.offerId === common)) return {};
-    return { offerId: common, offerTitle: salon?.offers?.find((o) => o.id === common)?.title };
-  };
   const [salon, setSalon] = useState<SalonProfileDto | null>(null);
   const [publicStatus, setPublicStatus] = useState<PublicSalonStatusDto | null>(null);
   const [loading, setLoading] = useState(true);
@@ -118,7 +108,7 @@ export default function SalonProfileScreen({ route, navigation }: Props) {
   useEffect(() => {
     if (intent !== 'join' || joinIntentHandled.current || !salon || salon.isClosedForToday) return;
     joinIntentHandled.current = true;
-    navigation.navigate('WalkInJoin', { salonId: salon.id, salonName: salon.name, services: salon.services, currency: salon.currency ?? undefined, countryCode: salon.countryCode ?? undefined, serviceOffers: salon.serviceOffers });
+    navigation.navigate('WalkInJoin', { salonId: salon.id, salonName: salon.name, services: salon.services, currency: salon.currency ?? undefined, countryCode: salon.countryCode ?? undefined, serviceOffers: salon.serviceOffers, visitOffers: salon.visitOffers, salonTimezone: salon.salonTimezone });
   }, [intent, salon, navigation]);
 
   // Signed-in customers: remember this salon under Recently viewed (website parity).
@@ -231,7 +221,7 @@ export default function SalonProfileScreen({ route, navigation }: Props) {
           <PremiumButton
             title={t.joinQueueNow}
             variant="secondary"
-            onPress={() => navigation.navigate('WalkInJoin', { salonId: salon.id, salonName: salon.name, services: salon.services, currency: salon.currency ?? undefined, countryCode: salon.countryCode ?? undefined, serviceOffers: salon.serviceOffers })}
+            onPress={() => navigation.navigate('WalkInJoin', { salonId: salon.id, salonName: salon.name, services: salon.services, currency: salon.currency ?? undefined, countryCode: salon.countryCode ?? undefined, serviceOffers: salon.serviceOffers, visitOffers: salon.visitOffers, salonTimezone: salon.salonTimezone })}
             style={styles.queueButton}
           />
         )}
@@ -239,7 +229,14 @@ export default function SalonProfileScreen({ route, navigation }: Props) {
         {salonOfferHeadline(salon, (amount) => formatMoney(amount, salon.currency, salon.countryCode)) ? (
           <Text style={styles.offerBanner}>
             {'🏷 ' + salonOfferHeadline(salon, (amount) => formatMoney(amount, salon.currency, salon.countryCode))}
-            {salon.offers?.[0]?.title ? ` · ${salon.offers[0].title}` : ''}
+            {salon.offers?.length === 1 ? ` · ${salon.offers[0].title}` : ''}
+            {(salon.offers?.length ?? 0) > 1
+              ? salon.offers?.map((o) => `\n• ${[
+                  o.title,
+                  o.schedule,
+                  o.minimumBookingAmount !== null ? `${language === Language.HI ? 'न्यूनतम बिल' : 'minimum bill'} ${formatMoney(o.minimumBookingAmount, salon.currency, salon.countryCode)}` : null,
+                ].filter(Boolean).join(' · ')}`)
+              : ''}
           </Text>
         ) : null}
         <Text style={styles.sectionTitle}>{t.servicesLabel}</Text>
@@ -346,7 +343,12 @@ export default function SalonProfileScreen({ route, navigation }: Props) {
                     operatingHours: salon.operatingHours,
                     salonTimezone: salon.salonTimezone,
                     selectedStyleName,
-                    ...appliedOffer(selectedServices.map((s) => s.id)),
+                    offerId,
+                    offerTitle,
+                    visitOffers: salon.visitOffers,
+                    currency: salon.currency,
+                    countryCode: salon.countryCode,
+                    onlineBookingDiscountPercent: salon.onlineBookingDiscountPercent,
                   })
                 }
                 style={styles.continueButton}
@@ -438,9 +440,10 @@ const makeStyles = ({ color, fastQue }: ThemeTokens) => StyleSheet.create({
   },
   heroOverlay: { position: 'absolute', left: 0, right: 0, bottom: 0, padding: space[4] },
   heroName: { fontFamily: font.displaySemiBold, fontSize: fontSize.xl, color: '#ffffff' },
-  heroNameOnLight: { color: fastQue.text },
+  // On SafeImage's placeholder (color.goldSoft), so it takes that palette's text colours.
+  heroNameOnLight: { color: color.ink },
   heroAddress: { fontFamily: font.bodyRegular, fontSize: fontSize.sm, color: 'rgba(255,255,255,0.85)', marginTop: space[1] },
-  heroAddressOnLight: { color: fastQue.textSecondary },
+  heroAddressOnLight: { color: color.muted },
   lineSkeleton: { height: 18, borderRadius: 6, marginBottom: space[2] },
 
   photoStrip: { marginBottom: space[2] },

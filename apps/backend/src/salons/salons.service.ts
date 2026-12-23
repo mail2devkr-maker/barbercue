@@ -44,6 +44,11 @@ import {
   resolveSalonTimeZone,
   zonedDayAndMinutes,
 } from '../common/timezone/timezone';
+import {
+  currentOffers,
+  toVisitOffers,
+  withUsesLeft,
+} from '../offers/visit-offers';
 import { estimateQueueWait } from './queue-wait';
 import {
   bestCertainOfferFor,
@@ -807,19 +812,12 @@ export class SalonsService {
     salonId: string,
     services: PricedService[],
   ): Promise<
-    Pick<SalonProfileDto, 'offers' | 'offerHeadline' | 'serviceOffers'>
+    Pick<
+      SalonProfileDto,
+      'offers' | 'offerHeadline' | 'serviceOffers' | 'visitOffers'
+    >
   > {
-    const now = new Date();
-    const rows = await this.prisma.offer.findMany({
-      where: {
-        salonId,
-        status: 'ACTIVE',
-        validFrom: { lte: now },
-        validTo: { gt: now },
-      },
-      include: { services: { select: { serviceId: true } } },
-      orderBy: [{ validTo: 'asc' }, { id: 'asc' }],
-    });
+    const rows = await currentOffers(this.prisma, salonId, new Date());
     const offerRows: OfferRow[] = rows.map(toOfferRow);
     const summaries = summarizeOffers(offerRows, services, undefined);
     return {
@@ -831,6 +829,7 @@ export class SalonsService {
           return best ? { serviceId: service.id, ...best } : null;
         })
         .filter((entry) => entry !== null),
+      visitOffers: toVisitOffers(rows),
     };
   }
 
@@ -1509,25 +1508,9 @@ export class SalonsService {
     }
     const waitData = await waitInputs;
     const offersBy = new Map<string, OfferRow[]>();
-    for (const row of offerRows) {
+    for (const row of await withUsesLeft(this.prisma, offerRows)) {
       const list = offersBy.get(row.salonId) ?? [];
-      // Booking rules (minimum spend, discount cap, Happy Hours) are not in the production schema
-      // yet, so every offer is shown without them — never a rule the booking flow would not enforce.
-      list.push({
-        id: row.id,
-        title: row.title,
-        description: row.description,
-        discountType: row.discountType,
-        discountValue: row.discountValue,
-        validTo: row.validTo,
-        audience: row.audience,
-        applicableDays: [],
-        dailyStartTime: null,
-        dailyEndTime: null,
-        minimumBookingAmount: null,
-        maximumDiscountAmount: null,
-        serviceIds: row.services.map((s) => s.serviceId),
-      });
+      list.push(toOfferRow(row));
       offersBy.set(row.salonId, list);
     }
 

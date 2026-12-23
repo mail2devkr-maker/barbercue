@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { computePercentageDiscountPaise, decimalStringToPaise } from "./money";
 
 export const OFFER_KINDS = ["OFFER", "PROMOTION", "DAILY_DEAL"] as const;
 export const OFFER_STATUSES = ["DRAFT", "ACTIVE", "PAUSED", "EXPIRED"] as const;
@@ -266,6 +267,8 @@ export interface OfferRedemptionStatsDto {
   uniqueCustomers: number;
   completedBookings: number;
   cancelledBookings: number;
+  /** Uses that were Live Queue visits (absent on older servers). */
+  liveQueueVisits?: number;
   recordedDiscount: number;
   currency: string;
 }
@@ -390,4 +393,105 @@ export function salonOfferHeadline(
   const headline = salon.offerHeadline;
   if (!headline || headline.count <= 1) return salonOfferBadgeText(offer, formatAmount);
   return headline.maxPercent !== null ? `Up to ${headline.maxPercent}% OFF` : `Up to ${formatAmount(headline.maxSaving)} OFF`;
+}
+
+// ---------- One visit, one offer: the single price rule for website, app and server ----------
+
+/** A published offer every customer can use, with uses still left. Its days/hours may still limit it: see visitOffersAt(). */
+export interface VisitOfferDto {
+  id: string;
+  title: string;
+  discountType: 'PERCENT' | 'FLAT';
+  discountValue: number;
+  /** Covered services; empty = every service. */
+  serviceIds: string[];
+  minimumBookingAmount: number | null;
+  maximumDiscountAmount: number | null;
+  perCustomerLimit: number;
+  applicableDays: number[];
+  dailyStartTime: string | null;
+  dailyEndTime: string | null;
+}
+
+export interface VisitServicePrice {
+  id: string;
+  price: number;
+}
+
+const visitPaise = (amount: number) => decimalStringToPaise(amount.toFixed(2));
+
+type VisitOfferPricing = Pick<VisitOfferDto, 'discountType' | 'discountValue' | 'serviceIds'> &
+  Partial<Pick<VisitOfferDto, 'minimumBookingAmount' | 'maximumDiscountAmount'>>;
+
+/**
+ * What one offer takes off a whole visit, in paise. The minimum spend is judged on the complete
+ * bill; the discount only on covered services; a percentage's cap and a flat amount are for the
+ * visit as a whole, never per service (the same rule as OffersService.calculateLines).
+ */
+export function visitOfferSavingPaise(offer: VisitOfferPricing, services: readonly VisitServicePrice[]): number {
+  const total = services.reduce((sum, service) => sum + visitPaise(service.price), 0);
+  if (offer.minimumBookingAmount != null && total < visitPaise(offer.minimumBookingAmount)) return 0;
+  const covered = services.filter((service) => offer.serviceIds.length === 0 || offer.serviceIds.includes(service.id));
+  const raw =
+    offer.discountType === 'PERCENT'
+      ? covered.reduce((sum, service) => sum + computePercentageDiscountPaise(visitPaise(service.price), offer.discountValue), 0)
+      : Math.min(covered.reduce((sum, service) => sum + visitPaise(service.price), 0), visitPaise(offer.discountValue));
+  return offer.maximumDiscountAmount == null ? raw : Math.min(raw, visitPaise(offer.maximumDiscountAmount));
+}
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/**
+ * The offers that hold at one moment in the shop's own time. Without a moment (no slot chosen yet)
+ * or a time zone, offers limited to days/hours are left out: never promise what may not apply.
+ */
+export function visitOffersAt(
+  offers: readonly VisitOfferDto[] | null | undefined,
+  when: Date | string | null | undefined,
+  timeZone: string | null | undefined,
+): VisitOfferDto[] {
+  let local: { day: number; minutes: number } | null = null;
+  if (when && timeZone) {
+    try {
+      const parts = new Intl.DateTimeFormat('en-US', {
+        timeZone, weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+      }).formatToParts(new Date(when));
+      const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
+      const day = WEEKDAYS.indexOf(part('weekday'));
+      const minutes = (Number(part('hour')) % 24) * 60 + Number(part('minute'));
+      if (day >= 0 && Number.isFinite(minutes)) local = { day, minutes };
+    } catch {
+      local = null;
+    }
+  }
+  return (offers ?? []).filter(
+    (offer) => !offerHasSchedule(offer) || (local !== null && offerScheduleApplies(offer, local.day, local.minutes)),
+  );
+}
+
+/** Every offer that reduces this visit, largest saving first (ties keep the given order). */
+export function rankVisitOffers(
+  offers: readonly VisitOfferDto[],
+  services: readonly VisitServicePrice[],
+): Array<{ offer: VisitOfferDto; saving: number }> {
+  return offers
+    .map((offer) => ({ offer, saving: visitOfferSavingPaise(offer, services) / 100 }))
+    .filter((entry) => entry.saving > 0)
+    .sort((a, b) => b.saving - a.saving);
+}
+
+/** The one offer a visit gets (offers are never combined), or null. */
+export function bestVisitOffer(
+  offers: readonly VisitOfferDto[] | null | undefined,
+  services: readonly VisitServicePrice[],
+): { offer: VisitOfferDto; saving: number } | null {
+  return rankVisitOffers(offers ?? [], services)[0] ?? null;
+}
+
+/** What the shop should collect for the service being completed (GET .../service-sessions/:id/bill). */
+export interface ServiceSessionBillDto {
+  subtotal: number;
+  offer: { id: string; title: string; saving: number } | null;
+  total: number;
+  currency: string | null;
 }

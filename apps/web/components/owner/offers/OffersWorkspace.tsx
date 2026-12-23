@@ -343,7 +343,7 @@ function StatsPanel({ state }: { state: { stats: OfferRedemptionStatsDto | null;
   const s = state.stats;
   return (
     <div className={ui.hint} role="status">
-      {s.redemptionCount} booking{s.redemptionCount === 1 ? "" : "s"} used this offer, by {s.uniqueCustomers} different customer{s.uniqueCustomers === 1 ? "" : "s"}.{" "}
+      {s.redemptionCount} visit{s.redemptionCount === 1 ? "" : "s"} used this offer, by {s.uniqueCustomers} different customer{s.uniqueCustomers === 1 ? "" : "s"}.{" "}
       {s.completedBookings} completed, {s.cancelledBookings} cancelled. Discount given in those bookings: {previewMoney(s.recordedDiscount, s.currency)}, as the price at the time of booking (not a payment or a refund). A cancelled booking does not give its use back.
     </div>
   );

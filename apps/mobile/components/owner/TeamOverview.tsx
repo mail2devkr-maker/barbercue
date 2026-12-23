@@ -23,10 +23,10 @@ function money(value: number, currency: string | null): string {
   try { return new Intl.NumberFormat('en-IN', { style: 'currency', currency, maximumFractionDigits: 0 }).format(value); } catch { return `${currency} ${value}`; }
 }
 
-export function TeamOverview({ salonId, language }: { salonId: string; language: Language }) {
+export function TeamOverview({ salonId, language, initialTab = 'performance' }: { salonId: string; language: Language; initialTab?: 'performance' | 'schedule' }) {
   const styles = useThemedStyles(makeStyles);
   const hi = language === Language.HI;
-  const [tab, setTab] = useState<'performance' | 'schedule'>('performance');
+  const [tab, setTab] = useState<'performance' | 'schedule'>(initialTab);
   return (
     <>
       <View style={styles.tabs}>

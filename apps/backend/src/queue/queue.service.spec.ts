@@ -68,7 +68,14 @@ interface PrismaMock {
     findMany: jest.Mock<Promise<unknown[]>, [unknown]>;
     create: jest.Mock<Promise<unknown>, [unknown]>;
     updateMany: jest.Mock<Promise<{ count: number }>, [unknown]>;
+    groupBy: jest.Mock<Promise<unknown[]>, [unknown]>;
+    count: jest.Mock<Promise<number>, [unknown]>;
   };
+  offerRedemption: {
+    groupBy: jest.Mock<Promise<unknown[]>, [unknown]>;
+    count: jest.Mock<Promise<number>, [unknown]>;
+  };
+  $queryRaw: jest.Mock;
   chair: {
     findFirst: jest.Mock<Promise<unknown>, [unknown]>;
     findMany: jest.Mock<Promise<unknown[]>, [unknown]>;
@@ -115,6 +122,7 @@ interface PrismaMock {
     findMany: jest.Mock<Promise<unknown[]>, [unknown]>;
   };
   queueEntryAddOn: {
+    findMany: jest.Mock<Promise<unknown[]>, [unknown]>;
     create: jest.Mock<Promise<unknown>, [unknown]>;
     delete: jest.Mock<Promise<unknown>, [unknown]>;
   };
@@ -178,7 +186,14 @@ describe('QueueService', () => {
         updateMany: jest
           .fn<Promise<{ count: number }>, [unknown]>()
           .mockResolvedValue({ count: 1 }),
+        groupBy: jest.fn<Promise<unknown[]>, [unknown]>().mockResolvedValue([]),
+        count: jest.fn<Promise<number>, [unknown]>().mockResolvedValue(0),
       },
+      offerRedemption: {
+        groupBy: jest.fn<Promise<unknown[]>, [unknown]>().mockResolvedValue([]),
+        count: jest.fn<Promise<number>, [unknown]>().mockResolvedValue(0),
+      },
+      $queryRaw: jest.fn().mockResolvedValue([{ maxRedemptions: null }]),
       chair: {
         findFirst: jest.fn<Promise<unknown>, [unknown]>(),
         findMany: jest
@@ -253,6 +268,7 @@ describe('QueueService', () => {
         findMany: jest.fn<Promise<unknown[]>, [unknown]>().mockResolvedValue([]),
       },
       queueEntryAddOn: {
+        findMany: jest.fn<Promise<unknown[]>, [unknown]>().mockResolvedValue([]),
         create: jest.fn<Promise<unknown>, [unknown]>().mockResolvedValue({}),
         delete: jest.fn<Promise<unknown>, [unknown]>().mockResolvedValue({}),
       },
@@ -1379,7 +1395,10 @@ describe('QueueService', () => {
       });
       const tenPercent = {
         id: 'o1', title: '10% off', description: null, discountType: 'PERCENT', discountValue: 10,
-        validTo: new Date('2030-01-01'), audience: 'ALL', services: [],
+        validTo: new Date('2030-01-01'), audience: 'ALL', services: [] as { serviceId: string }[],
+        maxRedemptions: null as number | null, perCustomerLimit: 1, minimumBookingAmount: null as number | null,
+        maximumDiscountAmount: null as number | null, applicableDays: [] as number[],
+        dailyStartTime: null as string | null, dailyEndTime: null as string | null,
       };
 
       it('records the offer saving as the visit discount when the owner typed none', async () => {
@@ -1387,8 +1406,36 @@ describe('QueueService', () => {
         prisma.offer.findMany.mockResolvedValueOnce([tenPercent]);
         await service.completeSession('owner-user', 'sess1');
         expect(prisma.serviceSession.updateMany).toHaveBeenCalledWith(
-          expect.objectContaining({ data: expect.objectContaining({ discountAmount: 30, discountByUserId: 'owner-user' }) }),
+          expect.objectContaining({ data: expect.objectContaining({ discountAmount: 30, offerId: 'o1', discountByUserId: 'owner-user' }) }),
         );
+      });
+
+      const completedWith = async (over: Partial<typeof tenPercent>) => {
+        prisma.serviceSession.findUnique.mockResolvedValueOnce(walkIn());
+        prisma.offer.findMany.mockResolvedValueOnce([{ ...tenPercent, ...over }]);
+        await service.completeSession('owner-user', 'sess1');
+        const calls = prisma.serviceSession.updateMany.mock.calls;
+        return (calls[calls.length - 1][0] as { data: { discountAmount?: number; offerId?: string } }).data;
+      };
+
+      it('stops when the total limit is used up, across bookings and Live Queue visits', async () => {
+        prisma.$queryRaw.mockResolvedValue([{ maxRedemptions: 150 }]);
+        prisma.offerRedemption.groupBy.mockResolvedValue([{ offerId: 'o1', _count: { _all: 100 } }]);
+        prisma.serviceSession.groupBy.mockResolvedValue([{ offerId: 'o1', _count: { _all: 49 } }]);
+        expect(await completedWith({ maxRedemptions: 150 })).toMatchObject({ discountAmount: 30, offerId: 'o1' });
+        prisma.serviceSession.groupBy.mockResolvedValue([{ offerId: 'o1', _count: { _all: 50 } }]);
+        expect((await completedWith({ maxRedemptions: 150 })).offerId).toBeUndefined();
+      });
+
+      it('gives one customer the offer only as often as the shop allows', async () => {
+        prisma.serviceSession.count.mockResolvedValue(1);
+        expect((await completedWith({})).offerId).toBeUndefined();
+        expect(await completedWith({ perCustomerLimit: 2 })).toMatchObject({ offerId: 'o1' });
+      });
+
+      it('respects the minimum bill and the maximum discount', async () => {
+        expect((await completedWith({ minimumBookingAmount: 500 })).offerId).toBeUndefined();
+        expect(await completedWith({ discountValue: 50, maximumDiscountAmount: 40 })).toMatchObject({ discountAmount: 40 });
       });
 
       it('leaves a discount the owner typed alone (no offer lookup)', async () => {

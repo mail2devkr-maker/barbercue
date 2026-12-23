@@ -7,6 +7,7 @@
 // are NOT renamed anywhere: only user-facing labels say "Live Queue".
 
 import { z } from 'zod';
+import type { VisitFeedbackDto } from './types';
 import { normalizeContactName, normalizeContactPhone } from './contact';
 import {
   MAX_SERVICES_PER_BOOKING,
@@ -904,6 +905,8 @@ export interface OwnerCustomerHistoryEntryDto {
   completedAt: string | null;
   /** Shop-recorded invoice/payment facts only; no provider settlement is inferred. */
   invoices: OwnerCustomerHistoryInvoiceDto[];
+  /** Completed visits only. */
+  feedback?: VisitFeedbackDto;
 }
 
 export interface OwnerCustomerHistoryPageDto {

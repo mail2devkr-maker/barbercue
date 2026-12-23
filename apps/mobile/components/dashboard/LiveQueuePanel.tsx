@@ -5,6 +5,7 @@ import {
   DASHBOARD_PATHS,
   Language,
   SERVICE_BUFFER_CHOICES,
+  formatMoney,
   telHrefFor,
   type ChairOptionDto,
   type ServiceOptionDto,
@@ -20,10 +21,11 @@ import { friendlyQueueActionError, liveQueuePaths, type LiveQueueAction } from '
 import { useLanguage } from '../../lib/language-context';
 import { color, font, fontSize, lineHeightFor, radius, space } from '../../lib/theme';
 import { Card, Button, EmptyState, Skeleton, InlineError } from '../ui';
+import { VisitFeedback } from '../owner/VisitFeedback';
 import { CreateInvoiceButton } from '../owner/InvoiceTools';
 import { openOwnerInvoice } from '../../lib/owner-invoice-link';
 import { ServiceUsageSheet } from '../owner/ServiceUsageSheet';
-import type { CompleteServiceInput, UiStrings } from '@barbercue/shared';
+import type { CompleteServiceInput, ServiceSessionBillDto, UiStrings } from '@barbercue/shared';
 import { ChairModeRow, type ChairOccupancy } from './ChairModeRow';
 import { AddOnServicesRow, visitServiceLabel } from './AddOnServicesRow';
 import { useThemedStyles, useThemeTokens, type ThemeTokens } from '../../lib/theme-mode';
@@ -160,9 +162,19 @@ function EntryRow({
       }),
     );
   }
-  function confirmPayment() {
+  async function confirmPayment() {
     const hi = language === 'HI';
-    Alert.alert(t.confirmCompleteServiceTitle, t.confirmCompleteServiceBody, [
+    // The bill only helps the shop collect the right amount; completing works without it.
+    const bill = entry.activeServiceSessionId
+      ? await apiFetch<ServiceSessionBillDto>(liveQueuePaths.bill(entry.activeServiceSessionId)).catch(() => null)
+      : null;
+    const money = (amount: number) => formatMoney(amount, bill?.currency ?? null);
+    const billLine = !bill
+      ? ''
+      : bill.offer
+        ? `${hi ? 'बिल' : 'Bill'}: ${money(bill.subtotal)} − ${money(bill.offer.saving)} (${bill.offer.title}) = ${money(bill.total)}\n\n`
+        : `${hi ? 'बिल' : 'Bill'}: ${money(bill.total)}\n\n`;
+    Alert.alert(t.confirmCompleteServiceTitle, billLine + t.confirmCompleteServiceBody, [
       { text: t.keepEntryAction, style: 'cancel' },
       { text: hi ? 'पूरा पैसा मिला' : 'Paid in full', onPress: () => { discountRef.current = {}; setUsageOpen(true); } },
       { text: hi ? 'छूट दी' : 'Gave discount', onPress: () => { setDiscountText(''); setDiscountOpen(true); } },
@@ -326,7 +338,7 @@ function EntryRow({
       {entry.status === 'IN_SERVICE' && (
         <Button
           title={t.completeAction}
-          onPress={confirmPayment}
+          onPress={() => void confirmPayment()}
           loading={submitting === 'complete'}
           style={styles.fullButton}
         />
@@ -645,6 +657,7 @@ export const LiveQueuePanel = forwardRef<LiveQueuePanelHandle, { salonId: string
             </View>
             <Text style={styles.customerName}>{entry.customerName?.trim() || `${hi ? 'ग्राहक' : 'Customer'} #${entry.tokenNumber}`}</Text>
             <Text style={styles.meta}>{[visitServiceLabel(entry), entry.assignedStaffName].filter(Boolean).join(' · ')}</Text>
+            <VisitFeedback feedback={entry.feedback} phone={entry.customerPhone} customerName={entry.customerName} language={language} />
             {ownerTools && entry.status === 'COMPLETED' && (
               <View style={styles.fullButton}>
                 <CreateInvoiceButton

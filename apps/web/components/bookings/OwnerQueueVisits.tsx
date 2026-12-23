@@ -9,6 +9,7 @@ import {
 } from "@barbercue/shared";
 import { apiFetch, ApiError } from "../../lib/api";
 import { getRealtimeSocket, joinSalonRoom, onReconnect } from "../../lib/realtime";
+import { VisitFeedback } from "../owner/VisitFeedback";
 import styles from "./bookings.module.css";
 
 const PAGE_SIZE = 20;
@@ -116,6 +117,7 @@ export function OwnerQueueVisits({ salonId, filter }: { salonId: string; filter:
                   {statusText(entry)}
                 </span>
               </div>
+              <VisitFeedback feedback={entry.feedback} phone={entry.customerPhone} customerName={entry.customerName} />
             </article>
           ))}
         </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
-import type { ServiceDto } from "@barbercue/shared";
+import type { SalonProfileDto, ServiceDto } from "@barbercue/shared";
 import {
   computePercentageDiscountPaise,
   formatMoney,
@@ -22,6 +22,8 @@ export function ServiceStep({
   currency,
   countryCode,
   onlineBookingDiscountPercent = 0,
+  shopOffer = null,
+  serviceOffers,
   showStepNumber = true,
   maxServices = MAX_SERVICES_PER_BOOKING,
   disabled = false,
@@ -33,6 +35,10 @@ export function ServiceStep({
   currency: string | null;
   countryCode?: string | null;
   onlineBookingDiscountPercent?: number;
+  /** The shop offer this selection gets. It replaces the website discount, never adds to it. */
+  shopOffer?: { title: string; saving: number } | null;
+  /** Services a shop offer makes cheaper for everyone (profile `serviceOffers`), shown on the list. */
+  serviceOffers?: SalonProfileDto["serviceOffers"];
   showStepNumber?: boolean;
   maxServices?: number;
   disabled?: boolean;
@@ -45,7 +51,7 @@ export function ServiceStep({
   });
   const minutes = selected.reduce((sum, service) => sum + service.durationMinutes, 0);
   const subtotal = selected.reduce((sum, service) => sum + numberToPaise(service.price), 0);
-  const discount = computePercentageDiscountPaise(subtotal, onlineBookingDiscountPercent);
+  const discount = shopOffer ? Math.min(subtotal, numberToPaise(shopOffer.saving)) : computePercentageDiscountPaise(subtotal, onlineBookingDiscountPercent);
   const money = (amount: number) => formatMoney(amount, currency, countryCode);
   const atLimit = selected.length >= maxServices;
   // Search the salon's own menu as the customer types (names, synonyms, Hinglish, small typos,
@@ -119,6 +125,9 @@ export function ServiceStep({
           )}
           {shown.map((service) => {
             const isSelected = selectedServiceIds.includes(service.id);
+            const deal = serviceOffers?.find((o) => o.serviceId === service.id);
+            // The larger of the two discounts applies, so the shop's is shown only when it wins.
+            const dealWins = deal && numberToPaise(deal.saving) > computePercentageDiscountPaise(numberToPaise(service.price), onlineBookingDiscountPercent);
             return (
               <button
                 key={service.id}
@@ -132,7 +141,9 @@ export function ServiceStep({
                   <span className={styles.optionName}>{service.name}</span>
                   <span className={styles.cartDuration}>{service.durationMinutes} min</span>
                 </span>
-                <span className={styles.optionPrice}>{money(service.price)}</span>
+                <span className={styles.optionPrice}>
+                  {dealWins ? <><s aria-label={`Usual price ${money(service.price)}`} style={{ opacity: 0.6, fontWeight: 400 }}>{money(service.price)}</s> {money(deal.offerPrice)}</> : money(service.price)}
+                </span>
                 <span className={styles.cartAdd} aria-hidden="true">{isSelected ? "✓" : "+"}</span>
               </button>
             );
@@ -161,7 +172,7 @@ export function ServiceStep({
             </ul>
           )}
           <div className={styles.cartTotals} aria-live="polite" aria-atomic="true">
-            {discount > 0 && <div><span>FastQue offer ({onlineBookingDiscountPercent}% off)</span><span>−{money(paiseToRupees(discount))}</span></div>}
+            {discount > 0 && <div><span>{shopOffer ? `Shop offer: ${shopOffer.title}` : `FastQue offer (${onlineBookingDiscountPercent}% off)`}</span><span style={{ whiteSpace: "nowrap" }}>−{money(paiseToRupees(discount))}</span></div>}
             <div><strong>Total</strong><strong>{money(paiseToRupees(subtotal - discount))}</strong></div>
             {selected.length > 0 && <small className={styles.optionMeta}>{minutes} min total</small>}
           </div>

@@ -7,6 +7,7 @@ import { apiFetch, ApiError } from '../../lib/api';
 import { useSalon } from '../../lib/salon-context';
 import { color, font, fontSize, space } from '../../lib/theme';
 import { Screen, SectionHeader, Button, EmptyState, Skeleton, InlineError } from '../../components/ui';
+import { GuestCustomersPanel } from '../../components/owner/GuestCustomersPanel';
 import { KnownCustomersPanel } from '../../components/owner/KnownCustomersPanel';
 import { useLanguage } from '../../lib/language-context';
 import type { UiStrings } from '@barbercue/shared';
@@ -150,6 +151,7 @@ export default function OwnerCustomersScreen() {
           style={styles.loadMoreButton}
         />
       )}
+      <GuestCustomersPanel key={`guests-${selectedSalonId}`} salonId={selectedSalonId} refreshing={refreshing} />
     </Screen>
   );
 }

@@ -8,6 +8,8 @@ import {
   CREDITS_PATHS,
   DISCOVERY_PATHS,
   SALON_BOOKING_INFO_PATHS,
+  bestVisitOffer,
+  visitOffersAt,
   computeMaxRedeemableCredits,
   formatBookingArrivalTime,
   formatMoney,
@@ -69,8 +71,12 @@ export default function ConfirmBookingScreen({ route, navigation }: Props) {
     slotStart,
     slotEnd,
     selectedStyleName,
-    offerId,
-    offerTitle,
+    offerId: chosenOfferId,
+    offerTitle: chosenOfferTitle,
+    visitOffers,
+    currency = null,
+    countryCode,
+    onlineBookingDiscountPercent = 0,
   } = route.params;
   // Multi-service booking core mission — this summary is a display-only preview; the server
   // independently re-derives combined duration/price from serviceIds alone (BookingsService.create
@@ -79,6 +85,15 @@ export default function ConfirmBookingScreen({ route, navigation }: Props) {
   const combinedServiceName = summarizeServiceNames(services.map((s) => s.name));
   const combinedDurationMinutes = services.reduce((sum, s) => sum + s.durationMinutes, 0);
   const combinedPrice = services.reduce((sum, s) => sum + s.price, 0);
+  // The offer sent with the booking: the one the customer opened, else the shop offer that saves most on
+  // these services at this time (only when it beats the website discount it replaces). FastQue revalidates it.
+  const [offerDropped, setOfferDropped] = useState(false);
+  const [offerRefused, setOfferRefused] = useState(false);
+  const bestOffer = chosenOfferId ? null : bestVisitOffer(visitOffersAt(visitOffers, slotStart, salonTimezone), services);
+  const websiteSaving = Math.round(combinedPrice * onlineBookingDiscountPercent) / 100;
+  const autoOffer = bestOffer && bestOffer.saving > websiteSaving ? bestOffer : null;
+  const offerId = offerDropped ? undefined : (chosenOfferId ?? autoOffer?.offer.id);
+  const offerTitle = offerDropped ? undefined : (chosenOfferId ? chosenOfferTitle : autoOffer?.offer.title);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [booking, setBooking] = useState<BookingDetailDto | null>(null);
@@ -163,6 +178,7 @@ export default function ConfirmBookingScreen({ route, navigation }: Props) {
           .catch(() => undefined);
       }
     } catch (err) {
+      if (offerId && err instanceof ApiError && err.code.startsWith('OFFER_')) setOfferRefused(true);
       setError(err instanceof ApiError ? err.message : t.couldNotCreateBooking);
     } finally {
       setSubmitting(false);
@@ -185,7 +201,7 @@ export default function ConfirmBookingScreen({ route, navigation }: Props) {
             <View style={styles.serviceBreakdown}>
               {booking.services.map((s) => (
                 <Text key={s.serviceId} style={styles.serviceBreakdownLine}>
-                  {s.name} · {s.durationMinutes} {t.minutesAbbrev} · {formatMoney(s.price, null)}
+                  {s.name} · {s.durationMinutes} {t.minutesAbbrev} · {formatMoney(s.price, currency, countryCode)}
                 </Text>
               ))}
             </View>
@@ -225,11 +241,12 @@ export default function ConfirmBookingScreen({ route, navigation }: Props) {
               </>
             );
           })()}
+          {!paymentInfo?.onlinePaymentAvailable && <Text style={styles.line}>{t.payableAmountLabel}: {formatMoney(booking.payableAmount, currency, countryCode)}</Text>}
           {booking.selectedStyleName && <Text style={styles.line}>{t.styleLabelPrefix}{booking.selectedStyleName}</Text>}
           {paymentInfo?.onlinePaymentAvailable && (
             <View style={styles.paymentBox}>
               <Text style={styles.paymentTitle}>Pay Online with UPI</Text>
-              <Text style={styles.line}>Amount payable: {formatMoney(booking.payableAmount, null)}</Text>
+              <Text style={styles.line}>Amount payable: {formatMoney(booking.payableAmount, currency, countryCode)}</Text>
               <BookingUpiAction booking={booking} paymentInfo={paymentInfo} />
               {paymentInfo.paymentQrImageUrl && <Image source={{ uri: paymentInfo.paymentQrImageUrl }} style={styles.paymentQr} resizeMode="contain" />}
               <Text style={styles.hint}>Scan this shop QR with your UPI app. FastQue does not automatically mark the payment as paid just because the QR was opened or scanned.</Text>
@@ -240,8 +257,8 @@ export default function ConfirmBookingScreen({ route, navigation }: Props) {
               the flag check is defense in depth against showing it regardless. */}
           {isCreditsEnabled() && booking.creditsRedeemedAmount !== null && booking.creditsRedeemedAmount > 0 && (
             <Text style={styles.line}>
-              {t.creditsRedeemedLabel}: {formatMoney(booking.creditsRedeemedAmount, null)} · {t.payableAmountLabel}:{' '}
-              {formatMoney(booking.payableAmount, null)}
+              {t.creditsRedeemedLabel}: {formatMoney(booking.creditsRedeemedAmount, currency, countryCode)} · {t.payableAmountLabel}:{' '}
+              {formatMoney(booking.payableAmount, currency, countryCode)}
             </Text>
           )}
           <Text style={styles.status}>{t.statusLabelPrefix}{booking.status}</Text>
@@ -288,13 +305,13 @@ export default function ConfirmBookingScreen({ route, navigation }: Props) {
           <View style={styles.serviceBreakdown}>
             {services.map((s) => (
               <Text key={s.id} style={styles.serviceBreakdownLine}>
-                {s.name} · {s.durationMinutes} {t.minutesAbbrev} · {formatMoney(s.price, null)}
+                {s.name} · {s.durationMinutes} {t.minutesAbbrev} · {formatMoney(s.price, currency, countryCode)}
               </Text>
             ))}
           </View>
         )}
         <Text style={styles.line}>
-          {combinedDurationMinutes} {t.minutesAbbrev} · {formatMoney(combinedPrice, null)}
+          {combinedDurationMinutes} {t.minutesAbbrev} · {formatMoney(combinedPrice, currency, countryCode)}
         </Text>
         {(() => {
           // Pre-confirmation timezone fix — the exact same formatter/zone the confirmed-booking
@@ -317,7 +334,11 @@ export default function ConfirmBookingScreen({ route, navigation }: Props) {
         {selectedStyleName && <Text style={styles.line}>{t.styleLabelPrefix}{selectedStyleName}</Text>}
         {offerTitle && (
           <Text style={styles.policyLine}>
-            Offer selected: {offerTitle}. Eligibility and final price are confirmed by FastQue when you book.
+            Offer selected: {offerTitle}.
+            {autoOffer && !chosenOfferId
+              ? ` ${formatMoney(combinedPrice, currency, countryCode)} → ${formatMoney(combinedPrice - autoOffer.saving, currency, countryCode)}.`
+              : ''}
+            {' '}Eligibility and final price are confirmed by FastQue when you book.
           </Text>
         )}
         {cancellationPolicy && (
@@ -332,7 +353,7 @@ export default function ConfirmBookingScreen({ route, navigation }: Props) {
         <Card style={styles.card}>
           <Text style={styles.line}>{t.redeemCreditsLabel}</Text>
           <Text style={styles.line}>
-            {t.walletBalanceLabel}: {formatMoney(creditsBalance ?? 0, null)}
+            {t.walletBalanceLabel}: {formatMoney(creditsBalance ?? 0, currency, countryCode)}
           </Text>
           <Text style={styles.hint}>{t.redeemCreditsHint}</Text>
           <View style={styles.stepperRow}>
@@ -343,7 +364,7 @@ export default function ConfirmBookingScreen({ route, navigation }: Props) {
             >
               <Text style={styles.stepperButtonText}>−</Text>
             </Pressable>
-            <Text style={styles.stepperValue}>{formatMoney(creditsToRedeem, null)}</Text>
+            <Text style={styles.stepperValue}>{formatMoney(creditsToRedeem, currency, countryCode)}</Text>
             <Pressable
               style={styles.stepperButton}
               disabled={creditsToRedeem >= maxRedeemable}
@@ -356,12 +377,12 @@ export default function ConfirmBookingScreen({ route, navigation }: Props) {
               disabled={creditsToRedeem >= maxRedeemable}
               onPress={() => setCreditsToRedeem(maxRedeemable)}
             >
-              <Text style={styles.maxButtonText}>{formatMoney(maxRedeemable, null)}</Text>
+              <Text style={styles.maxButtonText}>{formatMoney(maxRedeemable, currency, countryCode)}</Text>
             </Pressable>
           </View>
           {creditsToRedeem > 0 && (
             <Text style={styles.policyLine}>
-              {formatMoney(creditsToRedeem, null)} in FastQue Credits selected. The final payable amount is confirmed by FastQue after the booking is created.
+              {formatMoney(creditsToRedeem, currency, countryCode)} in FastQue Credits selected. The final payable amount is confirmed by FastQue after the booking is created.
             </Text>
           )}
         </Card>
@@ -380,6 +401,14 @@ export default function ConfirmBookingScreen({ route, navigation }: Props) {
         )}
       </Card>
       {error && <InlineError message={error} />}
+      {offerRefused && offerId && (
+        <Button
+          title="Book without this offer"
+          variant="outline"
+          onPress={() => { setOfferDropped(true); setOfferRefused(false); setError(null); }}
+          style={styles.actionButton}
+        />
+      )}
       {/* The summary above (service/salon/time) already functions as the confirmation step —
           matching apps/web's BookingFlow, which also has no separate "are you sure" dialog.
           Deliberately not react-native's Alert.alert here: it renders nothing on React Native

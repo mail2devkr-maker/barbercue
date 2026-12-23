@@ -210,6 +210,11 @@ export class DashboardQueueController {
     return this.queueService.cancelByStaff(user.id, id);
   }
 
+  @Get(`${DASHBOARD_PATHS.serviceSessions}/:id/${DASHBOARD_PATHS.bill}`)
+  sessionBill(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.queueService.sessionBill(user.id, id);
+  }
+
   @Post(`${DASHBOARD_PATHS.serviceSessions}/:id/${DASHBOARD_PATHS.complete}`)
   complete(
     @CurrentUser() user: AuthenticatedUser,

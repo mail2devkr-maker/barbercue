@@ -22,6 +22,7 @@ import { AddOnServices, visitServiceLabel } from "./AddOnServices";
 import { NewQueueCustomerDialog } from "./NewQueueCustomerDialog";
 import { ServiceUsageDialog } from "./inventory/ServiceUsageDialog";
 import { CompletePaymentDialog } from "./CompletePaymentDialog";
+import { VisitFeedback } from "./VisitFeedback";
 import { useOwnerShell, useShopTimeZone } from "./OwnerShell";
 import { Badge, Banner, Btn, BtnLink, Card, Dialog, EmptyState, Field, PageHead, Skeleton, Tabs } from "./parts";
 import { IntakeControls } from "./IntakeControls";
@@ -623,6 +624,7 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
                 <EntryCard key={entry.id} entry={entry} tone="done">
                   <div className={ui.entryActions}>
                     <InvoiceAction salonId={salonId} bookingId={entry.bookingId} queueEntryId={entry.bookingId ? null : entry.id} />
+                    <VisitFeedback feedback={entry.feedback} phone={entry.customerPhone} customerName={entry.customerName} />
                   </div>
                 </EntryCard>
               ))}
@@ -760,6 +762,7 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
       {payFor && (
         <CompletePaymentDialog
           who={payFor.who}
+          sessionId={payFor.sessionId}
           onClose={() => setPayFor(null)}
           onConfirm={(discount) => {
             setUsageFor({ ...payFor, discount });

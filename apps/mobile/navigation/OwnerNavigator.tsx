@@ -1,6 +1,6 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import type { NavigatorScreenParams } from '@react-navigation/native';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Linking, StyleSheet, View } from 'react-native';
 import { AssistantFab } from '../components/assistant/AssistantFab';
 import { ThemeFab } from '../components/ThemeFab';
 import { OwnerLiveAlerts } from '../components/owner/OwnerLiveAlerts';
@@ -10,7 +10,7 @@ import OwnerQueueScreen from '../screens/owner/OwnerQueueScreen';
 import OwnerBookingsScreen from '../screens/owner/OwnerBookingsScreen';
 import OwnerOnboardingScreen from '../screens/owner/OwnerOnboardingScreen';
 import RegisterShopScreen from '../screens/RegisterShopScreen';
-import OwnerShopStack, { type OwnerShopStackParamList } from './OwnerShopStack';
+import OwnerShopStack, { type OwnerShopSection, type OwnerShopStackParamList } from './OwnerShopStack';
 import DashboardAccountStack, { type DashboardAccountStackParamList } from './DashboardAccountStack';
 import { SalonProvider } from '../lib/salon-context';
 import { useUnreadNotificationCount } from '../lib/notifications';
@@ -33,7 +33,7 @@ export type OwnerTabParamList = {
   OwnerQueueTab: undefined;
   // Optional initial filter so the Dashboard tab's booking summary cards can deep-link straight
   // into e.g. "Today" or "Cancelled" instead of always landing on the tab's own default.
-  OwnerBookingsTab: { filter?: OwnerBookingFilter } | undefined;
+  OwnerBookingsTab: { filter?: OwnerBookingFilter; view?: 'list' | 'day' } | undefined;
   OwnerShopTab: NavigatorScreenParams<OwnerShopStackParamList> | undefined;
   OwnerAccountTab: NavigatorScreenParams<DashboardAccountStackParamList> | undefined;
   // Not a real page: pressing the Menu tab opens the menu sheet instead.
@@ -52,57 +52,87 @@ type TabNav = { navigate: (...args: any[]) => void };
 
 type BusinessPanel = NonNullable<NonNullable<OwnerShopStackParamList['OwnerBusiness']>['initialPanel']>;
 
-function ownerMenuSections(hi: boolean, nav: () => TabNav | null): AppMenuSection[] {
+// Same groups, order and wording as the website's sidebar (apps/web/components/owner/owner-nav.ts).
+// The few sections the app has no page for open on the website.
+function ownerMenuSections(hi: boolean, nav: () => TabNav | null, shopId: () => string | null): AppMenuSection[] {
   const L = (en: string, hin: string) => (hi ? hin : en);
   const tab = (name: string, params?: object) => () => nav()?.navigate(name, params);
   const shop = (screen: string, params?: object) => () => nav()?.navigate('OwnerShopTab', { screen, params, initial: false });
   const panel = (p: BusinessPanel) => shop('OwnerBusiness', { initialPanel: p });
-  const filter = (f: OwnerBookingFilter) => tab('OwnerBookingsTab', { filter: f });
+  const filter = (f: OwnerBookingFilter) => tab('OwnerBookingsTab', { filter: f, view: 'list' });
+  const section = (s: OwnerShopSection) => shop('OwnerShop', { section: s });
+  const site = (path: string) => () => {
+    const salonId = shopId();
+    if (salonId) void Linking.openURL(`https://fastque.com/dashboard/salons/${salonId}/${path}`).catch(() => undefined);
+  };
+  const onSite = L(' (website)', ' (वेबसाइट)');
   return [
     {
-      title: L('Today', 'आज'),
+      title: L('Home', 'होम'),
+      items: [{ key: 'dash', label: L('Dashboard', 'डैशबोर्ड'), onPress: tab('OwnerDashboardTab') }],
+    },
+    {
+      title: L('Operations', 'रोज़ का काम'),
       items: [
-        { key: 'dash', label: L('Dashboard', 'डैशबोर्ड'), onPress: tab('OwnerDashboardTab') },
-        { key: 'queue', label: L('Live queue', 'लाइव कतार'), onPress: tab('OwnerQueueTab') },
+        { key: 'queue', label: L('Live Queue & In Service', 'लाइव कतार और सेवा में'), onPress: tab('OwnerQueueTab') },
         { key: 'b-today', label: L("Today's bookings", 'आज की बुकिंग'), onPress: filter('today') },
         { key: 'b-up', label: L('Upcoming bookings', 'आने वाली बुकिंग'), onPress: filter('upcoming') },
         { key: 'b-done', label: L('Completed bookings', 'पूरी हुई बुकिंग'), onPress: filter('completed') },
         { key: 'b-cancel', label: L('Cancelled bookings', 'रद्द बुकिंग'), onPress: filter('cancelled') },
+        { key: 'calendar', label: L('Calendar', 'कैलेंडर'), onPress: tab('OwnerBookingsTab', { view: 'day' }) },
+        { key: 'customers', label: L('Customers', 'ग्राहक'), onPress: shop('OwnerCustomers') },
+        { key: 'connect', label: `FastQue Connect${onSite}`, onPress: site('connect') },
+        { key: 'home-services', label: L('Home Services', 'होम सर्विस') + onSite, onPress: site('home-services') },
       ],
     },
     {
-      title: L('Shop', 'दुकान'),
+      title: L('Team', 'टीम'),
       items: [
-        { key: 'shop', label: L('Shop, services & team', 'दुकान, सेवाएँ और टीम'), onPress: shop('OwnerShop') },
-        { key: 'settings', label: L('Shop settings', 'दुकान की सेटिंग'), onPress: shop('OwnerSettings') },
-        { key: 'customers', label: L('Customers', 'ग्राहक'), onPress: shop('OwnerCustomers') },
-        { key: 'inventory', label: L('Inventory', 'इन्वेंटरी'), onPress: shop('OwnerInventory') },
-        { key: 'qr', label: L('Shop QR poster', 'दुकान का QR पोस्टर'), onPress: shop('OwnerQrPoster') },
+        { key: 'staff', label: L('Staff / Barbers', 'कर्मचारी / नाई'), onPress: section('staff') },
+        { key: 'staff-schedule', label: L('Staff Schedule', 'टीम का शेड्यूल'), onPress: panel('schedule') },
+        { key: 'team', label: L('Staff Performance', 'टीम का प्रदर्शन'), onPress: panel('team') },
       ],
     },
     {
       title: L('Business', 'बिज़नेस'),
       items: [
         { key: 'analytics', label: L('Analytics', 'एनालिटिक्स'), onPress: panel('analytics') },
-        { key: 'report', label: L('Reports', 'रिपोर्ट'), onPress: panel('report') },
-        { key: 'sources', label: L('Booking sources', 'बुकिंग कहाँ से आई'), onPress: panel('sources') },
-        { key: 'team', label: L('Team performance', 'टीम का प्रदर्शन'), onPress: panel('team') },
-        { key: 'contacts', label: L('Contacts', 'संपर्क'), onPress: panel('contacts') },
-        { key: 'invoices', label: L('Invoices', 'बिल'), onPress: panel('invoices') },
-        { key: 'payments', label: L('Payments', 'भुगतान'), onPress: panel('payments') },
+        { key: 'report', label: L('Revenue', 'आय'), onPress: panel('report') },
+        { key: 'insights', label: L('Quick Insights', 'क्विक इनसाइट्स'), onPress: panel('insights') },
+        { key: 'qr', label: L('Marketing: shop link & QR poster', 'मार्केटिंग: दुकान का लिंक और QR पोस्टर'), onPress: shop('OwnerQrPoster') },
+        { key: 'sources', label: L('Booking Sources', 'बुकिंग कहाँ से आई'), onPress: panel('sources') },
         { key: 'offers', label: L('Offers', 'ऑफ़र'), onPress: panel('offers') },
-        { key: 'reviews', label: L('Reviews', 'रिव्यू'), onPress: panel('reviews') },
+        { key: 'contacts', label: L('Contact List Check', 'संपर्क सूची'), onPress: panel('contacts') },
+        { key: 'payments', label: L('Payments', 'भुगतान'), onPress: panel('payments') },
+        { key: 'subscription', label: L('Subscription', 'सब्सक्रिप्शन'), onPress: panel('subscription') },
+        { key: 'invoices', label: L('Billing / Invoices', 'बिल'), onPress: panel('invoices') },
         { key: 'cancellations', label: L('Cancellations', 'रद्दीकरण'), onPress: panel('cancellations') },
-        { key: 'verification', label: L('Verification', 'सत्यापन'), onPress: panel('verification') },
+        { key: 'reviews', label: L('Reviews', 'रिव्यू'), onPress: panel('reviews') },
       ],
     },
     {
-      title: L('Account', 'खाता'),
+      title: L('Shop', 'दुकान'),
       items: [
-        { key: 'account', label: L('My account', 'मेरा खाता'), onPress: tab('OwnerAccountTab', { screen: 'DashboardAccount' }) },
+        { key: 'shop', label: L('Full shop page', 'पूरी दुकान'), onPress: shop('OwnerShop', { section: undefined }) },
+        { key: 'services', label: L('Services', 'सेवाएँ'), onPress: section('services') },
+        { key: 'settings', label: L('Shop Settings', 'दुकान की सेटिंग'), onPress: shop('OwnerSettings') },
+        { key: 'location', label: L('Shop Location', 'दुकान का स्थान'), onPress: shop('OwnerShop', { section: undefined, openLocation: true }) },
+        { key: 'inventory', label: L('Inventory', 'इन्वेंटरी'), onPress: shop('OwnerInventory') },
+        { key: 'hours', label: L('Working Hours', 'काम के घंटे'), onPress: section('hours') },
+        { key: 'chairs', label: L('Chairs', 'कुर्सियाँ'), onPress: section('chairs') },
+        { key: 'payment-qr', label: L('Payment QR', 'पेमेंट QR'), onPress: section('payment-qr') },
+        { key: 'verification', label: L('Verification', 'सत्यापन'), onPress: panel('verification') },
+        { key: 'demo', label: L('Demo Data', 'डेमो डेटा'), onPress: panel('demo') },
         { key: 'notifications', label: L('Notifications', 'सूचनाएँ'), onPress: tab('OwnerAccountTab', { screen: 'Notifications', initial: false }) },
+      ],
+    },
+    {
+      title: L('More', 'और'),
+      items: [
+        { key: 'my-profile', label: L('My Profile', 'मेरी प्रोफ़ाइल'), onPress: tab('OwnerAccountTab', { screen: 'MyProfile', initial: false }) },
+        { key: 'account', label: L('My account', 'मेरा खाता'), onPress: tab('OwnerAccountTab', { screen: 'DashboardAccount' }) },
         { key: 'assistant', label: L('FastQue Assistant', 'FastQue असिस्टेंट'), onPress: tab('OwnerAccountTab', { screen: 'Assistant', initial: false }) },
-        { key: 'my-profile', label: L('My profile', 'मेरी प्रोफ़ाइल'), onPress: tab('OwnerAccountTab', { screen: 'MyProfile', initial: false }) },
+        { key: 'help', label: L('Help & Support', 'मदद'), onPress: () => void Linking.openURL('https://fastque.com/contact-us').catch(() => undefined) },
         { key: 'issue-dropbox', label: L('Issue DropBox', 'Issue DropBox (समस्या बताएँ)'), onPress: tab('OwnerAccountTab', { screen: 'IssueDropBox', initial: false }) },
       ],
     },
@@ -246,7 +276,7 @@ function OwnerTabs() {
       visible={menuOpen}
       onClose={() => setMenuOpen(false)}
       title={language === 'HI' ? 'मेन्यू' : 'Menu'}
-      sections={ownerMenuSections(language === 'HI', () => tabNav.current)}
+      sections={ownerMenuSections(language === 'HI', () => tabNav.current, () => selectedSalonId)}
     />
     <ThemeFab tabBarHeight={60 + insets.bottom} includeBottomInset />
     <AssistantFab tabBarHeight={60 + insets.bottom} includeBottomInset onOpen={() => navigationRef.navigate('OwnerAccountTab', { screen: 'Assistant', initial: false, params: { salonId: selectedSalonId ?? undefined } })} />
