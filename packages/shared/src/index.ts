@@ -47,6 +47,10 @@ export * from './partner-agent';
 export * from './work-marketplace';
 export * from './home-services';
 export * from './maintenance';
+export * from './talent';
+export * from './talent-copy';
+export * from './talent-hiring';
+export * from './talent-instant';
 export * from './visitor-intelligence';
 
 export * from './growth-ai';
@@ -60,3 +64,4 @@ export * from './problem-reports';
 export * from './video-studio';
 export * from './recommended-shops';
 export * from './known-customers';
+export * from './talent-trust';

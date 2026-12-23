@@ -710,6 +710,11 @@ model User {
   workPayouts                   WorkPayout[]             @relation("WorkPayoutWorker")
   workDisputesOpened            WorkDispute[]            @relation("WorkDisputeOpener")
 
+  // FastQue Talent
+  talentProfessional            TalentProfessional?
+  talentEmployerMemberships     TalentEmployerMember[]
+  talentStaff                   TalentStaff?
+
   homeProvider                  HomeProvider?            @relation("HomeProviderUser")
   homeProfessionals             HomeProfessional[]       @relation("HomeProfessionalUser")
   homeAddresses                 HomeAddress[]            @relation("HomeAddresses")
@@ -1387,6 +1392,7 @@ model Salon {
   inventoryAlerts          InventoryAlert[]
   demoWorkspace               OwnerDemoWorkspace?
   onboardingApplication       SalonOnboardingApplication?
+  talentEmployer              TalentEmployer?
   homeProvider                HomeProvider?
 
   @@unique([cityId, slug])
@@ -9639,4 +9645,1067 @@ model LandingOffer {
   createdAt   DateTime @default(now())
 
   @@map("landing_offers")
+}
+
+// ---------- FastQue Talent (docs/talent/) ----------
+// Independent vertical: recruitment. Deliberately separate from the work_* tables (prefunded gigs)
+// and from Connect Recruitment (docs/talent/PHASE3.md explains the overlap).
+
+enum TalentVisibility {
+  PRIVATE
+  EMPLOYERS
+  PUBLIC
+}
+
+enum TalentProfileStatus {
+  ACTIVE
+  SUSPENDED
+  DELETED
+}
+
+enum TalentEmployerStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum TalentEmployerRole {
+  OWNER
+  RECRUITER
+}
+
+enum TalentVacancyStatus {
+  DRAFT
+  PENDING_REVIEW
+  ACTIVE
+  PAUSED
+  CLOSED
+  EXPIRED
+  REJECTED
+}
+
+enum TalentStage {
+  APPLIED
+  UNDER_REVIEW
+  SHORTLISTED
+  INTERVIEW_SCHEDULED
+  INTERVIEW_COMPLETED
+  SKILL_ASSESSMENT
+  OFFER_MADE
+  OFFER_ACCEPTED
+  JOINED
+  PLACEMENT_CONFIRMED
+  REJECTED
+  WITHDRAWN
+  NO_SHOW
+  OFFER_DECLINED
+  JOINING_CANCELLED
+  POSITION_CLOSED
+}
+
+enum TalentFileKind {
+  PHOTO
+  WORK
+  BEFORE_AFTER
+  VIDEO
+  CERTIFICATE
+}
+
+enum TalentReportStatus {
+  OPEN
+  ACTIONED
+  DISMISSED
+}
+
+model TalentProfessional {
+  id                       String              @id @default(uuid())
+  userId                   String              @unique
+  user                     User                @relation(fields: [userId], references: [id], onDelete: Restrict)
+  slug                     String              @unique @db.VarChar(80)
+  fullName                 String              @db.VarChar(100)
+  dateOfBirth              DateTime            @db.Date
+  email                    String?             @db.VarChar(160)
+  city                     String              @db.VarChar(80)
+  locality                 String?             @db.VarChar(120)
+  preferredLocations       String[]
+  languages                String[]
+  category                 String              @db.VarChar(60)
+  specializations          String[]
+  experienceMonths         Int
+  employmentStatus         String              @db.VarChar(20)
+  expectedSalaryPaise      Int?
+  hourlyRatePaise          Int?
+  dailyRatePaise           Int?
+  jobTypes                 String[]
+  availability             String[]
+  availabilityUpdatedAt    DateTime            @default(now())
+  noticeDays               Int                 @default(0)
+  relocate                 Boolean             @default(false)
+  needsAccommodation       Boolean             @default(false)
+  workingHours             String?             @db.VarChar(120)
+  bio                      String?             @db.VarChar(1200)
+  visibility               TalentVisibility    @default(PRIVATE)
+  showRates                Boolean             @default(false)
+  showHistory              Boolean             @default(false)
+  featuredOptIn            Boolean             @default(false)
+  visibleToCurrentEmployer Boolean             @default(false)
+  status                   TalentProfileStatus @default(ACTIVE)
+  statusReason             String?             @db.VarChar(500)
+  deletedAt                DateTime?
+  createdAt                DateTime            @default(now())
+  updatedAt                DateTime            @updatedAt
+
+  skills       TalentSkill[]
+  files        TalentFile[]
+  history      TalentWorkHistory[]
+  references   TalentReference[]
+  blocks       TalentEmployerBlock[]
+  savedJobs    TalentSavedJob[]
+  applications TalentApplication[]
+  consents     TalentConsent[]
+  invitations  TalentInvitation[]
+  instant      TalentInstantProfile?
+  checks       TalentVerification[]
+  timeOff      TalentTimeOff[]
+  bookings     TalentShiftBooking[]
+
+  @@index([status, visibility, category])
+  @@index([status, visibility, city])
+  @@map("talent_professionals")
+}
+
+model TalentSkill {
+  id             String             @id @default(uuid())
+  professionalId String
+  professional   TalentProfessional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  name           String             @db.VarChar(60)
+  nameKey        String             @db.VarChar(60)
+  // Set only by a completed verification (Phase 4); self-declared until then.
+  verifiedAt     DateTime?
+
+  @@unique([professionalId, nameKey])
+  @@index([nameKey])
+  @@map("talent_skills")
+}
+
+/// Bytes live in private object storage; storageKey is never sent to a client.
+model TalentFile {
+  id              String             @id @default(uuid())
+  professionalId  String
+  professional    TalentProfessional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  kind            TalentFileKind
+  storageKey      String             @unique @db.VarChar(200)
+  mimeType        String             @db.VarChar(40)
+  sizeBytes       Int
+  sha256          String             @db.VarChar(64)
+  caption         String?            @db.VarChar(200)
+  skill           String?            @db.VarChar(60)
+  isPublic        Boolean            @default(false)
+  customerConsent Boolean            @default(false)
+  createdAt       DateTime           @default(now())
+
+  @@index([professionalId, kind])
+  @@map("talent_files")
+}
+
+model TalentWorkHistory {
+  id             String             @id @default(uuid())
+  professionalId String
+  professional   TalentProfessional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  employerName   String             @db.VarChar(120)
+  title          String             @db.VarChar(100)
+  fromMonth      String             @db.VarChar(7)
+  toMonth        String?            @db.VarChar(7)
+  description    String?            @db.VarChar(600)
+  isPublic       Boolean            @default(false)
+
+  @@index([professionalId])
+  @@map("talent_work_history")
+}
+
+model TalentReference {
+  id             String             @id @default(uuid())
+  professionalId String
+  professional   TalentProfessional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  name           String             @db.VarChar(100)
+  relationship   String             @db.VarChar(80)
+  phone          String             @db.VarChar(20)
+  consentedAt    DateTime           @default(now())
+
+  @@index([professionalId])
+  @@map("talent_references")
+}
+
+model TalentConsent {
+  id             String             @id @default(uuid())
+  professionalId String
+  professional   TalentProfessional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  kind           String             @db.VarChar(40)
+  version        String             @db.VarChar(20)
+  granted        Boolean
+  createdAt      DateTime           @default(now())
+
+  @@index([professionalId, kind, createdAt])
+  @@map("talent_consents")
+}
+
+model TalentEmployer {
+  id                 String               @id @default(uuid())
+  type               String               @db.VarChar(20)
+  displayName        String               @db.VarChar(120)
+  legalName          String?              @db.VarChar(160)
+  salonId            String?              @unique
+  salon              Salon?               @relation(fields: [salonId], references: [id], onDelete: Restrict)
+  contactName        String               @db.VarChar(100)
+  contactPhone       String               @db.VarChar(20)
+  contactEmail       String?              @db.VarChar(160)
+  city               String               @db.VarChar(80)
+  locality           String?              @db.VarChar(120)
+  addressLine        String               @db.VarChar(240)
+  lat                Float?
+  lng                Float?
+  about              String?              @db.VarChar(1200)
+  registrationNumber String?              @db.VarChar(60)
+  status             TalentEmployerStatus @default(PENDING)
+  reviewNote         String?              @db.VarChar(1000)
+  reviewedByUserId   String?
+  reviewedAt         DateTime?
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime             @updatedAt
+
+  members   TalentEmployerMember[]
+  vacancies       TalentVacancy[]
+  blockedBy       TalentEmployerBlock[]
+  managedRequests TalentManagedRequest[]
+  shifts          TalentShift[]
+  checks          TalentVerification[]
+  invoices        TalentInvoice[]
+
+  @@index([status, createdAt])
+  @@map("talent_employers")
+}
+
+model TalentEmployerMember {
+  id         String             @id @default(uuid())
+  employerId String
+  employer   TalentEmployer     @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role       TalentEmployerRole
+  createdAt  DateTime           @default(now())
+
+  @@unique([employerId, userId])
+  @@index([userId])
+  @@map("talent_employer_members")
+}
+
+model TalentEmployerBlock {
+  professionalId String
+  professional   TalentProfessional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  employerId     String
+  employer       TalentEmployer     @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  createdAt      DateTime           @default(now())
+
+  @@id([professionalId, employerId])
+  @@index([employerId])
+  @@map("talent_employer_blocks")
+}
+
+model TalentVacancy {
+  id                  String              @id @default(uuid())
+  employerId          String
+  employer            TalentEmployer      @relation(fields: [employerId], references: [id], onDelete: Restrict)
+  title               String              @db.VarChar(120)
+  profession          String              @db.VarChar(60)
+  jobType             String              @db.VarChar(20)
+  city                String              @db.VarChar(80)
+  locality            String?             @db.VarChar(120)
+  lat                 Float?
+  lng                 Float?
+  salaryMinPaise      Int
+  salaryMaxPaise      Int?
+  payPeriod           String              @default("MONTH") @db.VarChar(8)
+  commissionText      String?             @db.VarChar(200)
+  incentiveText       String?             @db.VarChar(200)
+  experienceMinMonths Int                 @default(0)
+  skills              String[]
+  description         String              @db.VarChar(4000)
+  responsibilities    String?             @db.VarChar(3000)
+  workingHours        String              @db.VarChar(120)
+  workingDays         String              @db.VarChar(120)
+  weeklyLeave         String?             @db.VarChar(120)
+  accommodation       Boolean             @default(false)
+  food                Boolean             @default(false)
+  transport           Boolean             @default(false)
+  openings            Int                 @default(1)
+  joiningDate         DateTime?           @db.Date
+  immediateJoining    Boolean             @default(false)
+  urgent              Boolean             @default(false)
+  relocationOk        Boolean             @default(false)
+  applyBy             DateTime            @db.Date
+  status              TalentVacancyStatus @default(DRAFT)
+  flags               Json                @default("[]")
+  reviewNote          String?             @db.VarChar(1000)
+  postedAt            DateTime?
+  // Paid or waived featuring only; shown with a "Featured" label.
+  featuredUntil       DateTime?
+  createdByUserId     String
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  applications    TalentApplication[]
+  savedBy         TalentSavedJob[]
+  invitations     TalentInvitation[]
+  managedRequests TalentManagedRequest[]
+
+  @@index([status, applyBy, postedAt])
+  @@index([status, profession])
+  @@index([status, city])
+  @@index([employerId, status])
+  @@index([lat, lng])
+  @@map("talent_vacancies")
+}
+
+model TalentSavedJob {
+  professionalId String
+  professional   TalentProfessional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  vacancyId      String
+  vacancy        TalentVacancy      @relation(fields: [vacancyId], references: [id], onDelete: Cascade)
+  createdAt      DateTime           @default(now())
+
+  @@id([professionalId, vacancyId])
+  @@map("talent_saved_jobs")
+}
+
+model TalentApplication {
+  id                   String             @id @default(uuid())
+  vacancyId            String
+  vacancy              TalentVacancy      @relation(fields: [vacancyId], references: [id], onDelete: Restrict)
+  professionalId       String
+  professional         TalentProfessional @relation(fields: [professionalId], references: [id], onDelete: Restrict)
+  stage                TalentStage        @default(APPLIED)
+  note                 String?            @db.VarChar(800)
+  sharePhone           Boolean            @default(false)
+  interviewRequestedAt DateTime?
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  notes       TalentApplicationNote[]
+  interviews  TalentInterview[]
+  assessments TalentAssessment[]
+  offers      TalentOffer[]
+  placement   TalentPlacement?
+
+  @@unique([vacancyId, professionalId])
+  @@index([professionalId, createdAt])
+  @@index([vacancyId, stage])
+  @@map("talent_applications")
+}
+
+model TalentReport {
+  id             String             @id @default(uuid())
+  reporterUserId String
+  targetType     String             @db.VarChar(20)
+  targetId       String
+  reason         String             @db.VarChar(30)
+  details        String?            @db.VarChar(1000)
+  status         TalentReportStatus @default(OPEN)
+  resolutionNote String?            @db.VarChar(1000)
+  resolvedById   String?
+  resolvedAt     DateTime?
+  createdAt      DateTime           @default(now())
+
+  @@unique([reporterUserId, targetType, targetId])
+  @@index([status, createdAt])
+  @@map("talent_reports")
+}
+
+/// Append-only (a trigger rejects UPDATE and DELETE).
+model TalentAuditEvent {
+  id          String   @id @default(uuid())
+  entityType  String   @db.VarChar(20)
+  entityId    String
+  action      String   @db.VarChar(60)
+  fromStatus  String?  @db.VarChar(30)
+  toStatus    String?  @db.VarChar(30)
+  actorUserId String?
+  note        String?  @db.VarChar(1000)
+  createdAt   DateTime @default(now())
+
+  @@index([entityType, entityId, createdAt])
+  @@map("talent_audit_events")
+}
+
+enum TalentInterviewStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+  DISPUTED
+}
+
+enum TalentInterviewReply {
+  PENDING
+  CONFIRMED
+  RESCHEDULE_REQUESTED
+  DECLINED
+}
+
+enum TalentOfferStatus {
+  SENT
+  ACCEPTED
+  DECLINED
+  WITHDRAWN
+  EXPIRED
+}
+
+enum TalentPlacementStatus {
+  AWAITING_JOINING
+  JOINED
+  CONFIRMED
+  CANCELLED
+  REPLACEMENT_REQUESTED
+  REPLACED
+}
+
+enum TalentInvitationStatus {
+  SENT
+  ACCEPTED
+  DECLINED
+  CANCELLED
+}
+
+enum TalentRequestStatus {
+  SUBMITTED
+  ACCEPTED
+  SOURCING
+  SCREENING
+  INTERVIEWING
+  OFFER
+  JOINING
+  FULFILLED
+  REPLACEMENT
+  ON_HOLD
+  CANCELLED
+}
+
+enum TalentStaffRole {
+  RECRUITMENT_ADMIN
+  RECRUITER
+  VERIFICATION_OFFICER
+  SUPPORT
+  FINANCE
+}
+
+/// Employer-private. Never returned by a candidate route.
+model TalentApplicationNote {
+  id            String            @id @default(uuid())
+  applicationId String
+  application   TalentApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  authorUserId  String
+  body          String            @db.VarChar(2000)
+  createdAt     DateTime          @default(now())
+
+  @@index([applicationId, createdAt])
+  @@map("talent_application_notes")
+}
+
+model TalentInterview {
+  id                  String                @id @default(uuid())
+  applicationId       String
+  application         TalentApplication     @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  startsAt            DateTime
+  durationMinutes     Int
+  mode                String                @db.VarChar(12)
+  location            String                @db.VarChar(300)
+  message             String?               @db.VarChar(600)
+  status              TalentInterviewStatus @default(SCHEDULED)
+  reply               TalentInterviewReply  @default(PENDING)
+  replyNote           String?               @db.VarChar(400)
+  // Candidate's own statement that they attended; the employer cannot set it.
+  attendedConfirmedAt DateTime?
+  result              String?               @db.VarChar(8)
+  note                String?               @db.VarChar(1000)
+  reason              String?               @db.VarChar(600)
+  reminderSentAt      DateTime?
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+
+  @@index([applicationId, startsAt])
+  @@index([status, reminderSentAt, startsAt])
+  @@map("talent_interviews")
+}
+
+model TalentAssessment {
+  id            String            @id @default(uuid())
+  applicationId String
+  application   TalentApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  title         String            @db.VarChar(120)
+  scheduledAt   DateTime?
+  instructions  String?           @db.VarChar(1000)
+  status        String            @default("OPEN") @db.VarChar(12)
+  scores        Json              @default("[]")
+  result        String?           @db.VarChar(8)
+  note          String?           @db.VarChar(1000)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  @@index([applicationId])
+  @@map("talent_assessments")
+}
+
+model TalentOffer {
+  id             String            @id @default(uuid())
+  applicationId  String
+  application    TalentApplication @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  salaryPaise    Int
+  payPeriod      String            @db.VarChar(8)
+  commissionText String?           @db.VarChar(200)
+  terms          String            @db.VarChar(3000)
+  workingHours   String            @db.VarChar(120)
+  weeklyLeave    String?           @db.VarChar(120)
+  joiningDate    DateTime          @db.Date
+  replyBy        DateTime          @db.Date
+  status         TalentOfferStatus @default(SENT)
+  reason         String?           @db.VarChar(600)
+  respondedAt    DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+
+  placement TalentPlacement?
+
+  @@index([applicationId])
+  @@index([status, replyBy])
+  @@map("talent_offers")
+}
+
+model TalentPlacement {
+  id                      String                @id @default(uuid())
+  applicationId           String                @unique
+  application             TalentApplication     @relation(fields: [applicationId], references: [id], onDelete: Restrict)
+  offerId                 String                @unique
+  offer                   TalentOffer           @relation(fields: [offerId], references: [id], onDelete: Restrict)
+  requestId               String?
+  request                 TalentManagedRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  status                  TalentPlacementStatus @default(AWAITING_JOINING)
+  plannedDate             DateTime              @db.Date
+  // Each side states the start date itself; confirmed only when both match.
+  employerStartDate       DateTime?             @db.Date
+  professionalStartDate   DateTime?             @db.Date
+  confirmedAt             DateTime?
+  replacementUntil        DateTime?             @db.Date
+  reason                  String?               @db.VarChar(600)
+  createdAt               DateTime              @default(now())
+  updatedAt               DateTime              @updatedAt
+
+  @@index([requestId])
+  @@index([status])
+  @@map("talent_placements")
+}
+
+/// An employer or recruiter asks; the professional decides. Nothing is shared until they accept.
+model TalentInvitation {
+  id             String                 @id @default(uuid())
+  vacancyId      String
+  vacancy        TalentVacancy          @relation(fields: [vacancyId], references: [id], onDelete: Cascade)
+  professionalId String
+  professional   TalentProfessional     @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  requestId      String?
+  request        TalentManagedRequest?  @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  invitedById    String
+  message        String?                @db.VarChar(600)
+  status         TalentInvitationStatus @default(SENT)
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+
+  @@unique([vacancyId, professionalId])
+  @@index([professionalId, status])
+  @@index([requestId])
+  @@map("talent_invitations")
+}
+
+model TalentManagedRequest {
+  id              String              @id @default(uuid())
+  employerId      String
+  employer        TalentEmployer      @relation(fields: [employerId], references: [id], onDelete: Restrict)
+  vacancyId       String?
+  vacancy         TalentVacancy?      @relation(fields: [vacancyId], references: [id], onDelete: SetNull)
+  profession      String              @db.VarChar(60)
+  requirement     String              @db.VarChar(3000)
+  count           Int
+  city            String              @db.VarChar(80)
+  salaryMinPaise  Int
+  salaryMaxPaise  Int?
+  joiningDate     DateTime?           @db.Date
+  status          TalentRequestStatus @default(SUBMITTED)
+  recruiterUserId String?
+  // Null unless monetization is switched on and an admin records a fee.
+  feePaise        Int?
+  replacementDays Int                 @default(0)
+  replacementCost String              @default("CHARGEABLE") @db.VarChar(12)
+  followUpAt      DateTime?
+  createdByUserId String
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  invitations TalentInvitation[]
+  placements  TalentPlacement[]
+
+  @@index([status, createdAt])
+  @@index([recruiterUserId, status])
+  @@index([employerId])
+  @@map("talent_managed_requests")
+}
+
+/// Add-on to an existing internal admin login. Grants nothing by itself.
+model TalentStaff {
+  userId    String          @id
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      TalentStaffRole
+  grantedBy String
+  createdAt DateTime        @default(now())
+
+  @@map("talent_staff")
+}
+
+enum TalentShiftStatus {
+  DRAFT
+  PUBLISHED
+  FILLED
+  EXPIRED
+  CANCELLED
+  CLOSED
+}
+
+enum TalentBookingStatus {
+  APPLIED
+  SELECTED
+  ACCEPTED
+  ARRIVAL_PENDING
+  CHECKED_IN
+  STARTED
+  COMPLETED
+  PAYMENT_PENDING
+  CLOSED
+  DECLINED
+  WITHDRAWN
+  EXPIRED
+  CANCELLED_BY_EMPLOYER
+  CANCELLED_BY_PROFESSIONAL
+  NO_SHOW_PROFESSIONAL
+  NO_SHOW_EMPLOYER
+  DISPUTED
+  DISPUTE_RESOLVED
+}
+
+enum TalentPaymentStatus {
+  PENDING
+  EMPLOYER_MARKED_PAID
+  PARTIAL
+  CONFIRMED
+  DISPUTED
+  RESOLVED
+}
+
+enum TalentParty {
+  EMPLOYER
+  PROFESSIONAL
+}
+
+model TalentInstantProfile {
+  professionalId    String             @id
+  professional      TalentProfessional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  enabled           Boolean            @default(false)
+  days              Int[]
+  fromMinute        Int
+  toMinute          Int
+  travelKm          Int                @default(10)
+  cities            String[]
+  // Rounded to about one kilometre, and only when the person shared it.
+  lat               Float?
+  lng               Float?
+  emergency         Boolean            @default(true)
+  alertsPerDay      Int                @default(5)
+  quietFrom         Int                @default(1320)
+  quietTo           Int                @default(480)
+  availableNowUntil DateTime?
+  // Availability lapses unless the person confirms it again.
+  expiresAt         DateTime
+  updatedAt         DateTime           @updatedAt
+
+  @@index([enabled, expiresAt])
+  @@map("talent_instant_profiles")
+}
+
+model TalentTimeOff {
+  id             String             @id @default(uuid())
+  professionalId String
+  professional   TalentProfessional @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  startsAt       DateTime
+  endsAt         DateTime
+
+  @@index([professionalId, startsAt])
+  @@map("talent_time_off")
+}
+
+model TalentShift {
+  id                String            @id @default(uuid())
+  employerId        String
+  employer          TalentEmployer    @relation(fields: [employerId], references: [id], onDelete: Restrict)
+  seriesId          String?
+  kind              String            @db.VarChar(12)
+  title             String            @db.VarChar(120)
+  profession        String            @db.VarChar(60)
+  skills            String[]
+  description       String            @db.VarChar(2000)
+  city              String            @db.VarChar(80)
+  locality          String?           @db.VarChar(120)
+  addressLine       String            @db.VarChar(240)
+  lat               Float?
+  lng               Float?
+  startsAt          DateTime
+  endsAt            DateTime
+  breakMinutes      Int               @default(0)
+  positions         Int               @default(1)
+  payType           String            @db.VarChar(8)
+  ratePaise         Int
+  overtimeRatePaise Int               @default(0)
+  travelPaise       Int               @default(0)
+  lateCancelPaise   Int               @default(0)
+  freeCancelHours   Int               @default(6)
+  meals             Boolean           @default(false)
+  mode              String            @db.VarChar(8)
+  acceptMinutes     Int               @default(120)
+  status            TalentShiftStatus @default(DRAFT)
+  urgent            Boolean           @default(false)
+  notifiedAt        DateTime?
+  createdByUserId   String
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  bookings TalentShiftBooking[]
+
+  @@index([status, startsAt])
+  @@index([status, city, profession])
+  @@index([employerId, startsAt])
+  @@map("talent_shifts")
+}
+
+model TalentShiftBooking {
+  id              String              @id @default(uuid())
+  shiftId         String
+  shift           TalentShift         @relation(fields: [shiftId], references: [id], onDelete: Restrict)
+  professionalId  String
+  professional    TalentProfessional  @relation(fields: [professionalId], references: [id], onDelete: Restrict)
+  status          TalentBookingStatus @default(APPLIED)
+  // Copied from the shift so agreed times and pay cannot change under a worker.
+  startsAt        DateTime
+  endsAt          DateTime
+  terms           Json
+  sharePhone      Boolean             @default(false)
+  acceptBy        DateTime?
+  late            Boolean             @default(false)
+  reason          String?             @db.VarChar(600)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  attendance TalentAttendance?
+  tokens     TalentAttendanceToken[]
+  changes    TalentShiftChange[]
+  payment    TalentPayment?
+  disputes   TalentDispute[]
+
+  @@unique([shiftId, professionalId])
+  @@index([professionalId, startsAt])
+  @@index([status, acceptBy])
+  @@index([status, startsAt])
+  @@map("talent_shift_bookings")
+}
+
+model TalentAttendance {
+  bookingId        String             @id
+  booking          TalentShiftBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  inAt             DateTime?
+  outAt            DateTime?
+  breakMinutes     Int                @default(0)
+  workedMinutes    Int?
+  startConfirmedAt DateTime?
+  hoursConfirmedAt DateTime?
+  // One consented reading at check-in, kept only as a distance.
+  distanceM        Int?
+  updatedAt        DateTime           @updatedAt
+
+  @@map("talent_attendance")
+}
+
+model TalentAttendanceToken {
+  id        String             @id @default(uuid())
+  bookingId String
+  booking   TalentShiftBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  purpose   String             @db.VarChar(4)
+  tokenHash String             @unique @db.VarChar(64)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime           @default(now())
+
+  @@index([bookingId, purpose])
+  @@map("talent_attendance_tokens")
+}
+
+/// A correction or an extension proposed by one side; nothing changes until the other side agrees.
+model TalentShiftChange {
+  id             String             @id @default(uuid())
+  bookingId      String
+  booking        TalentShiftBooking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  kind           String             @db.VarChar(12)
+  proposedBy     TalentParty
+  proposedById   String
+  minutes        Int?
+  inAt           DateTime?
+  outAt          DateTime?
+  breakMinutes   Int?
+  reason         String?            @db.VarChar(400)
+  status         String             @default("PENDING") @db.VarChar(10)
+  decidedById    String?
+  decidedAt      DateTime?
+  createdAt      DateTime           @default(now())
+
+  @@index([bookingId, status])
+  @@map("talent_shift_changes")
+}
+
+/// A record of money paid directly between the two sides. FastQue holds and moves nothing.
+model TalentPayment {
+  id              String              @id @default(uuid())
+  bookingId       String              @unique
+  booking         TalentShiftBooking  @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  basePaise       Int                 @default(0)
+  overtimePaise   Int                 @default(0)
+  travelPaise     Int                 @default(0)
+  incentivePaise  Int                 @default(0)
+  serviceFeePaise Int                 @default(0)
+  payablePaise    Int
+  status          TalentPaymentStatus @default(PENDING)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  entries TalentPaymentEntry[]
+
+  @@index([status])
+  @@map("talent_payments")
+}
+
+model TalentPaymentEntry {
+  id          String        @id @default(uuid())
+  paymentId   String
+  payment     TalentPayment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  amountPaise Int
+  method      String        @db.VarChar(16)
+  reference   String?       @db.VarChar(80)
+  status      String        @default("MARKED") @db.VarChar(10)
+  markedById  String
+  decidedAt   DateTime?
+  createdAt   DateTime      @default(now())
+
+  @@index([paymentId])
+  @@map("talent_payment_entries")
+}
+
+model TalentDispute {
+  id           String             @id @default(uuid())
+  bookingId    String
+  booking      TalentShiftBooking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  openedBy     TalentParty
+  openedById   String
+  reason       String             @db.VarChar(20)
+  details      String             @db.VarChar(1500)
+  fromStatus   String             @db.VarChar(30)
+  status       String             @default("OPEN") @db.VarChar(10)
+  resolution   String?            @db.VarChar(1000)
+  resolvedById String?
+  resolvedAt   DateTime?
+  createdAt    DateTime           @default(now())
+
+  @@index([status, createdAt])
+  @@index([bookingId])
+  @@map("talent_disputes")
+}
+
+// FastQue Talent phase 4: verification, reviews, appeals, field registration, plans and fees.
+
+enum TalentCheckStatus {
+  REQUESTED
+  VERIFIED
+  REJECTED
+  REVOKED
+}
+
+enum TalentReviewStatus {
+  SUBMITTED
+  PUBLISHED
+  HIDDEN
+}
+
+enum TalentFieldStatus {
+  PENDING_CONSENT
+  CONFIRMED
+  DECLINED
+  DUPLICATE
+  EXPIRED
+}
+
+enum TalentInvoiceStatus {
+  DRAFT
+  ISSUED
+  PARTIALLY_PAID
+  PAID
+  WAIVED
+  VOID
+}
+
+/// One check of one fact. A badge shows only while a check is VERIFIED and not expired.
+model TalentVerification {
+  id             String              @id @default(uuid())
+  professionalId String?
+  professional   TalentProfessional? @relation(fields: [professionalId], references: [id], onDelete: Cascade)
+  employerId     String?
+  employer       TalentEmployer?     @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  type           String              @db.VarChar(24)
+  skill          String?             @db.VarChar(60)
+  // Private evidence: one of the professional's own files, never a public one.
+  fileId         String?
+  note           String?             @db.VarChar(800)
+  status         TalentCheckStatus   @default(REQUESTED)
+  requestedById  String
+  verifierId     String?
+  reason         String?             @db.VarChar(800)
+  verifiedAt     DateTime?
+  expiresAt      DateTime?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  @@index([status, createdAt])
+  @@index([professionalId, status])
+  @@index([employerId, status])
+  @@map("talent_verifications")
+}
+
+model TalentReview {
+  id             String             @id @default(uuid())
+  engagement     String             @db.VarChar(6)
+  engagementId   String
+  authorParty    TalentParty
+  authorUserId   String
+  professionalId String
+  employerId     String
+  ratings        Json
+  overall        Int
+  comment        String?            @db.VarChar(1000)
+  status         TalentReviewStatus @default(SUBMITTED)
+  publishAt      DateTime
+  response       String?            @db.VarChar(600)
+  respondedAt    DateTime?
+  moderationNote String?            @db.VarChar(600)
+  flaggedAt      DateTime?
+  createdAt      DateTime           @default(now())
+
+  @@unique([engagement, engagementId, authorParty])
+  @@index([professionalId, authorParty, status])
+  @@index([employerId, authorParty, status])
+  @@index([status, publishAt])
+  @@map("talent_reviews")
+}
+
+model TalentAppeal {
+  id          String   @id @default(uuid())
+  subjectType String   @db.VarChar(14)
+  subjectId   String
+  userId      String
+  reason      String   @db.VarChar(1200)
+  status      String   @default("OPEN") @db.VarChar(10)
+  decisionNote String? @db.VarChar(1000)
+  decidedById String?
+  decidedAt   DateTime?
+  createdAt   DateTime @default(now())
+
+  @@index([status, createdAt])
+  @@index([userId])
+  @@map("talent_appeals")
+}
+
+/// Details collected by a field executive. Nothing becomes a profile until the person confirms it themself.
+model TalentFieldSubmission {
+  id                String            @id @default(uuid())
+  kind              String            @db.VarChar(12)
+  employeeProfileId String
+  leadId            String?
+  phone             String            @db.VarChar(16)
+  name              String            @db.VarChar(120)
+  city              String            @db.VarChar(80)
+  payload           Json
+  status            TalentFieldStatus @default(PENDING_CONSENT)
+  duplicateReason   String?           @db.VarChar(200)
+  resultId          String?
+  confirmedUserId   String?
+  expiresAt         DateTime
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  @@index([phone, status])
+  @@index([employeeProfileId, createdAt])
+  @@index([status, expiresAt])
+  @@map("talent_field_submissions")
+}
+
+model TalentConfig {
+  key         String   @id @db.VarChar(40)
+  value       Json
+  updatedById String
+  updatedAt   DateTime @updatedAt
+
+  @@map("talent_config")
+}
+
+/// FastQue's own fees to an employer. Recorded and settled offline; no gateway.
+model TalentInvoice {
+  id            String              @id @default(uuid())
+  number        String              @unique @default(dbgenerated("('FQT-' || lpad(nextval('talent_invoice_number_seq'::regclass)::text, 6, '0'))")) @db.VarChar(20)
+  employerId    String
+  employer      TalentEmployer      @relation(fields: [employerId], references: [id], onDelete: Restrict)
+  source        String              @db.VarChar(14)
+  sourceId      String?
+  lines         Json
+  subtotalPaise Int
+  discountPaise Int                 @default(0)
+  totalPaise    Int
+  status        TalentInvoiceStatus @default(DRAFT)
+  reason        String?             @db.VarChar(500)
+  issuedAt      DateTime?
+  dueAt         DateTime?
+  createdById   String
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  payments TalentInvoicePayment[]
+
+  @@unique([source, sourceId])
+  @@index([employerId, status])
+  @@index([status, createdAt])
+  @@map("talent_invoices")
+}
+
+model TalentInvoicePayment {
+  id           String        @id @default(uuid())
+  invoiceId    String
+  invoice      TalentInvoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  amountPaise  Int
+  method       String        @db.VarChar(16)
+  reference    String?       @db.VarChar(80)
+  receivedOn   DateTime      @db.Date
+  recordedById String
+  createdAt    DateTime      @default(now())
+
+  @@index([invoiceId])
+  @@map("talent_invoice_payments")
 }

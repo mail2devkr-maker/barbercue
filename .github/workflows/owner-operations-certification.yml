@@ -250,7 +250,8 @@ jobs:
         run: |
           export JWT_ACCESS_SECRET="$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")"
           export TOTP_ENCRYPTION_KEY="$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")"
-          npx jest --config ./test/jest-e2e.json --runInBand --ci --json --outputFile="$RUNNER_TEMP/backend-e2e.json" || true
+          # All suites share one process; the default heap ran out when the Talent suites joined.
+          NODE_OPTIONS=--max-old-space-size=6144 npx jest --config ./test/jest-e2e.json --runInBand --ci --json --outputFile="$RUNNER_TEMP/backend-e2e.json" || true
           node ../../scripts/ci/jest-baseline-compare.js "$RUNNER_TEMP/backend-e2e.json" ../../docs/owner-operations/baseline/backend-e2e-legacy.json backend-e2e
       - name: Synthetic backup and restore - full data, schema and financial guards
         working-directory: apps/backend
