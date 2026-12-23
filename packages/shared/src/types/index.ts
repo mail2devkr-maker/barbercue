@@ -449,6 +449,15 @@ export interface PhotoDto {
   type: PhotoType;
 }
 
+/** One shop video. Owner dashboard only: no public response includes it. */
+export interface SalonVideoDto {
+  id: string;
+  url: string;
+  mimeType: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+
 // No customer display-name field exists on User (schema gap, out of scope to fix here) — reviews
 // render without a name; clients should show something like "Verified customer" instead.
 export interface ReviewSummaryDto {

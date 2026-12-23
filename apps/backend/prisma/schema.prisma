@@ -1352,6 +1352,7 @@ model Salon {
   paymentPolicy               SalonPaymentPolicy?
   operatingHours              OperatingHours[]
   photos                      Photo[]
+  videos                      SalonVideo[]
   locationProposals           SalonLocationProposal[]
   queueFeedbacks              QueueFeedback[]
   reviews                     Review[]
@@ -1483,6 +1484,20 @@ model Photo {
 
   @@index([salonId])
   @@map("photos")
+}
+
+/// Shop videos uploaded by the owner (at most three and 3 MB in total per shop: SalonVideosService).
+model SalonVideo {
+  id        String   @id @default(uuid())
+  salonId   String
+  salon     Salon    @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  url       String
+  mimeType  String   @db.VarChar(50)
+  sizeBytes Int
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([salonId])
+  @@map("salon_videos")
 }
 
 // ---------- Staff / chairs (approved concepts, unchanged) ----------
