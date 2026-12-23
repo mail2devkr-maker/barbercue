@@ -171,6 +171,13 @@
   color: var(--bc-ink);
   font-size: var(--bc-text-base);
   white-space: nowrap;
+  text-align: right;
+}
+
+/* Usual price above the offer price, so a long service name keeps its room on a phone. */
+.optionPrice s {
+  display: block;
+  font-size: var(--bc-text-xs);
 }
 
 .optionMeta {
