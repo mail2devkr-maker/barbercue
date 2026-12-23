@@ -166,8 +166,10 @@ const HI: Record<string, string> = {
   "Save to favourites": "पसंदीदा में जोड़ें",
   "Saved to favourites": "पसंदीदा में जोड़ दिया",
   "{0} years of experience": "{0} साल का अनुभव",
-  "{0} completed home services": "घर पर {0} सेवाएँ पूरी कीं",
+  "{0} completed home services": "घर पर पूरी की गई सेवाएँ: {0}",
   "Speaks {0}": "भाषाएँ: {0}",
+  "Hindi": "हिंदी",
+  "English": "अंग्रेज़ी",
   "Serves: {0}": "सेवा का इलाका: {0}",
   "Within {0} km (straight line) of their base": "उनकी जगह से {0} किमी तक (सीधी दूरी)",
   "Services and prices": "सेवाएँ और कीमत",
@@ -427,7 +429,7 @@ const HI: Record<string, string> = {
   "Salon managed": "सैलून द्वारा",
   "Completed (30 days)": "पूरी हुई (30 दिन)",
   "Cancelled (30 days)": "रद्द हुई (30 दिन)",
-  "Rating ({0} reviews)": "रेटिंग ({0} समीक्षाएँ)",
+  "Rating ({0} reviews)": "रेटिंग (समीक्षाएँ: {0})",
   "Who does home visits": "घर पर सेवा कौन देगा",
   "Staff must agree from their own FastQue sign-in at /home-pro before customers can book them.": "ग्राहक तभी बुक कर पाएँगे जब स्टाफ़ अपने FastQue लॉगिन से /home-pro पर सहमति दे।",
   "Home visits follow your salon hours, each person's salon shift, appointments and live queue automatically. Staff can add narrower hours or breaks in their own dashboard.":
@@ -447,7 +449,7 @@ const HI: Record<string, string> = {
   "Not enough history yet ({0} visits in 6 weeks; 60 needed). No advice is given.": "अभी रिकॉर्ड कम है (6 हफ़्ते में {0} विज़िट; 60 चाहिए)। इसलिए कोई सुझाव नहीं है।",
   "On weekdays your shop is usually quieter around {0}. You could consider home visits then. Your own staffing rules still apply and nothing is changed automatically.":
     "सोमवार से शुक्रवार {0} के आस-पास दुकान में भीड़ कम रहती है। उस समय घर पर सेवा दे सकते हैं। स्टाफ़ के आपके नियम लागू रहेंगे और अपने-आप कुछ नहीं बदलेगा।",
-  "Only {0} comparable offers nearby – not enough for a fair comparison ({1} needed).": "आस-पास ऐसी सिर्फ़ {0} सेवाएँ हैं – सही तुलना के लिए {1} चाहिए।",
+  "Only {0} comparable offers nearby – not enough for a fair comparison ({1} needed).": "आस-पास ऐसी सेवाएँ सिर्फ़ {0} हैं – सही तुलना के लिए {1} चाहिए।",
   "Nothing here.": "यहाँ कुछ नहीं है।",
   "{0} (full address after assignment)": "{0} (पूरा पता प्रोफेशनल तय होने के बाद)",
   "Professional: {0}": "प्रोफेशनल: {0}",
@@ -968,9 +970,9 @@ function translate(text: string): string {
     const m = p.find.exec(words);
     if (m) return before + p.hi.replace(/\{(\d)\}/g, (_, i: string) => translate(m[Number(i) + 1])) + after;
   }
-  // A list of known words, for example the reasons why nobody is free.
+  // A list, for example the reasons why nobody is free or the areas somebody serves.
   for (const mark of ["; ", ", "]) {
-    if (words.includes(mark)) return before + words.split(mark).map((w) => exact(w) ?? w).join(mark) + after;
+    if (words.includes(mark)) return before + words.split(mark).map(translate).join(mark) + after;
   }
   return text;
 }

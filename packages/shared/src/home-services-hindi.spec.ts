@@ -11,6 +11,7 @@ describe('homeHindi', () => {
     [' · about 10 min late', ' · लगभग 10 मिनट की देरी'],
     ["Products – Men's haircut", 'उत्पाद – पुरुष हेयरकट'],
     ['No one is available for this: Already booked; Outside working hours.', 'इसके लिए कोई उपलब्ध नहीं है: पहले से बुक हैं; काम के समय से बाहर।'],
+    ['Serves: Within 8 km (straight line) of their base, 201301', 'सेवा का इलाका: उनकी जगह से 8 किमी तक (सीधी दूरी), 201301'],
     ['Salon Professional – Associated with Handsome', 'सैलून प्रोफेशनल – Handsome से जुड़े'],
   ])('%s', (en, hi) => {
     expect(homeHindi(en)).toBe(hi);
