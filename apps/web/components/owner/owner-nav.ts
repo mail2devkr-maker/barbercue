@@ -151,6 +151,7 @@ const UNLISTED_PAGE_GROUPS: Readonly<Record<string, NavGroupId>> = {
   connect: "OPERATIONS",
   hiring: "OPERATIONS",
   "home-services": "OPERATIONS",
+  "hire-staff": "TEAM",
 };
 
 /** The section a URL belongs to: what the icon rail highlights and the only section the sidebar lists. */
