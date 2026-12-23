@@ -129,10 +129,11 @@ body:has(.root) { overflow-x: clip; overflow-y: visible; }
 .tags { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; color: var(--bc-muted); font-size: 0.8rem; }
 .tags > span:not(.popular) + span:not(.popular)::before { content: "•"; margin-right: 6px; }
 .popular { padding: 2px 8px; border-radius: 999px; background: var(--bc-brand-navy); color: #fff; font-size: 0.7rem; font-weight: 700; }
-.meta { grid-column: 2; align-self: end; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.meta { grid-column: 2; min-width: 0; align-self: end; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
 .duration { display: inline-flex; align-items: center; gap: 4px; color: var(--bc-muted); font-size: 0.82rem; white-space: nowrap; }
 .duration svg { align-self: center; }
-.price { font-weight: 700; font-size: 1.02rem; white-space: nowrap; }
+/* A long offer price goes below the struck one instead of under the Add button. */
+.price { max-width: 100%; display: inline-flex; flex-wrap: wrap; column-gap: 5px; font-weight: 700; font-size: 1.02rem; white-space: nowrap; }
 .add { grid-column: 3; align-self: end; padding: 7px 12px; border-radius: 999px; background: var(--bc-brand-navy); color: #fff; font-size: 0.8rem; font-weight: 700; white-space: nowrap; }
 .card[aria-pressed="true"] .add { background: var(--sd-surface); color: var(--sd-accent); box-shadow: inset 0 0 0 1.5px var(--bc-brand-coral); }
 .cards[data-layout="list"] .thumb { width: 60px; height: 60px; }
