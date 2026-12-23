@@ -31,6 +31,7 @@ import {
   adminShopActivityQuerySchema,
   adminAnalyticsRangeQuerySchema,
   adminTimeseriesQuerySchema,
+  adminFilterOptionsQuerySchema,
   resetEmployeePasswordSchema,
   updateEmployeeSchema,
   type CreateEmployeeInput,
@@ -42,6 +43,7 @@ import {
   type AdminShopActivityQuery,
   type AdminAnalyticsRangeQuery,
   type AdminTimeseriesQuery,
+  type AdminFilterOptionsQuery,
   type DecideVerificationInput,
   type ResetEmployeePasswordInput,
   type UpdateEmployeeInput,
@@ -74,6 +76,8 @@ import { AdminOnboardingService } from './admin-onboarding.service';
 import { AdminExecutiveOverviewService } from './analytics/admin-executive-overview.service';
 import { AdminShopStatusService } from './analytics/admin-shop-status.service';
 import { AdminTimeseriesService } from './analytics/admin-timeseries.service';
+import { AdminFilterOptionsService } from './analytics/admin-filter-options.service';
+import { AdminDashboardService } from './analytics/admin-dashboard.service';
 import { AdminCustomerAnalyticsService } from './analytics/admin-customer-analytics.service';
 import { AdminStaffAnalyticsService } from './analytics/admin-staff-analytics.service';
 import {
@@ -135,6 +139,8 @@ export class AdminController {
     private readonly onboarding?: AdminOnboardingService,
     private readonly ownerPasswordLinks?: AdminOwnerPasswordLinkService,
     private readonly shopDeletions?: AdminShopDeletionService,
+    private readonly filterOptions?: AdminFilterOptionsService,
+    private readonly dashboard?: AdminDashboardService,
   ) {}
 
   @Get(ADMIN_PATHS.overview)
@@ -233,6 +239,45 @@ export class AdminController {
     query: AdminTimeseriesQuery,
   ) {
     return this.timeseries.getSeries(query);
+  }
+
+  // Type-ahead for the analytics filters: salon names / Shop IDs and places, never contact details.
+  @Get(`${ADMIN_PATHS.analytics}/${ADMIN_PATHS.salonOptions}`)
+  @Roles(Role.PLATFORM_ADMIN, Role.CO_FOUNDER, Role.PLATFORM_VIEWER)
+  @Header('Cache-Control', 'private, no-store')
+  salonOptions(
+    @Query(new ZodValidationPipe(adminFilterOptionsQuerySchema))
+    query: AdminFilterOptionsQuery,
+  ) {
+    return this.filterOptions!.salons(query);
+  }
+
+  @Get(`${ADMIN_PATHS.analytics}/${ADMIN_PATHS.locationOptions}`)
+  @Roles(Role.PLATFORM_ADMIN, Role.CO_FOUNDER, Role.PLATFORM_VIEWER)
+  @Header('Cache-Control', 'private, no-store')
+  locationOptions(
+    @Query(new ZodValidationPipe(adminFilterOptionsQuerySchema))
+    query: AdminFilterOptionsQuery,
+  ) {
+    return this.filterOptions!.locations(query);
+  }
+
+  // Home dashboard: outcomes, cities, top services and growth, counts only (same audience as above).
+  @Get(`${ADMIN_PATHS.analytics}/${ADMIN_PATHS.dashboard}`)
+  @Roles(Role.PLATFORM_ADMIN, Role.CO_FOUNDER, Role.PLATFORM_VIEWER)
+  @Header('Cache-Control', 'private, no-store')
+  dashboardSummary(
+    @Query(new ZodValidationPipe(adminAnalyticsRangeQuerySchema))
+    query: AdminAnalyticsRangeQuery,
+  ) {
+    return this.dashboard!.getDashboard(query);
+  }
+
+  @Get(`${ADMIN_PATHS.analytics}/${ADMIN_PATHS.today}`)
+  @Roles(Role.PLATFORM_ADMIN, Role.CO_FOUNDER, Role.PLATFORM_VIEWER)
+  @Header('Cache-Control', 'private, no-store')
+  dashboardToday() {
+    return this.dashboard!.getToday();
   }
 
   // Live scheduled open/closed status. Counts and shop names only — the same read audience as the

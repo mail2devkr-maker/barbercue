@@ -1577,14 +1577,14 @@ export class AuthService {
             providerSub: identity.sub,
           },
         },
-        include: { user: { include: { roles: true } } },
+        include: { user: { include: { roles: true, profile: { select: { displayName: true } } } } },
       });
       if (linked) return linked.user;
       if (!identity.email) return null;
 
       const candidate = await tx.user.findUnique({
         where: { email: identity.email },
-        include: { roles: true },
+        include: { roles: true, profile: { select: { displayName: true } } },
       });
       // Global-admin-scope fix: PLATFORM_ADMIN is only ever a global role (salonId: null — see
       // UserRole's own doc comment); a salon-scoped PLATFORM_ADMIN row (which should never exist —
@@ -1639,6 +1639,7 @@ export class AuthService {
         user.email,
         user.preferredLanguage,
         user.passwordHash,
+        user.profile?.displayName,
       ),
       tokens,
     };
@@ -1674,7 +1675,7 @@ export class AuthService {
   ): Promise<{ user: MeResponse; tokens: AuthTokens }> {
     const user = await this.prisma.user.findUnique({
       where: { email },
-      include: { roles: true },
+      include: { roles: true, profile: { select: { displayName: true } } },
     });
     // Global-admin-scope fix: PLATFORM_ADMIN is only ever a global role (salonId: null) — a
     // salon-scoped PLATFORM_ADMIN row must never grant admin-login eligibility.
@@ -1723,6 +1724,7 @@ export class AuthService {
         user.email,
         user.preferredLanguage,
         user.passwordHash,
+        user.profile?.displayName,
       ),
       tokens,
     };
@@ -2203,7 +2205,7 @@ export class AuthService {
     tokenRoles: Role[],
     tokenAudience: SessionAudience,
   ): Promise<MeResponse> {
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, include: { profile: { select: { displayName: true } } } });
     if (!user) {
       throw new AppException(
         AuthErrorCode.UNAUTHENTICATED,
@@ -2219,6 +2221,7 @@ export class AuthService {
       user.email,
       user.preferredLanguage,
       user.passwordHash,
+      user.profile?.displayName,
     );
   }
 
@@ -2553,7 +2556,9 @@ export class AuthService {
     email: string | null,
     preferredLanguage: Language,
     passwordHash: string | null | undefined,
+    displayName?: string | null,
   ): MeResponse {
+    const name = displayName?.trim();
     return {
       id,
       roles,
@@ -2562,6 +2567,7 @@ export class AuthService {
       email,
       preferredLanguage,
       passwordConfigured: Boolean(passwordHash),
+      ...(name ? { displayName: name } : {}),
     };
   }
 }

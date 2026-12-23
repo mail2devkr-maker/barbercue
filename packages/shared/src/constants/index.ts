@@ -104,6 +104,12 @@ export const ADMIN_PATHS = {
   // admin/shops/status — live scheduled open/closed status; admin/analytics/timeseries — chart builder.
   shopStatus: 'status',
   timeseries: 'timeseries',
+  // admin/analytics/{salon,location}-options?q= — type-ahead for the analytics filters.
+  salonOptions: 'salon-options',
+  locationOptions: 'location-options',
+  // admin/analytics/dashboard?from&to and admin/analytics/today — the home dashboard's extra figures.
+  dashboard: 'dashboard',
+  today: 'today',
   // admin/customers, admin/staff (salon staff analytics, no contact data) and the audited CSV exports
   // admin/exports/{customers,staff}[/contact]. Contact exports are separate routes with their own roles.
   customers: 'customers',

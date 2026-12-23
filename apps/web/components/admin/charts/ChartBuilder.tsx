@@ -13,6 +13,8 @@ import { Icon } from "../../owner/icons";
 import ui from "../../owner/owner.module.css";
 import { useAdminFilters } from "../shell/admin-filters";
 import { formatRangeLabel } from "../shop-activity-range";
+import { ScopeFilters } from "../filters/ScopeFilters";
+import { ALL_SALONS, scopeLabel, scopeParams, scopeSlug, type AnalyticsScope } from "../filters/scope";
 import { ComboChart, SERIES_COLORS, type ComboSeries, type SeriesType } from "./ComboChart";
 import {
   CHART_PRESETS,
@@ -23,6 +25,7 @@ import {
   clampMetrics,
   formatterFor,
   optionFor,
+  periodTotals,
   seriesTypeFor,
   timeseriesCsv,
   type ChartKind,
@@ -37,6 +40,8 @@ interface SavedView {
   granularity: AdminTimeseriesGranularity;
   compare: boolean;
   types: Record<string, SeriesType>;
+  /** Absent in views saved before the filters existed. */
+  scope?: AnalyticsScope;
 }
 
 const SAVED_KEY = "fastque.admin.chartViews";
@@ -51,7 +56,8 @@ function readSaved(): SavedView[] {
 
 /**
  * Admin chart builder: up to six KPIs on one time axis, as lines, columns, areas or a line + column
- * combination, with a second y-axis when units differ. Data: GET admin/analytics/timeseries.
+ * combination, with a second y-axis when units differ, for every salon or one salon / location.
+ * Data: GET admin/analytics/timeseries.
  */
 export function ChartBuilder() {
   const params = useSearchParams();
@@ -67,7 +73,10 @@ export function ChartBuilder() {
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [data, setData] = useState<AdminTimeseriesDto | null>(null);
+  const [scope, setScope] = useState<AnalyticsScope>(ALL_SALONS);
+  // The scope is kept with its data, so the title never names a salon the numbers are not for.
+  const [loaded, setLoaded] = useState<{ data: AdminTimeseriesDto; scope: AnalyticsScope } | null>(null);
+  const data = loaded?.data ?? null;
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saved, setSaved] = useState<SavedView[]>([]);
@@ -93,9 +102,12 @@ export function ChartBuilder() {
   const { axes, units, blocked } = useMemo(() => assignAxes(metrics), [metrics]);
   const plotted = useMemo(() => metrics.filter((m) => axes.has(m)), [metrics, axes]);
 
+  // Only the newest request may draw: a slow answer for the previous salon must not replace it.
+  const requestRef = useRef(0);
   const load = useCallback(async () => {
+    const request = ++requestRef.current;
     if (plotted.length === 0) {
-      setData(null);
+      setLoaded(null);
       setLoading(false);
       return;
     }
@@ -107,15 +119,20 @@ export function ChartBuilder() {
         granularity,
         metrics: plotted.join(","),
         compare: compare ? "previous" : "none",
+        ...scopeParams(scope),
       });
-      setData(await apiFetch<AdminTimeseriesDto>(`${ADMIN_PATHS.admin}/${ADMIN_PATHS.analytics}/${ADMIN_PATHS.timeseries}?${qs}`));
+      const next = await apiFetch<AdminTimeseriesDto>(`${ADMIN_PATHS.admin}/${ADMIN_PATHS.analytics}/${ADMIN_PATHS.timeseries}?${qs}`);
+      if (request !== requestRef.current) return;
+      setLoaded({ data: next, scope });
       setError(null);
     } catch (requestError) {
+      if (request !== requestRef.current) return;
+      setLoaded(null);
       setError(requestError instanceof ApiError ? requestError.message : "Could not load chart data.");
     } finally {
-      setLoading(false);
+      if (request === requestRef.current) setLoading(false);
     }
-  }, [range.from, range.to, granularity, compare, plotted]);
+  }, [range.from, range.to, granularity, compare, plotted, scope]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 0);
@@ -156,7 +173,7 @@ export function ChartBuilder() {
   function saveView() {
     const name = window.prompt("Name this chart view", CHART_PRESETS[presetKey]?.title ?? "My chart");
     if (!name) return;
-    const next = [...saved.filter((v) => v.name !== name), { name, metrics, kind, granularity, compare, types }];
+    const next = [...saved.filter((v) => v.name !== name), { name, metrics, kind, granularity, compare, types, scope }];
     setSaved(next);
     try {
       window.localStorage.setItem(SAVED_KEY, JSON.stringify(next));
@@ -174,6 +191,7 @@ export function ChartBuilder() {
     setGranularity(view.granularity);
     setCompare(view.compare);
     setTypes(view.types ?? {});
+    setScope(view.scope ?? ALL_SALONS);
     setHidden(new Set());
   }
 
@@ -181,7 +199,10 @@ export function ChartBuilder() {
   const leftUnit = units[0];
   const rightUnit = units[1];
   const allEmpty = data !== null && data.series.every((s) => s.values.every((v) => v === null || v === 0));
-  const fileBase = `fastque-chart-${range.from}-to-${range.to}-${granularity}`;
+  const shown = loaded?.scope ?? scope;
+  const filtered = Boolean(shown.salon || shown.place);
+  const fileBase = `fastque-chart-${filtered ? `${scopeSlug(shown)}-` : ""}${range.from}-to-${range.to}-${granularity}`;
+  const totals = data ? periodTotals(data) : [];
 
   return (
     <main className={ui.grid} aria-labelledby="chart-builder-title">
@@ -206,8 +227,9 @@ export function ChartBuilder() {
         </div>
       </div>
 
-      <section className={ui.card} aria-label="Chart settings">
+      <section className={`${ui.card} ${css.settings}`} aria-label="Chart settings">
         <div className={css.controls}>
+          <ScopeFilters scope={scope} onChange={setScope} />
           <div className={css.control}>
             <span className={css.controlLabel} id="kpi-label">KPIs</span>
             <div className={css.chips} aria-labelledby="kpi-label">
@@ -308,11 +330,11 @@ export function ChartBuilder() {
           <div>
             <h2 className={ui.cardTitle}>{plotted.map((k) => optionFor(k)?.label).join(" · ") || "Choose a KPI"}</h2>
             <p className={ui.cardSub}>
-              {data ? `${formatRangeLabel(data.from, data.to)}${data.previousFrom ? ` vs ${formatRangeLabel(data.previousFrom, data.previousTo!)}` : ""}` : " "}
+              {data ? `${scopeLabel(shown)} · ${formatRangeLabel(data.from, data.to)}${data.previousFrom ? ` vs ${formatRangeLabel(data.previousFrom, data.previousTo!)}` : ""}` : " "}
             </p>
           </div>
           <div className={css.tools}>
-            <button type="button" className={`${ui.btn} ${ui.btnQuiet} ${ui.btnSm}`} disabled={!data} onClick={() => data && downloadBlob(new Blob([`﻿${timeseriesCsv(data)}`], { type: "text/csv;charset=utf-8" }), `${fileBase}.csv`)}>
+            <button type="button" className={`${ui.btn} ${ui.btnQuiet} ${ui.btnSm}`} disabled={!data} onClick={() => data && downloadBlob(new Blob([`﻿${timeseriesCsv(data, scopeLabel(shown))}`], { type: "text/csv;charset=utf-8" }), `${fileBase}.csv`)}>
               <Icon name="download" size={16} /> CSV
             </button>
             <button
@@ -341,14 +363,24 @@ export function ChartBuilder() {
         {loading && !data && plotted.length > 0 && <div className={`${ui.skeleton} ${css.skeleton}`} role="status" aria-label="Loading chart" />}
         {data && (
           <>
-            {allEmpty && <p className={css.emptyNote}>Nothing was recorded for these KPIs in this period — the chart shows a flat baseline, not missing data.</p>}
+            {totals.length > 0 && (
+              <dl className={css.totals} aria-label={`Totals for ${scopeLabel(shown)}`}>
+                {totals.map((t) => (
+                  <div key={t.metric}>
+                    <dt><span className={css.chipDot} style={{ background: SERIES_COLORS[metrics.indexOf(t.metric) % SERIES_COLORS.length] }} aria-hidden="true" /> {t.label}</dt>
+                    <dd>{t.text}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            {allEmpty && <p className={css.emptyNote}>Nothing was recorded for these KPIs in this period{filtered ? ` for ${scopeLabel(shown)}` : ""} — the chart shows a flat baseline, not missing data.</p>}
             <ComboChart
               ref={svgRef}
               labels={labels}
               series={series}
               leftAxisLabel={leftUnit ? UNIT_LABEL[leftUnit] : undefined}
               rightAxisLabel={rightUnit ? UNIT_LABEL[rightUnit] : undefined}
-              ariaLabel={`${plotted.map((k) => optionFor(k)?.label).join(", ")} by ${granularity}, ${formatRangeLabel(data.from, data.to)}`}
+              ariaLabel={`${plotted.map((k) => optionFor(k)?.label).join(", ")} by ${granularity}, ${scopeLabel(shown)}, ${formatRangeLabel(data.from, data.to)}`}
               hidden={hidden}
               onToggle={(key) =>
                 setHidden((h) => {
@@ -360,7 +392,7 @@ export function ChartBuilder() {
               }
             />
             <p className={css.footnote}>
-              Gaps mean nothing measurable in that period (for example a rate with no resolved appointments). Service value is salon money, not FastQue revenue; walk-in value is an estimate from current menu prices. Saved views are kept in this browser only.
+              Gaps mean nothing measurable in that period (for example a rate with no resolved appointments). Service value is salon money, not FastQue revenue; walk-in value is an estimate from current menu prices.{filtered && metrics.includes("newCustomers") ? " With a filter on, a new customer is one whose first visit there falls in the period." : ""} Saved views are kept in this browser only.
             </p>
           </>
         )}

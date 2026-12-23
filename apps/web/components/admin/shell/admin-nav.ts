@@ -117,6 +117,7 @@ const COMMERCE_TABS: ReadonlyArray<readonly [string, string]> = [
 
 export const ADMIN_NAV_ITEMS: ReadonlyArray<AdminNavItem> = [
   { id: "executive", label: "Executive Overview", group: "DASHBOARD", href: "/dashboard/admin/command-center", status: "live" },
+  { id: "salon-performance", label: "Salon performance", group: "DASHBOARD", href: "/dashboard/admin/command-center/salons", status: "live" },
   { id: "trends", label: "Performance Trends", group: "DASHBOARD", href: CHARTS, query: "preset=visits", status: "live" },
   planned("DASHBOARD", "kpi-comparison", "KPI Comparison", "A shop/city comparison API (geography filters)."),
 
