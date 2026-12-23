@@ -291,15 +291,15 @@ export default function SalonProfileScreen({ route, navigation }: Props) {
                   <View style={[styles.checkbox, isSelected && styles.checkboxSelected]}>
                     {isSelected && <Text style={styles.checkboxMark}>✓</Text>}
                   </View>
-                  <Text style={styles.cardTitle}>{item.name}</Text>
+                  <Text style={[styles.cardTitle, styles.cardName]}>{item.name}</Text>
                 </View>
                 {(() => {
                   const deal = salon.serviceOffers?.find((o) => o.serviceId === item.id);
                   return deal ? (
-                    <Text style={styles.cardTitle}>
+                    <View style={styles.priceColumn}>
                       <Text style={styles.strikePrice}>{formatMoney(item.price, salon.currency, salon.countryCode)}</Text>
-                      {'  '}{formatMoney(deal.offerPrice, salon.currency, salon.countryCode)}
-                    </Text>
+                      <Text style={styles.cardTitle}>{formatMoney(deal.offerPrice, salon.currency, salon.countryCode)}</Text>
+                    </View>
                   ) : (
                     <Text style={styles.cardTitle}>{formatMoney(item.price, salon.currency, salon.countryCode)}</Text>
                   );
@@ -483,10 +483,13 @@ const makeStyles = ({ color, fastQue }: ThemeTokens) => StyleSheet.create({
     marginBottom: space[3],
   },
   cardSelected: { borderColor: color.accent, backgroundColor: color.accentSoft },
-  cardRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  cardTitleRow: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  cardRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space[2] },
+  // Takes the room the price leaves, so a long service name wraps instead of pushing the price off the card.
+  cardTitleRow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  cardName: { flexShrink: 1 },
+  priceColumn: { alignItems: 'flex-end' },
   cardTitle: { fontFamily: font.bodySemiBold, fontSize: fontSize.base, color: fastQue.text },
-  strikePrice: { textDecorationLine: 'line-through', color: fastQue.textMuted },
+  strikePrice: { fontFamily: font.bodyRegular, fontSize: fontSize.xs, textDecorationLine: 'line-through', color: fastQue.textMuted },
   offerBanner: { fontFamily: font.bodySemiBold, fontSize: fontSize.sm, color: color.accent, marginBottom: space[1] },
   cardSubtitle: { fontFamily: font.bodyRegular, fontSize: fontSize.xs, color: fastQue.textMuted, marginTop: space[1] },
   checkbox: {
