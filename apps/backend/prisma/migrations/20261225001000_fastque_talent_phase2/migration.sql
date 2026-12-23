@@ -258,4 +258,4 @@ ALTER TABLE "talent_placements" ADD CONSTRAINT "talent_placements_both_sides" CH
   "status" NOT IN ('CONFIRMED', 'REPLACEMENT_REQUESTED', 'REPLACED')
   OR ("employerStartDate" IS NOT NULL AND "professionalStartDate" IS NOT NULL AND "employerStartDate" = "professionalStartDate" AND "confirmedAt" IS NOT NULL));
 ALTER TABLE "talent_placements" ADD CONSTRAINT "talent_placements_joined_by_candidate" CHECK ("status" <> 'JOINED' OR "professionalStartDate" IS NOT NULL);
-ALTER TABLE "talent_managed_requests" ADD CONSTRAINT "talent_managed_requests_sane" CHECK ("count" BETWEEN 1 AND 50 AND "replacementDays" IN (0, 7, 15, 30, 45) AND ("feePaise" IS NULL OR "feePaise" >= 0));
+ALTER TABLE "talent_managed_requests" ADD CONSTRAINT "talent_managed_requests_sane" CHECK ("count" >= 1 AND "count" <= 50 AND "replacementDays" IN (0, 7, 15, 30, 45) AND ("feePaise" IS NULL OR "feePaise" >= 0));
