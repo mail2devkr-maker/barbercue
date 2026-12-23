@@ -2,15 +2,16 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { errorText, hasPlace, money, useBag, useLang, usePlace, type HomeCard, type HomeOption } from "../../lib/home";
+import { errorText, hasPlace, money, useBag, useChooseLang, useLang, usePlace, type HomeCard, type HomeOption } from "../../lib/home";
 import s from "./home.module.css";
 
 export function LangSwitch() {
-  const { lang, setLang, tr } = useLang();
+  const { lang, tr } = useLang();
+  const choose = useChooseLang();
   return (
     <div className={s.seg} role="group" aria-label={tr("Language")}>
-      <button type="button" aria-pressed={lang === "en"} onClick={() => setLang("en")}>English</button>
-      <button type="button" aria-pressed={lang === "hi"} onClick={() => setLang("hi")}>हिन्दी</button>
+      <button type="button" aria-pressed={lang === "en"} onClick={() => choose("en")}>English</button>
+      <button type="button" aria-pressed={lang === "hi"} onClick={() => choose("hi")}>हिन्दी</button>
     </div>
   );
 }

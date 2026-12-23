@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
-import { formatPaise, HOME_STATUS_LABEL, homeHindi, homeHindiNote, type HomeBookingStatus } from "@barbercue/shared";
+import { AUTH_PATHS, formatPaise, HOME_STATUS_LABEL, homeHindi, homeHindiNote, type HomeBookingStatus } from "@barbercue/shared";
 import { ApiError, apiFetch } from "./api";
 import { useAuth } from "./auth-context";
 import { newIdempotencyKey } from "./idempotency";
@@ -99,6 +99,29 @@ export function useStored<T>(key: string, fallback: T): [T, (v: T) => void] {
     () => fallback,
   );
   return [value, (v: T) => store(key, v)];
+}
+
+/**
+ * Picking a language on the website also saves it to the account, so notifications use it too.
+ * Picked while signed out: it waits in this browser and is saved once after sign-in.
+ */
+export function useChooseLang(): (l: Lang) => void {
+  const { user, refreshMe } = useAuth();
+  const [, setLang] = useStored<Lang | null>("fq-home-lang", null);
+  const [unsaved, setUnsaved] = useStored<Lang | null>("fq-home-lang-unsaved", null);
+  const account = user?.preferredLanguage;
+  useEffect(() => {
+    if (!account || !unsaved) return;
+    const language = unsaved === "hi" ? "HI" : "EN";
+    if (account === language) return setUnsaved(null);
+    // On failure the page keeps the chosen language; saving is tried again on the next visit.
+    apiFetch(`auth/${AUTH_PATHS.language}`, { method: "PATCH", body: JSON.stringify({ language }) }).then(refreshMe).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the setter is new on every render
+  }, [account, unsaved, refreshMe]);
+  return (l) => {
+    setLang(l);
+    setUnsaved(l);
+  };
 }
 
 export interface HomePlace {
