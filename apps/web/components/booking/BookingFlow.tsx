@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BOOKING_PATHS,
   CREDITS_PATHS,
@@ -46,6 +46,10 @@ import { useAuth } from "../../lib/auth-context";
 import { Button } from "../ui/Button";
 import { GoogleIdentityButton } from "../auth/GoogleIdentityButton";
 import { ServiceStep } from "./ServiceStep";
+import { BookingSteps } from "../services/BookingSteps";
+import { SelectionSummary } from "../services/SelectionSummary";
+import { usePopularServices } from "../../lib/use-popular-services";
+import { offeredServiceIds, useBookingStage, type BookingStage } from "../../lib/use-booking-stage";
 import { StaffStep } from "./StaffStep";
 import { DateStep } from "./DateStep";
 import { SlotStep } from "./SlotStep";
@@ -57,6 +61,9 @@ import { hasCustomerBookingSession } from "./booking-session";
 import { forgetCampaign, recallCampaign, sessionTokenStore } from "../../lib/campaign-token";
 import { CheckInPanel, canCheckIn } from "../queue/CheckInPanel";
 import styles from "./booking.module.css";
+import flow from "../services/selection-summary.module.css";
+
+const STEPS = ["Select Services", "Your Details", "Confirm Appointment"] as const;
 
 // Part O (Customer Dues + Cancellation Policy mission): "Free cancellation up to 1 hour before
 // your appointment" — but only ever the real effective window, never a hard-coded "1 hour" when a
@@ -85,6 +92,7 @@ export function BookingFlow({
   currency,
   countryCode,
   salonTimezone,
+  salonType = null,
   onlineBookingDiscountPercent = 0,
   initialServiceIds,
   initialStaffId,
@@ -105,6 +113,8 @@ export function BookingFlow({
   // customer device's zone, so the displayed appointment time never silently jumps once the
   // booking actually confirms (BookingDetailDto.salonTimezone is the exact same resolution).
   salonTimezone: string | null;
+  // Only when the owner confirmed it: labels services that do not say who they are for.
+  salonType?: "GENTS" | "LADIES" | "UNISEX" | null;
   // Current shop-funded APP/WEB offer. Preview only; the backend snapshots and enforces the
   // authoritative discount at booking creation.
   onlineBookingDiscountPercent?: number;
@@ -133,7 +143,11 @@ export function BookingFlow({
 }) {
   const { status: authStatus, user, googleLogin } = useAuth();
   const isCustomerSession = hasCustomerBookingSession(authStatus, user);
-  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>(initialServiceIds ?? []);
+  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>(() => offeredServiceIds(services, initialServiceIds));
+  const [initialStage] = useState<BookingStage>(selectedServiceIds.length > 0 ? "details" : "services");
+  // Arriving with services already chosen (Book again, Services tab) opens on step 2.
+  const { stage, goTo, topRef } = useBookingStage(initialStage);
+  const popularIds = usePopularServices(salonId);
   const [offer, setOffer] = useState<PublicOfferDto | null>(null);
   const [offerChecked, setOfferChecked] = useState(false);
   const [offerDropped, setOfferDropped] = useState(false);
@@ -463,6 +477,7 @@ export function BookingFlow({
     setSelectedDate(null);
     setSelectedSlot(null);
     setCreditsToRedeem(0);
+    goTo("services");
   }
 
   if (confirmedBooking) {
@@ -615,49 +630,37 @@ export function BookingFlow({
     );
   }
 
-  // Purely derived from existing selection state, for the step-progress strip only — no new
-  // business state, no side effects.
-  const progressSteps = [
-    { key: "service", label: "Service", done: selectedServiceIds.length > 0 },
-    { key: "barber", label: "Barber", done: selectedStaffId !== undefined },
-    { key: "date", label: "Date", done: !!selectedDate },
-    { key: "time", label: "Time", done: !!selectedSlot },
-    { key: "confirm", label: "Confirm", done: false },
-  ];
-  const currentStepIndex = progressSteps.findIndex((s) => !s.done);
+  const shopOffer = activeOffer && offerSavingPaise > 0 ? { title: activeOffer.title, saving: paiseToRupees(offerSavingPaise) } : null;
 
+  // Both steps stay mounted and only one is shown, so going back keeps the search and filters, and
+  // changing a service still clears a stale barber/date/time exactly as before.
   return (
-    <div className={styles.flowRoot}>
-      <div className={styles.progress}>
-        {progressSteps.map((step, i) => (
-          <Fragment key={step.key}>
-            <div
-              className={`${styles.progressStep} ${step.done ? styles.progressStepDone : ""} ${
-                i === currentStepIndex ? styles.progressStepCurrent : ""
-              }`}
-            >
-              <span className={styles.progressDot}>{step.done ? "✓" : i + 1}</span>
-              <span className={styles.progressLabel}>{step.label}</span>
-            </div>
-            {i < progressSteps.length - 1 && <span className={styles.progressRule} />}
-          </Fragment>
-        ))}
+    <div className={flow.flow} ref={topRef} tabIndex={-1}>
+      <BookingSteps labels={STEPS} current={stage === "services" ? 0 : selectedSlot ? 2 : 1} />
+
+      <div hidden={stage !== "services"}>
+        <ServiceStep
+          services={services}
+          selectedServiceIds={selectedServiceIds}
+          onToggle={toggleService}
+          currency={currency}
+          countryCode={countryCode}
+          salonType={salonType}
+          popularIds={popularIds}
+          onlineBookingDiscountPercent={onlineBookingDiscountPercent}
+          shopOffer={shopOffer}
+          serviceOffers={offerId ? undefined : serviceOffers}
+          subtitle="Choose one or more services to book your slot."
+          continueLabel="Continue"
+          onContinue={() => goTo("details")}
+        />
       </div>
 
-      <ServiceStep
-        services={services}
-        selectedServiceIds={selectedServiceIds}
-        onToggle={toggleService}
-        currency={currency}
-        countryCode={countryCode}
-        onlineBookingDiscountPercent={onlineBookingDiscountPercent}
-        shopOffer={activeOffer && offerSavingPaise > 0 ? { title: activeOffer.title, saving: paiseToRupees(offerSavingPaise) } : null}
-        serviceOffers={offerId ? undefined : serviceOffers}
-        onContinue={() => document.getElementById("booking-professional")?.focus()}
-      />
-
+      <div className={flow.details} hidden={stage !== "details"}>
+      <SelectionSummary services={chosenServices} currency={currency} countryCode={countryCode} discountPercent={onlineBookingDiscountPercent} shopOffer={shopOffer} disabled={submitting} onEdit={() => goTo("services")} />
+      <div className={`${flow.form} ${styles.unnumbered}`}>
       {selectedServiceIds.length > 0 && (
-        <div id="booking-professional" tabIndex={-1}>
+        <div>
           <StaffStep
             options={staffOptions}
             selectedStaffId={selectedStaffId}
@@ -857,6 +860,8 @@ export function BookingFlow({
           </div>
         </section>
       )}
+      </div>
+      </div>
     </div>
   );
 }

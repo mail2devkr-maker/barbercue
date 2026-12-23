@@ -1,0 +1,23 @@
+/* Step 2 of booking and of the Live Queue: the form beside what was chosen in step 1. */
+.flow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; margin-top: 18px; outline: none; --service-top-offset: 80px; scroll-margin-top: var(--service-top-offset); }
+/* Clears the fixed site header, which is taller on desktop. */
+@media (min-width: 961px) { .flow { --service-top-offset: 146px; } }
+.details { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+.details[hidden] { display: none; }
+.form { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.summary { display: grid; gap: 10px; padding: 18px; border: 1px solid var(--bc-border); border-radius: var(--bc-radius-lg); background: var(--tv-bg-ffffff, #fff); color: var(--bc-ink); box-shadow: var(--bc-shadow-sm); }
+.head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.head h2 { margin: 0; font-family: var(--font-display); font-size: 1.15rem; font-weight: 600; color: var(--bc-navy-text); }
+.items { margin: 0; padding: 0; list-style: none; }
+.items li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--bc-border); font-weight: 600; }
+.items li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.items li > span:last-child { white-space: nowrap; }
+.items small { display: block; font-weight: 500; }
+.summary small { color: var(--bc-muted); }
+.discount, .total { display: flex; justify-content: space-between; gap: 12px; margin: 0; }
+.discount { color: var(--bc-success); font-size: var(--bc-text-sm); }
+.total { font-size: 1.15rem; }
+@media (min-width: 900px) {
+  .details { grid-template-columns: minmax(0, 1fr) 330px; gap: 22px; }
+  .summary { order: 1; position: sticky; top: var(--service-top-offset); }
+}

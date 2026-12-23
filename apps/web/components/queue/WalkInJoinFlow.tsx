@@ -18,11 +18,18 @@ import { newIdempotencyKey } from "../../lib/idempotency";
 import { useAuth } from "../../lib/auth-context";
 import { Button } from "../ui/Button";
 import { ServiceStep } from "../booking/ServiceStep";
+import { BookingSteps } from "../services/BookingSteps";
+import { SelectionSummary } from "../services/SelectionSummary";
+import { usePopularServices } from "../../lib/use-popular-services";
+import { offeredServiceIds, useBookingStage, type BookingStage } from "../../lib/use-booking-stage";
 import { QueueStatusPanel } from "./QueueStatusPanel";
 import { QueueFeedbackCard } from "./QueueFeedbackCard";
 import { QueueContactFields, resolveContactInput } from "./QueueContactFields";
 import { QueueStaffPicker } from "./QueueStaffPicker";
 import styles from "./queue.module.css";
+import flow from "../services/selection-summary.module.css";
+
+const STEPS = ["Select Services", "Your Details", "Join Live Queue"] as const;
 
 // Issue #13 Mission E: service selection is visible and usable with no login wall at all — only
 // the actual "Join the queue" action requires a signed-in customer, matching the desired journey
@@ -30,7 +37,7 @@ import styles from "./queue.module.css";
 // in-page button/overlay, never a full-page redirect, so `selectedServiceIds` below is never lost
 // across sign-in — the exact same pattern PublicQueueJoinFlow (the QR entry point) already proved
 // out for this queue engine.
-export function WalkInJoinFlow({ salonId, services, currency = null, countryCode, visitOffers, serviceOffers, salonTimezone, closedMessage = null }: {
+export function WalkInJoinFlow({ salonId, services, currency = null, countryCode, visitOffers, serviceOffers, salonTimezone, closedMessage = null, salonType = null, initialServiceIds }: {
   salonId: string;
   services: ServiceDto[];
   currency?: string | null;
@@ -40,9 +47,18 @@ export function WalkInJoinFlow({ salonId, services, currency = null, countryCode
   salonTimezone?: string | null;
   /** The queue takes no new customers now. Someone already in it still sees their own ticket. */
   closedMessage?: string | null;
+  // Only when the owner confirmed it: labels services that do not say who they are for.
+  salonType?: "GENTS" | "LADIES" | "UNISEX" | null;
+  // Services already chosen in the customer's Services tab.
+  initialServiceIds?: string[];
 }) {
   const { status: authStatus, user } = useAuth();
-  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
+  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>(
+    () => offeredServiceIds(services, initialServiceIds).slice(0, MAX_WALK_IN_SERVICES),
+  );
+  const [initialStage] = useState<BookingStage>(selectedServiceIds.length > 0 ? "details" : "services");
+  const { stage, goTo, topRef } = useBookingStage(initialStage);
+  const popularIds = usePopularServices(salonId);
   const [staffChoices, setStaffChoices] = useState<StaffOptionDto[]>([]);
   const [preferredStaffId, setPreferredStaffId] = useState("");
   const [contactName, setContactName] = useState("");
@@ -56,6 +72,7 @@ export function WalkInJoinFlow({ salonId, services, currency = null, countryCode
     visitOffersAt(visitOffers, new Date(), salonTimezone),
     services.filter((service) => selectedServiceIds.includes(service.id)),
   );
+  const shopOffer = best ? { title: best.offer.title, saving: best.saving } : null;
 
   // A customer can only hold one active token anywhere (assertNotAlreadyInQueue) — only checkable
   // once actually signed in, so this waits for authStatus rather than firing unconditionally on
@@ -168,7 +185,7 @@ export function WalkInJoinFlow({ salonId, services, currency = null, countryCode
 
   if (entry && entry.salonId !== salonId) {
     return (
-      <div>
+      <div className={styles.narrow}>
         <p className={styles.stepLoading}>
           You already have an active Live Queue token at another salon. You can cancel it here
           before joining this salon.
@@ -179,12 +196,16 @@ export function WalkInJoinFlow({ salonId, services, currency = null, countryCode
   }
 
   if (entry) {
-    return <QueueStatusPanel entry={entry} guestAccessToken={guestAccessToken} onEntryChange={setEntry} />;
+    return (
+      <div className={styles.narrow}>
+        <QueueStatusPanel entry={entry} guestAccessToken={guestAccessToken} onEntryChange={setEntry} />
+      </div>
+    );
   }
 
   if (closedMessage) {
     return (
-      <div className={styles.joinCard}>
+      <div className={`${styles.joinCard} ${styles.narrow}`}>
         {pendingFeedbackId && <QueueFeedbackCard entryId={pendingFeedbackId} />}
         <p role="status">{closedMessage}</p>
       </div>
@@ -192,24 +213,33 @@ export function WalkInJoinFlow({ salonId, services, currency = null, countryCode
   }
 
   return (
-    <div className={styles.joinCard}>
+    <div className={flow.flow} ref={topRef} tabIndex={-1}>
       {pendingFeedbackId && <QueueFeedbackCard entryId={pendingFeedbackId} />}
-      <ServiceStep
-        services={services}
-        selectedServiceIds={selectedServiceIds}
-        onToggle={(id) => setSelectedServiceIds((current) =>
-          current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
-        )}
-        currency={currency}
-        countryCode={countryCode}
-        shopOffer={best && { title: best.offer.title, saving: best.saving }}
-        serviceOffers={serviceOffers}
-        showStepNumber={false}
-        maxServices={MAX_WALK_IN_SERVICES}
-        disabled={submitting}
-        onContinue={() => document.getElementById("walkin-name")?.focus()}
-      />
+      <BookingSteps labels={STEPS} current={stage === "services" ? 0 : resolveContactInput(contactName, contactPhone).ok ? 2 : 1} />
+      <div hidden={stage !== "services"}>
+        <ServiceStep
+          services={services}
+          selectedServiceIds={selectedServiceIds}
+          onToggle={(id) => setSelectedServiceIds((current) =>
+            current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
+          )}
+          currency={currency}
+          countryCode={countryCode}
+          salonType={salonType}
+          popularIds={popularIds}
+          shopOffer={shopOffer}
+          serviceOffers={serviceOffers}
+          maxServices={MAX_WALK_IN_SERVICES}
+          disabled={submitting}
+          subtitle="Choose one or more services, then join the live queue."
+          continueLabel="Continue"
+          onContinue={() => goTo("details")}
+        />
+      </div>
 
+      <div className={flow.details} hidden={stage !== "details"}>
+      <SelectionSummary services={services.filter((s) => selectedServiceIds.includes(s.id))} currency={currency} countryCode={countryCode} shopOffer={shopOffer} disabled={submitting} onEdit={() => goTo("services")} />
+      <div className={styles.joinCard}>
       <QueueStaffPicker idPrefix="walkin" staff={staffChoices} value={preferredStaffId}
         onChange={setPreferredStaffId} disabled={submitting} />
 
@@ -232,6 +262,8 @@ export function WalkInJoinFlow({ salonId, services, currency = null, countryCode
         <p className={styles.reassure}>No Gmail login needed. The contact number is not verified.</p>
       </div>
       <p className={styles.reassure}>We&apos;ll keep your place — no need to stay by the counter.</p>
+      </div>
+      </div>
     </div>
   );
 }

@@ -9,7 +9,6 @@ import { MetaSalonView } from "../../../../components/analytics/MetaPixel";
 import { CampaignCapture } from "../../../../components/booking/CampaignCapture";
 import { salonKey } from "../../../../lib/campaign-token";
 import { isOfferId } from "../../../../lib/public-offers";
-import { EditorialImage } from "../../../../components/editorial/EditorialImage";
 import { PublicSalonStatus } from "../../../../components/discovery/PublicSalonStatus";
 import { AskOnWhatsApp } from "../../../../components/whatsapp/AskOnWhatsApp";
 import styles from "./book.module.css";
@@ -59,12 +58,6 @@ export default async function BookPage({
   return (
     <main className={styles.page}>
       <MetaSalonView key={salon.id} />
-      <div className={styles.banner} aria-hidden="true">
-        <EditorialImage id="process-haircut" fill priority sizes="(max-width: 760px) 100vw, 760px" />
-        <div className={styles.bannerScrim} />
-        <p className={styles.bannerCaption}>Precision, comfort, and a chair that&apos;s ready when you are.</p>
-      </div>
-
       <div className={styles.header}>
         <p className={styles.eyebrow}>Booking</p>
         <h1>Book at {salon.name}</h1>
@@ -73,8 +66,6 @@ export default async function BookPage({
       </div>
 
       {salon.bookingsPaused && <p role="alert" className={styles.address}><strong>{BOOKINGS_PAUSED_MESSAGE}</strong></p>}
-      {publicStatus && <PublicSalonStatus status={publicStatus} compact />}
-
       <CampaignCapture salonKey={campaignKey} />
       <CustomerActionAssistant salonId={salon.id} />
       <BookingFlow
@@ -90,6 +81,7 @@ export default async function BookPage({
         currency={salon.currency}
         countryCode={salon.countryCode}
         salonTimezone={salon.salonTimezone}
+        salonType={salon.salonTypeConfirmed ? salon.salonType : null}
         onlineBookingDiscountPercent={salon.onlineBookingDiscountPercent ?? 0}
         selectedStyleName={style}
         initialServiceIds={initialServiceIds}
@@ -98,6 +90,7 @@ export default async function BookPage({
         // the picker unset, unless a specific staffId was actually carried over.
         initialStaffId={initialServiceIds ? (staffId ?? null) : undefined}
       />
+      {publicStatus && <div className={styles.snapshot}><PublicSalonStatus status={publicStatus} compact /></div>}
     </main>
   );
 }

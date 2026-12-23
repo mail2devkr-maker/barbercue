@@ -10,6 +10,7 @@ import { CitiesService } from './cities.service';
 import { PincodeService } from './pincode.service';
 import { CountriesService } from './countries.service';
 import { SalonsService } from './salons.service';
+import { ServiceCatalogueService } from './service-catalogue.service';
 import { FavoritesController } from './favorites.controller';
 import { FavoritesService } from './favorites.service';
 import { RecentlyViewedController } from './recently-viewed.controller';
@@ -33,6 +34,7 @@ import { RecentlyViewedService } from './recently-viewed.service';
     PincodeService,
     CountriesService,
     SalonsService,
+    ServiceCatalogueService,
     CustomerAssistantSearchService,
     FavoritesService,
     RecentlyViewedService,
