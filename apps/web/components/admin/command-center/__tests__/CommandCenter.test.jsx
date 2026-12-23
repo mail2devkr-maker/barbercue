@@ -3,7 +3,7 @@ import TestRenderer from 'react-test-renderer';
 import { CommandCenter } from '../CommandCenter';
 import { SalonPerformance } from '../SalonPerformance';
 import { greetingFor, greetingName, quickActionsFor, shortChange, timeAgo, todayLines } from '../dashboard-data';
-import { AdminFiltersProvider } from '../../shell/admin-filters';
+import { AdminFiltersProvider, useAdminFilters } from '../../shell/admin-filters';
 import { csvCell, describeChange, formatKpi, servedCustomersCsv, shopsCsv } from '../format';
 import { presetRange } from '../../shop-activity-range';
 import { apiFetch } from '../../../../lib/api';
@@ -252,6 +252,23 @@ describe('CommandCenter', () => {
     expect(textOf(adoption)).toContain('Never activated2 · 17%');
 
     expect(textOf(tree.root)).not.toContain('Alpha Salon');
+  });
+
+  it('a slow answer for an earlier period never replaces the period on screen', async () => {
+    const held = [];
+    apiFetch.mockImplementation((path) => {
+      const q = new URL(`http://x/${path}`).searchParams;
+      return new Promise((resolve) => held.push(() => resolve(overview(q.get('from'), q.get('to')))));
+    });
+    let filters;
+    const Page = () => { filters = useAdminFilters(); return <SalonPerformance />; };
+    const tree = await render(Page);
+    act(() => filters.setPreset('last7'));
+    await act(async () => { jest.advanceTimersByTime(1); });
+    expect(held).toHaveLength(2);
+    await act(async () => held[1]());
+    await act(async () => held[0]());
+    expect(textOf(tree.root)).toContain('Alpha Salon');
   });
 
   it('Salon performance lists one row per active salon and searches them', async () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ADMIN_PATHS, type AdminExecutiveOverviewDto } from "@barbercue/shared";
 import { apiFetch, ApiError } from "../../../lib/api";
 import { Button } from "../../ui/Button";
@@ -15,16 +15,23 @@ export function useOverview() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
+  // Only the newest request counts: a slower answer for an earlier period must not replace it.
+  const latest = useRef(0);
+
   const load = useCallback(async (from: string, to: string) => {
+    const request = ++latest.current;
     setLoading(true);
     try {
       const params = new URLSearchParams({ from, to });
-      setData(await apiFetch<AdminExecutiveOverviewDto>(`${ADMIN_PATHS.admin}/${ADMIN_PATHS.analytics}/${ADMIN_PATHS.overview}?${params}`));
+      const next = await apiFetch<AdminExecutiveOverviewDto>(`${ADMIN_PATHS.admin}/${ADMIN_PATHS.analytics}/${ADMIN_PATHS.overview}?${params}`);
+      if (request !== latest.current) return;
+      setData(next);
       setError(null);
     } catch (requestError) {
+      if (request !== latest.current) return;
       setError(requestError instanceof ApiError ? requestError.message : "Could not load the command center.");
     } finally {
-      setLoading(false);
+      if (request === latest.current) setLoading(false);
     }
   }, []);
 
