@@ -1,6 +1,6 @@
 import fs from "fs";
 import path from "path";
-import { NAV_GROUPS, NAV_ITEMS, activeItemId, hrefFor, navItemsFor } from "../owner-nav";
+import { NAV_GROUPS, NAV_ITEMS, activeGroupId, activeItemId, groupHomeItem, hrefFor, navItemsFor } from "../owner-nav";
 
 // The dashboard's own promise: EVERY visible menu entry leads to a real page. This walks the app
 // directory, so a menu item pointing at a page that does not exist (a dead link) fails the build.
@@ -22,6 +22,35 @@ describe("owner navigation", () => {
   it("every salon-scoped menu item points at a page that exists", () => {
     for (const item of NAV_ITEMS.filter((i) => i.path !== undefined)) {
       expect({ id: item.id, exists: pageExists(item.path) }).toEqual({ id: item.id, exists: true });
+    }
+  });
+
+  it("a URL opened directly selects the section it belongs to", () => {
+    const group = (rest, search = "") => activeGroupId(`/dashboard/salons/s1${rest}`, search, "s1");
+    expect(group("")).toBe("HOME");
+    expect(group("/queue", "view=in-service")).toBe("OPERATIONS");
+    expect(group("/bookings/new")).toBe("OPERATIONS");
+    expect(group("/customers/c1")).toBe("OPERATIONS");
+    expect(group("/staff")).toBe("TEAM");
+    expect(group("/team", "tab=performance")).toBe("TEAM");
+    expect(group("/invoices")).toBe("BUSINESS");
+    expect(group("/inventory/low-stock")).toBe("SHOP");
+    expect(group("/my-profile")).toBe("OTHER");
+  });
+
+  it("no page except the overview falls back to the Home section, listed in the menu or not", () => {
+    const folders = fs.readdirSync(SALON_DIR, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+    expect(folders).toContain("photos"); // a page without a menu entry of its own
+    expect(folders.filter((name) => activeGroupId(`/dashboard/salons/s1/${name}`, "", "s1") === "HOME")).toEqual([]);
+  });
+
+  it("each section's rail button opens a page inside the dashboard, for owners and barbers", () => {
+    for (const kind of ["owner", "staff"]) {
+      const items = navItemsFor(kind);
+      for (const id of new Set(items.map((i) => i.group))) {
+        const home = groupHomeItem(items, id);
+        expect({ kind, id, inside: hrefFor(home, "s1").startsWith("/dashboard/salons/s1") }).toEqual({ kind, id, inside: true });
+      }
     }
   });
 

@@ -296,6 +296,10 @@
   text-transform: uppercase;
   color: var(--os-chrome-muted);
 }
+/* Section switcher inside the drawer; wide screens use the icon rail instead. */
+.groupTabs {
+  display: none;
+}
 .navList {
   list-style: none;
   margin: 0;
@@ -604,6 +608,38 @@
   }
   .menuBtn {
     display: inline-grid;
+  }
+  .groupTabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    padding: 0 4px 6px;
+  }
+  .groupTab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 52px;
+    padding: 6px 2px;
+    border: 1px solid var(--os-chrome-border);
+    border-radius: 12px;
+    background: transparent;
+    color: var(--os-chrome-muted);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .groupTab:not(.groupTabActive):hover {
+    background: var(--os-chrome-surface);
+    color: var(--os-chrome-ink);
+  }
+  .groupTabActive {
+    border-color: transparent;
+    background: var(--bc-brand-pink);
+    background-image: var(--bc-brand-gradient);
+    color: var(--os-brand-ink);
   }
   .scrimOpen {
     display: block;

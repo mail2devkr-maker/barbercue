@@ -27,7 +27,7 @@ import { ActionAssistant } from "../assistant/ActionAssistant";
 import { OwnerLiveAlerts } from "./OwnerLiveAlerts";
 import { Icon } from "./icons";
 import { BrandLockup } from "../ui/BrandLockup";
-import { NAV_GROUPS, NAV_ITEMS, activeItemId, hrefFor, navItemsFor, type NavItem } from "./owner-nav";
+import { NAV_GROUPS, NAV_ITEMS, activeGroupId, activeItemId, groupHomeItem, hrefFor, navItemsFor, type NavGroupId, type NavItem } from "./owner-nav";
 import { initialsOf, shortName } from "./format";
 import { ThemeSwitcher } from "../theme/ThemeSwitcher";
 import ui from "./owner.module.css";
@@ -99,6 +99,12 @@ function ShellInner({ salonId, children }: { salonId: string; children: ReactNod
     };
   }, [salonId]);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // Tablets and phones: the section being looked through in the open drawer, before any page is chosen.
+  const [browsedGroup, setBrowsedGroup] = useState<NavGroupId | null>(null);
+  function closeDrawer() {
+    setDrawerOpen(false);
+    setBrowsedGroup(null);
+  }
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -179,6 +185,7 @@ function ShellInner({ salonId, children }: { salonId: string; children: ReactNod
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reset transient UI when the route or search text changes
     setDrawerOpen(false);
+    setBrowsedGroup(null);
     setMenuOpen(false);
   }, [pathname, search]);
 
@@ -201,7 +208,9 @@ function ShellInner({ salonId, children }: { salonId: string; children: ReactNod
   useEffect(() => {
     if (!drawerOpen) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setDrawerOpen(false);
+      if (event.key !== "Escape") return;
+      setDrawerOpen(false);
+      setBrowsedGroup(null);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -211,8 +220,11 @@ function ShellInner({ salonId, children }: { salonId: string; children: ReactNod
   const capabilities = useCapabilities(salonId, kind === "owner");
   const items = useMemo(() => navItemsFor(kind, capabilities.features), [kind, capabilities.features]);
   const currentId = activeItemId(pathname, search, salonId, NAV_ITEMS);
-  const currentGroup = NAV_ITEMS.find((i) => i.id === currentId)?.group ?? "HOME";
+  const currentGroup = activeGroupId(pathname, search, salonId);
   const visibleGroups = NAV_GROUPS.filter((g) => items.some((i) => i.group === g.id));
+  // The sidebar lists ONE section: the one selected in the rail (or in the drawer's own section tabs).
+  const wantedGroup = browsedGroup ?? currentGroup;
+  const shownGroup = visibleGroups.find((g) => g.id === wantedGroup) ?? visibleGroups[0];
   const ownedShops = workplaces.filter((w) => w.isOwner);
 
   const ctx = useMemo<ShellContextValue>(
@@ -249,9 +261,10 @@ function ShellInner({ salonId, children }: { salonId: string; children: ReactNod
             <Link href={`/dashboard/salons/${salonId}`} className={ui.railLogo} aria-label="Dashboard home" title="Dashboard home">
               <BrandLockup compact markOnly />
             </Link>
-            {/* Only groups that live inside the dashboard: "More" holds Help, a public page that opens in a new tab. */}
-            {visibleGroups.filter((group) => group.id !== "OTHER").map((group) => {
-              const first = items.find((i) => i.group === group.id)!;
+            {/* Every section is here, "More" included: the sidebar lists only the selected one. */}
+            {visibleGroups.map((group) => {
+              const first = groupHomeItem(items, group.id);
+              if (!first) return null;
               const active = currentGroup === group.id;
               return (
                 <Link
@@ -282,12 +295,27 @@ function ShellInner({ salonId, children }: { salonId: string; children: ReactNod
               <div className={ui.shopName}>{workplace?.name ?? "Your shop"}</div>
               <div className={ui.shopSub}>{kind === "owner" ? (isAdmin ? (user?.roles.includes(Role.PLATFORM_ADMIN) ? "Managing as admin" : "Managing as Co-Founder") : "Shop owner") : "Barber"}</div>
             </div>
-            {visibleGroups.map((group) => (
-              <div key={group.id}>
-                {group.id !== "HOME" && <div className={ui.navGroupLabel}>{group.label === "More" ? "Help & account" : group.label}</div>}
+            {/* Tablets and phones: switch section inside the drawer (the rail is hidden or covered there). */}
+            <div className={ui.groupTabs} role="group" aria-label="Menu sections">
+              {visibleGroups.map((group) => (
+                <button
+                  key={group.id}
+                  type="button"
+                  className={`${ui.groupTab} ${group.id === shownGroup?.id ? ui.groupTabActive : ""}`}
+                  aria-pressed={group.id === shownGroup?.id}
+                  onClick={() => setBrowsedGroup(group.id)}
+                >
+                  <Icon name={group.icon} size={18} />
+                  <span>{group.label}</span>
+                </button>
+              ))}
+            </div>
+            {shownGroup && (
+              <div key={shownGroup.id} data-nav-group={shownGroup.id}>
+                {shownGroup.id !== "HOME" && <div className={ui.navGroupLabel}>{shownGroup.label === "More" ? "Help & account" : shownGroup.label}</div>}
                 <ul className={ui.navList}>
                   {items
-                    .filter((i) => i.group === group.id)
+                    .filter((i) => i.group === shownGroup.id)
                     .map((item) => {
                       const active = item.id === currentId;
                       const badge = badgeFor(item);
@@ -313,7 +341,7 @@ function ShellInner({ salonId, children }: { salonId: string; children: ReactNod
                         </li>
                       );
                     })}
-                  {group.id === "OTHER" && (
+                  {shownGroup.id === "OTHER" && (
                     <li>
                       <button type="button" className={ui.navLink} onClick={() => void handleLogout()}>
                         <Icon name="logout" />
@@ -323,9 +351,9 @@ function ShellInner({ salonId, children }: { salonId: string; children: ReactNod
                   )}
                 </ul>
               </div>
-            ))}
+            )}
           </aside>
-          <div className={drawerOpen ? ui.scrimOpen : ui.scrim} onClick={() => setDrawerOpen(false)} aria-hidden="true" />
+          <div className={drawerOpen ? ui.scrimOpen : ui.scrim} onClick={closeDrawer} aria-hidden="true" />
 
           {/* ---- main column ---- */}
           <div className={ui.main}>
@@ -336,7 +364,7 @@ function ShellInner({ salonId, children }: { salonId: string; children: ReactNod
                 aria-label="Open navigation"
                 aria-expanded={drawerOpen}
                 aria-controls="owner-sidebar"
-                onClick={() => setDrawerOpen((open) => !open)}
+                onClick={() => (drawerOpen ? closeDrawer() : setDrawerOpen(true))}
               >
                 <Icon name={drawerOpen ? "close" : "menu"} />
               </button>
