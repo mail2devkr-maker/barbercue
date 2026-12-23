@@ -9,6 +9,7 @@ import { getRealtimeSocket, joinSalonRoom, onReconnect } from '../lib/realtime';
 import { fastQue, font, fontSize, premiumShadow, radius, space } from '../lib/theme';
 import { useThemedStyles, type ThemeTokens, useThemeTokens } from '../lib/theme-mode';
 import { QueueFeedbackCard } from './queue/QueueFeedbackCard';
+import { ChatWithSalonButton } from './connect/ChatWithSalonButton';
 import { queueShareWhatsAppText, whatsappLink, whatsappNumber } from '../lib/whatsapp';
 
 const ACTIVE_STATUSES = new Set(['WAITING', 'CALLED', 'IN_SERVICE']);
@@ -247,6 +248,7 @@ export function QueueStatusPanel({
           <Text style={[styles.cancelQueueText, styles.waText]}>WhatsApp shop</Text>
         </Pressable>
       )}
+      {!guestMode && <View style={styles.chatRow}><ChatWithSalonButton target={{ queueEntryId: entry.id }} /></View>}
       {entry.status === 'WAITING' && (
         <Pressable
           accessibilityRole="button"
@@ -311,6 +313,7 @@ const makeStyles = ({ fastQue }: ThemeTokens) => StyleSheet.create({
     marginBottom: space[3],
   },
   turnAlertText: { fontFamily: font.bodyBold, fontSize: fontSize.xs, color: fastQue.success },
+  chatRow: { gap: space[2], marginTop: space[4] },
   cancelQueueButton: {
     borderWidth: 1,
     borderColor: fastQue.pink,

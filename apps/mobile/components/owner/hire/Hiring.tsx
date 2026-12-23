@@ -270,12 +270,12 @@ function OfferForm({ save, busy }: { save: Save; busy: boolean }) {
     </Expand>
   );
 }
-function StartForm({ save, busy }: { save: (d: string) => void; busy: boolean }) {
+export function StartForm({ save, busy }: { save: (d: string) => void; busy: boolean }) {
   const { t } = useTalentCopy();
   const [d, setD] = useState(istToday());
   return <View style={base.gap}><DateField label={t('startDate')} value={d} max={istToday()} onChange={setD} /><Btn kind="primary" label={t('confirmStart')} disabled={busy} onPress={() => save(d)} /></View>;
 }
-function OfferFacts({ o }: { o: TalentOfferDto }) {
+export function OfferFacts({ o }: { o: TalentOfferDto }) {
   const { t, hi } = useTalentCopy();
   return (
     <View style={base.gap}>
@@ -287,7 +287,7 @@ function OfferFacts({ o }: { o: TalentOfferDto }) {
     </View>
   );
 }
-function PlacementFacts({ p }: { p: TalentPlacementDto }) {
+export function PlacementFacts({ p }: { p: TalentPlacementDto }) {
   const { t, hi } = useTalentCopy();
   const differ = p.employerStartDate && p.professionalStartDate && p.employerStartDate !== p.professionalStartDate;
   return (

@@ -18,6 +18,43 @@ export type CustomerBookingPushData = {
 };
 type CustomerBookingPushListener = (payload: CustomerBookingPushData) => boolean;
 
+/** A new chat message for the customer (never the salon side): only the conversation's id is used. */
+export type CustomerChatPushData = { type: 'connect.message'; conversationId: string };
+type CustomerChatPushListener = (payload: CustomerChatPushData) => boolean;
+let pendingCustomerChatPush: CustomerChatPushData | null = null;
+const customerChatPushListeners = new Set<CustomerChatPushListener>();
+
+export function parseCustomerChatPushData(value: unknown): CustomerChatPushData | null {
+  if (!value || typeof value !== 'object') return null;
+  const data = value as Record<string, unknown>;
+  if (data.type !== 'connect.message') return null;
+  if (typeof data.conversationId !== 'string' || !/^[\w-]{8,64}$/.test(data.conversationId)) return null;
+  // The same person can own a salon too: a salon-side message links to the dashboard, not to /account.
+  if (typeof data.deepLink !== 'string' || !data.deepLink.startsWith('/account/')) return null;
+  return { type: 'connect.message', conversationId: data.conversationId };
+}
+
+export function requestCustomerChatPushNavigation(payload: CustomerChatPushData): void {
+  pendingCustomerChatPush = payload;
+  replayPendingCustomerChatPushNavigation();
+}
+
+export function subscribeToCustomerChatPushNavigation(listener: CustomerChatPushListener): () => void {
+  customerChatPushListeners.add(listener);
+  replayPendingCustomerChatPushNavigation();
+  return () => customerChatPushListeners.delete(listener);
+}
+
+export function replayPendingCustomerChatPushNavigation(): void {
+  if (!pendingCustomerChatPush) return;
+  for (const listener of customerChatPushListeners) {
+    if (listener(pendingCustomerChatPush)) {
+      pendingCustomerChatPush = null;
+      return;
+    }
+  }
+}
+
 let pendingOwnerBookingPush: OwnerBookingPushData | null = null;
 const ownerBookingPushListeners = new Set<OwnerBookingPushListener>();
 let pendingCustomerBookingPush: CustomerBookingPushData | null = null;

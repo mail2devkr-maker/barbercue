@@ -11,14 +11,15 @@ import { Ask } from './Hiring';
 import { Empty, ErrorNote, missing, num, Phone, ProCard, professionOptions, Timeline, TitleChip, wordOptions } from './Profile';
 
 type P = { e: TalentEmployerDto };
-type Act = (path: string, body?: unknown) => Promise<boolean>;
+export type Act = (path: string, body?: unknown) => Promise<boolean>;
+type Side = 'EMPLOYER' | 'PROFESSIONAL';
 const GROUPS: { id: string; st: TalentBookingStatus[] }[] = [
   { id: 'waiting', st: ['APPLIED', 'SELECTED'] }, { id: 'upcoming', st: ['ACCEPTED', 'ARRIVAL_PENDING'] }, { id: 'active', st: ['CHECKED_IN', 'STARTED'] }, { id: 'toPay', st: ['COMPLETED', 'PAYMENT_PENDING'] },
   { id: 'disputes', st: ['DISPUTED'] }, { id: 'done', st: ['CLOSED', 'DISPUTE_RESOLVED'] }, { id: 'cancelled', st: ['DECLINED', 'WITHDRAWN', 'EXPIRED', 'CANCELLED_BY_EMPLOYER', 'CANCELLED_BY_PROFESSIONAL', 'NO_SHOW_PROFESSIONAL', 'NO_SHOW_EMPLOYER'] },
 ];
 const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: 'numeric', minute: '2-digit' });
 
-function ShiftFacts({ c }: { c: TalentShiftCard }) {
+export function ShiftFacts({ c }: { c: TalentShiftCard }) {
   const { t, hi, prof } = useTalentCopy();
   const hour = hi ? 'घंटा' : 'hour';
   return (
@@ -39,8 +40,9 @@ function ShiftFacts({ c }: { c: TalentShiftCard }) {
   );
 }
 
-function BookingCard({ b, act, reload, busy }: { b: TalentBookingDto; act: Act; reload: () => void; busy: boolean }) {
+function BookingCard({ b, act, reload, busy, side, onCode }: { b: TalentBookingDto; act: Act; reload: () => void; busy: boolean; side: Side; onCode?: () => void }) {
   const { t, hi } = useTalentCopy();
+  const boss = side === 'EMPLOYER';
   const [now] = useState(() => Date.now());
   const [code, setCode] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -53,30 +55,34 @@ function BookingCard({ b, act, reload, busy }: { b: TalentBookingDto; act: Act; 
     <Box>
       <Row><Chip tone={['ACCEPTED', 'STARTED', 'CLOSED'].includes(b.status) ? 'ok' : 'plain'} text={word(b.status, hi)} />{b.late && <Chip tone="hot" text={t('lateNotice')} />}</Row>
       <ShiftFacts c={{ ...b.shift, startsAt: b.startsAt, endsAt: b.endsAt }} />
-      {b.professional && <ProCard p={b.professional} />}
+      {boss && b.professional && <ProCard p={b.professional} />}
       <Phone phone={b.phone} />
+      {!boss && !!b.addressLine && <Note text={b.addressLine} />}
       {!!b.reason && <Txt kind="muted">{b.reason}</Txt>}
       {err && <Note tone="bad" text={err} />}
-      {b.status === 'APPLIED' && go(t('choose'), `${path}/select`)}
+      {b.status === 'APPLIED' && (boss ? go(t('choose'), `${path}/select`) : <Btn label={t('withdrawShift')} disabled={busy} onPress={() => void act(`${path}/withdraw`)} />)}
       {b.status === 'SELECTED' && !!b.acceptBy && <Txt kind="muted">{t('acceptBefore')} {when(b.acceptBy)}</Txt>}
-      {['ACCEPTED', 'ARRIVAL_PENDING'].includes(b.status) && <Btn kind="primary" label={t('showInCode')} onPress={() => issue('in')} />}
-      {b.status === 'CHECKED_IN' && go(t('confirmArrived'), `${path}/start`)}
-      {b.status === 'STARTED' && !a?.outAt && <Btn kind="primary" label={t('showOutCode')} onPress={() => issue('out')} />}
+      {!boss && b.status === 'SELECTED' && <Row>{go(t('acceptShift'), `${path}/answer`, { approve: true })}<Btn label={t('decline')} disabled={busy} onPress={() => void act(`${path}/answer`, { approve: false })} /></Row>}
+      {!boss && onCode && ['ACCEPTED', 'ARRIVAL_PENDING', 'STARTED'].includes(b.status) && !a?.outAt && <Btn kind="primary" label={t('enterCode')} onPress={onCode} />}
+      {boss && ['ACCEPTED', 'ARRIVAL_PENDING'].includes(b.status) && <Btn kind="primary" label={t('showInCode')} onPress={() => issue('in')} />}
+      {boss && b.status === 'CHECKED_IN' && go(t('confirmArrived'), `${path}/start`)}
+      {boss && b.status === 'STARTED' && !a?.outAt && <Btn kind="primary" label={t('showOutCode')} onPress={() => issue('out')} />}
       {code && <Box><QrMatrixView value={`https://fastque.com/talent/attend?code=${code}`} label={code} size={190} /><Txt kind="big">{code}</Txt><Txt kind="muted">{t('codeHelp')}</Txt><Btn label={t('back')} onPress={() => { setCode(null); reload(); }} /></Box>}
       {a && (a.inAt || a.outAt) && <Txt kind="muted">{t('inTime')} {a.inAt ? when(a.inAt) : '—'} · {t('outTime')} {a.outAt ? when(a.outAt) : '—'}{a.workedMinutes !== null ? ` · ${Math.floor(a.workedMinutes / 60)} h ${a.workedMinutes % 60} min` : ''}{a.distanceM !== null ? ` · ${a.distanceM} m` : ''}</Txt>}
-      {b.status === 'STARTED' && !!a?.outAt && <OneNumber label={`${t('breakTime')} (min)`} start={String(b.shift.breakMinutes)} button={t('confirmHours')} primary save={(v) => void act(`${path}/hours`, { breakMinutes: num(v) })} />}
+      {!boss && b.status === 'STARTED' && !!a?.outAt && <Txt kind="muted">{t('waitHours')}</Txt>}
+      {boss && b.status === 'STARTED' && !!a?.outAt && <OneNumber label={`${t('breakTime')} (min)`} start={String(b.shift.breakMinutes)} button={t('confirmHours')} primary save={(v) => void act(`${path}/hours`, { breakMinutes: num(v) })} />}
       {b.changes.filter((c) => c.status === 'PENDING').map((c) => (
         <Box key={c.id}>
           <Txt>{c.kind === 'EXTENSION' ? `${t('extension')}: ${c.minutes} min` : `${t('correction')}: ${c.inAt ? when(c.inAt) : ''} – ${c.outAt ? when(c.outAt) : '…'}${c.reason ? ` · ${c.reason}` : ''}`}</Txt>
-          {c.proposedBy === 'EMPLOYER' ? <Txt kind="muted">{t('waitOther')}</Txt> : <Row>{go(t('agree'), `bookings/changes/${c.id}`, { approve: true })}<Btn label={t('decline')} disabled={busy} onPress={() => void act(`bookings/changes/${c.id}`, { approve: false })} /></Row>}
+          {c.proposedBy === side ? <Txt kind="muted">{t('waitOther')}</Txt> : <Row>{go(t('agree'), `bookings/changes/${c.id}`, { approve: true })}<Btn label={t('decline')} disabled={busy} onPress={() => void act(`bookings/changes/${c.id}`, { approve: false })} /></Row>}
         </Box>
       ))}
       {['CHECKED_IN', 'STARTED'].includes(b.status) && !a?.outAt && <Expand label={t('extension')}><OneNumber label={t('minutes')} start="30" button={t('proposeIt')} save={(v) => void act(`${path}/extension`, { minutes: num(v) })} /></Expand>}
       {['ACCEPTED', 'ARRIVAL_PENDING', 'CHECKED_IN', 'STARTED'].includes(b.status) && started && <CorrectForm b={b} save={(x) => void act(`${path}/correction`, x)} />}
-      {b.payment && <Payment b={b} act={act} busy={busy} />}
+      {b.payment && <Payment b={b} act={act} busy={busy} boss={boss} />}
       {TALENT_BOOKING_CANCELLABLE.includes(b.status) && <Ask label={t('cancelShift')} busy={busy} go={(reason) => act(`${path}/cancel`, { reason })} />}
       {['ACCEPTED', 'ARRIVAL_PENDING'].includes(b.status) && started && <Btn label={t('noShow')} disabled={busy} onPress={() => confirmAction(`${t('noShow')}?`, () => void act(`${path}/no-show`), t('confirm'), t('back'))} />}
-      {['CANCELLED_BY_PROFESSIONAL', 'NO_SHOW_PROFESSIONAL', 'DECLINED', 'EXPIRED'].includes(b.status) && <Btn label={t('askReplacement')} disabled={busy} onPress={() => void act(`${path}/replacement`)} />}
+      {boss && ['CANCELLED_BY_PROFESSIONAL', 'NO_SHOW_PROFESSIONAL', 'DECLINED', 'EXPIRED'].includes(b.status) && <Btn label={t('askReplacement')} disabled={busy} onPress={() => void act(`${path}/replacement`)} />}
       {b.dispute && <Note text={`${t('dispute')}: ${word(b.dispute.reason, hi)} · ${word(b.dispute.status, hi)}\n${b.dispute.details}${b.dispute.resolution ? `\n${b.dispute.resolution}` : ''}`} />}
       {TALENT_BOOKING_DISPUTABLE.includes(b.status) && <DisputeForm save={(x) => void act(`${path}/dispute`, x)} />}
       <Expand label={t('history')}><Timeline rows={b.timeline.map((h) => `${word(h.status, hi)} · ${when(h.at)}`)} /></Expand>
@@ -111,7 +117,7 @@ function DisputeForm({ save }: { save: (x: object) => void }) {
     </Expand>
   );
 }
-function Payment({ b, act, busy }: { b: TalentBookingDto; act: Act; busy: boolean }) {
+function Payment({ b, act, busy, boss }: { b: TalentBookingDto; act: Act; busy: boolean; boss: boolean }) {
   const { t, hi } = useTalentCopy();
   const p = b.payment!;
   const open = p.payablePaise - p.confirmedPaise - p.markedPaise;
@@ -122,8 +128,13 @@ function Payment({ b, act, busy }: { b: TalentBookingDto; act: Act; busy: boolea
       <TitleChip title={t('payment')} chip={word(`PAY_${p.status}`, hi)} ok={p.status === 'CONFIRMED'} />
       <Txt kind="muted">{t('offlineOnly')}</Txt>
       <Facts rows={[...rows.filter((r) => r[1] > 0).map(([k, v]): [string, string] => [k, rupees(v)]), [t('payable'), rupees(p.payablePaise)], [t('received'), rupees(p.confirmedPaise)], [t('balance'), rupees(p.balancePaise)]]} />
-      {p.entries.map((x) => <Txt key={x.id} kind="muted">{rupees(x.amountPaise)} · {word(x.method, hi)}{x.reference ? ` · ${x.reference}` : ''} · {word(`ENTRY_${x.status}`, hi)}</Txt>)}
-      {open > 0 && p.status !== 'DISPUTED' && (
+      {p.entries.map((x) => (
+        <View key={x.id} style={base.gap}>
+          <Txt kind="muted">{rupees(x.amountPaise)} · {word(x.method, hi)}{x.reference ? ` · ${x.reference}` : ''} · {word(`ENTRY_${x.status}`, hi)}</Txt>
+          {!boss && x.status === 'MARKED' && p.status !== 'DISPUTED' && <Row><Btn kind="primary" label={t('iReceived')} disabled={busy} onPress={() => void act(`bookings/payments/${x.id}`, { approve: true })} /><Btn label={t('notReceived')} disabled={busy} onPress={() => void act(`bookings/payments/${x.id}`, { approve: false })} /></Row>}
+        </View>
+      ))}
+      {boss && open > 0 && p.status !== 'DISPUTED' && (
         <>
           <Input label={`${t('amount')} (₹)`} value={f.amount} keyboard="decimal-pad" onChange={(amount) => setF({ ...f, amount })} />
           <Select label={t('mode')} value={f.method} options={wordOptions(TALENT_PAYMENT_METHODS, hi)} onChange={(method) => setF({ ...f, method })} />
@@ -131,15 +142,28 @@ function Payment({ b, act, busy }: { b: TalentBookingDto; act: Act; busy: boolea
           <Btn kind="primary" label={t('iPaid')} disabled={busy || num(f.amount) < 1 || num(f.amount) * 100 > open} onPress={() => void act(`bookings/${b.id}/paid`, { amountPaise: toPaise(f.amount), method: f.method, reference: f.reference || null })} />
         </>
       )}
-      {b.status === 'PAYMENT_PENDING' && <OneNumber label={`${t('incentive')} (₹)`} start={String(p.incentivePaise / 100)} button={t('saveChanges')} save={(v) => void act(`bookings/${b.id}/incentive`, { incentivePaise: toPaise(v) })} />}
+      {boss && b.status === 'PAYMENT_PENDING' && <OneNumber label={`${t('incentive')} (₹)`} start={String(p.incentivePaise / 100)} button={t('saveChanges')} save={(v) => void act(`bookings/${b.id}/incentive`, { incentivePaise: toPaise(v) })} />}
     </Box>
   );
 }
 
-export function EmployerInstant({ e }: P) {
-  const { t, hi } = useTalentCopy();
-  const { data: flags, error: flagError, reload: reloadFlags } = useTalentLoad<TalentFlags>('public/flags');
-  const { data, error, reload } = useTalentLoad<{ shifts: (TalentShiftCard & { waiting: number })[]; bookings: TalentBookingDto[] }>(`employers/${e.id}/instant`);
+/** Shift bookings by stage, for the employer or for the professional. */
+export function BookingGroups({ bookings, ...rest }: { bookings: TalentBookingDto[]; act: Act; reload: () => void; busy: boolean; side: Side; onCode?: () => void }) {
+  const { t } = useTalentCopy();
+  return (
+    <>
+      {GROUPS.map((g) => {
+        const rows = bookings.filter((b) => g.st.includes(b.status));
+        if (!rows.length) return null;
+        const title = `${t(`g_${g.id}` as TalentCopyKey)} (${rows.length})`;
+        const cards = rows.map((b) => <BookingCard key={b.id + b.status + b.changes.length + (b.payment?.entries.length ?? 0) + (b.attendance?.outAt ?? '')} b={b} {...rest} />);
+        return ['done', 'cancelled'].includes(g.id) ? <Expand key={g.id} label={title}>{cards}</Expand> : <View key={g.id} style={base.gap}><Txt kind="h2">{title}</Txt>{cards}</View>;
+      })}
+    </>
+  );
+}
+/** One change at a time; the reason of a refused one is kept for the page to show. */
+export function useTalentAct(reload: () => void): { act: Act; busy: boolean; msg: string | null } {
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const act: Act = async (path, body) => {
@@ -156,6 +180,14 @@ export function EmployerInstant({ e }: P) {
       setBusy(false);
     }
   };
+  return { act, busy, msg };
+}
+
+export function EmployerInstant({ e }: P) {
+  const { t, hi } = useTalentCopy();
+  const { data: flags, error: flagError, reload: reloadFlags } = useTalentLoad<TalentFlags>('public/flags');
+  const { data, error, reload } = useTalentLoad<{ shifts: (TalentShiftCard & { waiting: number })[]; bookings: TalentBookingDto[] }>(`employers/${e.id}/instant`);
+  const { act, busy, msg } = useTalentAct(reload);
   if (error || flagError) return <ErrorNote error={error ?? flagError} retry={() => { reload(); reloadFlags(); }} />;
   if (!data || !flags) return <Loading />;
   const live = data.shifts.filter((x) => ['PUBLISHED', 'FILLED'].includes(x.status));
@@ -166,13 +198,7 @@ export function EmployerInstant({ e }: P) {
       {live.length > 0 && <Txt kind="h2">{t('liveShifts')}</Txt>}
       {live.map((c) => <Box key={c.id}><Row><Chip text={word(c.status, hi)} /></Row><ShiftFacts c={c} /><Txt kind="muted">{c.placesLeft} / {c.positions} {t('placesLeft')} · {c.waiting} {t('g_waiting')}</Txt><Ask label={t('cancelShift')} busy={busy} go={(reason) => act(`employers/${e.id}/instant/${c.id}/cancel`, { reason })} /></Box>)}
       <TopNote tone="bad" text={msg} />
-      {GROUPS.map((g) => {
-        const rows = data.bookings.filter((b) => g.st.includes(b.status));
-        if (!rows.length) return null;
-        const title = `${t(`g_${g.id}` as TalentCopyKey)} (${rows.length})`;
-        const cards = rows.map((b) => <BookingCard key={b.id + b.status + b.changes.length + (b.payment?.entries.length ?? 0) + (b.attendance?.outAt ?? '')} b={b} act={act} reload={reload} busy={busy} />);
-        return ['done', 'cancelled'].includes(g.id) ? <Expand key={g.id} label={title}>{cards}</Expand> : <View key={g.id} style={base.gap}><Txt kind="h2">{title}</Txt>{cards}</View>;
-      })}
+      <BookingGroups bookings={data.bookings} side="EMPLOYER" act={act} reload={reload} busy={busy} />
       {!data.shifts.length && <Empty text={t('nothingYet')} />}
     </View>
   );

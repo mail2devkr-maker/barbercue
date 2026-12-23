@@ -29,6 +29,7 @@ import { useLanguage } from '../lib/language-context';
 import { QueueStatusPanel } from '../components/QueueStatusPanel';
 import { RescheduleSheet } from '../components/RescheduleSheet';
 import { ReviewPanel } from '../components/ReviewPanel';
+import { ChatWithSalonButton } from '../components/connect/ChatWithSalonButton';
 import { color, font, fontSize, radius, space } from '../lib/theme';
 import { Screen, SectionHeader, Card, Button, Skeleton, ErrorState, InlineError, ActionPill } from '../components/ui';
 import type { BookingsStackParamList } from '../navigation/types';
@@ -336,6 +337,8 @@ export default function BookingDetailScreen({ route }: Props) {
         </View>
       )}
 
+      <View style={styles.chatRow}><ChatWithSalonButton target={{ bookingId: booking.id }} /></View>
+
       {error && <InlineError message={error} />}
       {actionError && <InlineError message={actionError} />}
       {rebookError && <InlineError message={rebookError} />}
@@ -421,6 +424,7 @@ const makeStyles = ({ color }: ThemeTokens) => StyleSheet.create({
   bookingId: { fontFamily: font.bodyRegular, fontSize: fontSize.xs, color: color.muted, marginTop: space[2] },
   actionButton: { marginBottom: space[3] },
   linkRow: { flexDirection: 'row', gap: space[2], marginBottom: space[3] },
+  chatRow: { gap: space[2], marginBottom: space[3] },
   linkButton: { flex: 1 },
   confirmBox: { marginBottom: space[4] },
   confirmTitle: { fontFamily: font.displaySemiBold, fontSize: fontSize.base, color: color.ink, marginBottom: space[2] },

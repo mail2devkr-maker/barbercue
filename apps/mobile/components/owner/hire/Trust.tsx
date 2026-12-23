@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import {
-  TALENT_EMPLOYER_CHECKS, TALENT_EMPLOYER_CRITERIA,
+  TALENT_EMPLOYER_CHECKS, TALENT_EMPLOYER_CRITERIA, type TalentFileDto,
   type TalentAnalytics, type TalentCheckDto, type TalentEmployerDto, type TalentEmployerVacancy, type TalentFeeConfig, type TalentInvoiceDto, type TalentRatingSummary, type TalentReviewable, type TalentReviewDto,
 } from '@barbercue/shared';
 import { date, rupees, talentError, talentSend, useTalentCopy, useTalentLoad, word } from '../../../lib/talent';
@@ -16,12 +16,15 @@ const LABEL: Record<string, [string, string]> = {
 };
 const crit = (k: string, hi: boolean) => LABEL[k]?.[hi ? 1 : 0] ?? k;
 
-export const EmployerTrust = ({ e }: P) => <View style={base.gap}><Checks root={`employers/${e.id}`} /><Reviews root={`employers/${e.id}`} /></View>;
+export const EmployerTrust = ({ e }: P) => <View style={base.gap}><Checks root={`employers/${e.id}`} types={TALENT_EMPLOYER_CHECKS} /><Reviews root={`employers/${e.id}`} criteria={TALENT_EMPLOYER_CRITERIA} /></View>;
 
-function Checks({ root }: { root: string }) {
+/** Checks FastQue can do for a business, or (with files and skills) for a professional. */
+export function Checks({ root, types, files, skills }: { root: string; types: readonly string[]; files?: TalentFileDto[]; skills?: string[] }) {
   const { t, hi } = useTalentCopy();
   const { data, error, reload } = useTalentLoad<TalentCheckDto[]>(`${root}/checks`);
-  const [type, setType] = useState<string>(TALENT_EMPLOYER_CHECKS[0]);
+  const [type, setType] = useState<string>(types[0] ?? '');
+  const [skill, setSkill] = useState(skills?.[0] ?? '');
+  const [fileId, setFileId] = useState('');
   const [note, setNote] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -43,17 +46,19 @@ function Checks({ root }: { root: string }) {
         </Box>
       ))}
       <Box>
-        <Select label={t('askCheck')} value={type} options={TALENT_EMPLOYER_CHECKS.map((x) => ({ id: x, label: checkLabel(x, hi) }))} onChange={setType} />
+        <Select label={t('askCheck')} value={type} options={types.map((x) => ({ id: x, label: checkLabel(x, hi) }))} onChange={setType} />
+        {type === 'SKILL' && skills && <Select label={t('skills')} value={skill} options={skills.map((k) => ({ id: k, label: k }))} onChange={setSkill} />}
+        {files && <><Select label={t('evidence')} value={fileId} options={[{ id: '', label: '—' }, ...files.map((x) => ({ id: x.id, label: `${word(x.kind, hi)}${x.caption ? `: ${x.caption}` : ''}` }))]} onChange={setFileId} /><Txt kind="muted">{t('evidenceNote')}</Txt></>}
         <Input label={hi ? 'FastQue के लिए जानकारी (कम से कम 5 अक्षर)' : 'Details for FastQue (at least 5 letters)'} value={note} multiline max={800} onChange={setNote} />
         <TopNote tone="bad" text={msg} />
-        <Btn kind="primary" label={t('askCheck')} disabled={busy || note.trim().length < 5} onPress={() => act(talentSend(`${root}/checks`, { type, skill: null, fileId: null, note }), () => setNote(''))} />
+        <Btn kind="primary" label={t('askCheck')} disabled={busy || note.trim().length < 5 || (type === 'SKILL' && !skill)} onPress={() => act(talentSend(`${root}/checks`, { type, skill: type === 'SKILL' ? skill : null, fileId: fileId || null, note }), () => setNote(''))} />
       </Box>
     </View>
   );
 }
 
 interface MyReviews { reviewable: TalentReviewable[]; written: TalentReviewDto[]; received: TalentReviewDto[]; summary: TalentRatingSummary }
-function Reviews({ root }: { root: string }) {
+export function Reviews({ root, criteria }: { root: string; criteria: readonly string[] }) {
   const { t } = useTalentCopy();
   const { data, error, reload } = useTalentLoad<MyReviews>(`${root}/reviews`);
   const [msg, setMsg] = useState<string | null>(null);
@@ -68,7 +73,7 @@ function Reviews({ root }: { root: string }) {
       {data.summary.count > 0 && <Txt kind="muted">{data.summary.average !== null ? `★ ${data.summary.average} · ` : ''}{data.summary.count} {t('reviewsWord')}{data.summary.average === null ? ` · ${t('fewReviews')}` : ''}</Txt>}
       <Txt kind="muted">{t('blindNote')}</Txt>
       <TopNote tone="bad" text={msg} />
-      {todo.map((x) => <WriteReview key={x.engagementId} x={x} save={(b) => act(talentSend(`${root}/reviews`, b))} />)}
+      {todo.map((x) => <WriteReview key={x.engagementId} x={x} criteria={criteria} save={(b) => act(talentSend(`${root}/reviews`, b))} />)}
       {data.received.length > 0 && <Txt kind="strong">{t('aboutYou')}</Txt>}
       {data.received.map((r) => (
         <ReviewCard key={r.id} r={r}>
@@ -83,7 +88,7 @@ function Reviews({ root }: { root: string }) {
     </View>
   );
 }
-function ReviewCard({ r, children }: { r: TalentReviewDto; children?: React.ReactNode }) {
+export function ReviewCard({ r, children }: { r: TalentReviewDto; children?: React.ReactNode }) {
   const { t, hi } = useTalentCopy();
   return (
     <Box>
@@ -101,7 +106,7 @@ function Reply({ save }: { save: (v: string) => void }) {
   const [v, setV] = useState('');
   return <View style={base.gap}><Input label={t('reply')} value={v} max={600} onChange={setV} /><Btn label={t('reply')} disabled={v.trim().length < 2} onPress={() => save(v)} /></View>;
 }
-function WriteReview({ x, save }: { x: TalentReviewable; save: (b: object) => Promise<unknown> }) {
+function WriteReview({ x, save, criteria }: { criteria: readonly string[]; x: TalentReviewable; save: (b: object) => Promise<unknown> }) {
   const { t, hi } = useTalentCopy();
   const [r, setR] = useState<Record<string, number>>({});
   const [comment, setComment] = useState('');
@@ -110,14 +115,14 @@ function WriteReview({ x, save }: { x: TalentReviewable; save: (b: object) => Pr
     <Box>
       <Txt kind="strong">{x.title} · {x.otherName}</Txt>
       <Txt kind="muted">{date(x.endedAt)}</Txt>
-      {TALENT_EMPLOYER_CRITERIA.map((k) => (
+      {criteria.map((k) => (
         <View key={k} style={base.gap}>
           <Txt kind="muted">{crit(k, hi)}</Txt>
           <Row>{[1, 2, 3, 4, 5].map((n) => <Pressable key={n} hitSlop={6} onPress={() => setR({ ...r, [k]: n })} accessibilityRole="radio" accessibilityState={{ checked: r[k] === n }} accessibilityLabel={`${crit(k, hi)} ${n}`}><Chip tone={r[k] === n ? 'ok' : 'plain'} text={`${n}★`} /></Pressable>)}</Row>
         </View>
       ))}
       <Input label={t('comment')} value={comment} multiline max={1000} onChange={setComment} />
-      <Btn kind="primary" label={t('submitReview')} disabled={busy || TALENT_EMPLOYER_CRITERIA.some((k) => !r[k])} onPress={() => { setBusy(true); void save({ engagement: x.engagement, engagementId: x.engagementId, ratings: r, comment: comment || null }).finally(() => setBusy(false)); }} />
+      <Btn kind="primary" label={t('submitReview')} disabled={busy || criteria.some((k) => !r[k])} onPress={() => { setBusy(true); void save({ engagement: x.engagement, engagementId: x.engagementId, ratings: r, comment: comment || null }).finally(() => setBusy(false)); }} />
     </Box>
   );
 }

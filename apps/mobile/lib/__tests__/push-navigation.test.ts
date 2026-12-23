@@ -1,4 +1,4 @@
-import { parseCustomerBookingPushData, parseOwnerBookingPushData } from '../push-navigation';
+import { parseCustomerBookingPushData, parseCustomerChatPushData, parseOwnerBookingPushData, requestCustomerChatPushNavigation, subscribeToCustomerChatPushNavigation } from '../push-navigation';
 
 describe('owner booking push payload parsing', () => {
   it.each(['booking.created', 'booking.rescheduled', 'booking.cancelled', 'booking.arrival_check'] as const)('accepts %s', (type) => {
@@ -16,5 +16,32 @@ describe('owner booking push payload parsing', () => {
     });
     expect(parseCustomerBookingPushData({ type: 'booking.reminder', salonId: '', bookingId: 'b1' })).toBeNull();
     expect(parseCustomerBookingPushData({ type: 'booking.created', salonId: 's1', bookingId: 'b1' })).toBeNull();
+  });
+});
+
+describe('customer chat push', () => {
+  const push = { type: 'connect.message', conversationId: 'c0nversation-1', deepLink: '/account/messages/c0nversation-1' };
+
+  it('keeps only the conversation id, and only for the customer side', () => {
+    expect(parseCustomerChatPushData(push)).toEqual({ type: 'connect.message', conversationId: 'c0nversation-1' });
+    expect(parseCustomerChatPushData({ ...push, deepLink: '/dashboard/salons/s1/connect' })).toBeNull();
+    expect(parseCustomerChatPushData({ ...push, deepLink: undefined })).toBeNull();
+    expect(parseCustomerChatPushData({ ...push, conversationId: '../admin' })).toBeNull();
+    expect(parseCustomerChatPushData({ ...push, type: 'queue.updated' })).toBeNull();
+    expect(parseCustomerChatPushData(null)).toBeNull();
+  });
+
+  it('waits until the app can open it, and opens it once', () => {
+    const payload = { type: 'connect.message', conversationId: 'c0nversation-1' } as const;
+    requestCustomerChatPushNavigation(payload);
+    const notReady = jest.fn(() => false);
+    const stop = subscribeToCustomerChatPushNavigation(notReady);
+    stop();
+    const ready = jest.fn(() => true);
+    const stopReady = subscribeToCustomerChatPushNavigation(ready);
+    stopReady();
+    const later = jest.fn(() => true);
+    subscribeToCustomerChatPushNavigation(later)();
+    expect([notReady.mock.calls.length, ready.mock.calls.length, later.mock.calls.length]).toEqual([1, 1, 0]);
   });
 });

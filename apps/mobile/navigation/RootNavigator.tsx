@@ -12,7 +12,8 @@ import { useLanguage } from '../lib/language-context';
 import { takePendingGuestIntent } from '../lib/guest-booking-handoff';
 import { resolvePostAuthCustomerNavigation, takePendingCustomerDestination } from '../lib/customer-navigation-intent';
 import { navigationRef } from './navigation-ref';
-import { subscribeToCustomerBookingPushNavigation } from '../lib/push-navigation';
+import { subscribeToCustomerBookingPushNavigation, subscribeToCustomerChatPushNavigation } from '../lib/push-navigation';
+import { openCustomerScreen } from '../lib/open-customer-screen';
 import { subscribeQueueArrivalNavigation } from '../lib/queue-push-navigation';
 import { isCreditsEnabled } from '../lib/feature-flags';
 import { fastQue, font } from '../lib/theme';
@@ -49,6 +50,9 @@ function customerMenuSections(hi: boolean, go: MenuGo, creditsEnabled: boolean):
         { key: 'search', label: L('Discover Salons', 'सैलून खोजें'), icon: { glyph: '🔍', tone: 'blue' }, onPress: () => go('SearchTab', 'SalonSearch') },
         { key: 'queue', label: L('Live Queue', 'लाइव कतार'), icon: { glyph: '⏱️', tone: 'pink' }, onPress: () => go('QueueTab', 'QueueHome') },
         { key: 'bookings', label: L('My Appointments', 'मेरी अपॉइंटमेंट'), icon: { art: ICON_ART.calendar, tone: 'pink' }, onPress: () => go('BookingsTab', 'MyBookings') },
+        { key: 'messages', label: L('Messages', 'संदेश'), icon: { glyph: '💬', tone: 'blue' }, onPress: () => go('AccountTab', 'Messages') },
+        { key: 'home-services', label: L('Home services', 'घर पर सेवा'), icon: { glyph: '🏠', tone: 'green' }, onPress: () => go('AccountTab', 'HomeServices') },
+        { key: 'jobs', label: L('Jobs', 'नौकरियाँ'), icon: { glyph: '💼', tone: 'gold' }, onPress: () => go('AccountTab', 'Jobs') },
         { key: 'favorites', label: L('My Favourites', 'मेरे पसंदीदा'), icon: { glyph: '❤️', tone: 'pink' }, onPress: () => go('SearchTab', 'SalonSearch', { initialFavoritesOnly: true }) },
       ],
     },
@@ -148,6 +152,15 @@ function CustomerBookingPushNavigationBridge() {
   return null;
 }
 
+/** A tapped "new message" notification opens that chat. */
+function CustomerChatPushNavigationBridge() {
+  useEffect(
+    () => subscribeToCustomerChatPushNavigation(({ conversationId }) => openCustomerScreen('Conversation', { conversationId })),
+    [],
+  );
+  return null;
+}
+
 function CustomerQueueArrivalPushNavigationBridge() {
   useEffect(
     () => subscribeQueueArrivalNavigation('customer', () => {
@@ -187,6 +200,7 @@ export default function RootNavigator() {
       <CustomerDestinationHandoffBridge />
       <CustomerBookingPushNavigationBridge />
       <CustomerQueueArrivalPushNavigationBridge />
+      <CustomerChatPushNavigationBridge />
       <Tab.Navigator
         // Owner (18 Nov): Back (the new in-app button and the phone's own) returns to the PREVIOUS tab.
         backBehavior="history"

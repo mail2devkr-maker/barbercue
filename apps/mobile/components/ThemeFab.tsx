@@ -12,7 +12,7 @@ import { navigationRef } from '../navigation/navigation-ref';
 const POSITION_KEY = 'theme_fab_offset_v1';
 const SIZE = 46;
 /** The chat's own buttons sit in this corner. */
-const HIDDEN_ON = new Set(['OwnerConnectChat']);
+const HIDDEN_ON = new Set(['OwnerConnectChat', 'Conversation']);
 
 const OPTIONS: Array<{ id: ThemeChoice; en: string; hi: string }> = [
   { id: 'designed', en: 'As designed', hi: 'जैसा डिज़ाइन है' },

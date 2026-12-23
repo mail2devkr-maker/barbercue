@@ -6,7 +6,7 @@ const mockStore: Record<string, string> = {};
 let mockIds = 0;
 jest.mock('../../../lib/idempotency', () => ({ newIdempotencyKey: () => `test-key-${++mockIds}` }));
 jest.mock('react-native-safe-area-context', () => ({ useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }) }));
-jest.mock('../../../lib/salon-context', () => ({ useSalon: () => ({ selectedSalonId: 'salon-1' }) }));
+jest.mock('../../../lib/salon-context', () => ({ useSalon: () => ({ selectedSalonId: 'salon-1' }), useOptionalSalon: () => ({ selectedSalonId: 'salon-1' }) }));
 jest.mock('../../../lib/network-status', () => ({ useOnlineStatus: () => true }));
 jest.mock('../../../lib/realtime', () => ({ getRealtimeSocket: () => ({ on: jest.fn(), off: jest.fn(), emit: jest.fn() }), onReconnect: () => () => undefined }));
 jest.mock('../../../lib/secure-storage', () => ({

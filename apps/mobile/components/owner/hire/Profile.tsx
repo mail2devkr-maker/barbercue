@@ -44,7 +44,7 @@ function Avatar({ p }: { p: TalentPublicProfile }) {
   if (!p.photoPath || bad) return <View style={[s.avatar, s.letter]}><Text style={s.letterText}>{p.fullName.slice(0, 1)}</Text></View>;
   return <Image source={privateSource(p.photoPath)} onError={() => setBad(true)} style={s.avatar} accessibilityLabel={p.fullName} />;
 }
-function SkillChip({ skill }: { skill: { name: string; verified: boolean } }) {
+export function SkillChip({ skill }: { skill: { name: string; verified: boolean } }) {
   const { t } = useTalentCopy();
   return <Chip tone={skill.verified ? 'ok' : 'plain'} text={`${skill.verified ? '✓ ' : ''}${skill.name} · ${t(skill.verified ? 'verifiedSkill' : 'selfDeclared')}`} />;
 }
@@ -52,7 +52,7 @@ function Head({ p }: { p: TalentPublicProfile }) {
   const { hi, prof } = useTalentCopy();
   return <View style={head.row}><Avatar p={p} /><View style={base.grow}><Txt kind="h2">{p.fullName}</Txt><Txt kind="muted">{prof(p.category)} · {p.city} · {experience(p.experienceMonths, hi)}</Txt></View></View>;
 }
-export function ProCard({ p, children }: { p: TalentPublicProfile; children?: ReactNode }) {
+export function ProCard({ p, children, onOpen }: { p: TalentPublicProfile; children?: ReactNode; onOpen?: () => void }) {
   const { t, hi } = useTalentCopy();
   return (
     <Box>
@@ -64,6 +64,7 @@ export function ProCard({ p, children }: { p: TalentPublicProfile; children?: Re
         {p.skills.slice(0, 6).map((k) => <SkillChip key={k.name} skill={k} />)}
       </Row>
       {children}
+      {onOpen && <Btn label={hi ? 'प्रोफ़ाइल देखें' : 'View profile'} a11y={`${hi ? 'प्रोफ़ाइल देखें' : 'View profile'}: ${p.fullName}`} onPress={onOpen} />}
     </Box>
   );
 }
@@ -88,7 +89,7 @@ export function ProfileBody({ p, compact }: { p: TalentPublicProfile; compact?: 
     </View>
   );
 }
-function Media({ f }: { f: TalentFileDto }) {
+export function Media({ f }: { f: TalentFileDto }) {
   const s = useThemedStyles(makeStyles);
   const [play, setPlay] = useState(false);
   const [error, setError] = useState<string | null>(null);

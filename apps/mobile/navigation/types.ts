@@ -144,6 +144,25 @@ export type AccountStackParamList = {
   // via the pending-intent replay from the signed-out CTAs (see shop-registration-intent.ts).
   RegisterShop: undefined;
   IssueDropBox: undefined;
+  // Website parity (Dec 2026): FastQue Connect, Talent and Home for the customer.
+  Messages: undefined;
+  Conversation: { conversationId: string; title?: string };
+  Jobs: undefined;
+  JobSearch: { filters?: Record<string, string> } | undefined;
+  JobDetail: { id: string };
+  Professionals: undefined;
+  ProfessionalDetail: { slug: string };
+  JobRegister: { nextJobId?: string } | undefined;
+  JobProfile: { tab?: string } | undefined;
+  JobResume: undefined;
+  ShiftCode: undefined;
+  HomeServices: undefined;
+  HomeSearch: { filters?: Record<string, string> } | undefined;
+  HomeProfessional: { id: string };
+  HomeBooking: { packageId?: string; providerId?: string; offers?: string } | undefined;
+  HomeTracking: { code: string };
+  HomeAccount: { tab?: string } | undefined;
+  HomeCommunity: undefined;
 };
 
 // Bottom-tab level — each tab owns its own native stack. NavigatorScreenParams lets a caller
