@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { DISCOVERY_PATHS, Language, SHOP_CLOSED_TODAY_MESSAGE, VERIFICATION_BADGE_CAPTION, formatMoney, salonOfferHeadline, searchSalonServices, summarizeServiceNames } from '@barbercue/shared';
+import { DISCOVERY_PATHS, Language, QUEUE_CLOSED_TODAY_MESSAGE, QUEUE_PAUSED_MESSAGE, SHOP_CLOSED_TODAY_MESSAGE, VERIFICATION_BADGE_CAPTION, formatMoney, salonOfferHeadline, searchSalonServices, summarizeServiceNames } from '@barbercue/shared';
 import type { PublicSalonStatusDto, SalonProfileDto, ServiceDto } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../lib/api';
 import { useRecordSalonView } from '../lib/record-salon-view';
@@ -106,7 +106,7 @@ export default function SalonProfileScreen({ route, navigation }: Props) {
   // Live Queue page "Join Queue": once the shop is loaded and taking walk-ins, go straight to the
   // join screen (once). Closed-for-today shops simply stay on the profile, which explains why.
   useEffect(() => {
-    if (intent !== 'join' || joinIntentHandled.current || !salon || salon.isClosedForToday) return;
+    if (intent !== 'join' || joinIntentHandled.current || !salon || salon.isClosedForToday || salon.queuePaused) return;
     joinIntentHandled.current = true;
     navigation.navigate('WalkInJoin', { salonId: salon.id, salonName: salon.name, services: salon.services, currency: salon.currency ?? undefined, countryCode: salon.countryCode ?? undefined, serviceOffers: salon.serviceOffers, visitOffers: salon.visitOffers, salonTimezone: salon.salonTimezone });
   }, [intent, salon, navigation]);
@@ -207,9 +207,11 @@ export default function SalonProfileScreen({ route, navigation }: Props) {
         )}
         {salon.description && <Text style={styles.description}>{salon.description}</Text>}
 
-        {salon.isClosedForToday && (
+        {(salon.isClosedForToday || salon.queuePaused) && (
           <View style={styles.closedTodayBanner}>
-            <Text style={styles.closedTodayText}>{SHOP_CLOSED_TODAY_MESSAGE}</Text>
+            <Text style={styles.closedTodayText}>
+              {salon.isClosedForToday ? SHOP_CLOSED_TODAY_MESSAGE : salon.queueClosedToday ? QUEUE_CLOSED_TODAY_MESSAGE : QUEUE_PAUSED_MESSAGE}
+            </Text>
           </View>
         )}
 
@@ -217,7 +219,7 @@ export default function SalonProfileScreen({ route, navigation }: Props) {
 
         {publicStatus && <PublicSalonStatus status={publicStatus} />}
 
-        {!salon.isClosedForToday && (
+        {!salon.isClosedForToday && !salon.queuePaused && (
           <PremiumButton
             title={t.joinQueueNow}
             variant="secondary"
