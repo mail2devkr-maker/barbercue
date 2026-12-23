@@ -1,6 +1,7 @@
 import React, { act } from 'react';
 import TestRenderer from 'react-test-renderer';
 import { CommandCenter } from '../CommandCenter';
+import { SalonPerformance } from '../SalonPerformance';
 import { greetingFor, greetingName, quickActionsFor, shortChange, timeAgo, todayLines } from '../dashboard-data';
 import { AdminFiltersProvider } from '../../shell/admin-filters';
 import { csvCell, describeChange, formatKpi, servedCustomersCsv, shopsCsv } from '../format';
@@ -104,12 +105,12 @@ const today = {
 
 const textOf = (node) => (typeof node === 'string' ? node : (node.children ?? []).map(textOf).join(''));
 
-async function render() {
+async function render(Page = CommandCenter) {
   let tree;
   await act(async () => {
     tree = TestRenderer.create(
       <AdminFiltersProvider>
-        <CommandCenter />
+        <Page />
       </AdminFiltersProvider>,
     );
   });
@@ -244,17 +245,24 @@ describe('CommandCenter', () => {
     }
   });
 
-  it('shows the adoption split with counts and shares, and one row per active salon', async () => {
+  it('shows the adoption split with counts and shares, and leaves salon rows to their own page', async () => {
     const tree = await render();
     const adoption = tree.root.find((n) => n.props.className && String(n.props.className).includes('adoptionList'));
     expect(textOf(adoption)).toContain('Highly active3 · 25%');
     expect(textOf(adoption)).toContain('Never activated2 · 17%');
 
-    // The trend chart carries its own screen-reader table; pick the salon table by its caption.
-    const table = tree.root.findAllByType('table').find((t) => textOf(t.findByType('caption')).startsWith('Salon performance'));
-    const rows = table.findByType('tbody').findAllByType('tr');
-    expect(rows).toHaveLength(2);
-    expect(rows[0].findAllByType('td').map(textOf)).toEqual(['Pune', 'Highly active', '30', '20', '10', '2', '1', '₹10,000']);
+    expect(textOf(tree.root)).not.toContain('Alpha Salon');
+  });
+
+  it('Salon performance lists one row per active salon and searches them', async () => {
+    const tree = await render(SalonPerformance);
+    expect(apiFetch.mock.calls).toHaveLength(1);
+    expect(textOf(tree.root.findByType('h1'))).toBe('Salon performance');
+    const rows = () => tree.root.findByType('tbody').findAllByType('tr');
+    expect(rows()).toHaveLength(2);
+    expect(rows()[0].findAllByType('td').map(textOf)).toEqual(['Pune', 'Highly active', '30', '20', '10', '2', '1', '₹10,000']);
+    act(() => tree.root.findByProps({ id: 'cc-search' }).props.onChange({ target: { value: 'bc-1' } }));
+    expect(rows().map((r) => textOf(r.findByType('strong')))).toEqual(['Alpha Salon']);
   });
 
   const section = (tree, id) => tree.root.find((n) => n.type === 'section' && n.props['aria-labelledby'] === id);

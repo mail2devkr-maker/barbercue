@@ -163,7 +163,7 @@ describe('selectedAdminGroup', () => {
   it('greets on the dashboard with quick periods, and leaves its menus as on every page', () => {
     pathname = '/dashboard/admin/command-center';
     const tree = render();
-    expect(subnavLinks(tree)).toContain('Performance Trends');
+    expect(subnavLinks(tree).slice(0, 3)).toEqual(['Executive Overview', 'Salon performance', 'Performance Trends']);
     expect(textOf(tree.root.findByType('h1'))).toContain(', Admin');
     const picks = tree.root.findByProps({ 'aria-label': 'Quick periods' }).findAllByType('button');
     expect(picks.map(textOf)).toEqual(['Today', 'Last 7 days', 'Last 30 days', 'This month']);

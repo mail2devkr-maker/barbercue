@@ -1577,14 +1577,14 @@ export class AuthService {
             providerSub: identity.sub,
           },
         },
-        include: { user: { include: { roles: true } } },
+        include: { user: { include: { roles: true, profile: { select: { displayName: true } } } } },
       });
       if (linked) return linked.user;
       if (!identity.email) return null;
 
       const candidate = await tx.user.findUnique({
         where: { email: identity.email },
-        include: { roles: true },
+        include: { roles: true, profile: { select: { displayName: true } } },
       });
       // Global-admin-scope fix: PLATFORM_ADMIN is only ever a global role (salonId: null — see
       // UserRole's own doc comment); a salon-scoped PLATFORM_ADMIN row (which should never exist —
@@ -1639,6 +1639,7 @@ export class AuthService {
         user.email,
         user.preferredLanguage,
         user.passwordHash,
+        user.profile?.displayName,
       ),
       tokens,
     };
@@ -1674,7 +1675,7 @@ export class AuthService {
   ): Promise<{ user: MeResponse; tokens: AuthTokens }> {
     const user = await this.prisma.user.findUnique({
       where: { email },
-      include: { roles: true },
+      include: { roles: true, profile: { select: { displayName: true } } },
     });
     // Global-admin-scope fix: PLATFORM_ADMIN is only ever a global role (salonId: null) — a
     // salon-scoped PLATFORM_ADMIN row must never grant admin-login eligibility.
@@ -1723,6 +1724,7 @@ export class AuthService {
         user.email,
         user.preferredLanguage,
         user.passwordHash,
+        user.profile?.displayName,
       ),
       tokens,
     };
@@ -2211,8 +2213,7 @@ export class AuthService {
         HttpStatus.UNAUTHORIZED,
       );
     }
-    const displayName = user.profile?.displayName?.trim();
-    const me = this.toMeResponse(
+    return this.toMeResponse(
       user.id,
       tokenRoles,
       tokenAudience,
@@ -2220,8 +2221,8 @@ export class AuthService {
       user.email,
       user.preferredLanguage,
       user.passwordHash,
+      user.profile?.displayName,
     );
-    return displayName ? { ...me, displayName } : me;
   }
 
   /** PATCH auth/language (Phase 14) — the caller's own tokenRoles/audience are reused as-is;
@@ -2555,7 +2556,9 @@ export class AuthService {
     email: string | null,
     preferredLanguage: Language,
     passwordHash: string | null | undefined,
+    displayName?: string | null,
   ): MeResponse {
+    const name = displayName?.trim();
     return {
       id,
       roles,
@@ -2564,6 +2567,7 @@ export class AuthService {
       email,
       preferredLanguage,
       passwordConfigured: Boolean(passwordHash),
+      ...(name ? { displayName: name } : {}),
     };
   }
 }

@@ -227,7 +227,7 @@ export function DashboardHome({ overview, roles, delegated, onExport }: { overvi
     cancelled > 0 && { key: "cancelled", tone: "bad", icon: "xCircle" as const, title: `${count(cancelled, "cancellation", "cancellations")} (${shortChange(kpis.cancelled, "number", "down").text})`, text: "See the cancelled bookings", href: list("CANCELLED") },
     noShow > 0 && { key: "noshow", tone: "warn", icon: "userOff" as const, title: `${count(noShow, "no-show", "no-shows")}${kpis.noShowRatePercent.current === null ? "" : ` (${formatPercent(kpis.noShowRatePercent.current)})`}`, text: "Consider a reminder for these salons", href: list("NO_SHOW") },
     never > 0 && { key: "never", tone: "brand", icon: "store" as const, title: `${count(never, "salon", "salons")} onboarded, not activated`, text: "Follow up with the sales team", href: "/dashboard/admin/onboarding" },
-    atRisk > 0 && { key: "risk", tone: "warn", icon: "trend" as const, title: `${count(atRisk, "salon", "salons")} at risk`, text: "Visits dropped sharply from the month before", href: "#cc-shops" },
+    atRisk > 0 && { key: "risk", tone: "warn", icon: "trend" as const, title: `${count(atRisk, "salon", "salons")} at risk`, text: "Visits dropped sharply from the month before", href: "/dashboard/admin/command-center/salons" },
   ].filter((a) => a !== false);
 
   return (
