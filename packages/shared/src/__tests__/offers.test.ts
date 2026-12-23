@@ -1,5 +1,6 @@
 import {
   describeOfferSchedule,
+  offerHasSchedule,
   offerScheduleApplies,
   createOfferSchema,
   offerListQuerySchema,
@@ -162,5 +163,21 @@ describe("shop offers on a whole visit", () => {
     expect(bestVisitOffer([visitOffer(), flat], [cut])).toMatchObject({ offer: { id: "o2" }, saving: 100 });
     expect(bestVisitOffer([visitOffer(), flat], [cut, spa])).toMatchObject({ offer: { id: "o1" }, saving: 200 });
     expect(bestVisitOffer([visitOffer({ serviceIds: ["other"] })], [cut])).toBeNull();
+  });
+});
+
+describe("all seven days ticked", () => {
+  const everyDay = { applicableDays: [0, 1, 2, 3, 4, 5, 6], dailyStartTime: null, dailyEndTime: null };
+
+  it("is the same as no day rule", () => {
+    expect(offerHasSchedule(everyDay)).toBe(false);
+    expect(describeOfferSchedule(everyDay)).toBeNull();
+  });
+
+  it("keeps a daily time window, and six days are still a rule", () => {
+    const window = { ...everyDay, dailyStartTime: "14:00", dailyEndTime: "17:00" };
+    expect(offerHasSchedule(window)).toBe(true);
+    expect(describeOfferSchedule(window)).toBe("14:00–17:00");
+    expect(offerHasSchedule({ ...everyDay, applicableDays: [0, 1, 2, 3, 4, 5] })).toBe(true);
   });
 });

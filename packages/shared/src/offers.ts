@@ -281,9 +281,12 @@ export interface OfferSchedule {
   dailyEndTime: string | null;
 }
 
+/** All seven days ticked is the same as none ticked: the offer runs every day. */
+const onlySomeDays = (schedule: OfferSchedule) => schedule.applicableDays.length > 0 && new Set(schedule.applicableDays).size < 7;
+
 /** True when the offer only applies on some days or at some times (Happy Hours). */
 export function offerHasSchedule(schedule: OfferSchedule): boolean {
-  return schedule.applicableDays.length > 0 || !!(schedule.dailyStartTime && schedule.dailyEndTime);
+  return onlySomeDays(schedule) || !!(schedule.dailyStartTime && schedule.dailyEndTime);
 }
 
 const minutesOf = (time: string) => {
@@ -308,7 +311,7 @@ const DAY_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 /** "Mon–Fri, 14:00–17:00" style summary of an offer's schedule, or null when it has none. */
 export function describeOfferSchedule(schedule: OfferSchedule): string | null {
   if (!offerHasSchedule(schedule)) return null;
-  const days = [...schedule.applicableDays].sort((a, b) => a - b);
+  const days = onlySomeDays(schedule) ? [...schedule.applicableDays].sort((a, b) => a - b) : [];
   const weekdays = days.length === 5 && days.every((day, index) => day === index + 1);
   const dayText = days.length === 0 ? "" : weekdays ? "Mon–Fri" : days.map((day) => DAY_SHORT[day]).join(", ");
   const timeText = schedule.dailyStartTime && schedule.dailyEndTime ? `${schedule.dailyStartTime}–${schedule.dailyEndTime}` : "";
