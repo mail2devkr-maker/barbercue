@@ -49,6 +49,7 @@ export * from './home-services';
 export * from './maintenance';
 export * from './talent';
 export * from './talent-copy';
+export * from './talent-words';
 export * from './talent-hiring';
 export * from './talent-instant';
 export * from './visitor-intelligence';

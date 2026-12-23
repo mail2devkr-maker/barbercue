@@ -6,7 +6,12 @@ import OwnerInventoryScreen from '../screens/owner/OwnerInventoryScreen';
 import OwnerBusinessScreen from '../screens/owner/OwnerBusinessScreen';
 import OwnerSettingsScreen from '../screens/owner/OwnerSettingsScreen';
 import OwnerQrPosterScreen from '../screens/owner/OwnerQrPosterScreen';
+import OwnerPhotosVideosScreen from '../screens/owner/OwnerPhotosVideosScreen';
+import OwnerConnectScreen from '../screens/owner/OwnerConnectScreen';
+import OwnerConnectChatScreen from '../screens/owner/OwnerConnectChatScreen';
+import OwnerHireStaffScreen from '../screens/owner/OwnerHireStaffScreen';
 import { useLanguage } from '../lib/language-context';
+import { useThemeTokens } from '../lib/theme-mode';
 
 export type OwnerShopSection = 'services' | 'chairs' | 'staff' | 'hours' | 'payment-qr';
 
@@ -20,6 +25,10 @@ export type OwnerShopStackParamList = {
   OwnerBusiness: { initialPanel?: 'analytics' | 'insights' | 'report' | 'sources' | 'team' | 'schedule' | 'subscription' | 'contacts' | 'demo' | 'cancellations' | 'invoices' | 'payments' | 'reviews' | 'offers' | 'verification'; openInvoiceId?: string } | undefined;
   OwnerSettings: undefined;
   OwnerQrPoster: undefined;
+  OwnerPhotosVideos: undefined;
+  OwnerConnect: undefined;
+  OwnerConnectChat: { conversationId: string; title?: string };
+  OwnerHireStaff: undefined;
 };
 
 const Stack = createNativeStackNavigator<OwnerShopStackParamList>();
@@ -29,14 +38,20 @@ const Stack = createNativeStackNavigator<OwnerShopStackParamList>();
 // small native stack instead, same shape as DashboardAccountStack. Services/Chairs/Staff/Hours/
 // Photos all stay on the root screen (they're forms/lists, not a drill-down flow).
 export default function OwnerShopStack() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const hi = language === 'HI';
+  const { color, surface } = useThemeTokens();
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator screenOptions={{ headerShown: false, headerStyle: { backgroundColor: surface.card }, headerTintColor: color.ink, contentStyle: { backgroundColor: color.surface } }}>
       <Stack.Screen name="OwnerShop" component={OwnerShopScreen} />
       <Stack.Screen name="OwnerInventory" component={OwnerInventoryScreen} options={{ headerShown: true, title: 'Inventory' }} />
       <Stack.Screen name="OwnerBusiness" component={OwnerBusinessScreen} options={{ headerShown: true, title: 'Business center' }} />
       <Stack.Screen name="OwnerSettings" component={OwnerSettingsScreen} options={{ headerShown: true, title: 'Shop settings' }} />
       <Stack.Screen name="OwnerQrPoster" component={OwnerQrPosterScreen} options={{ headerShown: true, title: 'Shop QR poster' }} />
+      <Stack.Screen name="OwnerPhotosVideos" component={OwnerPhotosVideosScreen} options={{ headerShown: true, title: hi ? 'फ़ोटो और वीडियो' : 'Photos & Videos' }} />
+      <Stack.Screen name="OwnerConnect" component={OwnerConnectScreen} options={{ headerShown: true, title: 'FastQue Connect' }} />
+      <Stack.Screen name="OwnerConnectChat" component={OwnerConnectChatScreen} options={({ route }) => ({ headerShown: true, title: route.params.title ?? 'Chat' })} />
+      <Stack.Screen name="OwnerHireStaff" component={OwnerHireStaffScreen} options={{ headerShown: true, title: hi ? 'स्टाफ़ भर्ती' : 'Hire Staff' }} />
       <Stack.Screen name="OwnerCustomers" component={OwnerCustomersScreen} options={{ headerShown: true, title: t.customersLabel }} />
       <Stack.Screen
         name="OwnerCustomerDetail"

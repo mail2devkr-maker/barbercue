@@ -81,7 +81,7 @@ function ownerMenuSections(hi: boolean, nav: () => TabNav | null, shopId: () => 
         { key: 'b-cancel', label: L('Cancelled bookings', 'रद्द बुकिंग'), onPress: filter('cancelled') },
         { key: 'calendar', label: L('Calendar', 'कैलेंडर'), onPress: tab('OwnerBookingsTab', { view: 'day' }) },
         { key: 'customers', label: L('Customers', 'ग्राहक'), onPress: shop('OwnerCustomers') },
-        { key: 'connect', label: `FastQue Connect${onSite}`, onPress: site('connect') },
+        { key: 'connect', label: 'FastQue Connect', onPress: shop('OwnerConnect') },
         { key: 'home-services', label: L('Home Services', 'होम सर्विस') + onSite, onPress: site('home-services') },
       ],
     },
@@ -92,6 +92,10 @@ function ownerMenuSections(hi: boolean, nav: () => TabNav | null, shopId: () => 
         { key: 'staff-schedule', label: L('Staff Schedule', 'टीम का शेड्यूल'), onPress: panel('schedule') },
         { key: 'team', label: L('Staff Performance', 'टीम का प्रदर्शन'), onPress: panel('team') },
       ],
+    },
+    {
+      title: L('Hire Staff', 'स्टाफ़ भर्ती'),
+      items: [{ key: 'hire-staff', label: L('Hire Staff', 'स्टाफ़ भर्ती'), onPress: shop('OwnerHireStaff') }],
     },
     {
       title: L('Business', 'बिज़नेस'),
@@ -115,7 +119,7 @@ function ownerMenuSections(hi: boolean, nav: () => TabNav | null, shopId: () => 
       items: [
         { key: 'shop', label: L('Full shop page', 'पूरी दुकान'), onPress: shop('OwnerShop', { section: undefined }) },
         { key: 'services', label: L('Services', 'सेवाएँ'), onPress: section('services') },
-        { key: 'photos-videos', label: L('Photos & Videos', 'फ़ोटो और वीडियो') + onSite, onPress: site('photos-videos') },
+        { key: 'photos-videos', label: L('Photos & Videos', 'फ़ोटो और वीडियो'), onPress: shop('OwnerPhotosVideos') },
         { key: 'settings', label: L('Shop Settings', 'दुकान की सेटिंग'), onPress: shop('OwnerSettings') },
         { key: 'location', label: L('Shop Location', 'दुकान का स्थान'), onPress: shop('OwnerShop', { section: undefined, openLocation: true }) },
         { key: 'inventory', label: L('Inventory', 'इन्वेंटरी'), onPress: shop('OwnerInventory') },
