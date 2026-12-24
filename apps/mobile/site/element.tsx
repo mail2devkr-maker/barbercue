@@ -1,7 +1,7 @@
 import { Fragment, isValidElement, memo, useContext, useEffect, useLayoutEffect, useReducer, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { Animated, Pressable, ScrollView, Text, View, type LayoutChangeEvent } from 'react-native';
 import { UpContext, type Kind, type PressLink, type Slot, type Up } from './context';
-import { here } from './here';
+import { here, type Sheet } from './here';
 import { pseudoOf, toPx, type Node, type Place } from './css';
 import { Facade, makeEvent } from './dom';
 import { Field, SelectField } from './fields';
@@ -30,6 +30,8 @@ interface Thing { element: ReactElement; el: ElProps | null; node: Node | null; 
   drawn: Node | null }
 type Item = Words | Thing;
 const isWords = (item: Item): item is Words => 'words' in item;
+
+const inBar = (node: Node | null): boolean => Boolean(node) && (/^(header|nav)$/.test(node!.tag) || inBar(node!.parent));
 
 /** What components turned out to draw: inline or a block. Known from their first time on. */
 const learned = new Map<unknown, Kind>();
@@ -547,13 +549,17 @@ export function El({ t, p, at, slot, trim }: ElProps): ReactNode {
     if (id) up.page.ids.set(id, facade);
     return () => { up.el?.children.delete(facade); if (id && up.page.ids.get(id) === facade) up.page.ids.delete(id); };
   }, [facade, up.el, up.page, p.id]);
-  const sheet = (String(p['aria-modal']) === 'true' || (t === 'button' && String(p['aria-expanded']) === 'true')) && !gone;
+  // What the phone's back button closes first: pop-ups and open menus, not fold-outs in the page.
+  const menu = t === 'button' && String(p['aria-expanded']) === 'true' && (p['aria-haspopup'] !== undefined || inBar(node));
+  const sheet = (menu || String(p['aria-modal']) === 'true') && !gone;
+  const tapAgain = useRef<unknown>(null);
+  useEffect(() => { tapAgain.current = p.onClick; });
   useEffect(() => {
     if (!sheet) return undefined;
-    const open = facade ?? memory;
+    const open: Sheet = { facade, close: menu ? () => (tapAgain.current as ((e: unknown) => void) | undefined)?.(makeEvent('click', facade as Facade)) : null };
     here.sheets.add(open);
     return () => { here.sheets.delete(open); };
-  }, [sheet, facade, memory]);
+  }, [sheet, menu, facade]);
   const ref = p.ref as ((el: unknown) => void) | { current: unknown } | undefined;
   useLayoutEffect(() => {
     if (!ref || !facade) return undefined;

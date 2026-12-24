@@ -198,15 +198,15 @@ let asked: object | undefined;
 /** The phone's back button closes what the Escape key closes on the website. True: something was open. */
 export function escape(): boolean {
   let used = false;
-  // Menus of the bars at the top and bottom, not fold-outs in the page.
-  const inBar = (f: Facade | null | undefined): boolean => Boolean(f) && (/^(HEADER|NAV)$/.test(f!.tagName ?? '') || inBar(f!.parent));
-  const [sheet] = ([...here.sheets].reverse() as Facade[]).filter((f) => !f.props || !('aria-expanded' in f.props) || 'aria-haspopup' in f.props || inBar(f));
+  const sheet = [...here.sheets].pop();
   // A pop-up that stays open anyway does not keep people on the page: the next press goes back.
   if (sheet && sheet !== asked) { asked = sheet; used = true; } else asked = undefined;
   const event = { key: 'Escape', preventDefault() { used = true; }, stopPropagation() {}, target: body };
-  for (let f: Facade | null | undefined = sheet; f; f = f.parent) (f.props?.onKeyDown as ((e: unknown) => void) | undefined)?.(event);
+  for (let f: Facade | null | undefined = sheet?.facade; f; f = f.parent) (f.props?.onKeyDown as ((e: unknown) => void) | undefined)?.(event);
   documentEvents.emit('keydown', event);
   windowEvents.emit('keydown', event);
+  // A menu that does not listen to the key.
+  if (sheet?.close) setTimeout(() => { if (here.sheets.has(sheet)) sheet.close?.(); }, 80);
   return used;
 }
 
