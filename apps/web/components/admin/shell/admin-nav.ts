@@ -4,7 +4,7 @@ import { canOpenAdminPath } from "../../../lib/admin-route-access";
 import { payLinksEnabled } from "../../../lib/dashboard-flags";
 import { connectLinksEnabledFlag, directCommerceLinksEnabled, growthAiLinksEnabled, homeServicesLinksEnabled, visitorIntelEnabled, workMarketplaceLinksEnabled } from "../../../lib/dashboard-flags";
 import { ADMIN_HOME_TABS } from "../../home/admin-home-tabs";
-import { talentLinksEnabled } from "../../../lib/dashboard-flags";
+import { fieldTrackingEnabled, talentLinksEnabled } from "../../../lib/dashboard-flags";
 
 // The ONE definition of the admin app's navigation (sidebar, icon rail and the "planned" pages all
 // read it). `live` items are real pages backed by real data. `planned` items exist so the structure
@@ -145,6 +145,7 @@ export const ADMIN_NAV_ITEMS: ReadonlyArray<AdminNavItem> = [
   { id: "give-credits", label: "Give Credits", group: "CUSTOMERS", href: "/dashboard/admin/credits", status: "live" },
 
   { id: "field-crm-2", label: "Field CRM 2.0", group: "SALES", href: "/dashboard/admin/field-crm", status: "live" },
+  ...(fieldTrackingEnabled() ? [{ id: "field-intelligence", label: "Field Intelligence", group: "SALES" as const, href: "/dashboard/admin/field-intelligence", status: "live" as const }] : []),
   { id: "onboarding-review", label: "Onboarding Review", group: "SALES", href: "/dashboard/admin/onboarding-review", status: "live" },
   { id: "field-crm", label: "Field CRM", group: "SALES", href: "/dashboard/admin/crm", status: "live" },
   { id: "crm-analytics", label: "Sales Executives", group: "SALES", href: "/dashboard/admin/crm/analytics", status: "live" },
