@@ -30,9 +30,13 @@ const write = (file, text) => {
   fs.writeFileSync(file, text);
 };
 
+/** Only in the app: it has a bar of its own at the bottom (time/Nav.tsx), so the website's stays away with its room. */
+const IN_APP = { 'dashboard-shell.module.css': '\n@media (max-width: 960px) { .bottomNav { display: none; } .frame { padding-bottom: 24px; } }\n' };
+
 function writeCss(file) {
   write(cssOutput(file), cssModuleSource(file, {
     scope: /\.module\.css$/.test(file) ? scopeOf(file, web) : null,
+    more: IN_APP[path.basename(file)],
     imports: (from) => `./${path.basename(cssOutput(path.resolve(path.dirname(file), from)))}`,
   }));
 }

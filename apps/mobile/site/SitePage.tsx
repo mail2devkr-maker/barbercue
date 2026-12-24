@@ -102,7 +102,10 @@ function compose(match: Match | null, href: string): ReactElement {
 
 const isDark = (color: string) => { const c = rgba(color); return Boolean(c) && 0.299 * c![0] + 0.587 * c![1] + 0.114 * c![2] < 140; };
 
-export function SitePage({ href: first, navigation, focused = true }: { href: string; navigation: SiteNavigation; focused?: boolean }) {
+/** Something of the app below the page, `high` points without the phone's own edge. */
+export interface Foot { high: number; draw: (href: string) => ReactNode }
+
+export function SitePage({ href: first, navigation, focused = true, foot }: { href: string; navigation: SiteNavigation; focused?: boolean; foot?: Foot }) {
   const { width, height } = useWindowDimensions();
   const safe = useSafeAreaInsets();
   const { language } = useLanguage();
@@ -123,7 +126,9 @@ export function SitePage({ href: first, navigation, focused = true }: { href: st
   const pathname = decodeURI(href.split(/[?#]/)[0]);
   const match = useMemo(() => findRoute(pathname), [pathname]);
   const vars = useSyncExternalStore(rootVars.subscribe, () => rootVars.now, () => rootVars.now);
-  const env = useMemo<Env>(() => ({ vars, width, height: Math.round(height - safe.top - safe.bottom), theme, lang: language as Env['lang'] }), [vars, width, height, safe.top, safe.bottom, theme, language]);
+  const below = foot?.draw(href) ?? null;
+  const room = Math.round(height - safe.top - safe.bottom - (below ? foot!.high : 0));
+  const env = useMemo<Env>(() => ({ vars, width, height: room, theme, lang: language as Env['lang'] }), [vars, width, room, theme, language]);
   const root = rootOf(env);
   const translate = translatorFor(language, /^\/(dashboard|employee|work)(\/|$)/.test(pathname));
 
@@ -180,7 +185,7 @@ export function SitePage({ href: first, navigation, focused = true }: { href: st
   const strip = topColor ?? paper;
   const [pulling, setPulling] = useState(false);
   return (
-    <View style={{ flex: 1, backgroundColor: strip, paddingTop: safe.top, paddingBottom: safe.bottom }}>
+    <View style={{ flex: 1, backgroundColor: strip, paddingTop: safe.top, paddingBottom: below ? 0 : safe.bottom }}>
       {focused ? <StatusBar style={isDark(strip) ? 'light' : 'dark'} /> : null}
       <View style={{ flex: 1, backgroundColor: paper }}>
         <View style={{ flex: 1 }}>
@@ -199,6 +204,7 @@ export function SitePage({ href: first, navigation, focused = true }: { href: st
           <Above store={store} />
         </View>
       </View>
+      {below}
       <Questions translate={translate} />
     </View>
   );

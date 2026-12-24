@@ -128,8 +128,8 @@ const supported = (params) => {
  * @param {string} file absolute path
  * @param {{ scope?: string | null, imports?: (from: string) => string }} options scope: prefix of a CSS module's class names
  */
-function compileCss(file, { scope = null, imports } = {}) {
-  const root = postcss.parse(fs.readFileSync(file, 'utf8'), { from: file });
+function compileCss(file, { scope = null, imports, more = '' } = {}) {
+  const root = postcss.parse(fs.readFileSync(file, 'utf8') + more, { from: file });
   const name = scope === null ? (c) => c : (c) => `${scope}__${c}`;
   const classes = new Map();
   const local = (c) => {

@@ -32,6 +32,7 @@ export function Img({ node, style, p, press, facade }: { node: Node; style: Styl
     if ((s.width === undefined || s.height === undefined) && s.aspectRatio === undefined && ratio) s.aspectRatio = ratio;
     if (s.width === undefined && s.height === undefined && s.maxWidth) s.width = '100%';
   }
+  if (s.position === 'static') s.position = 'relative'; // its own parts are tied to its edges
   // The phone would add the height of the picture file itself.
   if (typeof s.width === 'number' && s.height === undefined && s.aspectRatio) s.height = s.width / Number(s.aspectRatio);
   if (fillsFrame(node)) {

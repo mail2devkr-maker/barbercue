@@ -20,7 +20,7 @@ const FIXED: Record<string, string> = {
   MyBookings: '/account/bookings', BookingsTab: '/account/bookings', MyInvoices: '/account/invoices', InvoiceDetail: '/account/invoices',
   QueueHome: '/account/live-queue', QueueTab: '/account/live-queue',
   Account: '/account/profile', AccountTab: '/account/profile', MyProfile: '/account/profile', MyReviews: '/account/reviews',
-  RecentlyViewed: '/account', Notifications: '/account', CreditsHistory: '/account/rewards', RegisterShop: '/dashboard/register-shop',
+  RecentlyViewed: '/account', Notifications: '/account/notifications', CreditsHistory: '/account/rewards', RegisterShop: '/dashboard/register-shop',
   IssueDropBox: '/issue-dropbox', Messages: '/account/messages', Jobs: '/jobs', JobSearch: '/talent/jobs', Professionals: '/talent/professionals',
   JobRegister: '/talent/register', JobProfile: '/talent/profile', JobResume: '/talent/profile/resume', ShiftCode: '/talent/attend',
   HomeServices: '/home-services', HomeSearch: '/home-services/search', HomeBooking: '/home-services/booking', HomeAccount: '/account/home-services', HomeCommunity: '/home-services/community',

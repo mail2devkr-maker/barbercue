@@ -169,6 +169,12 @@ export default function App() {
     WorkSans_500Medium,
     WorkSans_600SemiBold,
     WorkSans_700Bold,
+    // The guest and customer screens (time/look.ts).
+    'AnekLatin-Regular': require('./assets/fonts/AnekLatin-Regular.ttf'),
+    'AnekLatin-Medium': require('./assets/fonts/AnekLatin-Medium.ttf'),
+    'AnekLatin-SemiBold': require('./assets/fonts/AnekLatin-SemiBold.ttf'),
+    'AnekLatin-Bold': require('./assets/fonts/AnekLatin-Bold.ttf'),
+    'AnekLatinCondensed-Bold': require('./assets/fonts/AnekLatinCondensed-Bold.ttf'),
   });
 
   return (
