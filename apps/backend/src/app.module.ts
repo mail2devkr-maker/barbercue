@@ -51,6 +51,7 @@ import { CommerceModule } from './commerce/commerce.module';
 import { GrowthModule } from './growth/growth.module';
 import { OnboardingModule } from './onboarding/onboarding.module';
 import { CrmModule } from './crm/crm.module';
+import { FieldTrackingModule } from './field-tracking/field-tracking.module';
 import { VisitorIntelModule } from './visitor-intel/visitor-intel.module';
 import { VideoStudioModule } from './video-studio/video-studio.module';
 import { WorkModule } from './work/work.module';
@@ -112,6 +113,8 @@ import { ProfessionalCommitmentsModule } from './common/professional-commitments
     // Before AdminModule so admin/onboarding/* never meets a broader admin route first.
     OnboardingModule,
     CrmModule,
+    // Field sales tracking (field-tracking/* routes; off unless FIELD_TRACKING_ENABLED=true).
+    FieldTrackingModule,
     VisitorIntelModule,
     VideoStudioModule,
     AdminModule,

@@ -1,0 +1,27 @@
+/* Additions to the shared admin dashboard look (visitor-intel/vi.module.css). */
+nav.tabs { scrollbar-width: none; }
+.map { height: 480px; isolation: isolate; }
+.split { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); gap: 14px; align-items: start; }
+.people { display: grid; gap: 8px; max-height: 480px; overflow-y: auto; }
+.person { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 10px 12px; border: 1px solid var(--vi-line); border-radius: 12px; background: var(--vi-card); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.person:hover, .personOn { border-color: var(--vi-pink); }
+.person:focus-visible { outline: 2px solid var(--vi-pink); outline-offset: 2px; }
+.person small { display: block; color: var(--vi-muted); font-size: 0.78rem; overflow-wrap: anywhere; }
+.status { width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; }
+.stale { opacity: 0.55; transition: opacity 0.15s; }
+.alerts { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 0.85rem; }
+.alerts li { padding: 8px 0; border-bottom: 1px solid var(--vi-line); }
+.alerts time { display: block; color: var(--vi-muted); font-size: 0.76rem; }
+.player { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; margin-top: 12px; }
+.player input { width: 100%; accent-color: var(--vi-pink); }
+.photo { display: block; width: 100%; max-height: 60vh; object-fit: contain; border-radius: 12px; background: #000; margin-bottom: 14px; }
+.facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; margin: 0; font-size: 0.86rem; }
+.facts dt { color: var(--vi-muted); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.flag { display: grid; gap: 8px; padding: 14px; border: 1px solid var(--vi-line); border-radius: 14px; background: var(--vi-card-2); }
+.flag h3 { margin: 0; font-size: 0.95rem; }
+.flag p { margin: 0; font-size: 0.85rem; }
+.employee { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--vi-line); }
+.visitPin { border-radius: 4px; border: 2px solid #ffffff; background: #ff6f91; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.5); }
+@media (max-width: 900px) { .split { grid-template-columns: minmax(0, 1fr); } .people { max-height: none; } }
+@media (max-width: 600px) { .map { height: 320px; } .player { grid-template-columns: auto 1fr; } .player > span { grid-column: span 2; } .employee { grid-template-columns: minmax(0, 1fr); } }
