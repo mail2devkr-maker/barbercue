@@ -733,7 +733,7 @@ export function El({ t, p, at, slot, trim }: ElProps): ReactNode {
       const fits = ends[ends.length - 1] + wordsWidth(sign, aside.text) <= (room ?? node.env.width);
       const foot = Number(style.paddingBottom) || 0;
       style = { ...style, position: style.position === 'static' ? 'relative' : style.position, paddingBottom: fits ? foot : Math.max(foot, aside.text.size * 1.55) };
-      body = <>{body}<Text style={[textStyle(aside.text) as Style, { position: 'absolute', right: Number(style.paddingRight) || 0, top: (Number(style.paddingTop) || 0) + (ends.length - (fits ? 1 : 0)) * lineHeight(node.text) }]}>{sign}</Text></>;
+      body = <>{body}<Text style={[textStyle(aside.text) as Style, { position: 'absolute', right: Number(style.paddingRight) || 0, top: (Number(style.paddingTop) || 0) + (ends.length - (fits ? 1 : 0)) * (lineHeight(node.text) ?? node.text.size * 1.2) }]}>{sign}</Text></>;
     }
     if (shares && isPainted(node)) {
       // Its colour ends where the box ends, so the margins of its children go around it.

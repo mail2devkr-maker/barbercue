@@ -30,7 +30,7 @@ export async function pickFiles({ accept, multiple, capture }: { accept: string;
   return chosen.canceled ? [] : chosen.assets.map((a) => asFile({ uri: a.uri, name: a.name, type: a.mimeType ?? 'application/octet-stream', size: a.size ?? 0 }));
 }
 
-const fromAsset = (a: { uri: string; fileName?: string | null; mimeType?: string; fileSize?: number; type?: string }): FilePick => {
+const fromAsset = (a: import('expo-image-picker').ImagePickerAsset): FilePick => {
   const end = /\.(\w{2,5})(?:\?|$)/.exec(a.uri)?.[1]?.toLowerCase() ?? (a.type === 'video' ? 'mp4' : 'jpg');
   return asFile({ uri: a.uri, name: a.fileName ?? `photo.${end}`, type: a.mimeType ?? (a.type === 'video' ? 'video/mp4' : `image/${end === 'jpg' ? 'jpeg' : end}`), size: a.fileSize ?? 0 });
 };
