@@ -8,18 +8,19 @@ import { useAuth } from "./auth-context";
 /** An owner's dashboard stays covered while the answer is on its way, but never longer than this. */
 const WAIT_MS = 4000;
 const AGAIN_MS = 60_000;
+/** One entry for each person and document: a shop owner can also be a customer on the same device. */
 const KEY = "fq-terms:";
 
-function remembered(userId: string, version: string): boolean {
+function remembered(who: string, version: string): boolean {
   try {
-    return window.localStorage.getItem(KEY + userId) === version;
+    return window.localStorage.getItem(KEY + who) === version;
   } catch {
     return false;
   }
 }
-function remember(userId: string, version: string) {
+function remember(who: string, version: string) {
   try {
-    window.localStorage.setItem(KEY + userId, version);
+    window.localStorage.setItem(KEY + who, version);
   } catch {
     /* asked again on the next page load; the server knows the answer */
   }
@@ -38,12 +39,12 @@ export function useTerms(): { document: TermsDocument | null; state: "none" | "c
   const [answer, setAnswer] = useState<{ who: string; ask: boolean } | null>(null);
 
   useEffect(() => {
-    if (!who || !userId || !version || remembered(userId, version)) return undefined;
+    if (!who || !version || remembered(who, version)) return undefined;
     let gone = false;
     const check = () =>
       apiFetch<TermsStatusDto>(`${LEGAL_PATHS.root}/${LEGAL_PATHS.terms}`)
         .then((status) => {
-          if (status.accepted) remember(userId, version);
+          if (status.accepted) remember(who, version);
           // An older or newer server than this page: only its own version can be accepted here.
           if (!gone) setAnswer({ who, ask: !status.accepted && status.version === version });
         })
@@ -59,21 +60,21 @@ export function useTerms(): { document: TermsDocument | null; state: "none" | "c
       clearTimeout(giveUp);
       clearInterval(again);
     };
-  }, [who, userId, version]);
+  }, [who, version]);
 
   const accept = useCallback(
     async ({ language }: Pick<AcceptTermsInput, "language">) => {
-      if (!userId || !document || !version || !who) return;
+      if (!who || !document || !version) return;
       await apiFetch<TermsStatusDto>(`${LEGAL_PATHS.root}/${LEGAL_PATHS.accept}`, {
         method: "POST",
         body: JSON.stringify({ document, version, language, channel: "WEB" } satisfies AcceptTermsInput),
       });
-      remember(userId, version);
+      remember(who, version);
       setAnswer({ who, ask: false });
     },
-    [userId, document, version, who],
+    [document, version, who],
   );
 
-  if (!who || !userId || !version || (answer?.who !== who && remembered(userId, version))) return { document, state: "none", accept };
+  if (!who || !version || (answer?.who !== who && remembered(who, version))) return { document, state: "none", accept };
   return { document, state: answer?.who !== who ? "checking" : answer.ask ? "ask" : "none", accept };
 }
