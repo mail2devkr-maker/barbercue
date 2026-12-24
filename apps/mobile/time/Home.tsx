@@ -234,7 +234,7 @@ function Again({ booking, locale }: { booking: BookingDetailDto; locale: string 
       };
       const firstOf = async (dates: string[]) => { for (const date of dates) { const slot = gone ? undefined : await free(date); if (slot) return { date, slot }; } return null; };
       // Tomorrow, or the first free day after it; then Saturday, or the next free day.
-      const days = Array.from({ length: 9 }, (_, i) => addZonedCalendarDays(today, i + 1));
+      const days = Array.from({ length: 6 }, (_, i) => addZonedCalendarDays(today, i + 1)); // a weekday alone names only the next six days
       const first = await firstOf(days.slice(0, 3));
       const later = first ? days.filter((d) => d > first.date) : [];
       const second = await firstOf([...new Set([...later.filter((d) => zonedDateToDayOfWeek(d) === 6), ...later])].slice(0, 3));
