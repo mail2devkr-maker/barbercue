@@ -38,6 +38,7 @@ const REPLACED = {
   'components/assistant/ActionAssistant': at('adapters/nothing.tsx'),
   'components/language/SiteLanguage': at('adapters/nothing.tsx'),
   'components/layout/MaintenanceOverlay': at('adapters/nothing.tsx'),
+  'components/legal/TermsGate': at('adapters/nothing.tsx'),
   'components/analytics/UniqueVisitorTracker': at('adapters/nothing.tsx'),
   'components/analytics/MetaPixel': at('adapters/nothing.tsx'),
 };

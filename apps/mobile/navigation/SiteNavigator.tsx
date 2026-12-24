@@ -3,12 +3,9 @@ import { View } from 'react-native';
 import { StackActions, useIsFocused, useNavigation, useNavigationState, useRoute, type ParamListBase, type RouteProp } from '@react-navigation/native';
 import { createNativeStackNavigator, type NativeStackNavigationProp } from '@react-navigation/native-stack';
 import AssistantScreen from '../screens/AssistantScreen';
-import StyleAdvisorScreen from '../screens/StyleAdvisorScreen';
-import StyleGalleryScreen from '../screens/StyleGalleryScreen';
 import { AssistantFab } from '../components/assistant/AssistantFab';
 import { useAuth } from '../lib/auth-context';
 import { takePendingCustomerDestination } from '../lib/customer-navigation-intent';
-import { useLanguage } from '../lib/language-context';
 import { subscribeToCustomerBookingPushNavigation, subscribeToCustomerChatPushNavigation } from '../lib/push-navigation';
 import { subscribeQueueArrivalNavigation } from '../lib/queue-push-navigation';
 import { siteHrefFor } from '../lib/site-routes';
@@ -22,8 +19,13 @@ import Join from '../time/Join';
 import LiveTurn from '../time/LiveTurn';
 import Menu, { News } from '../time/Menu';
 import { Nav, NAV_HIGH } from '../time/Nav';
+import Looks from '../time/Looks';
 import { Logo } from '../time/parts';
 import Salon from '../time/Salon';
+import Styles from '../time/Styles';
+import Try from '../time/Try';
+import Visit from '../time/Visit';
+import Visits from '../time/Visits';
 import { navigationRef } from './navigation-ref';
 import { useStackOptions } from './screenOptions';
 
@@ -35,13 +37,14 @@ import { useStackOptions } from './screenOptions';
 type SiteParams = { Site: { href: string } } & TimeParams & ParamListBase;
 const TIME: Array<[keyof TimeParams, () => ReactNode]> = [
   ['TimeHome', Home], ['TimeExplore', Explore], ['TimeSalon', Salon], ['TimeJoin', Join], ['TimeBook', Book], ['TimeTurn', LiveTurn], ['TimeMenu', Menu], ['TimeNews', News],
+  ['TimeVisits', Visits], ['TimeVisit', Visit], ['TimeStyles', Styles], ['TimeTry', Try], ['TimeLooks', Looks],
 ];
 const Stack = createNativeStackNavigator<SiteParams>();
 
 /** Names other parts of the app still use to open a page; each is turned into its website address. */
 const OLDER = ['HomeTab', 'SearchTab', 'BookingsTab', 'QueueTab', 'AccountTab', 'GuestBrowse', 'RoleSelect', 'CustomerLogin', 'OwnerStaffLogin', 'EmployeeLogin', 'OwnerRegister', 'PasswordRecovery',
-  'CustomerDashboard', 'SalonSearch', 'SalonProfile', 'MyBookings', 'BookingDetail', 'QueueHome', 'Account', 'Notifications'] as const;
-const OWN: readonly string[] = ['Assistant', 'StyleAdvisor', 'StyleGallery'];
+  'CustomerDashboard', 'SalonSearch', 'SalonProfile', 'MyBookings', 'BookingDetail', 'QueueHome', 'Account', 'Notifications', 'StyleAdvisor', 'StyleGallery'] as const;
+const OWN: readonly string[] = ['Assistant'];
 
 /** Pages far below the one on screen are taken down; they are built again on the way back. */
 const KEPT = 3;
@@ -110,18 +113,15 @@ const quiet = ({ route }: { route: { params?: object } }) => ({ animation: (rout
 
 export default function SiteNavigator() {
   const { status } = useAuth();
-  const { t } = useLanguage();
   const stackOptions = useStackOptions();
   const signedIn = status === 'authenticated';
-  const own = { ...stackOptions, headerShown: true, headerRight: () => <View style={{ marginRight: 12 }}><Logo size={30} color="#ffffff" /></View> };
+  const own = { ...stackOptions, headerShown: true, headerRight: () => <View style={{ marginRight: 12 }}><Logo size={34} /></View> };
   return (
     <>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
         {TIME.map(([name, screen]) => <Stack.Screen key={name} name={name} component={screen as never} options={quiet} />)}
         <Stack.Screen name="Site" component={SiteScreen} options={quiet} />
         <Stack.Screen name="Assistant" component={AssistantScreen as never} options={{ ...own, title: 'FastQue Assistant' }} />
-        <Stack.Screen name="StyleAdvisor" component={StyleAdvisorScreen as never} options={{ ...own, title: t.aiStyleAdvisor }} />
-        <Stack.Screen name="StyleGallery" component={StyleGalleryScreen as never} options={{ ...own, title: 'AI Style Gallery' }} />
         {OLDER.map((name) => <Stack.Screen key={name} name={name} component={OlderScreen} options={{ animation: 'none' }} />)}
       </Stack.Navigator>
       <Requests />

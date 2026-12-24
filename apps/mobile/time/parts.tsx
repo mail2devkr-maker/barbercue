@@ -165,14 +165,25 @@ export function Frame({ children, nav, foot, refreshing, onRefresh, over, light,
   );
 }
 
-const MARK = require('../assets/brand/fastque-clean-mark.png');
-/** Our logo. It stands at the top of every screen; on a photo or the gradient the mark gets a white ground. */
-export function Logo({ onDark = false, size = 38, color }: { onDark?: boolean; size?: number; color?: string }) {
+const LOCKUP = require('../assets/brand/fastque-clean-lockup.png');
+/** The picture is 958 × 259; the drawing inside it stands at 114, 82 and is 746 × 147. */
+const ART = { width: 958, height: 259, left: 114, top: 82, wide: 746, high: 147 };
+/**
+ * Our original logo, never redrawn or retyped. It is made for a dark ground, so on a light screen,
+ * on a photo and on the gradient it brings its own.
+ */
+export function Logo({ onDark = false, size = 40 }: { onDark?: boolean; size?: number }) {
   const look = useLook();
+  const bare = look.dark && !onDark;
+  const high = Math.round(size * 0.66);
+  const k = high / ART.high;
   return (
-    <View accessible accessibilityRole="image" accessibilityLabel="FastQue" style={{ flexDirection: 'row', alignItems: 'center', gap: Math.round(size * 0.22) }}>
-      <View style={onDark ? { backgroundColor: ON, borderRadius: size * 0.3, padding: 3 } : undefined}><Image source={MARK} style={{ width: size - (onDark ? 6 : 0), height: size - (onDark ? 6 : 0) }} resizeMode="contain" accessible={false} /></View>
-      <T size={Math.round(size * 0.6)} weight={700} color={color ?? (onDark ? ON : look.ink)} maxFontSizeMultiplier={1.1}>FastQue</T>
+    <View accessible accessibilityRole="image" accessibilityLabel="FastQue, Good looks. Less waiting." style={{ flexDirection: 'row' }}>
+      <View style={bare ? undefined : { height: size, paddingHorizontal: Math.round(size * 0.26), borderRadius: Math.round(size * 0.32), backgroundColor: '#120b18', justifyContent: 'center' }}>
+        <View style={{ width: Math.round(ART.wide * k), height: high, overflow: 'hidden' }}>
+          <Image source={LOCKUP} style={{ position: 'absolute', left: -ART.left * k, top: -ART.top * k, width: ART.width * k, height: ART.height * k }} resizeMode="stretch" accessible={false} />
+        </View>
+      </View>
     </View>
   );
 }

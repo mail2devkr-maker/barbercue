@@ -425,6 +425,9 @@ function ShellInner({ salonId, children }: { salonId: string; children: ReactNod
                       <a href="/contact-us" className={ui.menuItem} role="menuitem" target="_blank" rel="noopener noreferrer">
                         <Icon name="help" /> Help &amp; support<span className={ui.srOnly}> (opens in a new tab)</span>
                       </a>
+                      <Link href="/legal" className={ui.menuItem} role="menuitem">
+                        <Icon name="info" /> Terms and policies
+                      </Link>
                       {(ownedShops.length > 1 || workplaces.length > 1) && (
                         <Link href="/dashboard/salons?select=1" className={ui.menuItem} role="menuitem">
                           <Icon name="store" /> Switch shop

@@ -6,6 +6,7 @@ import "./theme-fixes.css";
 import { THEME_BOOT_SCRIPT } from "../components/theme/ThemeSwitcher";
 import { AuthProvider } from "../lib/auth-context";
 import { SiteLanguage } from "../components/language/SiteLanguage";
+import { TermsGate } from "../components/legal/TermsGate";
 import { SiteHeader } from "../components/layout/SiteHeader";
 import { CompactSiteFooter, SiteFooter } from "../components/layout/SiteFooter";
 import { HideOnOwnerShell } from "../components/layout/HideOnOwnerShell";
@@ -79,6 +80,7 @@ export default function RootLayout({
           <HideOnOwnerShell compact={<CompactSiteFooter />}>
             <SiteFooter />
           </HideOnOwnerShell>
+          <TermsGate />
         </AuthProvider>
         {/* Visitor Intelligence: consent first, then first-party, batched tracking (docs/visitor-intelligence). */}
         <Suspense fallback={null}>

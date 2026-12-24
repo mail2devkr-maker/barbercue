@@ -5,7 +5,7 @@ import { isCreditsEnabled } from './feature-flags';
  * page stands for one of the app's older screens (push notifications, the assistant and saved selections
  * still name those), which few pages the app keeps a screen of its own for, and which it does not show.
  */
-export type NativeScreen = 'Assistant' | 'StyleAdvisor' | 'StyleGallery';
+export type NativeScreen = 'Assistant';
 type Params = Record<string, unknown> | undefined;
 
 const text = (v: unknown): string | null => (typeof v === 'string' && v ? v : typeof v === 'number' ? String(v) : null);
@@ -24,6 +24,7 @@ const FIXED: Record<string, string> = {
   IssueDropBox: '/issue-dropbox', Messages: '/account/messages', Jobs: '/jobs', JobSearch: '/talent/jobs', Professionals: '/talent/professionals',
   JobRegister: '/talent/register', JobProfile: '/talent/profile', JobResume: '/talent/profile/resume', ShiftCode: '/talent/attend',
   HomeServices: '/home-services', HomeSearch: '/home-services/search', HomeBooking: '/home-services/booking', HomeAccount: '/account/home-services', HomeCommunity: '/home-services/community',
+  StyleAdvisor: '/style-advisor', StyleGallery: '/style-gallery',
   RoleSelect: '/', CustomerLogin: '/login', EmployeeLogin: '/employee/login', OwnerRegister: '/owner/register', GuestBrowse: '/search',
 };
 
@@ -49,12 +50,9 @@ export function siteHrefFor(screen: string, params: Params, signedIn: boolean): 
   }
 }
 
-/** Pages with a camera or a talking assistant: the app's own screens do these better. */
+/** The talking assistant: the app's own screen does this better. */
 export function nativeScreenFor(pathname: string, signedIn: boolean): NativeScreen | null {
-  if (!signedIn) return null;
-  if (pathname === '/assistant') return 'Assistant';
-  if (pathname === '/style-advisor') return 'StyleAdvisor';
-  return null;
+  return signedIn && pathname === '/assistant' ? 'Assistant' : null;
 }
 
 /**

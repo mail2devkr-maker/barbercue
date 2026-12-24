@@ -763,7 +763,10 @@ export function El({ t, p, at, slot, trim }: ElProps): ReactNode {
         body = <>{over ? <View style={{ marginTop: -over }} /> : null}{body}{below ? <View style={{ marginTop: -below }} /> : null}</>;
       }
     }
-    content = <UpContext.Provider value={own}>{marker(t, node, at ?? up.place, memory)}{body}</UpContext.Provider>;
+    const mark = marker(t, node, at ?? up.place, memory);
+    // The mark is placed beside its own line, not beside the whole page.
+    if (mark && style.position === 'static') style = { ...style, position: 'relative' };
+    content = <UpContext.Provider value={own}>{mark}{body}</UpContext.Provider>;
   }
 
   if (scrollX || scrollY) {

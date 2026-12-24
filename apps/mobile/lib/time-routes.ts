@@ -15,6 +15,12 @@ export type TimeParams = {
   TimeTurn: { salonId?: string; entryId?: string } | undefined;
   TimeMenu: undefined;
   TimeNews: undefined;
+  TimeVisits: undefined;
+  TimeVisit: { id: string };
+  TimeStyles: undefined;
+  /** One look of the gallery on the customer's photo; without it, the looks that suit their face. */
+  TimeTry: { look?: string } | undefined;
+  TimeLooks: undefined;
 };
 export type TimeScreen = keyof TimeParams;
 export type AppScreen = { [K in TimeScreen]: { name: K; params: TimeParams[K] } }[TimeScreen] | { name: NativeScreen; params: undefined };
@@ -42,6 +48,14 @@ export function appScreenFor(href: string, signedIn: boolean): AppScreen | null 
   // Two addresses the website does not have.
   if (path === '/account/menu') return { name: 'TimeMenu', params: undefined };
   if (path === '/account/notifications') return { name: 'TimeNews', params: undefined };
+  if (path === '/account/bookings') {
+    // A message names its booking after a '#', as on the website.
+    const id = q.visit || /#booking-([\w-]+)$/.exec(href)?.[1];
+    return id ? { name: 'TimeVisit', params: { id } } : { name: 'TimeVisits', params: undefined };
+  }
+  if (path === '/style-gallery') return q.look ? { name: 'TimeTry', params: { look: q.look } } : { name: 'TimeStyles', params: undefined };
+  if (path === '/style-advisor') return { name: 'TimeTry', params: undefined };
+  if (path === '/account/style-gallery') return { name: 'TimeLooks', params: undefined };
   if (path === '/search' || path === '/account/discover') {
     return Object.keys(q).every((k) => SEARCH.has(k)) ? { name: 'TimeExplore', params: { ...q, when: q.when === 'later' ? 'later' : 'now' } } : null;
   }
