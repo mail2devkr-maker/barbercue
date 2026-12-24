@@ -41,6 +41,7 @@ import { getAuthenticatedDestination } from './lib/auth-routing';
 import { navigationRef } from './navigation/navigation-ref';
 import { replayPendingOwnerBookingPushNavigation } from './lib/push-navigation';
 import { PushNotificationCoordinator } from './components/PushNotificationCoordinator';
+import { FieldTrackingCoordinator } from './components/employee/FieldTrackingCoordinator';
 
 const FOREGROUND_UPDATE_MIN_BACKGROUND_MS = 30_000;
 
@@ -182,6 +183,7 @@ export default function App() {
           ) : (
             <>
               <PushNotificationCoordinator />
+              <FieldTrackingCoordinator />
               <Root />
               <MaintenanceOverlay />
               <ThemedStatusBar />

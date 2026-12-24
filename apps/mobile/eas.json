@@ -51,6 +51,22 @@
       "ios": {
         "simulator": false
       }
+    },
+    "field-tracking-android": {
+      "extends": "preview",
+      "channel": "field-tracking",
+      "env": {
+        "FASTQUE_FIELD_TRACKING_BUILD": "true",
+        "EXPO_PUBLIC_FIELD_TRACKING_ENABLED": "true"
+      }
+    },
+    "field-tracking-ios": {
+      "extends": "ios-production",
+      "channel": "field-tracking",
+      "env": {
+        "FASTQUE_FIELD_TRACKING_BUILD": "true",
+        "EXPO_PUBLIC_FIELD_TRACKING_ENABLED": "true"
+      }
     }
   },
   "submit": {

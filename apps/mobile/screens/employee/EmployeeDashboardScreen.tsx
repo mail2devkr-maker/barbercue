@@ -6,6 +6,8 @@ import { useAuth } from '../../lib/auth-context';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { AssistantEntry } from '../../components/assistant/AssistantEntry';
+import { FieldStatusCard } from '../../components/employee/FieldStatusCard';
+import { isFieldTrackingEnabled } from '../../lib/feature-flags';
 import type { EmployeeStackParamList } from '../../navigation/EmployeeNavigator';
 import { useLanguage } from '../../lib/language-context';
 import { fastQue, font, fontSize, space } from '../../lib/theme';
@@ -30,7 +32,7 @@ async function fetchEmployeeDashboard(): Promise<EmployeeCrmDashboardDto> {
 export default function EmployeeDashboardScreen() {
   const { fastQue } = useThemeTokens();
   const styles = useThemedStyles(makeStyles);
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
   const navigation = useNavigation<NativeStackNavigationProp<EmployeeStackParamList>>();
   const { t } = useLanguage();
   const [dashboard, setDashboard] = useState<EmployeeCrmDashboardDto | null>(null);
@@ -85,6 +87,8 @@ export default function EmployeeDashboardScreen() {
           <Text style={styles.signOutText}>{signingOut ? '…' : t.signOut}</Text>
         </Pressable>
       </View>
+
+      {isFieldTrackingEnabled() && user ? <FieldStatusCard userId={user.id} onCapture={() => navigation.navigate('CaptureVisit')} /> : null}
 
       <AssistantEntry onPress={() => navigation.navigate('Assistant')} />
 

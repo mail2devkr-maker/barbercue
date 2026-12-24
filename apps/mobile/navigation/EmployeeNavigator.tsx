@@ -3,6 +3,7 @@ import EmployeeDashboardScreen from '../screens/employee/EmployeeDashboardScreen
 import AssistantScreen from '../screens/AssistantScreen';
 import EmployeeOnboardingListScreen from '../screens/employee/EmployeeOnboardingListScreen';
 import EmployeeOnboardingWizardScreen from '../screens/employee/EmployeeOnboardingWizardScreen';
+import CaptureVisitScreen from '../screens/employee/CaptureVisitScreen';
 import { useStackOptions } from './screenOptions';
 import { useLanguage } from '../lib/language-context';
 
@@ -10,6 +11,7 @@ export type EmployeeStackParamList = {
   EmployeeDashboard: undefined;
   Assistant: undefined;
   EmployeeOnboardingList: undefined;
+  CaptureVisit: undefined;
   EmployeeOnboardingWizard: { applicationId: string };
 };
 
@@ -29,6 +31,7 @@ export default function EmployeeNavigator() {
       <Stack.Screen name="Assistant" component={AssistantScreen} options={{ title: 'FastQue Assistant' }} />
       <Stack.Screen name="EmployeeOnboardingList" component={EmployeeOnboardingListScreen} options={{ title: 'Salon Onboarding' }} />
       <Stack.Screen name="EmployeeOnboardingWizard" component={EmployeeOnboardingWizardScreen} options={{ title: 'Onboarding' }} />
+      <Stack.Screen name="CaptureVisit" component={CaptureVisitScreen} options={{ title: 'Capture Salon Visit' }} />
     </Stack.Navigator>
   );
 }

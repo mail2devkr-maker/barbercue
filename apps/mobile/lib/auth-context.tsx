@@ -14,6 +14,7 @@ import {
 import { apiFetch, clearPersistedRefreshToken, getPersistedRefreshToken, persistRefreshToken, setAccessToken } from './api';
 import { unregisterCurrentPushDevice } from './push-notifications';
 import { isAuthorizedEmployeeSession } from './auth-routing';
+import { stopField } from './field/field-tracking';
 
 type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated';
 
@@ -228,6 +229,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     authMutationVersionRef.current += 1;
     const refreshToken = await getPersistedRefreshToken();
     try {
+      // Work location stops first, whatever happens to the network calls below.
+      await stopField().catch(() => undefined);
       // Push-device removal is deliberately best effort and caller-scoped. It happens while the
       // access token still exists, then never prevents an explicit logout from completing.
       await unregisterCurrentPushDevice();
