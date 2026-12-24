@@ -14,7 +14,7 @@ import { useBack, useGo } from './go';
 import { Icon, type IconName } from './icons';
 import { BRAND, ON, SIDE, shade, useLook } from './look';
 import { clock, clockAt, dayName, whenOpens } from './moment';
-import { Bar, Chip, Field, Frame, Ghost, Go, Num, Photo, Quiet, Round, Row, Strip, T, Tap, Title } from './parts';
+import { Bar, Chip, Field, Frame, Ghost, Go, Logo, Num, Photo, Quiet, Round, Row, Strip, T, Tap, Title } from './parts';
 import { billOf, chosenOf, liveMoment, todayOf, useLine, useNextFree, useSalon } from './salon-data';
 import { useSay } from './say';
 
@@ -102,6 +102,7 @@ function Open({ salon, params, load }: { salon: SalonProfileDto; params: TimePar
         <View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }, shade('linear-gradient(180deg, rgba(20,8,28,.5) 0%, rgba(20,8,28,0) 24%, rgba(20,8,28,0) 40%, rgba(20,8,28,.92) 100%)')]} />
         <Row style={{ position: 'absolute', left: SIDE, right: SIDE, top: safe.top + 8, justifyContent: 'space-between' }}>
           <Round glass icon="back" label={say('Back', 'वापस')} onPress={back} />
+          <Logo onDark size={36} />
           <Row style={{ gap: 10 }}>
             <Round glass icon="share" label={say('Share', 'शेयर करें')} onPress={() => void Share.share({ message: `${salon.name}\n${url}` }).catch(() => undefined)} />
             <Round glass icon="heart" filled={saved} label={saved ? say('Saved. Remove', 'सेव है। हटाएँ') : say('Save this salon', 'सैलून सेव करें')} onPress={() => { if (allowed) void toggle(); else if (!signedIn) go('/login'); }} />

@@ -22,7 +22,7 @@ import { Icon } from './icons';
 import { ServicesSheet, StaffSheet } from './Join';
 import { clockAt, timeAt } from './moment';
 import { BRAND, ON, SIDE, useLook } from './look';
-import { Bar, Frame, Ghost, Go, Num, Quiet, Row, Sentence, Strip, T, Tap, Title, Wrong, type Piece } from './parts';
+import { Bar, Frame, Ghost, Go, Logo, Num, Quiet, Row, Sentence, Strip, T, Tap, Title, Wrong, type Piece } from './parts';
 import { billOf, chosenOf, daysOf, isFree, slotsOn, useSalon, useStaff } from './salon-data';
 import { useSay } from './say';
 
@@ -268,6 +268,7 @@ function Done({ booking, payment }: { booking: BookingDetailDto; payment: Bookin
   const waits = booking.status === 'PENDING_PAYMENT';
   return (
     <Frame foot={<View style={{ gap: 10 }}><Go title={say('See my visits', 'मेरी विज़िट देखें')} onPress={() => go('/account/bookings', 'replace')} /><Go plain title={say('Back to home', 'होम पर जाएँ')} onPress={() => go('/')} /></View>}>
+      <View style={{ paddingHorizontal: SIDE, minHeight: 48, justifyContent: 'center' }}><Logo /></View>
       <View style={[{ marginHorizontal: SIDE, marginTop: 14, borderRadius: 30, padding: 24 }, BRAND]} accessibilityLiveRegion="polite">
         <T size={24} weight={700} color={ON} accessibilityRole="header">{waits ? say('Almost booked', 'बस एक कदम बाकी') : say('You are booked', 'आपकी बुकिंग हो गई')}</T>
         <T size={18} color={ON} style={{ marginTop: 18 }}>{formatZonedDateTime(booking.slotStart, zone, locale, { weekday: 'long', day: 'numeric', month: 'long' })}</T>

@@ -11,7 +11,7 @@ import { useGo } from './go';
 import { SIDE, useLook } from './look';
 import { momentOf } from './moment';
 import { Nav } from './Nav';
-import { Chip, Choice, Frame, Ghost, Go, Quiet, Round, Row, Sentence, Sheet, Strip, T, Tap, Title, type Piece } from './parts';
+import { Chip, Choice, Frame, Ghost, Go, Logo, Quiet, Round, Row, Sentence, Sheet, Strip, T, Tap, Title, type Piece } from './parts';
 import { useSay } from './say';
 
 type Extra = Pick<Wish, 'salonType' | 'priceMax' | 'minRating' | 'offersOnly'>;
@@ -48,6 +48,7 @@ export default function Explore() {
   const types: Array<[SalonTypeFilter | null, string]> = [[null, say('Everyone', 'सबके लिए')], ['LADIES', say('For women', 'महिलाओं के लिए')], ['GENTS', say('For men', 'पुरुषों के लिए')], ['UNISEX', say('Unisex', 'यूनिसेक्स')]];
   return (
     <Frame nav={<Nav on="explore" />} refreshing={refreshing} onRefresh={refresh}>
+      <View style={{ paddingHorizontal: SIDE, minHeight: 48, justifyContent: 'center' }}><Logo /></View>
       <View style={{ paddingLeft: SIDE, paddingRight: SIDE - 11, paddingTop: 6, flexDirection: 'row', alignItems: 'flex-start' }}>
         <View style={{ flex: 1, paddingTop: 5 }}><Sentence pieces={pieces} size={27} /></View>
         <Round icon="tune" count={count || undefined} label={say('Filters', 'फ़िल्टर')} onPress={() => setSheet('more')} />
