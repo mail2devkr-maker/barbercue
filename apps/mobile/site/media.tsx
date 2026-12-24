@@ -54,7 +54,8 @@ export function Img({ node, style, p, press, facade }: { node: Node; style: Styl
       accessibilityLabel={typeof p.alt === 'string' && p.alt ? p.alt : undefined}
       accessible={Boolean(p.alt)}
       fadeDuration={120}
-      resizeMethod={Platform.OS === 'android' ? 'resize' : undefined}
+      // Only for pictures from the network: Android does not draw the app's own pictures with it.
+      resizeMethod={Platform.OS === 'android' && typeof source === 'object' ? 'resize' : undefined}
       onLoad={(e) => {
         const size = (e.nativeEvent as { source?: { width: number; height: number } })?.source;
         if (size?.width && size.height && !shapes.has(src)) { shapes.set(src, size.width / size.height); seen((n) => n + 1); }

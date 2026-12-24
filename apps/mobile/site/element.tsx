@@ -1,11 +1,12 @@
-import { Fragment, isValidElement, memo, useContext, useLayoutEffect, useReducer, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { Fragment, isValidElement, memo, useContext, useEffect, useLayoutEffect, useReducer, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { Animated, Pressable, ScrollView, Text, View, type LayoutChangeEvent } from 'react-native';
 import { UpContext, type Kind, type PressLink, type Slot, type Up } from './context';
+import { here } from './here';
 import { pseudoOf, toPx, type Node, type Place } from './css';
 import { Facade, makeEvent } from './dom';
 import { Field, SelectField } from './fields';
 import {
-  background, boxStyle, contentRoom, displayOf, flexInside, gradientColors, gridTracks, isFlex, isGrid, isInlineLevel, isOut, lineHeight, placeCells, runJustify, sideRoom, textStyle, trackWidths,
+  background, boxStyle, contentRoom, displayOf, flexInside, gradientColors, gridTracks, isFlex, isGrid, isInlineLevel, isOut, lineHeight, placeCells, runJustify, sideRoom, textStyle, trackWidths, wordsBox,
   type Flow,
 } from './layout';
 import { edgesOf, excess, isPainted, NO_EDGES, ownMargin, passes, sameEdges, total, type Edges } from './margins';
@@ -546,6 +547,13 @@ export function El({ t, p, at, slot, trim }: ElProps): ReactNode {
     if (id) up.page.ids.set(id, facade);
     return () => { up.el?.children.delete(facade); if (id && up.page.ids.get(id) === facade) up.page.ids.delete(id); };
   }, [facade, up.el, up.page, p.id]);
+  const sheet = (String(p['aria-modal']) === 'true' || (t === 'button' && String(p['aria-expanded']) === 'true')) && !gone;
+  useEffect(() => {
+    if (!sheet) return undefined;
+    const open = facade ?? memory;
+    here.sheets.add(open);
+    return () => { here.sheets.delete(open); };
+  }, [sheet, facade, memory]);
   const ref = p.ref as ((el: unknown) => void) | { current: unknown } | undefined;
   useLayoutEffect(() => {
     if (!ref || !facade) return undefined;
@@ -712,7 +720,7 @@ export function El({ t, p, at, slot, trim }: ElProps): ReactNode {
       const least = squeezed ? innerSize(p.children as ReactNode, node, null)?.min ?? 0 : 0;
       const framed = (words: ReactElement) => (least ? <View style={style}>{words}</View> : words);
       return portaled(node, up, framed(
-        <Text ref={view} style={[textStyle(node.text) as Style, least ? { minWidth: Math.ceil(least) } : style]} {...linesOf(node)} onPress={press} {...access(t, p, up)}>
+        <Text ref={view} style={wordsBox(textStyle(node.text), least ? { minWidth: Math.ceil(least) } : style)} {...linesOf(node)} onPress={press} {...access(t, p, up)}>
           <UpContext.Provider value={inner}>
             {before ? <Pseudo node={before} flow={flow} inText /> : null}
             {shown}

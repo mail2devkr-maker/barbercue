@@ -73,7 +73,8 @@ Gate.native = true;
 /** Nothing to show yet: keeps the foot of the page out of sight, so it does not jump when the page arrives. */
 function Loading(): ReactNode {
   const up = useContext(UpContext);
-  return <View style={{ height: up?.node.env.height ?? 600, paddingTop: 140 }}><ActivityIndicator color="#ff3e57" /></View>;
+  const dark = up?.node.env.theme === 'dark' || /^\/(search)?$/.test(up?.page.pathname ?? '');
+  return <View style={{ height: up?.node.env.height ?? 600, paddingTop: 140, backgroundColor: dark ? '#09090c' : undefined }}><ActivityIndicator color="#ff3e57" /></View>;
 }
 (Loading as { native?: boolean }).native = true;
 

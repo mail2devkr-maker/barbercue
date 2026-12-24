@@ -4,7 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLanguage } from '../lib/language-context';
 import { useThemeChoice, useThemeTokens } from '../lib/theme-mode';
-import { localStorage, rootVars, storageReady, tellWindow } from './browser';
+import { escape, localStorage, rootVars, storageReady, tellWindow } from './browser';
 import { Gate } from './component';
 import { UpContext, type Page, type Up } from './context';
 import { rgba, rootNode, type Env, type Node } from './css';
@@ -150,8 +150,8 @@ export function SitePage({ href: first, navigation, focused = true }: { href: st
     return latest.current.navigation.back();
   }, []);
   useEffect(() => {
-    if (!focused || trail.length < 2 || Platform.OS === 'web') return undefined;
-    const heard = BackHandler.addEventListener('hardwareBackPress', () => { back(); return true; });
+    if (!focused || Platform.OS === 'web') return undefined;
+    const heard = BackHandler.addEventListener('hardwareBackPress', () => escape() || (trail.length > 1 && back()));
     return () => heard.remove();
   }, [focused, trail.length, back]);
 

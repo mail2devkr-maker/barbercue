@@ -70,9 +70,23 @@ export function textStyle(t: TextState, nested = false): TextStyle {
   if (!nested) {
     s.lineHeight = lineHeight(t);
     if (t.align !== 'left') s.textAlign = t.align;
-    if (Platform.OS === 'android') { s.includeFontPadding = false; s.textAlignVertical = 'center'; }
+    if (Platform.OS === 'android') {
+      s.includeFontPadding = false; s.textAlignVertical = 'center';
+      // Android cuts off the tail of a "g" when lines are close together: room for it, without taking space.
+      if (typeof s.lineHeight === 'number' && s.lineHeight < t.size * 1.3) { const tail = Math.ceil(t.size * 0.25); s.paddingBottom = tail; s.marginBottom = -tail; }
+    }
   }
   return s;
+}
+
+/** The style of words that are their own box: `box` keeps its margins and the tail of the last line. */
+export function wordsBox(words: TextStyle, box: Record<string, unknown>): Record<string, unknown> {
+  const tail = Number(words.paddingBottom) || 0;
+  const own = (v: unknown) => v === undefined || typeof v === 'number';
+  if (!tail) return { ...words, ...box };
+  const [pad, margin] = [box.paddingBottom ?? box.paddingVertical ?? box.padding, box.marginBottom ?? box.marginVertical ?? box.margin];
+  if (!own(pad) || !own(margin)) return { ...words, paddingBottom: 0, marginBottom: 0, ...box };
+  return { ...words, ...box, paddingBottom: (Number(pad) || 0) + tail, marginBottom: (Number(margin) || 0) - tail };
 }
 
 /** A piece of text one after the other in the colours of a gradient ("background-clip: text"). */

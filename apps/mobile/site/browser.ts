@@ -1,4 +1,4 @@
-import { Alert, AppState, BackHandler, Clipboard, Dimensions, Linking, Platform, Share } from 'react-native';
+import { Alert, AppState, Clipboard, Dimensions, Linking, Platform, Share } from 'react-native';
 import { alert, askLater, confirm, prompt } from './ask';
 import { getItem, setItem } from '../lib/secure-storage';
 import { SiteFormData, makeEvent, type Facade, type FilePick } from './dom';
@@ -193,15 +193,21 @@ export const document = {
   querySelectorAll: () => [], getElementsByName: () => [], execCommand: () => false, hasFocus: () => true,
 };
 AppState.addEventListener('change', () => { documentEvents.emit('visibilitychange'); windowEvents.emit(AppState.currentState === 'active' ? 'focus' : 'blur'); });
-// The phone's back button closes what the Escape key closes on the website.
-if (Platform.OS !== 'web') BackHandler.addEventListener('hardwareBackPress', () => {
-  if (!documentEvents.listens('keydown') && !windowEvents.listens('keydown')) return false;
+let asked: object | undefined;
+/** The phone's back button closes what the Escape key closes on the website. True: something was open. */
+export function escape(): boolean {
   let used = false;
+  // Menus of the bars at the top and bottom, not fold-outs in the page.
+  const inBar = (f: Facade | null | undefined): boolean => Boolean(f) && (/^(HEADER|NAV)$/.test(f!.tagName ?? '') || inBar(f!.parent));
+  const [sheet] = ([...here.sheets].reverse() as Facade[]).filter((f) => !f.props || !('aria-expanded' in f.props) || 'aria-haspopup' in f.props || inBar(f));
+  // A pop-up that stays open anyway does not keep people on the page: the next press goes back.
+  if (sheet && sheet !== asked) { asked = sheet; used = true; } else asked = undefined;
   const event = { key: 'Escape', preventDefault() { used = true; }, stopPropagation() {}, target: body };
+  for (let f: Facade | null | undefined = sheet; f; f = f.parent) (f.props?.onKeyDown as ((e: unknown) => void) | undefined)?.(event);
   documentEvents.emit('keydown', event);
   windowEvents.emit('keydown', event);
   return used;
-});
+}
 
 /** Tells when something comes into view or leaves it: things that move stand still while nobody can see them. */
 export function watchView(target: Facade, tell: (seen: boolean) => void): () => void {
