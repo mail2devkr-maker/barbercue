@@ -1,4 +1,4 @@
-import { buildEmployeeIdCardDraftPdf, cardImagesToA4Pdf, drawApprovedHrSignature, formatEmployeeJoiningDate, ID_CARD_LOGO_FRAME, ID_CARD_HR_SIGNATURE_FRAME, ID_CARD_BACK_SIGNATURE_LAYOUT, OFFICIAL_SITE_QR_URL } from "../../app/(dashboard)/dashboard/admin/crm/employee-id-card";
+import { buildEmployeeIdCardDraftPdf, cardImagesToA4Pdf, drawApprovedHrSignature, formatEmployeeJoiningDate, ID_CARD_LOGO_FRAME, ID_CARD_HR_SIGNATURE_FRAME, ID_CARD_BACK_SIGNATURE_LAYOUT, OFFICIAL_SITE_QR_URL } from "../../app/(dashboard)/dashboard/admin/hr/employee-id-card";
 
 describe("CRM employee ID card HR draft PDF", () => {
   test("A4 contains two physical ISO ID-1 faces without claiming ID verification", () => {

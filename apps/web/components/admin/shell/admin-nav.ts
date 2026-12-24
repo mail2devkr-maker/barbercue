@@ -18,6 +18,7 @@ export type AdminNavGroupId =
   | "SERVICES"
   | "REVENUE"
   | "STAFF"
+  | "HR"
   | "CUSTOMERS"
   | "SALES"
   | "OPERATIONS"
@@ -51,6 +52,7 @@ export const ADMIN_NAV_GROUPS: ReadonlyArray<{ id: AdminNavGroupId; label: strin
   { id: "SERVICES", label: "Services", icon: "scissors" },
   { id: "REVENUE", label: "Revenue", icon: "rupee" },
   { id: "STAFF", label: "Staff", icon: "team" },
+  { id: "HR", label: "HR", icon: "user" },
   { id: "CUSTOMERS", label: "Customers", icon: "users" },
   { id: "SALES", label: "Regional Sales", icon: "trend" },
   { id: "OPERATIONS", label: "Operations", icon: "queue" },
@@ -138,6 +140,10 @@ export const ADMIN_NAV_ITEMS: ReadonlyArray<AdminNavItem> = [
 
   { id: "staff-overview", label: "Staff Overview", group: "STAFF", href: "/dashboard/admin/staff", status: "live" },
   { id: "staff-export", label: "Staff Data Export", group: "STAFF", href: "/dashboard/admin/staff", query: "view=export", status: "live" },
+
+  { id: "offer-letter", label: "Offer Letter", group: "HR", href: "/dashboard/admin/hr/offer-letter", status: "live" },
+  { id: "id-card", label: "Company ID Card", group: "HR", href: "/dashboard/admin/hr/id-card", status: "live" },
+  { id: "employees", label: "Employees", group: "HR", href: "/dashboard/admin/employees", status: "live" },
 
   { id: "customer-trends", label: "Customer Booking Trends", group: "CUSTOMERS", href: CHARTS, query: "preset=customers", status: "live" },
   { id: "customer-overview", label: "Customer Overview", group: "CUSTOMERS", href: "/dashboard/admin/customers", status: "live" },
@@ -227,7 +233,6 @@ export const ADMIN_NAV_ITEMS: ReadonlyArray<AdminNavItem> = [
   { id: "landing-offers", label: "Homepage Offers", group: "SETTINGS", href: "/dashboard/admin/landing-offers", status: "live" },
   { id: "landing-media", label: "Homepage Videos", group: "SETTINGS", href: "/dashboard/admin/landing-media", status: "live" },
   { id: "admin-users", label: "Admin Users", group: "SETTINGS", href: "/dashboard/admin/access", status: "live" },
-  { id: "employees", label: "Employees", group: "SETTINGS", href: "/dashboard/admin/employees", status: "live" },
   { id: "verification", label: "Verification Queue", group: "SETTINGS", href: "/dashboard/admin/verification", status: "live" },
   { id: "location-proposals", label: "Location Proposals", group: "SETTINGS", href: "/dashboard/admin/location-proposals", status: "live" },
   { id: "company-documents", label: "Company Documents", group: "SETTINGS", href: "/dashboard/admin/company-documents", status: "live" },

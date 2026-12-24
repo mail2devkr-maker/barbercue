@@ -30,7 +30,7 @@ jobs:
       - name: Generate Prisma client
         run: npm run prisma:generate --workspace=@barbercue/backend
       - name: Focused Offer Letter PDF tests
-        run: npm run test --workspace=@barbercue/web -- --runInBand --runTestsByPath 'app/(dashboard)/dashboard/admin/crm/__tests__/offer-letter.test.jsx'
+        run: npm run test --workspace=@barbercue/web -- --runInBand --runTestsByPath 'app/(dashboard)/dashboard/admin/hr/__tests__/offer-letter.test.jsx'
       - name: Web TypeScript check
         run: npm run typecheck --workspace=@barbercue/web
       - name: Scoped production-source ESLint without auto-fix
@@ -38,7 +38,7 @@ jobs:
         run: >
           npx eslint
           'app/(dashboard)/dashboard/admin/crm/page.tsx'
-          'app/(dashboard)/dashboard/admin/crm/offer-letter.ts'
+          'app/(dashboard)/dashboard/admin/hr/offer-letter.ts'
       - name: Production Next.js build (no deploy)
         run: npm run build --workspace=@barbercue/web
       - name: Check whitespace
