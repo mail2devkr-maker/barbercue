@@ -77,5 +77,6 @@ describe('when to leave for the salon', () => {
     expect(about({ status: 'COMPLETED' }, 4)).toBe('This visit is over');
     expect(about({ position: 1 }, null)).toBe('You are next');
     expect(about({ arrivedAt: '2026-12-24T10:00:00Z' }, 4)).toBe('Almost there');
+    expect(about({ customerArrivalResponse: true }, 4)).toBe('Almost there');
   });
 });

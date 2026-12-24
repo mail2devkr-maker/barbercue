@@ -140,13 +140,17 @@ export function Frame({ children, nav, foot, refreshing, onRefresh, over, light,
   const safe = useSafeAreaInsets();
   const focused = useIsFocused();
   const color = background ?? look.bg;
+  // Behind the clock: nothing while the photo or gradient is there, the colour of the screen once the page has moved up.
+  const [past, setPast] = useState(false);
+  const covered = scroll && (!over || past);
   return (
     <View style={{ flex: 1, backgroundColor: color }}>
-      {focused ? <StatusBar style={light || look.dark ? 'light' : 'dark'} /> : null}
+      {focused ? <StatusBar style={(light && !past) || look.dark ? 'light' : 'dark'} /> : null}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         {scroll ? (
           <ScrollView
             style={{ flex: 1 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
+            onScroll={over ? (e) => setPast(e.nativeEvent.contentOffset.y > 320) : undefined} scrollEventThrottle={32}
             contentContainerStyle={{ paddingTop: over ? 0 : safe.top + 8, paddingBottom: 28 + (nav || foot ? 0 : safe.bottom), flexGrow: 1 }}
             refreshControl={onRefresh && Platform.OS !== 'web' ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={look.pink} colors={[look.pink]} progressViewOffset={over ? safe.top : 0} /> : undefined}
           >
@@ -156,6 +160,7 @@ export function Frame({ children, nav, foot, refreshing, onRefresh, over, light,
         {foot ? <View style={{ paddingHorizontal: SIDE, paddingTop: 12, paddingBottom: Math.max(safe.bottom, 12), backgroundColor: color, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: look.line }}>{foot}</View> : null}
       </KeyboardAvoidingView>
       {nav}
+      {covered && safe.top ? <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: safe.top, backgroundColor: color }} /> : null}
     </View>
   );
 }

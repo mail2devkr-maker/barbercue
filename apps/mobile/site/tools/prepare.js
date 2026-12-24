@@ -31,7 +31,7 @@ const write = (file, text) => {
 };
 
 /** Only in the app: it has a bar of its own at the bottom (time/Nav.tsx), so the website's stays away with its room. */
-const IN_APP = { 'dashboard-shell.module.css': '\n@media (max-width: 960px) { .bottomNav { display: none; } .frame { padding-bottom: 24px; } }\n' };
+const IN_APP = { 'dashboard-shell.module.css': '\n@media (max-width: 960px) { .bottomNav { display: none; } .frame { padding-bottom: 24px; } }\n@media (max-width: 640px) { .search.search { min-width: 180px; } }\n' };
 
 function writeCss(file) {
   write(cssOutput(file), cssModuleSource(file, {

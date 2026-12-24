@@ -117,7 +117,7 @@ function Open({ salon, params, load }: { salon: SalonProfileDto; params: TimePar
       <View style={{ paddingHorizontal: SIDE, marginTop: -46 }}>
         <Row style={{ gap: 10, alignItems: 'stretch' }}>
           <Door title={say('Join the line', 'लाइन में लगें')} off={!canJoin} onPress={join}>
-            {m.kind === 'unknown' ? <T size={20} weight={700} color={ON} height={1.15}>{line === undefined ? '…' : say('Open now', 'अभी खुला है')}</T> : m.kind === 'now' ? <Row style={{ alignItems: 'flex-end', gap: 7 }}><Num size={54} color={ON}>{m.minutes}</Num><T size={17} weight={600} color={ON} height={1.05}>{mid('min wait', 'मिनट इंतज़ार')}</T></Row>
+            {m.kind === 'unknown' ? <T size={20} weight={700} color={ON} height={1.15}>{line === undefined ? '…' : say('Open now', 'अभी खुला है')}</T> : m.kind === 'now' ? <Row style={{ alignItems: 'flex-end', gap: 7 }}><Num size={54} color={ON}>{m.minutes}</Num><T size={17} weight={600} color={ON} height={1.05} style={{ flexShrink: 1 }}>{mid('min\nwait', 'मिनट\nइंतज़ार')}</T></Row>
               : <T size={18} weight={700} color={look.mut} height={1.15}>{salon.queuePaused && m.kind === 'book' ? (salon.queueClosedToday ? say('Line closed for today', 'लाइन आज बंद है') : say('Line is paused', 'लाइन रुकी हुई है')) : m.kind === 'later' ? say(`Opens ${whenOpens(m, say)}, ${clock(m.time)}`, `${whenOpens(m, say)} ${clock(m.time)} पर खुलेगा`) : m.kind === 'closed' ? say('Closed today', 'आज बंद') : say('No live line now', 'अभी लाइव लाइन नहीं')}</T>}
           </Door>
           <Door dark title={say('Book a time', 'समय बुक करें')} off={!canBook} onPress={() => book()}>

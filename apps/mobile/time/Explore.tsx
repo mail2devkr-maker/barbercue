@@ -19,7 +19,7 @@ const PRICES = [200, 300, 500, 1000, 2000] as const;
 
 /** Who is free, on a line of time: at the top now, farther down later. */
 export default function Explore() {
-  const { say, hi } = useSay();
+  const { say, mid, hi } = useSay();
   const look = useLook();
   const go = useGo();
   const signedIn = useAuth().status === 'authenticated';
@@ -41,8 +41,8 @@ export default function Explore() {
   const rupees = list.state !== 'ready' || list.data.every((s) => s.currency === 'INR' || s.currency === null);
   const change = (next: Extra) => setExtra((now) => ({ ...now, ...next }));
   const spot = { key: 'where', text: atName ?? say('any city', 'किसी भी शहर'), label: say('Place. Change', 'जगह। बदलें'), onPress: () => setSheet('where') };
-  const service = { key: 'what', text: wishText(what, say, true), label: say('Service. Change', 'सर्विस। बदलें'), onPress: () => setSheet('what') };
-  const pieces: Piece[] = hi ? [spot, atName ? say('', 'के आसपास') : say('', 'में'), service] : [service, atName ? 'near' : 'in', spot];
+  const service = { key: 'what', text: hi ? wishText(what, mid) : wishText(what, say, true), label: say('Service. Change', 'सर्विस। बदलें'), onPress: () => setSheet('what') };
+  const pieces: Piece[] = hi ? [spot, atName ? mid('', 'के आसपास') : mid('', 'में'), service] : [service, atName ? 'near' : 'in', spot];
   const count = [extra.salonType, extra.priceMax, extra.minRating, extra.offersOnly].filter(Boolean).length;
   const everything = `${signedIn ? '/account/discover' : '/search'}?view=site${what.text ? `&service=${encodeURIComponent(what.text)}` : ''}${what.popular ? `&popularService=${what.popular}` : ''}`;
   const types: Array<[SalonTypeFilter | null, string]> = [[null, say('Everyone', 'सबके लिए')], ['LADIES', say('For women', 'महिलाओं के लिए')], ['GENTS', say('For men', 'पुरुषों के लिए')], ['UNISEX', say('Unisex', 'यूनिसेक्स')]];

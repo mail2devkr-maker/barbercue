@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { Language, NOTIFICATION_PATHS, isCustomerActivityType, notificationTypeLabel, type NotificationDto } from '@barbercue/shared';
@@ -58,7 +58,9 @@ export default function Menu() {
   const { say } = useSay();
   const look = useLook();
   const go = useGo();
-  const { user, logout } = useAuth();
+  const { user, logout, status } = useAuth();
+  // Signed out: this screen has nothing left to say.
+  useEffect(() => { if (status === 'unauthenticated') go('/'); }, [status, go]);
   const { choice, setChoice } = useThemeChoice();
   const themes: Array<[ThemeChoice, string]> = [['light', say('Light', 'लाइट')], ['dark', say('Dark', 'डार्क')], ['system', say('Same as phone', 'फ़ोन जैसा')]];
   const out = () => Alert.alert(say('Sign out?', 'साइन आउट करें?'), undefined, [{ text: say('Stay', 'रहने दें'), style: 'cancel' }, { text: say('Sign out', 'साइन आउट'), style: 'destructive', onPress: () => void logout() }]);

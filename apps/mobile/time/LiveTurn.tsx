@@ -141,7 +141,7 @@ function Arrived({ open, busy, error, reply }: { open: boolean; busy: boolean; e
   const { say } = useSay();
   return (
     <Sheet open={open} title={say('Are you at the salon?', 'क्या आप सैलून पहुँच गए?')} foot={<View style={{ gap: 10 }}><Go title={say('Yes, I am here', 'हाँ, पहुँच गए')} busy={busy} onPress={() => void reply(true)} /><Go plain title={say('Not yet', 'अभी नहीं')} disabled={busy} onPress={() => void reply(false)} /></View>}>
-      <T size={18}>{say('Your chair is about 10 minutes away.', 'आपकी बारी करीब 10 मिनट में है।')}</T>
+      <T size={18}>{say('Your chair is almost ready.', 'आपकी बारी पास है।')}</T>
       {error ? <Wrong text={error} style={{ marginTop: 12 }} /> : null}
     </Sheet>
   );

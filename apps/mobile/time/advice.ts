@@ -3,13 +3,13 @@ import { ADVICE_WITHIN_KM, leaveIn, travelMinutes } from './moment';
 import type { Say } from './say';
 
 /** What to do now, in a few words. The way to the salon is an estimate and is called one. */
-export function advice(entry: Pick<QueueEntryDetailDto, 'status' | 'position' | 'estimatedWaitMinutes' | 'turnApproaching' | 'arrivedAt'>, km: number | null, name: string | null, say: Say): { title: string; text: string } {
+export function advice(entry: Pick<QueueEntryDetailDto, 'status' | 'position' | 'estimatedWaitMinutes' | 'turnApproaching' | 'arrivedAt' | 'customerArrivalResponse'>, km: number | null, name: string | null, say: Say): { title: string; text: string } {
   const ahead = Math.max(0, (entry.position ?? 1) - 1);
   const at = name ?? say('The salon', 'सैलून');
   if (entry.status === 'CALLED') return { title: say('It is your turn', 'आपकी बारी आ गई'), text: say(`Go in now. ${at} is waiting for you.`, `अभी अंदर जाएँ। ${at} आपका इंतज़ार कर रहा है।`) };
   if (entry.status === 'IN_SERVICE') return { title: say('Enjoy your visit', 'आराम से बैठिए'), text: at };
   if (entry.status !== 'WAITING') return { title: say('This visit is over', 'यह विज़िट पूरी हुई'), text: at };
-  if (entry.arrivedAt) return { title: ahead ? say('Almost there', 'बस थोड़ी देर') : say('You are next', 'अगली बारी आपकी'), text: say(`${at} knows you are here`, `${at} को पता है कि आप आ गए हैं`) };
+  if (entry.arrivedAt || entry.customerArrivalResponse) return { title: ahead ? say('Almost there', 'बस थोड़ी देर') : say('You are next', 'अगली बारी आपकी'), text: say(`${at} knows you are here`, `${at} को पता है कि आप आ गए हैं`) };
   if (km !== null && km <= ADVICE_WITHIN_KM && entry.estimatedWaitMinutes !== null) {
     const way = travelMinutes(km);
     const left = leaveIn(entry.estimatedWaitMinutes, km);
