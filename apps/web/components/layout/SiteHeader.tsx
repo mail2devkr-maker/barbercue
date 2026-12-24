@@ -238,6 +238,13 @@ export function SiteHeader() {
               ))}
             </nav>
 
+            {/* The homepage hides the utility bar, which holds this button at laptop widths elsewhere. */}
+            {isHome && (
+              <div className={styles.homeLanguage}>
+                <LanguageSwitcher />
+              </div>
+            )}
+
             <div className={styles.headerWideRow}>
               <ShopSwitcher />
               <FavoritesLink />
