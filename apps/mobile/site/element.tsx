@@ -720,7 +720,7 @@ export function El({ t, p, at, slot, trim }: ElProps): ReactNode {
       const least = squeezed ? innerSize(p.children as ReactNode, node, null)?.min ?? 0 : 0;
       const framed = (words: ReactElement) => (least ? <View style={style}>{words}</View> : words);
       return portaled(node, up, framed(
-        <Text ref={view} style={wordsBox(textStyle(node.text), least ? { minWidth: Math.ceil(least) } : style)} {...linesOf(node)} onPress={press} {...access(t, p, up)}>
+        <Text ref={view} style={wordsBox(textStyle(node.text), least ? { minWidth: Math.ceil(least * 1.03) + 1 } : style)} {...linesOf(node)} onPress={press} {...access(t, p, up)}>
           <UpContext.Provider value={inner}>
             {before ? <Pseudo node={before} flow={flow} inText /> : null}
             {shown}

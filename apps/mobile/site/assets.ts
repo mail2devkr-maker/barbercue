@@ -1,11 +1,14 @@
 import type { ImageSourcePropType } from 'react-native';
 import { siteEnv } from './env';
 
-/** Pictures of the website's own design that are always needed: kept in the app, no loading. */
+/**
+ * Pictures of the website's own design that are always needed: kept in the app, no loading.
+ * The same files under the app's own names: Android finds a built-in picture by its name only.
+ */
 /* eslint-disable @typescript-eslint/no-require-imports */
 const OWN: Record<string, () => ImageSourcePropType> = {
-  '/brand/fastque-clean-lockup-transparent.png': () => require('../../web/public/brand/fastque-clean-lockup-transparent.png'),
-  '/brand/fastque-clean-mark.png': () => require('../../web/public/brand/fastque-clean-mark.png'),
+  '/brand/fastque-clean-lockup-transparent.png': () => require('../assets/brand/fastque-clean-lockup.png'),
+  '/brand/fastque-clean-mark.png': () => require('../assets/brand/fastque-clean-mark.png'),
 };
 /* eslint-enable @typescript-eslint/no-require-imports */
 

@@ -1,4 +1,4 @@
-import { Platform, type TextStyle, type ViewStyle } from 'react-native';
+import { PixelRatio, Platform, type TextStyle, type ViewStyle } from 'react-native';
 import { cssColor, isColor, isPlain, parseLength, rgba, toPx, type Length, type Node, type TextState } from './css';
 import { split } from './css-expand';
 
@@ -46,6 +46,7 @@ export const isInlineLevel = (d: string): boolean => d.startsWith('inline');
 // ---------- text ----------
 const FACES: Record<string, string> = { 400: '400Regular', 500: '500Medium', 600: '600SemiBold', 700: '700Bold' };
 export function fontFamily(t: TextState): string | undefined {
+  if (t.face === 'body' && t.italic && t.weight < 550) return 'WorkSans_400Regular_Italic';
   if (t.face === 'body') return `WorkSans_${FACES[t.weight < 450 ? 400 : t.weight < 550 ? 500 : t.weight < 650 ? 600 : 700]}`;
   if (t.face === 'display') return `Fraunces_${t.weight < 550 ? '500Medium' : '600SemiBold'}${t.italic ? '_Italic' : ''}`;
   if (t.face === 'serif') return Platform.OS === 'android' ? 'serif' : 'Georgia';
@@ -61,7 +62,7 @@ export function lineHeight(t: TextState): number | undefined {
 export function textStyle(t: TextState, nested = false): TextStyle {
   const s: TextStyle = { color: t.color, fontSize: t.size, fontFamily: fontFamily(t) };
   if (t.face === 'system' || t.face === 'mono' || t.face === 'serif') s.fontWeight = String(t.weight) as TextStyle['fontWeight'];
-  if (t.italic && t.face !== 'display') s.fontStyle = 'italic';
+  if (t.italic && t.face !== 'display' && (t.face !== 'body' || Platform.OS === 'web')) s.fontStyle = 'italic';
   if (t.spacing || nested) s.letterSpacing = t.spacing;
   if (/^(uppercase|lowercase|capitalize)$/.test(t.transform)) s.textTransform = t.transform as TextStyle['textTransform'];
   else if (nested) s.textTransform = 'none';
@@ -73,7 +74,11 @@ export function textStyle(t: TextState, nested = false): TextStyle {
     if (Platform.OS === 'android') {
       s.includeFontPadding = false; s.textAlignVertical = 'center';
       // Android cuts off the tail of a "g" when lines are close together: room for it, without taking space.
-      if (typeof s.lineHeight === 'number' && s.lineHeight < t.size * 1.3) { const tail = Math.ceil(t.size * 0.25); s.paddingBottom = tail; s.marginBottom = -tail; }
+      // Whole pixels, or Android cuts it off again.
+      if (typeof s.lineHeight === 'number' && s.lineHeight < t.size * 1.3) {
+        const tail = PixelRatio.roundToNearestPixel(t.size * 0.25);
+        s.lineHeight = PixelRatio.roundToNearestPixel(s.lineHeight); s.paddingBottom = tail; s.marginBottom = -tail;
+      }
     }
   }
   return s;

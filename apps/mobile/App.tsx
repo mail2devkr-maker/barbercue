@@ -8,6 +8,7 @@ import { useFonts } from 'expo-font';
 import { Fraunces_500Medium, Fraunces_500Medium_Italic, Fraunces_600SemiBold, Fraunces_600SemiBold_Italic } from '@expo-google-fonts/fraunces';
 import {
   WorkSans_400Regular,
+  WorkSans_400Regular_Italic,
   WorkSans_500Medium,
   WorkSans_600SemiBold,
   WorkSans_700Bold,
@@ -164,6 +165,7 @@ export default function App() {
     Fraunces_600SemiBold,
     Fraunces_600SemiBold_Italic,
     WorkSans_400Regular,
+    WorkSans_400Regular_Italic,
     WorkSans_500Medium,
     WorkSans_600SemiBold,
     WorkSans_700Bold,
