@@ -132,9 +132,10 @@ export class PartnerAgentSyncService {
   async sync(input: PartnerAgentSyncInput): Promise<PartnerAgentSyncResponse> {
     const actor = await this.actor();
     const results: PartnerAgentSyncResponse['results'] = [];
-    for (const r of input.results)
+    for (const r of input.results) {
       results.push(await this.applyWithRetry(actor, r));
-    crmReminderGate.arm();
+      crmReminderGate.arm(); // here, because a later result may fail
+    }
     return {
       results,
       suppressions: await this.suppress(actor, input.suppressions),
