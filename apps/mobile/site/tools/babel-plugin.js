@@ -5,7 +5,7 @@
 const NAMES = new Set([
   'window', 'document', 'navigator', 'localStorage', 'sessionStorage', 'location', 'history', 'self', 'URL', 'FormData', 'FileReader', 'confirm', 'prompt', 'alert',
   'IntersectionObserver', 'ResizeObserver', 'MutationObserver', 'HTMLElement', 'Element', 'Node', 'HTMLInputElement', 'HTMLSelectElement', 'HTMLButtonElement', 'HTMLFormElement', 'HTMLTextAreaElement', 'HTMLVideoElement',
-  'CustomEvent', 'Event', 'KeyboardEvent', 'matchMedia', 'getComputedStyle', 'requestIdleCallback', 'cancelIdleCallback', 'scrollTo',
+  'CustomEvent', 'Event', 'KeyboardEvent', 'matchMedia', 'getComputedStyle', 'requestIdleCallback', 'cancelIdleCallback', 'scrollTo', 'crypto', 'AbortSignal',
 ]);
 
 module.exports = ({ types: t }) => {

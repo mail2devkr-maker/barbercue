@@ -37,7 +37,7 @@ const two = (value) => {
 const INHERITED_FONT = ['font-size', 'font-weight', 'font-style', 'font-family', 'line-height'];
 
 /** Everything a phone app can draw; the rest (cursor, transition, …) is left out. */
-const KEEP = new Set(['mask-image', 
+const KEEP = new Set(['mask-image', 'backdrop-filter', 
   'color', 'opacity', 'visibility', 'display', 'position', 'top', 'right', 'bottom', 'left', 'z-index', 'width', 'height', 'min-width',
   'min-height', 'max-width', 'max-height', 'aspect-ratio', 'object-fit', 'object-position', 'box-shadow', 'text-shadow', 'transform',
   'flex-direction', 'flex-wrap', 'justify-content', 'align-items', 'align-content', 'align-self', 'justify-items', 'justify-self',
@@ -54,6 +54,7 @@ const KEEP = new Set(['mask-image',
 
 const RENAME = {
   '-webkit-mask-image': 'mask-image',
+  '-webkit-backdrop-filter': 'backdrop-filter',
   '-webkit-background-clip': 'background-clip',
   '-webkit-text-fill-color': 'text-fill-color',
   '-webkit-line-clamp': 'line-clamp',

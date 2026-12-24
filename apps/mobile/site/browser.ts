@@ -1,4 +1,5 @@
 import { Alert, AppState, Clipboard, Dimensions, Linking, Platform, Share } from 'react-native';
+import { getRandomValues, randomUUID } from 'expo-crypto';
 import { alert, askLater, confirm, prompt } from './ask';
 import { getItem, setItem } from '../lib/secure-storage';
 import { SiteFormData, makeEvent, type Facade, type FilePick } from './dom';
@@ -301,6 +302,11 @@ const open = (to?: string) => {
   here.page?.go(to, 'push');
   return { close() {}, focus() {}, closed: false, opener: null };
 };
+/** The phone's engine has neither of these; the booking and queue pages make their request keys with the first. */
+export const crypto = { randomUUID: () => randomUUID(), getRandomValues };
+export const AbortSignal = {
+  timeout(ms: number) { const stop = new AbortController(); setTimeout(() => stop.abort(), ms); return stop.signal; },
+};
 export const window = {
   addEventListener: windowEvents.addEventListener, removeEventListener: windowEvents.removeEventListener, dispatchEvent: windowEvents.dispatchEvent,
   localStorage, sessionStorage, history, navigator, document, confirm, prompt, alert, askLater, open, matchMedia: media,
@@ -318,7 +324,7 @@ export const window = {
   setTimeout: (fn: () => void, ms?: number) => setTimeout(fn, ms), clearTimeout: (t: never) => clearTimeout(t), setInterval: (fn: () => void, ms?: number) => setInterval(fn, ms), clearInterval: (t: never) => clearInterval(t),
   requestAnimationFrame: (fn: (t: number) => void) => requestAnimationFrame(fn), cancelAnimationFrame: (t: number) => cancelAnimationFrame(t),
   requestIdleCallback: (fn: (d: unknown) => void) => setTimeout(() => fn({ didTimeout: false, timeRemaining: () => 20 }), 50), cancelIdleCallback: (t: never) => clearTimeout(t),
-  get crypto() { return (globalThis as { crypto?: unknown }).crypto; }, performance: globalThis.performance, URL: SiteUrl, FormData: SiteFormData, IntersectionObserver, ResizeObserver, isSecureContext: true,
+  crypto, performance: globalThis.performance, URL: SiteUrl, FormData: SiteFormData, IntersectionObserver, ResizeObserver, isSecureContext: true,
   speechSynthesis: undefined as undefined, google: undefined as unknown,
 };
 export const { matchMedia, getComputedStyle, requestIdleCallback, cancelIdleCallback, scrollTo } = window;

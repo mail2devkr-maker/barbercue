@@ -729,6 +729,11 @@ export function El({ t, p, at, slot, trim }: ElProps): ReactNode {
         </Text>,
       ));
     }
+    // A flex item is never narrower than the buttons in it: too narrow a line would put them one below the other.
+    if (flow.mode === 'row' && !textOnly && style.minWidth === undefined && style.width === undefined && css.overflow === undefined && items.some((i) => !isWords(i) && i.kind === 'box') && items.every((i) => (isWords(i) ? isBlank(i) : i.kind !== 'text' && i.kind !== 'block'))) {
+      const narrowest = innerSize(p.children as ReactNode, node, null)?.min ?? 0;
+      if (narrowest > 0) style = { ...style, minWidth: Math.ceil(narrowest + sideRoom(node, flow.room)) };
+    }
     // "Lines" asks whether this box itself hands margins on, "own" is what the children get.
     const shares = flow.mode === 'block' && Boolean(flow.shares);
     if (shares) memory.edges = outerEdges(node, items);

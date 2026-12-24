@@ -206,6 +206,11 @@ export function background(node: Node): { color?: string; image?: string; url?: 
   const color = node.css['background-color'];
   if (color) out.color = color === 'initial' || color === 'none' ? undefined : color;
   if (out.color?.toLowerCase() === 'currentcolor') out.color = node.text.color;
+  // The phone cannot blur what lies behind: a bar that relies on it lets nearly nothing through instead.
+  if (/blur/.test(node.css['backdrop-filter'] ?? '') && out.color) {
+    const c = rgba(out.color);
+    if (c && c[3] >= 0.6 && c[3] < 0.97) out.color = cssColor([c[0], c[1], c[2], 0.97]);
+  }
   if (images.length) out.image = faded(node, images) ?? images.join(', ');
   node.memo.background = out;
   return out;
