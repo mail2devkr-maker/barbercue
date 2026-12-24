@@ -167,12 +167,12 @@ export function Frame({ children, nav, foot, refreshing, onRefresh, over, light,
 
 const MARK = require('../assets/brand/fastque-clean-mark.png');
 /** Our logo. It stands at the top of every screen; on a photo or the gradient the mark gets a white ground. */
-export function Logo({ onDark = false, size = 38 }: { onDark?: boolean; size?: number }) {
+export function Logo({ onDark = false, size = 38, color }: { onDark?: boolean; size?: number; color?: string }) {
   const look = useLook();
   return (
     <View accessible accessibilityRole="image" accessibilityLabel="FastQue" style={{ flexDirection: 'row', alignItems: 'center', gap: Math.round(size * 0.22) }}>
       <View style={onDark ? { backgroundColor: ON, borderRadius: size * 0.3, padding: 3 } : undefined}><Image source={MARK} style={{ width: size - (onDark ? 6 : 0), height: size - (onDark ? 6 : 0) }} resizeMode="contain" accessible={false} /></View>
-      <T size={Math.round(size * 0.6)} weight={700} color={onDark ? ON : look.ink} maxFontSizeMultiplier={1.1}>FastQue</T>
+      <T size={Math.round(size * 0.6)} weight={700} color={color ?? (onDark ? ON : look.ink)} maxFontSizeMultiplier={1.1}>FastQue</T>
     </View>
   );
 }

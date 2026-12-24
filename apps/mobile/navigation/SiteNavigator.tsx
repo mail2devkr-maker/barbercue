@@ -113,7 +113,7 @@ export default function SiteNavigator() {
   const { t } = useLanguage();
   const stackOptions = useStackOptions();
   const signedIn = status === 'authenticated';
-  const own = { ...stackOptions, headerShown: true, headerRight: () => <Logo size={30} /> };
+  const own = { ...stackOptions, headerShown: true, headerRight: () => <View style={{ marginRight: 12 }}><Logo size={30} color="#ffffff" /></View> };
   return (
     <>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
