@@ -5,6 +5,7 @@ import styles from "../landing/landing.module.css";
 import { CookiePreferencesLink } from "../privacy/ConsentBanner";
 import { marketplacePublicLinksEnabled } from "../../lib/dashboard-flags";
 import app from "./footer-app.module.css";
+import { CompanyLine } from "./CompanyLine";
 
 function PlayIcon() {
   return (
@@ -129,11 +130,12 @@ function AppStoreLink() {
 function FooterNote() {
   return (
     <p className={styles.footerNote}>
-      <span>© 2026 Fastque Digital Technology Private Limited. All Rights Reserved.</span>
+      <span>© 2026 FastQue Digital Technology Private Limited. All Rights Reserved.</span>
       <a className={styles.sitePoweredBy} href="https://dcw.co.in/what-is-dcw" aria-label="Powered By DCW — learn what DCW is">
         <span className={styles.sitePoweredByText}>Powered By</span>
         <span className={styles.sitePoweredByDcw}>DCW</span>
       </a>
+      <CompanyLine />
     </p>
   );
 }

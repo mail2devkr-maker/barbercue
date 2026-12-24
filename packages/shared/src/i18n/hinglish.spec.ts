@@ -14,6 +14,7 @@ describe('Hinglish', () => {
     ['अभी कोई चैट नहीं है।', 'Abhi koi chat nahi hai.'],
     ['ग्राहक के लिए नया समय', 'Customer ke liye naya samay'],
     ['₹500 का भुगतान', '₹500 ka payment'],
+    ['कौन सी दुकान, बिहार के वैशाली ज़िले की कंपनी', 'Kaun si dukaan, Bihar ke Vaishali zile ki company'],
   ])('%s -> %s', (hindi, hinglish) => expect(toHinglish(hindi)).toBe(hinglish));
 
   it('leaves English, names and numbers alone', () => {

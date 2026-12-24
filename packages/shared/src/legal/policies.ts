@@ -14,7 +14,7 @@ export const REFUND_POLICY: LegalDocument = {
       title: ['When you cancel', 'जब आप रद्द करें'],
       body: [
         ['You can cancel a booking from "My visits" or "My bookings", and leave a live line at any time before your service starts.', '"My visits" या "My bookings" से बुकिंग रद्द कर सकते हैं, और सर्विस शुरू होने से पहले कभी भी लाइव लाइन छोड़ सकते हैं।'],
-        ['Each shop decides whether it has a charge for a late cancellation or a missed visit. If it has one, you see the amount and the free cancellation time before you book. If you see no charge, there is none.', 'देर से रद्द करने या विज़िट छूटने का शुल्क रखना है या नहीं, यह हर दुकान ख़ुद तय करती है। अगर शुल्क है, तो उसकी रकम और बिना शुल्क रद्द करने का समय आपको बुकिंग से पहले दिखता है। अगर कोई शुल्क नहीं दिखता, तो कोई शुल्क नहीं है।'],
+        ['Each shop decides whether it has a charge for a late cancellation or a missed visit. If it has one, you see the amount and the free cancellation time before you book. If you see no charge, there is none. FastQue itself takes no money for a cancellation.', 'देर से रद्द करने या विज़िट छूटने का शुल्क रखना है या नहीं, यह हर दुकान ख़ुद तय करती है। अगर शुल्क है, तो उसकी रकम और बिना शुल्क रद्द करने का समय आपको बुकिंग से पहले दिखता है। अगर कोई शुल्क नहीं दिखता, तो कोई शुल्क नहीं है। रद्द करने के लिए FastQue ख़ुद कोई पैसा नहीं लेता।'],
       ],
     },
     {
@@ -160,6 +160,13 @@ export const RANKING_POLICY: LegalDocument = {
       ],
     },
     {
+      id: 'home-page',
+      title: ['The home page', 'होम पेज'],
+      body: [
+        ['FastQue\'s team chooses the offers and videos shown on the home page. Shops do not pay for this.', 'होम पेज पर दिखने वाले ऑफ़र और वीडियो FastQue की टीम चुनती है। दुकानें इसके लिए पैसे नहीं देतीं।'],
+      ],
+    },
+    {
       id: 'ratings',
       title: ['Ratings', 'रेटिंग'],
       body: [
@@ -181,7 +188,8 @@ export const GRIEVANCE_POLICY: LegalDocument = {
       title: ['How to complain', 'शिकायत कैसे करें'],
       body: [
         { list: [
-          ['Email support@fastque.com with the subject "Grievance", or use "Report a problem" when you are signed in.', 'विषय में "Grievance" लिखकर support@fastque.com पर ईमेल करें, या लॉगिन करके "Report a problem" का इस्तेमाल करें।'],
+          ['The easiest way: sign in and use "Report a problem". You get a complaint number and can always read your complaint as we recorded it, our answers and its status.', 'सबसे आसान तरीक़ा: लॉगिन करके "Report a problem" का इस्तेमाल करें। आपको शिकायत नंबर मिलता है, और आप अपनी दर्ज शिकायत, हमारे जवाब और उसकी स्थिति कभी भी पढ़ सकते हैं।'],
+          ['Or email support@fastque.com with the subject "Grievance". Our confirmation contains a copy of your complaint.', 'या विषय में "Grievance" लिखकर support@fastque.com पर ईमेल करें। हमारी पुष्टि में आपकी शिकायत की कॉपी होती है।'],
           ['Write your name, phone number, the shop, the date and what happened. Add pictures if they help.', 'अपना नाम, फ़ोन नंबर, दुकान, तारीख़ और क्या हुआ, यह लिखें। तस्वीरों से मदद मिले तो जोड़ें।'],
           ['Never send a password, one-time code, UPI PIN or card number.', 'पासवर्ड, एक बार वाला कोड, UPI PIN या कार्ड नंबर कभी न भेजें।'],
         ] },
