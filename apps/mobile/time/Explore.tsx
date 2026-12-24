@@ -1,13 +1,16 @@
 import { useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { Linking, View } from 'react-native';
+import * as Location from 'expo-location';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import type { SalonTypeFilter } from '@barbercue/shared';
 import { useAuth } from '../lib/auth-context';
+import { getViewerCoordinatesIfAllowed } from '../lib/nearby-city-fallback';
 import type { TimeParams } from '../lib/time-routes';
 import { Stop } from './cards';
 import { WhatSheet, WhereSheet, wishText, type When } from './choose';
 import { money, usePlace, useSalons, type Wish } from './data';
 import { useGo } from './go';
+import { Icon } from './icons';
 import { SIDE, useLook } from './look';
 import { momentOf } from './moment';
 import { Nav } from './Nav';
@@ -61,6 +64,7 @@ export default function Explore() {
         <Chip title={say('For women', 'महिलाओं के लिए')} on={extra.salonType === 'LADIES'} onPress={() => change({ salonType: extra.salonType === 'LADIES' ? null : 'LADIES' })} />
         {rupees ? <Chip title={say('Under ₹300', '₹300 तक')} on={extra.priceMax === 300} onPress={() => change({ priceMax: extra.priceMax === 300 ? null : 300 })} /> : null}
       </Strip>
+      {salons.some((s) => s.distanceKm === null && s.lat !== null && s.lng !== null) ? <HowFar onAllowed={refresh} /> : null}
       <View style={{ paddingLeft: 8, paddingRight: SIDE }}>
         {list.state === 'loading' ? [0, 1, 2, 3].map((i) => <Row key={i} style={{ gap: 14, height: 142, alignItems: 'flex-start', paddingLeft: 24 }}><Ghost style={{ width: 38, height: 32, borderRadius: 10 }} /><Ghost style={{ width: 4, height: 142, borderRadius: 0 }} /><Ghost style={{ width: 92, height: 122 }} /><View style={{ flex: 1, gap: 8 }}><Ghost style={{ height: 20, borderRadius: 8 }} /><Ghost style={{ height: 16, width: '60%', borderRadius: 8 }} /></View></Row>)
           : list.state === 'error' ? <Quiet style={{ marginLeft: SIDE - 8 }} title={say('The salons could not be loaded', 'सैलून लोड नहीं हो सके')} text={list.message ?? undefined} action={say('Try again', 'फिर कोशिश करें')} onPress={refresh} />
@@ -74,6 +78,33 @@ export default function Explore() {
       <WhereSheet open={sheet === 'where'} now={at} onClose={() => { setSheet(null); setOwn(true); }} />
       <MoreSheet open={sheet === 'more'} extra={extra} types={types} rupees={rupees} onChange={change} onClose={() => setSheet(null)} onClear={() => setExtra({})} onAll={() => { setSheet(null); go(everything); }} />
     </Frame>
+  );
+}
+
+/** Kilometres need the phone's own place: one tap asks for it, and only here is it asked. */
+function HowFar({ onAllowed }: { onAllowed: () => void }) {
+  const { say } = useSay();
+  const look = useLook();
+  const [busy, setBusy] = useState(false);
+  const [stopped, setStopped] = useState<'refused' | 'off' | null>(null);
+  const ask = async () => {
+    setBusy(true);
+    try {
+      const answer = await Location.requestForegroundPermissionsAsync();
+      if (answer.status !== 'granted') {
+        if (stopped === 'refused') await Linking.openSettings();
+        else if (!answer.canAskAgain) setStopped('refused');
+      } else if (await getViewerCoordinatesIfAllowed()) onAllowed();
+      else setStopped('off');
+    } catch { setStopped('off'); } finally { setBusy(false); }
+  };
+  const title = busy ? say('Finding you…', 'आपकी जगह देख रहे हैं…') : stopped === 'refused' ? say('Allow location in the phone settings', 'फ़ोन की सेटिंग में लोकेशन की अनुमति दें') : stopped === 'off' ? say('Turn on the phone\'s location and tap again', 'फ़ोन की लोकेशन चालू करके फिर दबाएँ') : say('Show how far each salon is', 'हर सैलून कितनी दूर है, देखें');
+  return (
+    <Tap onPress={() => void ask()} disabled={busy} label={title} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 52, marginHorizontal: SIDE, marginBottom: 20, paddingHorizontal: 16, borderRadius: 16, backgroundColor: look.soft }}>
+      <Icon name="pin" color={look.pink} />
+      <T weight={700} style={{ flex: 1 }}>{title}</T>
+      <Icon name="next" size={18} color={look.mut} />
+    </Tap>
   );
 }
 
