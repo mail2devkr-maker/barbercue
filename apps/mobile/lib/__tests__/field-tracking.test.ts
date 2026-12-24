@@ -199,7 +199,7 @@ describe('recording', () => {
   it.each([
     ['the session is over', reply(401, { error: { code: FieldErrorCode.SESSION_ENDED, message: '' } })],
     ['tracking was switched off for the employee', reply(403, { error: { code: FieldErrorCode.NOT_ENROLLED, message: '' } })],
-    ['the feature was switched off', reply(503, { error: { code: FieldErrorCode.DISABLED, message: '' } })],
+    ['the feature was switched off', reply(404, { error: { code: FieldErrorCode.DISABLED, message: '' } })],
     ['the server closed the session', reply(200, { active: false })],
   ])('stops when the server says %s', async (_n, res) => {
     await syncField(USER, true);

@@ -1,4 +1,5 @@
 /* Additions to the shared admin dashboard look (visitor-intel/vi.module.css). */
+nav.tabs { scrollbar-width: none; }
 .map { height: 480px; isolation: isolate; }
 .split { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); gap: 14px; align-items: start; }
 .people { display: grid; gap: 8px; max-height: 480px; overflow-y: auto; }

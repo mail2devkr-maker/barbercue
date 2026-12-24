@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { FIELD_PATHS as P, type FieldAdminMetaDto } from "@barbercue/shared";
 import { getRealtimeSocket } from "../../../lib/realtime";
 import { ErrorBox, Skeleton } from "../visitor-intel/parts";
 import s from "../visitor-intel/vi.module.css";
+import f from "./fi.module.css";
 import { FIELD_PRESETS, fieldPath, presetRange, useField, type FieldPreset } from "./field-api";
 import { LiveTab, PerformanceTab, ReviewTab, RoutesTab, SettingsTab, VisitsTab, type FieldFilterState } from "./tabs";
 
@@ -18,6 +19,7 @@ const TABS = [
   ["settings", "Settings"],
 ] as const;
 const REFRESH_MS = 5_000;
+const RECONNECT_MS = 10_000;
 type Tab = (typeof TABS)[number][0];
 
 /** Field Intelligence (docs/field-tracking/): where the field sales team is, what it visited and what needs a second look. */
@@ -51,13 +53,26 @@ export function FieldIntelligence() {
     socket.on("field.live.updated", changed);
     socket.on("disconnect", lost);
     if (socket.connected) join();
+    // The server drops a socket whose sign-in just expired, and Socket.IO does not retry after that.
+    const retry = window.setInterval(() => {
+      if (!socket.connected && !socket.active) socket.connect();
+    }, RECONNECT_MS);
     return () => {
+      window.clearInterval(retry);
       window.clearTimeout(timer);
       socket.off("connect", join);
       socket.off("field.live.updated", changed);
       socket.off("disconnect", lost);
     };
   }, [allowed]);
+
+  // On a phone the tabs scroll sideways: keep the open one in view.
+  const nav = useRef<HTMLElement>(null);
+  const tabParam = params.get("tab");
+  useEffect(() => {
+    const on = nav.current?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (nav.current && on) nav.current.scrollLeft = on.offsetLeft - nav.current.offsetLeft - 40;
+  }, [tabParam, allowed]);
 
   const filters = useMemo<FieldFilterState>(() => {
     const range = preset === "custom" ? custom : presetRange(preset);
@@ -66,7 +81,7 @@ export function FieldIntelligence() {
 
   if (!meta.data) return <div className={s.page}>{meta.error ? <ErrorBox message={meta.error} onRetry={meta.reload} /> : <Skeleton height={140} count={3} />}</div>;
   const m = meta.data;
-  const tab: Tab = TABS.find(([id]) => id === params.get("tab"))?.[0] ?? "live";
+  const tab: Tab = TABS.find(([id]) => id === tabParam)?.[0] ?? "live";
   const open = (id: Tab, extra = "") => router.replace(`${path}${id === "live" ? "" : `?tab=${id}${extra}`}`, { scroll: false });
   const showDates = tab === "visits" || tab === "review" || tab === "performance";
   const badDates = preset === "custom" && custom.from > custom.to;
@@ -84,7 +99,7 @@ export function FieldIntelligence() {
           {connected ? "Live" : "Updates every minute"}
         </span>
       </header>
-      <nav className={s.tabs} role="tablist" aria-label="Field Intelligence">
+      <nav ref={nav} className={`${s.tabs} ${f.tabs}`} role="tablist" aria-label="Field Intelligence">
         {TABS.map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} className={`${s.tab} ${tab === id ? s.tabOn : ""}`} onClick={() => open(id)}>
             {label}

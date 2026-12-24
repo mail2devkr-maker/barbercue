@@ -169,12 +169,8 @@ async function sendBatch(token: string, body: { points: unknown[]; events: unkno
     if (res.ok) return ((await res.json()) as FieldIngestResult).active ? 'sent' : 'over';
     if (res.status === 400 || res.status === 413) return 'bad';
     if (res.status === 401 || res.status === 403) return 'over';
-    if (res.status === 503) {
-      // "Switched off by FastQue" stops tracking; an ordinary 503 during a deploy does not.
-      const text = await res.text();
-      return text.includes(FieldErrorCode.DISABLED) ? 'over' : 'later';
-    }
-    return 'later';
+    // "Switched off by FastQue" stops tracking; any other trouble (a deploy, a busy server) does not.
+    return (await res.text()).includes(FieldErrorCode.DISABLED) ? 'over' : 'later';
   } catch {
     return 'later';
   } finally {

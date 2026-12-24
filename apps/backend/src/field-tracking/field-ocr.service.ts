@@ -40,14 +40,27 @@ export class FieldOcrService implements OnModuleDestroy {
       const image = await sharp(photo)
         .resize(1600, 1600, { fit: 'inside', withoutEnlargement: true })
         .greyscale()
-        .normalise()
+        // Evens out glare and shade, which plain contrast stretching does not.
+        .clahe({ width: 200, height: 200 })
         .png()
         .toBuffer();
       this.worker ??= this.start();
-      const { data } = await (await this.worker).recognize(image);
+      const worker = await this.worker;
+      const { PSM } = await import('tesseract.js');
+      const found: { text: string; confidence: number }[] = [];
+      // Each layout finds boards the other misses (tilted, coloured), so both are read. The third is
+      // slower on busy pictures and only tried when they found nothing.
+      for (const mode of [PSM.SPARSE_TEXT, PSM.AUTO, PSM.SINGLE_BLOCK]) {
+        if (mode === PSM.SINGLE_BLOCK && found.length) break;
+        await worker.setParameters({ tessedit_pageseg_mode: mode });
+        const { data } = await worker.recognize(image);
+        const text = data.text.replace(/\s+/g, ' ').trim();
+        if (/\p{L}{4}/u.test(text) && !found.some((f) => f.text === text))
+          found.push({ text, confidence: data.confidence });
+      }
       return {
-        text: data.text.replace(/\s+/g, ' ').trim(),
-        confidence: data.confidence,
+        text: found.map((f) => f.text).join(' '),
+        confidence: Math.max(0, ...found.map((f) => f.confidence)),
       };
     } catch (error) {
       await this.stop();
@@ -59,8 +72,8 @@ export class FieldOcrService implements OnModuleDestroy {
   }
 
   private async start(): Promise<Worker> {
-    const { createWorker, OEM, PSM } = await import('tesseract.js');
-    const worker = await createWorker('eng', OEM.LSTM_ONLY, {
+    const { createWorker, OEM } = await import('tesseract.js');
+    return createWorker('eng', OEM.LSTM_ONLY, {
       langPath: join(
         dirname(require.resolve('@tesseract.js-data/eng/package.json')),
         '4.0.0_best_int',
@@ -70,8 +83,6 @@ export class FieldOcrService implements OnModuleDestroy {
       // Without this a bad image is thrown outside any promise and would stop the server.
       errorHandler: (e: unknown) => this.log.warn(`OCR: ${String(e)}`),
     });
-    await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT });
-    return worker;
   }
 
   private async stop(): Promise<void> {

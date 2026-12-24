@@ -8,6 +8,9 @@ import { presetRange, useField } from '../field-api';
 import { LiveTab, PerformanceTab, ReviewTab, SettingsTab } from '../tabs';
 
 jest.mock('../../../../lib/api', () => ({ apiFetch: jest.fn(), apiFetchBlob: jest.fn(), getAccessToken: () => 't', ApiError: class ApiError extends Error {} }));
+const mockSocket = { connected: false, active: false, on: jest.fn(), off: jest.fn(), emit: jest.fn(), connect: jest.fn() };
+jest.mock('../../../../lib/realtime', () => ({ getRealtimeSocket: () => mockSocket }));
+jest.mock('next/navigation', () => ({ usePathname: () => '/x', useRouter: () => ({ replace: jest.fn() }), useSearchParams: () => new URLSearchParams('tab=routes') }));
 jest.mock('../FieldMap', () => ({ FieldMap: ({ marks }) => <div data-marks={marks.length} /> }));
 
 const { ApiError } = jest.requireMock('../../../../lib/api');
@@ -140,4 +143,25 @@ describe('settings', () => {
     expect(button(tree, 'Save rules')).toBeUndefined();
     expect(button(tree, 'Switch on')).toBeUndefined();
   });
+});
+
+it('reconnects the live updates after the server dropped an expired sign-in', async () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- after the mocks above
+  const { FieldIntelligence } = require('../FieldIntelligence');
+  apiFetch.mockResolvedValue({ employees: [employee], cities: [], territories: [], settings: {} });
+  jest.useFakeTimers();
+  Object.assign(window, { setTimeout, clearTimeout, setInterval, clearInterval });
+  try {
+    await render(<FieldIntelligence />);
+    mockSocket.active = true; // Socket.IO is already retrying by itself
+    await act(async () => jest.advanceTimersByTime(10_000));
+    expect(mockSocket.connect).not.toHaveBeenCalled();
+    mockSocket.active = false;
+    await act(async () => jest.advanceTimersByTime(10_000));
+    expect(mockSocket.connect).toHaveBeenCalledTimes(1);
+  } finally {
+    await act(async () => open.splice(0).forEach((t) => t.unmount()));
+    jest.useRealTimers();
+    Object.assign(window, { setTimeout, clearTimeout, setInterval, clearInterval });
+  }
 });

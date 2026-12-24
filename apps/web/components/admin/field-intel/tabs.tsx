@@ -60,7 +60,7 @@ const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message :
 function Loaded<T>({ q, children }: { q: FieldQuery<T>; children: (data: T) => ReactNode }) {
   return (
     <>
-      {q.error && <ErrorBox message={q.data ? `${q.error} Showing the last loaded data.` : q.error} onRetry={q.reload} />}
+      {q.error && <ErrorBox message={q.data ? `${q.error.replace(/\.?$/, ".")} Showing the last loaded data.` : q.error} onRetry={q.reload} />}
       {q.data ? <div className={q.stale ? f.stale : undefined} aria-busy={q.stale}>{children(q.data)}</div> : !q.error && <Skeleton height={140} count={2} />}
     </>
   );
