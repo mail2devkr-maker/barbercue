@@ -3,17 +3,23 @@ import type { SalonListItemDto } from '@barbercue/shared';
 import { formatDistance } from '@barbercue/shared';
 import { money, priceOf, salonHref } from './data';
 import { useGo } from './go';
+import { Icon } from './icons';
 import { ON, shade, useLook } from './look';
 import { clock, momentOf, waitStep, whenOpens, type Moment } from './moment';
 import { Ghost, Num, Photo, Row, T, Tap } from './parts';
 import { useSay, type Say } from './say';
 
-/** "1.2 km, from ₹120": only what is known. */
-export function facts(s: SalonListItemDto, say: Say): string {
+export const away = (s: Pick<SalonListItemDto, 'distanceKm' | 'countryCode'>): string | null => (s.distanceKm === null ? null : formatDistance(s.distanceKm, s.countryCode));
+/** A salon that is not on the map yet: its area and city, never a guessed distance. */
+export const areaOf = (s: Pick<SalonListItemDto, 'localitySlug' | 'citySlug'>): string => [s.localitySlug, s.citySlug].flatMap((x) => (x ? [x.replace(/-/g, ' ').replace(/\b[a-z]/g, (c) => c.toUpperCase())] : [])).join(', ');
+export function priceText(s: SalonListItemDto, say: Say): string | null {
   const price = priceOf(s);
-  const text = price ? money(price.amount, s) : null;
-  return [s.distanceKm !== null ? formatDistance(s.distanceKm, s.countryCode) : null, text ? (price!.exact ? text : say(`from ${text}`, `${text} से`)) : null].filter(Boolean).join(', ');
+  if (!price) return null;
+  const text = money(price.amount, s);
+  return price.exact ? text : say(`from ${text}`, `${text} से`);
 }
+/** "1.2 km, from ₹120": only what is known. */
+export const facts = (s: SalonListItemDto, say: Say): string => [away(s), priceText(s, say)].filter(Boolean).join(', ');
 
 /** The same moment in one line, for a card and for people who listen to the screen. */
 export function momentText(m: Moment, say: Say): string {
@@ -79,7 +85,13 @@ export function Stop({ salon, later, last }: { salon: SalonListItemDto; later: b
         <View style={{ flex: 1, paddingTop: 2 }}>
           <T size={18} weight={700} height={1.16} numberOfLines={2}>{salon.name}</T>
           <T size={15} color={look.mut} style={{ marginTop: 3 }} numberOfLines={2}>{under}</T>
-          {facts(salon, say) ? <T size={15} color={look.mut} numberOfLines={1}>{facts(salon, say)}</T> : null}
+          {away(salon) ? (
+            <Row style={{ gap: 5, marginTop: 3 }}>
+              <Icon name="pin" size={16} color={look.ink} />
+              <T size={16} weight={700} numberOfLines={1}>{say(`${away(salon)} away`, `${away(salon)} दूर`)}</T>
+            </Row>
+          ) : salon.lat === null && areaOf(salon) ? <T size={15} color={look.mut} numberOfLines={1}>{areaOf(salon)}</T> : null}
+          {priceText(salon, say) ? <T size={15} color={look.mut} numberOfLines={1}>{priceText(salon, say)}</T> : null}
           <T size={16} weight={700} color={look.pink} style={{ marginTop: 6 }}>{act}</T>
         </View>
       </View>

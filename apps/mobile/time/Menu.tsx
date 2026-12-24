@@ -11,7 +11,7 @@ import { useBack, useGo } from './go';
 import { Icon, type IconName } from './icons';
 import { SIDE, useLook } from './look';
 import { Nav } from './Nav';
-import { Bar, Chip, Frame, Ghost, Quiet, Row, T, Tap, Title } from './parts';
+import { Bar, Chip, Frame, Ghost, Logo, Quiet, Row, T, Tap, Title } from './parts';
 import { useSay } from './say';
 import { lastViewedLabel } from '../lib/customer-dashboard';
 
@@ -67,6 +67,7 @@ export default function Menu() {
   const group = { marginTop: 28 } as const;
   return (
     <Frame nav={<Nav on="you" />}>
+      <View style={{ paddingHorizontal: SIDE, minHeight: 48, justifyContent: 'center' }}><Logo /></View>
       <View style={{ paddingHorizontal: SIDE, paddingTop: 10 }}>
         <T size={34} weight={700} height={1.1} numberOfLines={2} accessibilityRole="header">{user?.displayName?.trim() || say('You', 'आप')}</T>
         {user?.phone || user?.email ? <T color={look.mut} numberOfLines={1}>{user.phone ?? user.email}</T> : null}

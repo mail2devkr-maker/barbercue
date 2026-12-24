@@ -18,7 +18,7 @@ import { Icon } from './icons';
 import { BRAND, ON, SIDE, useLook } from './look';
 import { clockAt, minutesOf, momentOf, peopleAhead, timeAt } from './moment';
 import { Nav } from './Nav';
-import { Frame, Go, Num, Photo, Quiet, Round, Row, Seats, Sentence, Strip, T, Tap, Title, type Piece } from './parts';
+import { Frame, Go, Logo, Num, Photo, Quiet, Round, Row, Seats, Strip, T, Tap, Title } from './parts';
 import { Rate } from './Rate';
 import { useSay } from './say';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -28,21 +28,37 @@ export default function Home() {
   return useAuth().status === 'authenticated' ? <CustomerHome /> : <GuestHome />;
 }
 
-/** "I want a haircut near Sector 18 right now": tap a word to change it. */
+/** Our tagline, the words people know FastQue by. */
+function Tagline() {
+  const { say } = useSay();
+  const look = useLook();
+  const line = { size: 42, weight: 700, height: 1.12 } as const;
+  return (
+    <View>
+      <T size={17} weight={600} color={look.mut}>{say('Good looks. Less waiting.', 'बढ़िया लुक। कम इंतज़ार।')}</T>
+      <View accessible accessibilityRole="header" accessibilityLabel={say('Your style. Your time. Your FastQue.', 'आपका स्टाइल। आपका समय। आपका FastQue।')} style={{ marginTop: 6 }}>
+        <T {...line}>{say('Your style.', 'आपका स्टाइल।')}</T>
+        <T {...line}>{say('Your time.', 'आपका समय।')}</T>
+        <T {...line} color={look.pink}>{say('Your FastQue.', 'आपका FastQue।')}</T>
+      </View>
+    </View>
+  );
+}
+
+/** What, where and when: tap one to change it. */
 function useAsk() {
-  const { say, mid, hi } = useSay();
+  const { say } = useSay();
   const go = useGo();
   const { place, label, known } = usePlace();
   const [what, setWhat] = useState<Pick<Wish, 'popular' | 'text' | 'shopName'>>({ popular: 'haircut' });
   const [when, setWhen] = useState<When>('now');
   const [sheet, setSheet] = useState<'what' | 'where' | 'when' | null>(null);
-  const service = { key: 'what', text: wishText(what, say), label: say(`Service: ${wishText(what, say)}. Change`, `सर्विस: ${wishText(what, say)}। बदलें`), onPress: () => setSheet('what') };
-  const spot = { key: 'where', text: label ?? mid('any city', 'किसी भी शहर'), label: say(`Place: ${label ?? 'any city'}. Change`, `जगह: ${label ?? 'कोई भी शहर'}। बदलें`), onPress: () => setSheet('where') };
-  const moment = { key: 'when', text: when === 'now' ? mid('right now', 'अभी') : mid('another time', 'बाद में'), label: say('When. Change', 'कब। बदलें'), onPress: () => setSheet('when') };
-  const article = /^[aeiou]/i.test(service.text) ? '' : what.popular && what.popular !== 'detan' ? 'a' : '';
-  const pieces: Piece[] = hi
-    ? [say('', 'मुझे'), service, say('', '\n'), spot, label ? mid('', 'के आसपास \n') : mid('', 'में \n'), moment, mid('', 'चाहिए')]
-    : [`I want ${article}`, service, `\n ${label ? 'near' : 'in'}`, spot, '\n', moment];
+  const service = wishText(what, say);
+  const picks = [
+    { key: 'what', text: service.charAt(0).toUpperCase() + service.slice(1), label: say(`Service: ${service}. Change`, `सर्विस: ${service}। बदलें`), onPress: () => setSheet('what') },
+    { key: 'where', text: label ?? say('Any city', 'कोई भी शहर'), label: say(`Place: ${label ?? 'any city'}. Change`, `जगह: ${label ?? 'कोई भी शहर'}। बदलें`), onPress: () => setSheet('where') },
+    { key: 'when', text: when === 'now' ? say('Right now', 'अभी') : say('Another time', 'बाद में'), label: say('When. Change', 'कब। बदलें'), onPress: () => setSheet('when') },
+  ];
   const query = [what.popular ? `popularService=${what.popular}` : '', what.text ? `service=${encodeURIComponent(what.text)}` : '', what.shopName ? `shopName=${encodeURIComponent(what.shopName)}` : '', `when=${when}`].filter(Boolean).join('&');
   const button = when === 'now' ? say('See who is free', 'देखें कौन खाली है') : say('See salons', 'सैलून देखें');
   const sheets = (
@@ -52,7 +68,24 @@ function useAsk() {
       <WhenSheet open={sheet === 'when'} now={when} onClose={() => setSheet(null)} onPick={setWhen} />
     </>
   );
-  return { pieces, sheets, button, see: () => go(`/search?${query}`), what, place, known };
+  const hero = (
+    <View style={{ paddingHorizontal: SIDE, paddingTop: 18 }}>
+      <Tagline />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 20 }}>{picks.map((p) => <Pick key={p.key} text={p.text} label={p.label} onPress={p.onPress} />)}</View>
+      <Go title={button} icon="arrow" onPress={() => go(`/search?${query}`)} style={{ marginTop: 14 }} />
+    </View>
+  );
+  return { hero, sheets, what, place, known };
+}
+
+function Pick({ text, label, onPress }: { text: string; label: string; onPress: () => void }) {
+  const look = useLook();
+  return (
+    <Tap onPress={onPress} label={label} style={{ minHeight: 44, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, borderRadius: 14, backgroundColor: look.soft }}>
+      <T weight={600} numberOfLines={1} style={{ flexShrink: 1 }}>{text}</T>
+      <View style={{ width: 8, height: 8, marginTop: -4, borderRightWidth: 2, borderBottomWidth: 2, borderColor: look.pink, transform: [{ rotate: '45deg' }] }} />
+    </Tap>
+  );
 }
 
 function WalkIn({ wish, place, ready }: { wish: Wish; place: ReturnType<typeof usePlace>['place']; ready: boolean }) {
@@ -104,19 +137,13 @@ function GuestHome() {
   const { ticket, change } = useTicket();
   return (
     <Frame nav={<Nav on="home" />} over={inLine(ticket)} light={inLine(ticket)}>
-      {inLine(ticket) ? <InLine ticket={ticket} change={change} greeting="FastQue" /> : (
+      {inLine(ticket) ? <InLine ticket={ticket} change={change} greeting="" /> : (
         <>
           <Row style={{ justifyContent: 'space-between', paddingHorizontal: SIDE, minHeight: 48 }}>
-            <Row style={{ gap: 9 }}>
-              <Image source={require('../assets/brand/fastque-clean-mark.png')} style={{ width: 38, height: 38 }} resizeMode="contain" accessible={false} />
-              <T size={23} weight={700}>FastQue</T>
-            </Row>
+            <Logo />
             <Tap role="link" onPress={() => go('/login')} label={say('Sign in', 'साइन इन')} style={{ minHeight: 44, justifyContent: 'center' }}><T weight={700} color={look.pink}>{say('Sign in', 'साइन इन')}</T></Tap>
           </Row>
-          <View style={{ paddingHorizontal: SIDE, paddingTop: 22 }}>
-            <Sentence pieces={ask.pieces} size={43} />
-            <Go title={ask.button} icon="arrow" onPress={ask.see} style={{ marginTop: 24 }} />
-          </View>
+          {ask.hero}
         </>
       )}
       <WalkIn wish={ask.what} place={ask.place} ready={ask.known} />
@@ -143,7 +170,8 @@ function InLine({ ticket, change, greeting, bell }: { ticket: Ticket; change: (e
   const waiting = entry.status === 'WAITING' && minutes !== null;
   return (
     <View style={[{ borderBottomLeftRadius: 36, borderBottomRightRadius: 36, paddingTop: safe.top + 8, paddingBottom: 24, paddingHorizontal: SIDE }, BRAND]}>
-      <Row style={{ justifyContent: 'space-between', minHeight: 44 }}><T size={19} weight={600} color={ON} numberOfLines={1} style={{ flex: 1 }}>{greeting}</T>{bell}</Row>
+      <Row style={{ justifyContent: 'space-between', minHeight: 44 }}><Logo onDark />{bell}</Row>
+      {greeting ? <T size={18} weight={600} color={ON} numberOfLines={1} style={{ marginTop: 8 }}>{greeting}</T> : null}
       <Tap onPress={track} label={waiting ? say(`${minutes} minutes to your chair`, `आपकी कुर्सी तक ${minutes} मिनट`) : say('Your live turn', 'आपकी बारी')} style={{ marginTop: 18 }}>
         {waiting ? (
           <Row style={{ alignItems: 'flex-end', gap: 12 }}>
@@ -186,18 +214,16 @@ function CustomerHome() {
   ]), []);
   useFocusEffect(useCallback(() => { void load(); }, [load]));
   const name = user?.displayName?.trim().split(/\s+/)[0];
-  const greeting = name ? say(`Hi ${name}`, `नमस्ते ${name}`) : say('Hello', 'नमस्ते');
+  const greeting = name ? say(`Hi ${name}`, `नमस्ते ${name}`) : '';
   const busy = inLine(ticket);
   const bell = <Round icon="bell" glass={false} count={unread} label={say('Notifications', 'सूचनाएँ')} onPress={() => go('/account/notifications')} />;
   return (
     <Frame nav={<Nav on="home" />} over={busy} light={busy} refreshing={refreshing} onRefresh={() => { setRefreshing(true); void Promise.all([load(), reload()]).finally(() => setRefreshing(false)); }}>
       {busy ? <InLine ticket={ticket} change={change} greeting={greeting} bell={<Tap onPress={() => go('/account/notifications')} label={say('Notifications', 'सूचनाएँ')} style={{ width: 44, height: 44, alignItems: 'flex-end', justifyContent: 'center' }}><Icon name="bell" size={26} color={ON} />{unread ? <View style={{ position: 'absolute', right: 0, top: 8, width: 10, height: 10, borderRadius: 5, backgroundColor: ON }} /> : null}</Tap>} /> : (
         <>
-          <Row style={{ justifyContent: 'space-between', paddingLeft: SIDE, paddingRight: SIDE - 11, minHeight: 48 }}><T size={19} weight={600} numberOfLines={1} style={{ flex: 1 }}>{greeting}</T>{bell}</Row>
-          <View style={{ paddingHorizontal: SIDE, paddingTop: 16 }}>
-            <Sentence pieces={ask.pieces} size={38} />
-            <Go title={ask.button} icon="arrow" onPress={ask.see} style={{ marginTop: 22 }} />
-          </View>
+          <Row style={{ justifyContent: 'space-between', paddingLeft: SIDE, paddingRight: SIDE - 11, minHeight: 48 }}><Logo />{bell}</Row>
+          {greeting ? <T size={18} weight={600} numberOfLines={1} style={{ paddingHorizontal: SIDE, marginTop: 8 }}>{greeting}</T> : null}
+          {ask.hero}
         </>
       )}
       {pending ? <Rate entryId={pending} style={{ marginHorizontal: SIDE, marginTop: 24 }} /> : null}

@@ -22,6 +22,7 @@ import Join from '../time/Join';
 import LiveTurn from '../time/LiveTurn';
 import Menu, { News } from '../time/Menu';
 import { Nav, NAV_HIGH } from '../time/Nav';
+import { Logo } from '../time/parts';
 import Salon from '../time/Salon';
 import { navigationRef } from './navigation-ref';
 import { useStackOptions } from './screenOptions';
@@ -112,7 +113,7 @@ export default function SiteNavigator() {
   const { t } = useLanguage();
   const stackOptions = useStackOptions();
   const signedIn = status === 'authenticated';
-  const own = { ...stackOptions, headerShown: true };
+  const own = { ...stackOptions, headerShown: true, headerRight: () => <View style={{ marginRight: 12 }}><Logo size={30} color="#ffffff" /></View> };
   return (
     <>
       <Stack.Navigator screenOptions={{ headerShown: false }}>
