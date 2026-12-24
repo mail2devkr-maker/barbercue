@@ -294,6 +294,101 @@ describe('racing the assistant models', () => {
 
   it('is built from whichever models are configured', () => {
     expect(interpreterFromEnv({ ASSISTANT_INTERPRETER: 'race' }).name).toBe('rules');
-    expect(interpreterFromEnv({ ASSISTANT_INTERPRETER: 'race', GROQ_API_KEY: 'k' }).name).toBe('race');
+    expect(interpreterFromEnv({ ASSISTANT_INTERPRETER: 'race', GROQ_API_KEY: 'k' }).name).toBe('groq');
+    expect(interpreterFromEnv({ ASSISTANT_INTERPRETER: 'race', GEMINI_API_KEY: 'k' }).name).toBe('race');
+  });
+});
+
+describe('Groq first, the others only when it cannot answer', () => {
+  const env = {
+    ASSISTANT_INTERPRETER: 'race',
+    GROQ_API_KEY: 'g',
+    GEMINI_API_KEY: 'm',
+    LOCAL_VISION_MODEL_URL: 'https://irish.example.test',
+    LOCAL_VISION_MODEL_TOKEN: 'x'.repeat(40),
+  };
+  const says = (content: string) =>
+    new Response(JSON.stringify({ choices: [{ message: { content } }] }));
+  const fails = (status: number, headers: Record<string, string> = {}) =>
+    new Response('{}', { status, headers });
+  const staff = '{"action":"staff.list"}';
+  let asked: string[];
+  let answers: Record<string, () => Promise<Response>>;
+  let spy: jest.SpyInstance;
+  const ask = (i: { interpret: (t: string) => Promise<unknown> }, text: string) => {
+    asked = [];
+    return i.interpret(text);
+  };
+
+  beforeEach(() => {
+    asked = [];
+    answers = {
+      groq: async () => says(staff),
+      google: async () => fails(402),
+      irish: async () => {
+        throw new DOMException('timed out', 'TimeoutError');
+      },
+    };
+    spy = jest.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const who = ['groq', 'google', 'irish'].find((n) => String(url).includes(n))!;
+      asked.push(who);
+      return answers[who]();
+    });
+  });
+  afterEach(() => {
+    spy.mockRestore();
+    jest.useRealTimers();
+  });
+
+  it('asks nobody else when Groq answers', async () => {
+    expect(await ask(interpreterFromEnv(env), 'staff')).toEqual({ action: AssistantActionId.STAFF_LIST });
+    expect(asked).toEqual(['groq']);
+  });
+
+  it.each(['{"action":null}', '{"command":"sing a song"}', 'not json at all', '{"action":"shop.sell"}'])(
+    'lets the rules decide at once, without waiting for the others, when Groq says %s',
+    async (content) => {
+      answers.groq = async () => says(content);
+      expect(await ask(interpreterFromEnv(env), 'aaj ki queue dikhao')).toEqual({
+        action: AssistantActionId.QUEUE_STATUS,
+      });
+      expect(asked).toEqual(['groq']);
+    },
+  );
+
+  it('asks the others while the Groq limit is used up, then Groq again', async () => {
+    jest.useFakeTimers({ now: 1_000_000, doNotFake: ['nextTick', 'queueMicrotask'] });
+    const i = interpreterFromEnv(env);
+    answers.groq = async () => fails(429, { 'retry-after': '30' });
+    answers.google = async () => says(staff);
+    expect(await ask(i, 'x')).toEqual({ action: AssistantActionId.STAFF_LIST });
+    expect(asked).toEqual(['groq', 'google', 'irish']);
+    answers.groq = async () => says(staff);
+    await ask(i, 'x');
+    expect(asked).toEqual(['google']); // Groq waits out its limit, IRISH just timed out.
+    jest.setSystemTime(1_000_000 + 31_000);
+    await ask(i, 'x');
+    expect(asked).toEqual(['groq']);
+  });
+
+  it('answers from the rules without any wait once every model has failed', async () => {
+    const i = interpreterFromEnv(env);
+    answers.groq = async () => fails(429);
+    const queue = { action: AssistantActionId.QUEUE_STATUS };
+    expect(await ask(i, 'aaj ki queue dikhao')).toEqual(queue);
+    expect(asked).toEqual(['groq', 'google', 'irish']);
+    expect(await ask(i, 'aaj ki queue dikhao')).toEqual(queue);
+    expect(asked).toEqual([]);
+  });
+
+  it('does not rest Groq after one slow reply', async () => {
+    const i = interpreterFromEnv(env);
+    answers.groq = async () => {
+      throw new DOMException('timed out', 'TimeoutError');
+    };
+    await ask(i, 'aaj ki queue dikhao');
+    answers.groq = async () => says(staff);
+    await ask(i, 'staff');
+    expect(asked).toEqual(['groq']);
   });
 });

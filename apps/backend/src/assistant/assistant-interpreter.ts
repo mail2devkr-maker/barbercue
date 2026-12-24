@@ -24,6 +24,9 @@ import { geminiIrishFallbackEnabled } from '../common/gemini-fallback';
  * Railway variable: ASSISTANT_INTERPRETER=irish. Nothing else changes. ASSISTANT_MODEL_TIMEOUT_MS
  * overrides the wait (default 4 s for gemini/local, 20 s for irish); on timeout the rules answer.
  *
+ *   race   Groq first, alone, because it answers in about half a second. Gemini and IRISH are asked
+ *          only while Groq cannot answer (its free limit is used up, or it is down).
+ *
  * A model's answer is untrusted text: it is parsed as JSON, validated against the same intent
  * schema as the rules, and anything else falls back to the rules. The model never chooses the user,
  * the shop or an existing record - the executor resolves and re-authorizes those itself.
@@ -46,6 +49,25 @@ export const GEMINI_OPENAI_CHAT_URL =
 export const ASSISTANT_GEMINI_MODEL_DEFAULT = 'gemini-3.5-flash-lite';
 export const GROQ_OPENAI_CHAT_URL = 'https://api.groq.com/openai/v1/chat/completions';
 export const ASSISTANT_GROQ_MODEL_DEFAULT = 'openai/gpt-oss-20b';
+
+/** How a model behaves as one step of an order of models. */
+export interface ModelStep {
+  /**
+   * Who decides when the model DID answer but not with a FastQue action. Without it that case goes to
+   * the fallback too, like a model that could not be reached.
+   */
+  declined?: IntentInterpreter;
+  /** Skip the model for a while after it refused (limit, credit), so nobody waits for it again. */
+  rest?: boolean;
+  /** The same after a timeout or a failed connection. */
+  restAfterTimeoutMs?: number;
+}
+
+const REST_REFUSED_MS = 10 * 60_000;
+const REST_LIMIT_MS = 20_000;
+
+/** The model answered, but with nothing the assistant can use. */
+class UnusableReply extends Error {}
 
 export interface IntentInterpreter {
   readonly name: InterpreterName;
@@ -231,6 +253,7 @@ export class LocalModelInterpreter implements IntentInterpreter {
   readonly name: ModelProvider;
   private readonly logger = new Logger(LocalModelInterpreter.name);
   private readonly endpoint: ModelEndpoint;
+  private restUntil = 0;
 
   constructor(
     baseUrl: string,
@@ -239,6 +262,7 @@ export class LocalModelInterpreter implements IntentInterpreter {
     private readonly fetcher: typeof fetch = fetch,
     private readonly timeoutMs = 4000,
     endpoint?: ModelEndpoint,
+    private readonly step: ModelStep = {},
   ) {
     this.endpoint = endpoint ?? {
       provider: 'local',
@@ -256,6 +280,11 @@ export class LocalModelInterpreter implements IntentInterpreter {
     text: string,
     surface: Surface = 'shop',
   ): Promise<ParsedIntent | null> {
+    if (Date.now() < this.restUntil)
+      return this.fallback.interpret(text, surface);
+    const declined = this.step.declined ?? this.fallback;
+    let next = this.fallback;
+    let refused = false;
     try {
       const res = await this.fetcher(this.endpoint.chatUrl, {
           method: 'POST',
@@ -279,7 +308,13 @@ export class LocalModelInterpreter implements IntentInterpreter {
             ...this.endpoint.extra,
           }),
         });
-      if (!res.ok) throw new Error(`status ${res.status}`);
+      // 400 is Groq's "the model did not write valid JSON": it answered, just not usefully.
+      if (res.status === 400) throw new UnusableReply('status 400');
+      if (!res.ok) {
+        refused = true;
+        this.restAfter(res);
+        throw new Error(`status ${res.status}`);
+      }
       const body = (await res.json()) as {
         choices?: Array<{ message?: { content?: string } }>;
       };
@@ -295,9 +330,9 @@ export class LocalModelInterpreter implements IntentInterpreter {
         this.logger.warn(
           `${this.name} model command was not a recognized FastQue command; using rules`,
         );
-        return this.fallback.interpret(text, surface);
+        return declined.interpret(text, surface);
       }
-      if (json.action === null) return this.fallback.interpret(text, surface);
+      if (json.action === null) return declined.interpret(text, surface);
       const parsed = intentSchema.safeParse(withMissingNulls(json));
       // Shop-management intents are never accepted on the customer surface, whatever the model says.
       if (
@@ -310,12 +345,29 @@ export class LocalModelInterpreter implements IntentInterpreter {
       this.logger.warn(
         `${this.name} model returned an intent outside the allowlist; using rules`,
       );
+      next = declined;
     } catch (err) {
+      if (err instanceof UnusableReply || err instanceof SyntaxError)
+        next = declined;
+      else if (!refused && this.step.restAfterTimeoutMs)
+        this.restUntil = Date.now() + this.step.restAfterTimeoutMs;
       this.logger.warn(
         `${this.name} model unavailable (${err instanceof Error ? err.message : 'error'}); using rules`,
       );
     }
-    return this.fallback.interpret(text, surface);
+    return next.interpret(text, surface);
+  }
+
+  /** A used-up limit says how long to wait; a missing credit or a wrong key does not fix itself soon. */
+  private restAfter(res: Response): void {
+    if (!this.step.rest) return;
+    if (res.status === 429) {
+      const seconds = Number(res.headers.get('retry-after'));
+      this.restUntil =
+        Date.now() +
+        (seconds > 0 ? Math.min(seconds * 1000, REST_REFUSED_MS) : REST_LIMIT_MS);
+    } else if ([401, 402, 403].includes(res.status))
+      this.restUntil = Date.now() + REST_REFUSED_MS;
   }
 }
 
@@ -326,8 +378,7 @@ const NO_ANSWER: IntentInterpreter = {
 };
 
 /**
- * Owner decision (20 Dec 2026): every configured model is asked at the same time and the first
- * USABLE answer wins. A reply that is unreadable, outside the allowlist or an error does not count.
+ * Every model given is asked at the same time and the first USABLE answer wins. A reply that is unreadable, outside the allowlist or an error does not count.
  * When no model has a usable answer the rules decide.
  */
 export class RaceInterpreter implements IntentInterpreter {
@@ -350,13 +401,26 @@ export class RaceInterpreter implements IntentInterpreter {
   }
 }
 
+/**
+ * Owner decision (25 Dec 2026, replacing "ask all three at once" of 20 Dec): Groq answers first and
+ * alone. When it says the sentence is not a FastQue action, the rules decide at once. Gemini and
+ * IRISH step in only while Groq cannot answer, for a few seconds at most, and a backup that just
+ * failed is left out for a while. Asking all at once made every sentence Groq declined wait the full
+ * 20 seconds for IRISH.
+ */
 function raceFromEnv(
   env: NodeJS.ProcessEnv,
   timeout: (fallbackMs: number) => number,
 ): IntentInterpreter {
+  const rules = new RuleInterpreter();
   const runners: IntentInterpreter[] = [];
   const add = (model: string, ms: number, endpoint: ModelEndpoint) =>
-    runners.push(new LocalModelInterpreter('', model, NO_ANSWER, fetch, ms, endpoint));
+    runners.push(
+      new LocalModelInterpreter('', model, NO_ANSWER, fetch, ms, endpoint, {
+        rest: true,
+        restAfterTimeoutMs: 5 * 60_000,
+      }),
+    );
   const geminiKey = env.GEMINI_API_KEY?.trim();
   if (geminiKey)
     add(env.ASSISTANT_GEMINI_MODEL?.trim() || ASSISTANT_GEMINI_MODEL_DEFAULT, timeout(4000), {
@@ -364,22 +428,30 @@ function raceFromEnv(
       chatUrl: GEMINI_OPENAI_CHAT_URL,
       token: geminiKey,
     });
-  const groqKey = env.GROQ_API_KEY?.trim();
-  if (groqKey)
-    add(env.ASSISTANT_GROQ_MODEL?.trim() || ASSISTANT_GROQ_MODEL_DEFAULT, timeout(4000), {
-      provider: 'groq',
-      chatUrl: GROQ_OPENAI_CHAT_URL,
-      token: groqKey,
-      extra: { reasoning_effort: 'low', max_tokens: 600 },
-    });
   const irish = localVisionEndpoint(env);
   if (!('error' in irish))
     add(
       env.ASSISTANT_IRISH_MODEL?.trim() || env.LOCAL_VISION_MODEL?.trim() || 'irish-vision',
-      timeout(20_000),
+      timeout(6000),
       { provider: 'irish', chatUrl: `${irish.url}/v1/chat/completions`, token: irish.token },
     );
-  return runners.length ? new RaceInterpreter(runners) : new RuleInterpreter();
+  const backups = runners.length ? new RaceInterpreter(runners, rules) : rules;
+  const groqKey = env.GROQ_API_KEY?.trim();
+  if (!groqKey) return backups;
+  return new LocalModelInterpreter(
+    '',
+    env.ASSISTANT_GROQ_MODEL?.trim() || ASSISTANT_GROQ_MODEL_DEFAULT,
+    backups,
+    fetch,
+    timeout(3000),
+    {
+      provider: 'groq',
+      chatUrl: GROQ_OPENAI_CHAT_URL,
+      token: groqKey,
+      extra: { reasoning_effort: 'low', max_tokens: 600 },
+    },
+    { declined: rules, rest: true },
+  );
 }
 
 export function interpreterFromEnv(
