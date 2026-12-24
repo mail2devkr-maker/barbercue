@@ -119,8 +119,8 @@ export default function LiveTurn() {
               <View style={{ marginTop: 28 }}>
                 <Row style={{ gap: 10 }}>
                   {buttons.map(([icon, title, onPress], i) => (
-                    <Tap key={title} onPress={onPress} label={title} style={[{ flex: i ? 1 : 1.25, minHeight: 56, borderRadius: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 6 }, i ? { borderWidth: 2, borderColor: 'rgba(255,255,255,.8)' } : { backgroundColor: ON }]}>
-                      <Icon name={icon} size={20} color={i ? ON : HOT} /><T size={16} weight={700} color={i ? ON : HOT} numberOfLines={1} maxFontSizeMultiplier={1.1} style={{ flexShrink: 1 }}>{title}</T>
+                    <Tap key={title} onPress={onPress} label={title} style={[{ flexGrow: 1, flexShrink: 1, minHeight: 56, borderRadius: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 3 }, i ? { borderWidth: 2, borderColor: 'rgba(255,255,255,.8)' } : { backgroundColor: ON }]}>
+                      <Icon name={icon} size={18} color={i ? ON : HOT} /><T size={15} weight={700} color={i ? ON : HOT} numberOfLines={1} maxFontSizeMultiplier={1.05} style={{ flexShrink: 1 }}>{title}</T>
                     </Tap>
                   ))}
                 </Row>

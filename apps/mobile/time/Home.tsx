@@ -30,18 +30,18 @@ export default function Home() {
 
 /** "I want a haircut near Sector 18 right now": tap a word to change it. */
 function useAsk() {
-  const { say, hi } = useSay();
+  const { say, mid, hi } = useSay();
   const go = useGo();
   const { place, label, known } = usePlace();
   const [what, setWhat] = useState<Pick<Wish, 'popular' | 'text' | 'shopName'>>({ popular: 'haircut' });
   const [when, setWhen] = useState<When>('now');
   const [sheet, setSheet] = useState<'what' | 'where' | 'when' | null>(null);
   const service = { key: 'what', text: wishText(what, say), label: say(`Service: ${wishText(what, say)}. Change`, `सर्विस: ${wishText(what, say)}। बदलें`), onPress: () => setSheet('what') };
-  const spot = { key: 'where', text: label ?? say('any city', 'किसी भी शहर'), label: say(`Place: ${label ?? 'any city'}. Change`, `जगह: ${label ?? 'कोई भी शहर'}। बदलें`), onPress: () => setSheet('where') };
-  const moment = { key: 'when', text: when === 'now' ? say('right now', 'अभी') : say('another time', 'बाद में'), label: say('When. Change', 'कब। बदलें'), onPress: () => setSheet('when') };
+  const spot = { key: 'where', text: label ?? mid('any city', 'किसी भी शहर'), label: say(`Place: ${label ?? 'any city'}. Change`, `जगह: ${label ?? 'कोई भी शहर'}। बदलें`), onPress: () => setSheet('where') };
+  const moment = { key: 'when', text: when === 'now' ? mid('right now', 'अभी') : mid('another time', 'बाद में'), label: say('When. Change', 'कब। बदलें'), onPress: () => setSheet('when') };
   const article = /^[aeiou]/i.test(service.text) ? '' : what.popular && what.popular !== 'detan' ? 'a' : '';
   const pieces: Piece[] = hi
-    ? [say('', 'मुझे'), service, say('', '\n'), spot, label ? say('', 'के आसपास \n') : say('', 'में \n'), moment, say('', 'चाहिए')]
+    ? [say('', 'मुझे'), service, say('', '\n'), spot, label ? mid('', 'के आसपास \n') : mid('', 'में \n'), moment, mid('', 'चाहिए')]
     : [`I want ${article}`, service, `\n ${label ? 'near' : 'in'}`, spot, '\n', moment];
   const query = [what.popular ? `popularService=${what.popular}` : '', what.text ? `service=${encodeURIComponent(what.text)}` : '', what.shopName ? `shopName=${encodeURIComponent(what.shopName)}` : '', `when=${when}`].filter(Boolean).join('&');
   const button = when === 'now' ? say('See who is free', 'देखें कौन खाली है') : say('See salons', 'सैलून देखें');
@@ -254,7 +254,7 @@ function Again({ booking, locale }: { booking: BookingDetailDto; locale: string 
         <Tap onPress={() => open()} label={title}><Photo url={booking.salonCoverPhotoUrl} name={booking.salonName} style={{ width: 112, height: 132, borderRadius: 20 }} /></Tap>
         <View style={{ flex: 1 }}>
           <T size={18} weight={700} numberOfLines={2} height={1.16}>{title}</T>
-          <T size={15} color={look.mut} numberOfLines={2} style={{ marginTop: 2 }}>{`${booking.salonName}, ${money(booking.services.reduce((n, s) => n + s.price, 0) || booking.servicePrice, { currency: booking.currency, countryCode: booking.salonCountryCode })}`}</T>
+          <T size={15} color={look.mut} numberOfLines={2} style={{ marginTop: 2 }}>{booking.salonName}</T>
           <Row style={{ gap: 8, marginTop: 12 }}>
             {times.length ? times.map(({ date, slot }) => {
               const day = date === tomorrow ? say('Tomorrow', 'कल') : formatZonedCalendarDate(date, locale, { weekday: 'long' });

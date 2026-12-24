@@ -12,7 +12,7 @@ export function useSay(): { say: Say; mid: Say; hi: boolean; language: Language;
     const hi = readsHindi(language);
     const say = (english: string, hindi: string): string => (hi ? hiText(hindi) : english);
     // Words that go on after a big number: Hinglish starts every line with a capital letter, these must not.
-    const mid = (english: string, hindi: string): string => say(english, hindi).replace(/^[A-Z]/gm, (first) => first.toLowerCase());
+    const mid = (english: string, hindi: string): string => say(english, hindi).replace(/^\s*[A-Z]/gm, (first) => first.toLowerCase());
     return { hi, language, locale: dateLocaleFor(language), say, mid };
   }, [language]);
 }

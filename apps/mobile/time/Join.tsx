@@ -57,7 +57,7 @@ export function StaffSheet({ open, staff, now, onPick, onClose }: { open: boolea
 }
 
 function Form({ salon, first }: { salon: SalonProfileDto; first: string[] }) {
-  const { say, hi } = useSay();
+  const { say, mid, hi } = useSay();
   const { t } = useLanguage();
   const look = useLook();
   const go = useGo();
@@ -124,8 +124,8 @@ function Form({ salon, first }: { salon: SalonProfileDto; first: string[] }) {
   };
 
   const service = { key: 'what', text: chosen.length ? summarizeServiceNames(chosen.map((s) => s.name)) : say('Choose a service', 'सर्विस चुनें'), label: say('Services. Change', 'सर्विस। बदलें'), onPress: () => setSheet('what') };
-  const who = { key: 'who', text: barber?.displayName ?? say('anyone', 'कोई भी'), label: say('Barber. Change', 'बार्बर। बदलें'), onPress: () => setSheet('who') };
-  const pieces: Piece[] = hi ? [service, ...(staff.length ? ['\n', who, say('', 'के साथ')] : []), say('', '\n अभी')] : [service, ...(staff.length ? ['\n with', who] : []), '\n right now'];
+  const who = { key: 'who', text: barber?.displayName ?? mid('anyone', 'कोई भी'), label: say('Barber. Change', 'बार्बर। बदलें'), onPress: () => setSheet('who') };
+  const pieces: Piece[] = hi ? [service, ...(staff.length ? ['\n', who, mid('', 'के साथ')] : []), mid('', '\n अभी')] : [service, ...(staff.length ? ['\n with', who] : []), '\n right now'];
   const open = m.kind === 'now' || m.kind === 'unknown';
   return (
     <Frame

@@ -48,7 +48,7 @@ export default function Book() {
 }
 
 function Form({ salon, params, reload }: { salon: SalonProfileDto; params: TimeParams['TimeBook']; reload: () => Promise<void> }) {
-  const { say, hi, locale } = useSay();
+  const { say, mid, hi, locale } = useSay();
   const { t } = useLanguage();
   const look = useLook();
   const go = useGo();
@@ -161,8 +161,8 @@ function Form({ salon, params, reload }: { salon: SalonProfileDto; params: TimeP
   }
 
   const service = { key: 'what', text: chosen.length ? summarizeServiceNames(chosen.map((s) => s.name)) : say('Choose a service', 'सर्विस चुनें'), label: say('Services. Change', 'सर्विस। बदलें'), onPress: () => setSheet('what') };
-  const who = { key: 'who', text: staff.find((p) => p.id === staffId)?.displayName ?? say('anyone', 'कोई भी'), label: say('Barber. Change', 'बार्बर। बदलें'), onPress: () => setSheet('who') };
-  const person: Piece[] = staff.length ? (hi ? ['\n', who, say('', 'के साथ')] : ['\n with', who]) : [];
+  const who = { key: 'who', text: staff.find((p) => p.id === staffId)?.displayName ?? mid('anyone', 'कोई भी'), label: say('Barber. Change', 'बार्बर। बदलें'), onPress: () => setSheet('who') };
+  const person: Piece[] = staff.length ? (hi ? ['\n', who, mid('', 'के साथ')] : ['\n with', who]) : [];
   const pieces: Piece[] = hi ? [service, ...person, `\n ${dayText}`, ...(slot ? [clockOf(slot.slotStart)] : [])] : [service, ...person, `\n ${date === today || date === days[1]?.date ? '' : 'on '}${dayText}`, ...(slot ? [`at ${clockOf(slot.slotStart)}`] : [])];
   const hourOf = (iso: string) => Number(timeAt(iso, zone).slice(0, 2));
   const parts: Array<[string, AvailabilitySlotDto[]]> = ([[say('Morning', 'सुबह'), 0, 12], [say('Afternoon', 'दोपहर'), 12, 17], [say('Evening', 'शाम'), 17, 24]] as const).map(([name, from, to]) => [name, (slots ?? []).filter((s) => hourOf(s.slotStart) >= from && hourOf(s.slotStart) < to)]);
