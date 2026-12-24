@@ -7,6 +7,8 @@ import type { Translate } from "./translate";
  */
 const ATTRIBUTES = ["placeholder", "title", "aria-label", "alt"] as const;
 const SKIP = "script,style,noscript,textarea,code,pre,[contenteditable],[translate=no],.notranslate";
+/** A part React has not taken over by then is translated anyway. */
+const REACT_WAIT_MS = 10_000;
 
 export function startPageTranslator(root: HTMLElement, translate: Translate): () => void {
   const texts = new Map<Text, { english: string; shown: string }>();
@@ -14,6 +16,61 @@ export function startPageTranslator(root: HTMLElement, translate: Translate): ()
   const options: MutationObserverInit = {
     subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: [...ATTRIBUTES],
   };
+
+  // React takes over the server's page one Suspense boundary at a time and compares the words with
+  // its own. A boundary therefore stays in English until React has it; otherwise React throws that
+  // part away and builds it again.
+  const waiting = new Map<Node, number>();
+  const released = new WeakSet<Node>();
+  let timer: ReturnType<typeof setInterval> | undefined;
+  let reactKey: string | undefined;
+
+  const takenOver = (node: Node) => {
+    reactKey ??= Object.keys(node).find((key) => key.startsWith("__reactFiber$"));
+    return reactKey !== undefined && reactKey in node;
+  };
+
+  /** The server puts comments around each boundary, and sends late ones in a hidden "S:" box. */
+  const inBoundary = (node: Node) => {
+    if ((node as Element).id?.startsWith?.("S:")) return true;
+    let closed = 0;
+    for (let n = node.previousSibling; n; n = n.previousSibling) {
+      if (n.nodeType !== Node.COMMENT_NODE) continue;
+      const mark = (n as Comment).data;
+      if (mark === "/$" || mark === "/&") closed++;
+      else if (/^(\$[?!~]?|&)$/.test(mark) && closed-- === 0) return true;
+    }
+    return false;
+  };
+
+  function awaitsReact(node: Node): boolean {
+    for (let n: Node | null = node; n && n !== root; n = n.parentNode) {
+      if (takenOver(n) || released.has(n)) return false;
+      if (!inBoundary(n)) continue;
+      if (!waiting.has(n)) waiting.set(n, Date.now() + REACT_WAIT_MS);
+      timer ??= setInterval(translateTakenOver, 100);
+      return true;
+    }
+    return false;
+  }
+
+  function translateTakenOver() {
+    for (const [node, until] of waiting) {
+      if (node.isConnected && Date.now() < until) {
+        if (takenOver(node)) waiting.set(node, 0); // next round, when React is done with all of it
+        continue;
+      }
+      waiting.delete(node);
+      if (!node.isConnected) continue;
+      released.add(node);
+      if (node.nodeType === Node.ELEMENT_NODE) visit(node as Element);
+      else if (node.parentElement && !skipped(node.parentElement)) translateChildren(node.parentElement);
+    }
+    observer.takeRecords(); // our own writes
+    if (waiting.size) return;
+    clearInterval(timer);
+    timer = undefined;
+  }
 
   const skipped = (el: Element | null) => {
     if (!el || el.closest(SKIP)) return true;
@@ -44,8 +101,9 @@ export function startPageTranslator(root: HTMLElement, translate: Translate): ()
   function translateChildren(el: Element) {
     let run: Text[] = [];
     for (let child = el.firstChild; child; child = child.nextSibling) {
-      if (child.nodeType === Node.TEXT_NODE) run.push(child as Text);
-      else if (child.nodeType === Node.ELEMENT_NODE) {
+      if (child.nodeType === Node.COMMENT_NODE) continue;
+      if (child.nodeType === Node.TEXT_NODE && !awaitsReact(child)) run.push(child as Text);
+      else {
         if (run.length) translateRun(run);
         run = [];
       }
@@ -70,6 +128,7 @@ export function startPageTranslator(root: HTMLElement, translate: Translate): ()
   }
 
   function visit(el: Element) {
+    if (awaitsReact(el)) return;
     if (el.matches(SKIP)) {
       if (el.tagName === "TEXTAREA") translateAttributes(el);
       return;
@@ -98,9 +157,9 @@ export function startPageTranslator(root: HTMLElement, translate: Translate): ()
         r.addedNodes.forEach((n) => n.nodeType === Node.ELEMENT_NODE && added.add(n as Element));
       }
     }
-    for (const el of parents) if (el.isConnected && !skipped(el)) translateChildren(el);
+    for (const el of parents) if (el.isConnected && !skipped(el) && !awaitsReact(el)) translateChildren(el);
     for (const el of added) if (el.isConnected && !el.parentElement?.closest(SKIP)) visit(el);
-    for (const el of changed) if (el.isConnected && !el.parentElement?.closest(SKIP)) translateAttributes(el);
+    for (const el of changed) if (el.isConnected && !el.parentElement?.closest(SKIP) && !awaitsReact(el)) translateAttributes(el);
     if ((changes += records.length) > 2000) {
       changes = 0;
       forgetRemoved();
@@ -119,6 +178,7 @@ export function startPageTranslator(root: HTMLElement, translate: Translate): ()
 
   return () => {
     observer.disconnect();
+    clearInterval(timer);
     Object.assign(window, { alert, confirm, prompt });
     for (const [node, t] of texts) if (node.data === t.shown) node.data = t.english;
     for (const [el, names] of attributes)

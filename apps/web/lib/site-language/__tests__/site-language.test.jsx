@@ -85,4 +85,55 @@ describe('page', () => {
     late.remove(); p.textContent = ''; button.textContent = 'Book now';
     expect(document.body.innerHTML).toBe(before);
   });
+
+  it('leaves a part in English until React has taken it over, then translates it', async () => {
+    global.IS_REACT_ACT_ENVIRONMENT = false;
+    const React = require('react');
+    const { renderToString } = require('react-dom/server');
+    const { hydrateRoot } = require('react-dom/client');
+    const problems = [];
+    let stop;
+    let ready;
+    const slow = new Promise((resolve) => { ready = resolve; });
+    let loaded = true; // the server has the slow part; the browser is still waiting for it
+    const Slow = () => {
+      if (!loaded) React.use(slow);
+      return <p title="Book now">Book now</p>;
+    };
+    const Language = () => {
+      React.useEffect(() => { stop = startPageTranslator(document.body, createTranslator([words], 'HI')); }, []);
+      return null;
+    };
+    const App = () => (
+      <main>
+        <h1>Book now</h1>
+        <React.Suspense fallback={null}><b>Book now</b>Book now</React.Suspense>
+        <React.Suspense fallback={null}><Slow /></React.Suspense>
+        <Language />
+      </main>
+    );
+    document.body.innerHTML = `<div id="root">${renderToString(<App />)}</div>`;
+    const server = document.querySelector('p');
+    loaded = false;
+    const root = hydrateRoot(document.getElementById('root'), <App />, { onRecoverableError: (e) => problems.push(e.message) });
+    try {
+      await new Promise((r) => setTimeout(r, 450));
+      expect(document.querySelector('h1').textContent).toBe('अभी बुक करें');
+      expect(document.querySelector('main').textContent).toBe('अभी बुक करेंअभी बुक करेंअभी बुक करेंBook now');
+      expect(server.title).toBe('Book now');
+
+      loaded = true;
+      ready();
+      await new Promise((r) => setTimeout(r, 450));
+      expect(document.querySelector('p')).toBe(server); // kept, not built again
+      expect(server.textContent).toBe('अभी बुक करें');
+      expect(server.title).toBe('अभी बुक करें');
+      expect(problems).toEqual([]);
+      stop();
+      expect(document.querySelector('main').textContent).toBe('Book now'.repeat(4));
+    } finally {
+      root.unmount();
+      await new Promise((r) => setTimeout(r, 50));
+    }
+  });
 });
