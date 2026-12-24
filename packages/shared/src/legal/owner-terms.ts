@@ -1,9 +1,9 @@
-import { LEGAL_VERSION, type LegalDocument } from './meta';
+import { LEGAL_VERSION, legalDay, type LegalDocument } from './meta';
 
 /** What a shop owner accepts before using the dashboard. */
 export const OWNER_TERMS: LegalDocument = {
   path: '/business-terms',
-  updated: LEGAL_VERSION.OWNER_TERMS,
+  updated: legalDay(LEGAL_VERSION.OWNER_TERMS),
   title: ['Terms for Shop Owners', 'दुकान मालिकों के नियम और शर्तें'],
   lead: [
     'This is the agreement between you, the owner of a salon or other business on FastQue, and FastQue Digital Technology Private Limited ("FastQue"). Please read it fully. It decides who is responsible for what.',
@@ -25,6 +25,7 @@ export const OWNER_TERMS: LegalDocument = {
       body: [
         ['By ticking the box and continuing, you accept these terms for yourself and for every shop you run on FastQue. You confirm that you are 18 or older and that you own the business or are allowed to accept these terms for it.', 'बॉक्स पर टिक करके आगे बढ़ने का मतलब है कि आप ये शर्तें अपने लिए और FastQue पर अपनी हर दुकान के लिए मान रहे हैं। आप यह भी पुष्टि करते हैं कि आपकी उम्र 18 साल या ज़्यादा है और आप व्यवसाय के मालिक हैं या उसकी तरफ़ से ये शर्तें मानने का अधिकार रखते हैं।'],
         ['This is an electronic contract under the Information Technology Act, 2000 and the Indian Contract Act, 1872. It needs no paper signature. FastQue keeps a record of the version you accepted, the date and time, and the device and internet address used.', 'यह सूचना प्रौद्योगिकी अधिनियम, 2000 और भारतीय संविदा अधिनियम, 1872 के तहत एक इलेक्ट्रॉनिक समझौता है। इस पर काग़ज़ी हस्ताक्षर की ज़रूरत नहीं है। FastQue यह रिकॉर्ड रखता है कि आपने कौन सा संस्करण, किस तारीख़ और समय पर, किस डिवाइस और इंटरनेट पते से माना।'],
+        ['It is also the written contract and the undertaking that the Consumer Protection (E-Commerce) Rules, 2020 require between a platform and every seller. FastQue\'s electronic records of acceptance, bookings, offers and messages may be used as evidence. You can show that a record is wrong.', 'यह वह लिखित समझौता और वचन भी है जो उपभोक्ता संरक्षण (ई-कॉमर्स) नियम, 2020 के अनुसार प्लेटफ़ॉर्म और हर विक्रेता के बीच होना ज़रूरी है। स्वीकृति, बुकिंग, ऑफ़र और संदेशों के FastQue के इलेक्ट्रॉनिक रिकॉर्ड सबूत के तौर पर इस्तेमाल हो सकते हैं। कोई रिकॉर्ड ग़लत हो, तो आप यह साबित कर सकते हैं।'],
         ['If you do not agree, do not use the shop dashboard. You can ask FastQue to remove your shop.', 'अगर आप सहमत नहीं हैं, तो दुकान का डैशबोर्ड इस्तेमाल न करें। आप FastQue से अपनी दुकान हटाने को कह सकते हैं।'],
       ],
     },
@@ -34,6 +35,7 @@ export const OWNER_TERMS: LegalDocument = {
       body: [
         ['FastQue is a technology platform. It shows your shop to customers and gives you tools for bookings, the live line, staff, offers and records.', 'FastQue एक तकनीकी प्लेटफ़ॉर्म है। यह आपकी दुकान ग्राहकों को दिखाता है और बुकिंग, लाइव लाइन, स्टाफ़, ऑफ़र और रिकॉर्ड के लिए टूल देता है।'],
         ['The contract for every service or product is between you and the customer. FastQue is not a party to it.', 'हर सर्विस या प्रोडक्ट का समझौता आपके और ग्राहक के बीच होता है। FastQue उसका पक्ष नहीं है।'],
+        ['The information, prices, offers, photos and videos of your shop are your content, not FastQue\'s. For this content FastQue is an intermediary under section 79 of the Information Technology Act, 2000.', 'आपकी दुकान की जानकारी, कीमतें, ऑफ़र, फ़ोटो और वीडियो आपका कंटेंट है, FastQue का नहीं। इस कंटेंट के लिए FastQue सूचना प्रौद्योगिकी अधिनियम, 2000 की धारा 79 के तहत एक मध्यस्थ (intermediary) है।'],
         ['FastQue is not your partner, employer, agent or insurer. It does not own, run or supervise your shop.', 'FastQue आपका साझेदार, नियोक्ता, एजेंट या बीमाकर्ता नहीं है। वह आपकी दुकान का मालिक नहीं है, उसे चलाता नहीं है और उसकी निगरानी नहीं करता।'],
         ['FastQue does not promise a certain number of customers, bookings or income.', 'FastQue ग्राहकों, बुकिंग या कमाई की किसी तय संख्या का वादा नहीं करता।'],
       ],
@@ -42,13 +44,14 @@ export const OWNER_TERMS: LegalDocument = {
       id: 'information',
       title: ['Your promise: true information', 'आपका वादा: सही जानकारी'],
       body: [
-        ['You promise that everything you or your staff put on FastQue is true, complete and up to date. It must match what the customer really gets. This includes:', 'आप वादा करते हैं कि आप या आपका स्टाफ़ FastQue पर जो भी डालेगा वह सही, पूरा और ताज़ा होगा। वह उसी से मेल खाना चाहिए जो ग्राहक को असल में मिलता है। इसमें शामिल है:'],
+        ['You promise and undertake that everything you or your staff put on FastQue is true, complete and up to date. It must match what the customer really gets. This includes:', 'आप वादा करते हैं और वचन देते हैं कि आप या आपका स्टाफ़ FastQue पर जो भी डालेगा वह सही, पूरा और ताज़ा होगा। वह उसी से मेल खाना चाहिए जो ग्राहक को असल में मिलता है। इसमें शामिल है:'],
         { list: [
           ['shop name, address, map location, phone number and opening hours;', 'दुकान का नाम, पता, नक्शे पर जगह, फ़ोन नंबर और खुलने का समय;'],
           ['services, time needed, prices, taxes and offers;', 'सर्विस, लगने वाला समय, कीमत, टैक्स और ऑफ़र;'],
           ['photos, videos, descriptions and staff details;', 'फ़ोटो, वीडियो, विवरण और स्टाफ़ की जानकारी;'],
           ['GSTIN, MSME (Udyam) or other registration number, where you have one.', 'GSTIN, MSME (उद्यम) या दूसरा रजिस्ट्रेशन नंबर, अगर आपके पास है।'],
         ] },
+        ['When FastQue asks, give it the legal name of your business, the address of every branch, your website if you have one, email, customer phone number and, where they apply, your GSTIN or MSME (Udyam) number and PAN. The consumer rules require this from every seller. FastQue does not show your PAN to customers.', 'FastQue के माँगने पर उसे अपने व्यवसाय का कानूनी नाम, हर शाखा का पता, वेबसाइट (अगर है), ईमेल, ग्राहकों के लिए फ़ोन नंबर और, जहाँ लागू हो, GSTIN या MSME (उद्यम) नंबर और PAN दें। उपभोक्ता नियमों के अनुसार यह हर विक्रेता के लिए ज़रूरी है। FastQue आपका PAN ग्राहकों को नहीं दिखाता।'],
         ['FastQue may show customers your business name, address, contact details and ratings, and may give them these details when they have a complaint, as the consumer rules require.', 'उपभोक्ता नियमों के अनुसार FastQue आपके व्यवसाय का नाम, पता, संपर्क और रेटिंग ग्राहकों को दिखा सकता है और शिकायत होने पर उन्हें यह जानकारी दे सकता है।'],
         ['Work done for you by FastQue\'s team, such as filling in your services or taking photos, is published on your behalf. Check it and correct it.', 'FastQue की टीम आपके लिए जो काम करे, जैसे सर्विस भरना या फ़ोटो लेना, वह आपकी तरफ़ से प्रकाशित होता है। उसे जाँचें और ग़लती हो तो ठीक करें।'],
       ],
@@ -171,7 +174,7 @@ export const OWNER_TERMS: LegalDocument = {
       id: 'complaints',
       title: ['Customer complaints', 'ग्राहकों की शिकायतें'],
       body: [
-        ['Name one person in your shop who handles complaints. Reply to a customer\'s complaint within 48 hours and settle it within one month. When FastQue sends you a complaint, answer FastQue within 48 hours with the facts.', 'दुकान में एक व्यक्ति तय करें जो शिकायतें देखे। ग्राहक की शिकायत का जवाब 48 घंटे में दें और एक महीने के भीतर उसे सुलझाएँ। FastQue आपको कोई शिकायत भेजे, तो 48 घंटे में तथ्यों के साथ FastQue को जवाब दें।'],
+        ['Name one person in your shop who handles complaints, and give FastQue that person\'s name, position and phone number when it asks. Confirm within 48 hours that you received a customer\'s complaint and settle it within one month. When FastQue sends you a complaint, answer FastQue within 48 hours with the facts.', 'दुकान में एक व्यक्ति तय करें जो शिकायतें देखे। FastQue के माँगने पर उस व्यक्ति का नाम, पद और फ़ोन नंबर दें। ग्राहक की शिकायत मिलने की पुष्टि 48 घंटे में करें और एक महीने के भीतर उसे सुलझाएँ। FastQue आपको कोई शिकायत भेजे, तो 48 घंटे में तथ्यों के साथ FastQue को जवाब दें।'],
         ['FastQue may tell the customer what you answered and may help both sides, but the duty to settle the complaint stays with you.', 'FastQue आपका जवाब ग्राहक को बता सकता है और दोनों पक्षों की मदद कर सकता है, पर शिकायत सुलझाने की ज़िम्मेदारी आपकी ही रहती है।'],
       ],
     },
@@ -188,10 +191,19 @@ export const OWNER_TERMS: LegalDocument = {
       ],
     },
     {
+      id: 'equal-treatment',
+      title: ['How FastQue treats shops', 'FastQue दुकानों से कैसा बर्ताव करता है'],
+      body: [
+        ['The same rules apply to every shop of the same kind. The page "How Salons Are Ordered" explains which shop customers see first. No shop can pay FastQue for a higher place.', 'एक जैसी हर दुकान पर एक जैसे नियम लागू होते हैं। ग्राहकों को कौन सी दुकान पहले दिखती है, यह "सैलून किस क्रम में दिखते हैं" पेज पर लिखा है। कोई दुकान पैसे देकर ऊपर जगह नहीं ले सकती।'],
+        ['FastQue\'s team chooses the offers, photos and videos shown on its home page and in its own advertising. Being chosen is free, and nobody has a right to it.', 'FastQue के होम पेज और उसके अपने विज्ञापन में दिखने वाले ऑफ़र, फ़ोटो और वीडियो FastQue की टीम चुनती है। चुने जाने के पैसे नहीं लगते, और इस पर किसी का अधिकार नहीं है।'],
+        ['If FastQue ever starts to treat some shops differently, it will say so here first.', 'अगर FastQue कभी कुछ दुकानों से अलग बर्ताव शुरू करेगा, तो पहले यहाँ लिखेगा।'],
+      ],
+    },
+    {
       id: 'fees',
       title: ['FastQue\'s fees', 'FastQue की फ़ीस'],
       body: [
-        ['If a plan or service of FastQue costs money, you see the price and agree to it before you are charged. FastQue can change its fees for the future after telling you.', 'अगर FastQue के किसी प्लान या सर्विस की फ़ीस है, तो पैसे लेने से पहले आपको कीमत दिखाई जाएगी और आपकी सहमति ली जाएगी। FastQue आपको बताकर आगे के लिए फ़ीस बदल सकता है।'],
+        ['If a plan or service of FastQue costs money, you see the price and agree to it before you are charged. FastQue can change its fees for the future after telling you. If you do not want the new fee, you can stop using that plan or service before it starts.', 'अगर FastQue के किसी प्लान या सर्विस की फ़ीस है, तो पैसे लेने से पहले आपको कीमत दिखाई जाएगी और आपकी सहमति ली जाएगी। FastQue आपको बताकर आगे के लिए फ़ीस बदल सकता है। नई फ़ीस न चाहें, तो उसके शुरू होने से पहले वह प्लान या सर्विस बंद कर सकते हैं।'],
       ],
     },
     {
@@ -226,7 +238,7 @@ export const OWNER_TERMS: LegalDocument = {
           ['breaking a law, a licence condition, a tax rule or these terms;', 'कोई कानून, लाइसेंस की शर्त, टैक्स का नियम या ये शर्तें तोड़ना;'],
           ['misuse or loss of customer details by you or your staff.', 'आपके या आपके स्टाफ़ के हाथों ग्राहकों की जानकारी का ग़लत इस्तेमाल या नुकसान।'],
         ] },
-        ['FastQue will tell you about such a claim soon and will let you answer it. You do not pay for loss that FastQue itself caused by its own negligence or wrongdoing.', 'FastQue ऐसे दावे के बारे में आपको जल्दी बताएगा और आपको जवाब देने देगा। जो नुकसान FastQue की अपनी लापरवाही या ग़लत काम से हुआ हो, उसे आप नहीं भरेंगे।'],
+        ['FastQue will tell you about such a claim soon and will let you answer it. It will not settle the claim at your cost without asking you first, unless a court or an authority orders it. You do not pay for loss that FastQue itself caused by its own negligence or wrongdoing.', 'FastQue ऐसे दावे के बारे में आपको जल्दी बताएगा और आपको जवाब देने देगा। अदालत या सरकारी अधिकारी का आदेश न हो, तो आपसे पूछे बिना वह आपके ख़र्च पर समझौता नहीं करेगा। जो नुकसान FastQue की अपनी लापरवाही या ग़लत काम से हुआ हो, उसे आप नहीं भरेंगे।'],
       ],
     },
     {
@@ -234,7 +246,7 @@ export const OWNER_TERMS: LegalDocument = {
       title: ['Limits of FastQue\'s responsibility', 'FastQue की ज़िम्मेदारी की सीमा'],
       body: [
         ['FastQue is provided as it is. It can be interrupted, and waiting times, distances, reports and AI results are estimates. Keep your own records of anything important.', 'FastQue जैसा है वैसा ही दिया जाता है। इसमें रुकावट आ सकती है, और इंतज़ार का समय, दूरी, रिपोर्ट और AI के नतीजे अनुमान हैं। ज़रूरी चीज़ों का अपना रिकॉर्ड भी रखें।'],
-        ['As far as the law allows, FastQue is not responsible for lost income, lost customers, lost reputation or other indirect loss. For everything else its total responsibility to you is limited to the fees you paid FastQue in the three months before the event.', 'जहाँ तक कानून अनुमति देता है, FastQue कमाई, ग्राहक या साख के नुकसान या किसी दूसरे अप्रत्यक्ष नुकसान के लिए ज़िम्मेदार नहीं है। बाक़ी हर बात के लिए आपके प्रति उसकी कुल ज़िम्मेदारी उस फ़ीस तक सीमित है जो आपने घटना से पहले के तीन महीनों में FastQue को दी।'],
+        ['As far as the law allows, FastQue is not responsible for lost income, lost customers, lost reputation or other indirect loss. For everything else its total responsibility to you is limited to the fees you paid FastQue in the twelve months before the event, or ₹1,000 if that is more. This limit does not apply to fraud or deliberate wrongdoing by FastQue.', 'जहाँ तक कानून अनुमति देता है, FastQue कमाई, ग्राहक या साख के नुकसान या किसी दूसरे अप्रत्यक्ष नुकसान के लिए ज़िम्मेदार नहीं है। बाक़ी हर बात के लिए आपके प्रति उसकी कुल ज़िम्मेदारी उस फ़ीस तक सीमित है जो आपने घटना से पहले के बारह महीनों में FastQue को दी, या ₹1,000 तक, इनमें से जो ज़्यादा हो। FastQue की धोखाधड़ी या जानबूझकर किए गए ग़लत काम पर यह सीमा लागू नहीं होती।'],
         ['Nothing in these terms removes a responsibility that the law does not allow to be removed.', 'ये शर्तें ऐसी किसी ज़िम्मेदारी को नहीं हटातीं जिसे हटाने की कानून अनुमति नहीं देता।'],
       ],
     },
@@ -249,8 +261,8 @@ export const OWNER_TERMS: LegalDocument = {
       id: 'law',
       title: ['Law and disputes', 'कानून और विवाद'],
       body: [
-        ['Indian law applies. If there is a dispute between you and FastQue, both sides first try to settle it by talking for 30 days after a written notice. After that, the courts at the place of FastQue\'s registered office decide.', 'भारतीय कानून लागू है। आपके और FastQue के बीच विवाद हो, तो लिखित सूचना के बाद दोनों पक्ष पहले 30 दिन बातचीत से सुलझाने की कोशिश करेंगे। उसके बाद फ़ैसला उस जगह की अदालतें करेंगी जहाँ FastQue का रजिस्टर्ड ऑफ़िस है।'],
-        ['If one part of these terms is found invalid, the rest stays valid. You may not pass this agreement to someone else without FastQue\'s consent.', 'इन शर्तों का कोई एक हिस्सा अमान्य पाया जाए, तो बाक़ी हिस्से मान्य रहेंगे। FastQue की सहमति के बिना आप यह समझौता किसी और को नहीं सौंप सकते।'],
+        ['Indian law applies. If there is a dispute between you and FastQue, both sides first try to settle it by talking for 30 days after a written notice. After that, only the courts of Vaishali district in Bihar, where FastQue has its offices, decide. If the law treats you as a consumer, you keep your right to go to the consumer commission where you live or work.', 'भारतीय कानून लागू है। आपके और FastQue के बीच विवाद हो, तो लिखित सूचना के बाद दोनों पक्ष पहले 30 दिन बातचीत से सुलझाने की कोशिश करेंगे। उसके बाद फ़ैसला सिर्फ़ बिहार के वैशाली ज़िले की अदालतें करेंगी, जहाँ FastQue के ऑफ़िस हैं। अगर कानून आपको उपभोक्ता मानता है, तो अपने रहने या काम करने की जगह के उपभोक्ता आयोग जाने का आपका अधिकार बना रहता है।'],
+        ['If one part of these terms is found invalid, the rest stays valid. You may not pass this agreement to someone else without FastQue\'s consent. FastQue may pass it to a company that takes over FastQue, as long as your rights stay the same.', 'इन शर्तों का कोई एक हिस्सा अमान्य पाया जाए, तो बाक़ी हिस्से मान्य रहेंगे। FastQue की सहमति के बिना आप यह समझौता किसी और को नहीं सौंप सकते। FastQue इसे उस कंपनी को सौंप सकता है जो FastQue को संभाले, बशर्ते आपके अधिकार वही रहें।'],
       ],
     },
     {

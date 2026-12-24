@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BrandLockup } from "../ui/BrandLockup";
 import styles from "./customer-shell.module.css";
+import { CompanyLine } from "./CompanyLine";
 
 // Keep the public legal notice reachable from customer and discovery surfaces.
 export function CustomerFooter({ dark }: { dark?: boolean }) {
@@ -26,11 +27,12 @@ export function CustomerFooter({ dark }: { dark?: boolean }) {
           <Link href="/account-deletion">Account Deletion</Link>
         </nav>
         <p className={styles.footerNote}>
-          <span>© {new Date().getFullYear()} Fastque Digital Technology Private Limited.</span>
+          <span>© {new Date().getFullYear()} FastQue Digital Technology Private Limited.</span>
           <span className={styles.poweredByBadge} aria-label="Powered By DCW">
             <span className={styles.poweredByText}>Powered By</span>
             <span className={styles.poweredByDcw}>DCW</span>
           </span>
+          <CompanyLine />
         </p>
       </div>
     </footer>
