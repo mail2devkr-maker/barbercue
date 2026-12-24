@@ -20,6 +20,7 @@ import { flowHref, money, salonHref } from './data';
 import { useBack, useGo } from './go';
 import { Icon } from './icons';
 import { ServicesSheet, StaffSheet } from './Join';
+import { Agree } from './Terms';
 import { clockAt, timeAt } from './moment';
 import { BRAND, ON, SIDE, useLook } from './look';
 import { Bar, Frame, Ghost, Go, Logo, Num, Quiet, Row, Sentence, Strip, T, Tap, Title, Wrong, type Piece } from './parts';
@@ -187,6 +188,7 @@ function Form({ salon, params, reload }: { salon: SalonProfileDto; params: TimeP
                   <View>
                     <GoogleSignInGate label={say('Sign in to book. Your choice stays here.', 'बुक करने के लिए साइन इन करें। आपकी पसंद यहीं रहेगी।')} onBeforeSignIn={() => undefined} />
                     <Tap role="link" onPress={() => go(`/login?next=${encodeURIComponent(flowHref('book', salon, { serviceId: key, staffId, date, slot: slot.slotStart, offer: params.offer, style: params.style }))}`)} label={say('Other ways to sign in', 'साइन इन के और तरीके')} style={{ minHeight: 48, alignItems: 'center', justifyContent: 'center' }}><T weight={700} color={look.pink}>{say('Other ways to sign in', 'साइन इन के और तरीके')}</T></Tap>
+                    <Agree />
                   </View>
                 )}
         </>

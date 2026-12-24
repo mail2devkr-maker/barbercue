@@ -10,6 +10,7 @@ import { registerGuestQueuePushDevice } from '../lib/push-notifications';
 import type { TimeParams } from '../lib/time-routes';
 import { flowHref, inLine, keepGuestTicket, money, salonHref, useSalonById, useTicket } from './data';
 import { useBack, useGo } from './go';
+import { Agree } from './Terms';
 import { SIDE, useLook } from './look';
 import { momentText } from './cards';
 import { Bar, Choice, Field, Frame, Ghost, Go, Photo, Quiet, Row, Sentence, Sheet, T, Wrong, type Piece } from './parts';
@@ -139,6 +140,7 @@ function Form({ salon, first }: { salon: SalonProfileDto; first: string[] }) {
             </Row>
           ) : null}
           {guest && !chosen.length ? <Go title={say('Choose a service', 'सर्विस चुनें')} onPress={() => setSheet('what')} /> : <Go title={say('Join the line', 'लाइन में लगें')} busy={busy} onPress={() => void join()} />}
+          {guest && chosen.length ? <Agree /> : null}
         </>
       ) : undefined}
     >

@@ -16,6 +16,19 @@ describe('which addresses are the app’s own screens', () => {
     expect(names('/account/notifications', true)).toBe('TimeNews');
   });
 
+  it('visits and one visit, however the address names it', () => {
+    expect(names('/account/bookings', true)).toBe('TimeVisits');
+    for (const href of ['/account/bookings?visit=b-1', '/account/bookings#booking-b-1']) expect(appScreenFor(href, true)).toEqual({ name: 'TimeVisit', params: { id: 'b-1' } });
+    expect(names('/account/bookings?view=site&tab=all', true)).toBeNull();
+  });
+
+  it('the looks, one look on a photo, and the looks that were kept', () => {
+    expect(names('/style-gallery')).toBe('TimeStyles');
+    expect(appScreenFor('/style-gallery?look=low-fade', false)).toEqual({ name: 'TimeTry', params: { look: 'low-fade' } });
+    expect(appScreenFor('/style-advisor', true)).toEqual({ name: 'TimeTry', params: undefined });
+    expect(names('/account/style-gallery', true)).toBe('TimeLooks');
+  });
+
   it('carries over what the address says', () => {
     expect(appScreenFor('/book/royal-salon?country=in&city=noida&serviceId=a,b&staffId=s&date=2026-12-25&offer=o', true)?.params).toMatchObject({
       countryCode: 'in', citySlug: 'noida', salonSlug: 'royal-salon', serviceIds: ['a', 'b'], staffId: 's', date: '2026-12-25', offer: 'o',
@@ -26,7 +39,7 @@ describe('which addresses are the app’s own screens', () => {
 
   it('leaves every other address, and the ones asked for on purpose, to the website’s pages', () => {
     for (const href of ['/search?view=site', '/search?view=site&map=1', '/search?minRating=4', '/in/noida/royal-salon?view=site', '/in/noida/areas/sector-18', '/in/noida/royal-salon/videos',
-      '/in/noida', '/offers', '/login', '/account/bookings', '/account/profile', '/queue/royal-salon', '/dashboard', '/about', '/#how']) expect(names(href, true)).toBeNull();
+      '/in/noida', '/offers', '/login', '/account/profile', '/queue/royal-salon', '/dashboard', '/about', '/#how']) expect(names(href, true)).toBeNull();
   });
 });
 

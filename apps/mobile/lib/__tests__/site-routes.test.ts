@@ -15,9 +15,10 @@ describe('website pages in the app', () => {
     expect(siteHrefFor('Unknown', undefined, false)).toBe('/');
   });
 
-  it('keeps the camera and talking screens native, for customers only', () => {
+  it('keeps the talking assistant native, for customers only', () => {
     expect(nativeScreenFor('/assistant', true)).toBe('Assistant');
-    expect(nativeScreenFor('/style-advisor', true)).toBe('StyleAdvisor');
+    expect(nativeScreenFor('/style-advisor', true)).toBeNull();
+    expect(siteHrefFor('StyleAdvisor', undefined, true)).toBe('/style-advisor');
     expect(nativeScreenFor('/assistant', false)).toBeNull();
     expect(nativeScreenFor('/account', true)).toBeNull();
   });

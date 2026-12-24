@@ -48,6 +48,7 @@ export function Links({ style }: { style?: StyleProp<ViewStyle> }) {
       <Line title={say('Do you run a salon?', 'आपका सैलून है?')} note={say('Bring it to FastQue', 'उसे FastQue पर लाएँ')} onPress={() => go('/dashboard/register-shop')} />
       <Line title={say('Sign in as salon owner or staff', 'सैलून मालिक या स्टाफ़ साइन इन')} onPress={() => go('/owner/login')} />
       <Line title={say('Help and contact', 'मदद और संपर्क')} onPress={() => go('/contact-us')} />
+      <Line title={say('Terms and policies', 'नियम और नीतियाँ')} onPress={() => go('/legal')} />
       <Languages />
     </View>
   );
@@ -100,6 +101,8 @@ export default function Menu() {
         <Line title={say('Contact FastQue', 'FastQue से संपर्क')} onPress={() => go('/contact-us')} />
         <Line title={say('Do you run a salon?', 'आपका सैलून है?')} onPress={() => go('/dashboard/register-shop')} />
         <Line title={say('Privacy policy', 'प्राइवेसी पॉलिसी')} onPress={() => go('/privacy-policy')} />
+        <Line title={say('Terms and policies', 'नियम और नीतियाँ')} onPress={() => go('/legal')} />
+        <Line title={say('Make a complaint', 'शिकायत करें')} onPress={() => go('/grievance')} />
         <Tap onPress={out} label={say('Sign out', 'साइन आउट')} style={{ minHeight: 60, justifyContent: 'center', marginTop: 10 }}><T size={18} weight={700} color={look.pink}>{say('Sign out', 'साइन आउट')}</T></Tap>
       </View>
     </Frame>
