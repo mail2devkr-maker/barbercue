@@ -236,21 +236,6 @@
   font-weight: 700;
 }
 
-
-.offerHeaderButton {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  justify-content: center;
-  padding: 0 18px;
-  border: 1px solid rgba(255,111,145,.5);
-  border-radius: 10px;
-  background: rgba(255,111,145,.12);
-  color: #ffd5df;
-  text-decoration: none;
-  font-weight: 750;
-}
-
 .offerLetterPanel {
   margin-bottom: 22px;
   background: radial-gradient(circle at 100% 0%, rgba(255,111,145,.14), transparent 36%),
@@ -307,7 +292,6 @@
 
 @media (max-width: 720px) {
   .offerLetterGrid { grid-template-columns: 1fr; }
-  .offerHeaderButton { width: 100%; }
 }
 
 /* Shop activity — date-filtered, shop-wise bookings and live queue */

@@ -47,5 +47,7 @@ describe("admin route boundary role matrix", () => {
     [Role.PLATFORM_VIEWER, false],
   ])("keeps offer-letter tools scoped to HR/operations: %s", (role, expected) => {
     expect(canGenerateOfferLetter([role])).toBe(expected);
+    expect(canOpenAdminPath([role], "/dashboard/admin/hr/offer-letter")).toBe(expected);
+    expect(canOpenAdminPath([role], "/dashboard/admin/hr/id-card")).toBe(expected);
   });
 });

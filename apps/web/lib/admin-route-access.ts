@@ -89,12 +89,14 @@ export function canOpenAdminPath(roles: Role[], pathname: string, delegated: rea
   if (pathname.startsWith("/dashboard/admin/credits")) return superAdmin || (coFounder && delegated.includes("customerCredits"));
   if (pathname.startsWith("/dashboard/admin/crm/analytics")) return superAdmin || (coFounder && delegated.includes("crmAnalytics"));
   if (pathname.startsWith("/dashboard/admin/crm")) return superAdmin || coFounder || hr || sales;
+  // HR tools (offer letter, company ID card): moved from the Field CRM page with the same audience.
+  if (pathname.startsWith("/dashboard/admin/hr/")) return canGenerateOfferLetter(roles);
   if (pathname.startsWith("/dashboard/admin/employees")) return superAdmin || coFounder || hr;
   if (pathname.startsWith("/dashboard/admin/verification")) return superAdmin || coFounder;
   return superAdmin || coFounder;
 }
 
-/** Offer letters are HR functionality, not part of Sales' otherwise shared CRM workspace. */
+/** Offer letters and company ID cards are HR functionality, not part of Sales' otherwise shared CRM workspace. */
 export function canGenerateOfferLetter(roles: Role[]): boolean {
   return roles.includes(Role.PLATFORM_ADMIN) || roles.includes(Role.CO_FOUNDER) || roles.includes(Role.HR_ADMIN);
 }
