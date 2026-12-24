@@ -3,7 +3,7 @@ import path from 'path';
 import React, { act } from 'react';
 import TestRenderer from 'react-test-renderer';
 import { Role } from '@barbercue/shared';
-import { ADMIN_NAV_GROUPS, ADMIN_NAV_ITEMS, activeAdminItem, adminNavFor, plannedItem } from '../admin-nav';
+import { ADMIN_NAV_GROUPS, ADMIN_NAV_ITEMS, activeAdminItem, adminNavFor, adminNavGroupsFor, plannedItem } from '../admin-nav';
 import { AdminFiltersProvider, useAdminFilters } from '../admin-filters';
 import { OWNER_SHELL_PATH } from '../../../layout/HideOnOwnerShell';
 
@@ -24,11 +24,11 @@ describe('admin navigation', () => {
     expect(fs.existsSync(path.join(APP_DIR, 'dashboard/admin/planned/[id]/page.tsx'))).toBe(true);
   });
 
-  it('has unique ids and covers the 13 blueprint sections plus Inventory and Finance (FastQue Home only when switched on)', () => {
+  it('has unique ids and covers the 13 blueprint sections plus Inventory, Finance and HR (FastQue Home only when switched on)', () => {
     const ids = ADMIN_NAV_ITEMS.map((i) => i.id);
     expect(new Set(ids).size).toBe(ids.length);
     // Visitor Intelligence, like FastQue Home, appears only when switched on.
-    expect(ADMIN_NAV_GROUPS).toHaveLength(15);
+    expect(ADMIN_NAV_GROUPS).toHaveLength(16);
     expect(ADMIN_NAV_GROUPS.map((g) => g.id)).not.toContain('HOME_SERVICES');
     expect(ADMIN_NAV_GROUPS.map((g) => g.id)).not.toContain('VISITOR_INTEL');
     for (const group of ADMIN_NAV_GROUPS) {
@@ -46,6 +46,19 @@ describe('admin navigation', () => {
     expect(hr).not.toContain('executive');
     expect(hr).not.toContain('chart-builder');
     expect(live([Role.CUSTOMER])).toEqual([]);
+  });
+
+  it('lists the HR tools under HR for HR, co-founder and platform admin only', () => {
+    const hrItems = (roles) => adminNavFor(roles).filter((i) => i.group === 'HR').map((i) => i.label);
+    const all = ['Offer Letter', 'Company ID Card', 'Employees'];
+    for (const role of [Role.PLATFORM_ADMIN, Role.CO_FOUNDER, Role.HR_ADMIN]) expect(hrItems([role])).toEqual(all);
+    // An account that also holds the read-only role keeps HR; the read-only or sales role alone never sees it.
+    expect(hrItems([Role.PLATFORM_VIEWER, Role.CO_FOUNDER])).toEqual(all);
+    for (const role of [Role.PLATFORM_VIEWER, Role.SALES_ADMIN]) {
+      expect(hrItems([role])).toEqual([]);
+      expect(adminNavGroupsFor(adminNavFor([role])).map((g) => g.id)).not.toContain('HR');
+    }
+    expect(ADMIN_NAV_ITEMS.filter((i) => i.href === '/dashboard/admin/employees')).toHaveLength(1);
   });
 
   it('highlights the sidebar item that matches the URL, query presets included', () => {

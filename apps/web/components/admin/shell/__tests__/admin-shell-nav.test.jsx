@@ -131,8 +131,8 @@ describe('admin shell: rail sections drive the sub-sidebar', () => {
     const tree = render();
     const labels = rail(tree).map((b) => b.props['aria-label']);
     expect(labels).not.toContain('Inventory');
-    expect(labels).toContain('Settings');
-    expect(railButton(tree, 'Settings').props['aria-pressed']).toBe(true);
+    expect(labels).toContain('HR');
+    expect(railButton(tree, 'HR').props['aria-pressed']).toBe(true);
     const picker = tree.root.findByProps({ id: 'admin-group-picker' });
     expect(picker.findAllByType('option').map((o) => o.props.value)).not.toContain('INVENTORY');
   });
@@ -153,7 +153,7 @@ describe('selectedAdminGroup', () => {
     const hrItems = adminNavFor([Role.HR_ADMIN]);
     const hrGroups = adminNavGroupsFor(hrItems);
     expect(hrGroups.map((g) => g.id)).not.toContain('INVENTORY');
-    expect(selectedAdminGroup(hrGroups, 'INVENTORY', activeAdminItem(hrItems, '/dashboard/admin/employees', '')).id).toBe('SETTINGS');
+    expect(selectedAdminGroup(hrGroups, 'INVENTORY', activeAdminItem(hrItems, '/dashboard/admin/employees', '')).id).toBe('HR');
     expect(adminNavGroupsFor(adminNavFor([Role.CUSTOMER]))).toEqual(
       ADMIN_NAV_GROUPS.filter((g) => ADMIN_NAV_ITEMS.some((i) => i.group === g.id && i.status === 'planned')),
     );
