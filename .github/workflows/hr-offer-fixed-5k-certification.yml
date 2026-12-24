@@ -32,12 +32,12 @@ jobs:
           DATABASE_URL: postgresql://ci:ci@localhost:5432/no_database_connection
         run: npm run prisma:generate --workspace=@barbercue/backend
       - name: Focused PDF offer letter tests
-        run: npm run test --workspace=@barbercue/web -- --runInBand --runTestsByPath 'app/(dashboard)/dashboard/admin/crm/__tests__/offer-letter.test.jsx'
+        run: npm run test --workspace=@barbercue/web -- --runInBand --runTestsByPath 'app/(dashboard)/dashboard/admin/hr/__tests__/offer-letter.test.jsx'
       - name: TypeScript
         run: npm run typecheck --workspace=@barbercue/web
       - name: Scoped ESLint production code
         working-directory: apps/web
-        run: npx eslint 'app/(dashboard)/dashboard/admin/crm/offer-letter.ts'
+        run: npx eslint 'app/(dashboard)/dashboard/admin/hr/offer-letter.ts'
       - name: Production website build (no deploy)
         run: npm run build --workspace=@barbercue/web
       - name: Diff check

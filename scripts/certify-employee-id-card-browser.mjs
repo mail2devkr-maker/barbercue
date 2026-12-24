@@ -11,9 +11,9 @@ import { chromium } from "playwright-core";
 
 const require = createRequire(import.meta.url);
 const brand = path.resolve("apps/web/public/brand/fastque-clean-lockup-transparent.png");
-const source = path.resolve("apps/web/app/(dashboard)/dashboard/admin/crm/employee-id-card.ts");
+const source = path.resolve("apps/web/app/(dashboard)/dashboard/admin/hr/employee-id-card.ts");
 assert.ok(existsSync(source), "Employee ID Card source must exist");
-const signatureSource = path.resolve("apps/web/app/(dashboard)/dashboard/admin/crm/id-card-authorized-signature.ts");
+const signatureSource = path.resolve("apps/web/app/(dashboard)/dashboard/admin/hr/id-card-authorized-signature.ts");
 assert.ok(existsSync(signatureSource), "Owner-approved signature artwork module must exist");
 assert.ok(existsSync(brand), "Real brand logo must exist at the application's expected path");
 const compiled = ts.transpileModule(readFileSync(source, "utf8"), {
