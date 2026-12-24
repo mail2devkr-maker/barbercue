@@ -43,6 +43,7 @@ export * from './onboarding';
 export * from './rate-card';
 export * from './subscription';
 export * from './crm';
+export * from './field-tracking';
 export * from './partner-agent';
 export * from './work-marketplace';
 export * from './home-services';

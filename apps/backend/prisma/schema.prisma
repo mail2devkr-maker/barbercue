@@ -805,6 +805,11 @@ model EmployeeProfile {
   crmCalls       CrmCall[]
   salesRecordings SalesRecording[]
   onboardingApplications SalonOnboardingApplication[]
+  fieldEnrollment FieldTrackingEnrollment?
+  fieldSessions   FieldTrackingSession[]
+  fieldEvents     FieldTrackingEvent[]
+  fieldFlags      FieldTrackingFlag[]
+  fieldCaptures   FieldVisitCapture[]
 
   @@map("employee_profiles")
 }
@@ -919,6 +924,8 @@ model EmployeeCrmVisit {
   notes             String?
   createdAt         DateTime         @default(now())
   updatedAt         DateTime         @updatedAt
+  // Present only for visits made with "Capture Salon Visit" (photo + location evidence).
+  capture           FieldVisitCapture?
 
   @@index([employeeProfileId, visitedAt])
   @@index([leadId, visitedAt])
@@ -943,6 +950,174 @@ model EmployeeCrmFollowUp {
   @@index([employeeProfileId, status, dueAt])
   @@index([leadId, dueAt])
   @@map("employee_crm_follow_ups")
+}
+
+// ---------- Field sales tracking & visit verification (docs/field-tracking/) ----------
+// Location of FastQue's own field sales employees, in working hours only. Nothing here may ever hold
+// a customer's or salon owner's location: rows exist only for an enrolled EmployeeProfile. Plain
+// lat/lng columns on purpose (DEPLOYMENT.md: standard PostgreSQL only, no extensions).
+
+model FieldTrackingSettings {
+  id              Int      @id @default(1)
+  settings        Json
+  updatedByUserId String?
+  updatedAt       DateTime @updatedAt
+
+  @@map("field_tracking_settings")
+}
+
+model FieldTrackingEnrollment {
+  employeeProfileId String          @id
+  employeeProfile   EmployeeProfile @relation(fields: [employeeProfileId], references: [id], onDelete: Cascade)
+  enabled           Boolean         @default(false)
+  // Own working hours {start,end,days}; null = company hours.
+  hours             Json?
+  noticeVersion     String?         @db.VarChar(20)
+  noticeAcceptedAt  DateTime?
+  updatedByUserId   String?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  @@map("field_tracking_enrollments")
+}
+
+// One working day (or part of it) on one phone. Holds the last known state so the live map never
+// has to read the points table.
+model FieldTrackingSession {
+  id                String               @id @default(uuid())
+  employeeProfileId String
+  employeeProfile   EmployeeProfile      @relation(fields: [employeeProfileId], references: [id], onDelete: Cascade)
+  // SHA-256 of the upload-only token held by the phone.
+  tokenHash         String               @unique @db.VarChar(64)
+  deviceId          String               @db.VarChar(80)
+  platform          String               @db.VarChar(10)
+  appVersion        String?              @db.VarChar(40)
+  startedAt         DateTime             @default(now())
+  scheduledEndAt    DateTime
+  endedAt           DateTime?
+  endReason         String?              @db.VarChar(20)
+  permission        String               @db.VarChar(20)
+  gpsEnabled        Boolean              @default(true)
+  lastSeenAt        DateTime             @default(now())
+  interruptedAt     DateTime?
+  lastPointAt       DateTime?
+  lastLat           Float?
+  lastLng           Float?
+  lastAccuracy      Float?
+  lastSpeedKmh      Float?
+  lastMotion        String?              @db.VarChar(12)
+  lastMocked        Boolean              @default(false)
+  city              String?              @db.VarChar(120)
+  // Distance so far and the last position it was measured from (GPS jitter is ignored).
+  distanceMeters    Float                @default(0)
+  anchorLat         Float?
+  anchorLng         Float?
+  anchorAt          DateTime?
+  anchorAccuracy    Float?
+  pointCount        Int                  @default(0)
+  points            FieldLocationPoint[]
+
+  @@index([employeeProfileId, startedAt])
+  @@index([startedAt])
+  @@index([endedAt, lastSeenAt])
+  @@map("field_tracking_sessions")
+}
+
+model FieldLocationPoint {
+  sessionId  String
+  session    FieldTrackingSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  // Phone time; with sessionId it makes a repeated upload harmless.
+  recordedAt DateTime
+  receivedAt DateTime             @default(now())
+  lat        Float
+  lng        Float
+  accuracy   Float?
+  speedKmh   Float?
+  heading    Float?
+  motion     String               @db.VarChar(12)
+  // OK | LOW_ACCURACY | MOCKED
+  status     String               @db.VarChar(12)
+
+  @@id([sessionId, recordedAt])
+  @@index([recordedAt])
+  @@map("field_location_points")
+}
+
+model FieldTrackingEvent {
+  id                String          @id @default(uuid())
+  employeeProfileId String
+  employeeProfile   EmployeeProfile @relation(fields: [employeeProfileId], references: [id], onDelete: Cascade)
+  sessionId         String?
+  type              String          @db.VarChar(30)
+  occurredAt        DateTime
+  detail            String?         @db.VarChar(300)
+  createdAt         DateTime        @default(now())
+
+  @@unique([employeeProfileId, type, occurredAt])
+  @@index([occurredAt])
+  @@map("field_tracking_events")
+}
+
+// Photo and location evidence of one EmployeeCrmVisit.
+model FieldVisitCapture {
+  visitId           String           @id
+  visit             EmployeeCrmVisit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  employeeProfileId String
+  employeeProfile   EmployeeProfile  @relation(fields: [employeeProfileId], references: [id], onDelete: Cascade)
+  captureId         String           @unique
+  salonId           String?
+  salon             Salon?           @relation("FieldVisitSalon", fields: [salonId], references: [id], onDelete: SetNull)
+  city              String?          @db.VarChar(120)
+  lat               Float
+  lng               Float
+  accuracy          Float
+  mocked            Boolean          @default(false)
+  capturedAt        DateTime
+  receivedAt        DateTime         @default(now())
+  distanceMeters    Float?
+  geofenceMeters    Int
+  withinGeofence    Boolean          @default(false)
+  photoKey          String?
+  photoSha256       String           @db.VarChar(64)
+  // 64-bit difference hash, hex: finds the same picture after re-saving or resizing.
+  photoHash         String           @db.VarChar(16)
+  arrivedAt         DateTime?
+  departedAt        DateTime?
+  // OFF | PENDING | DONE | NO_TEXT | FAILED
+  ocrStatus         String           @default("OFF") @db.VarChar(12)
+  ocrText           String?          @db.VarChar(1000)
+  ocrMatch          Float?
+
+  @@index([employeeProfileId, capturedAt])
+  @@index([capturedAt])
+  @@index([salonId, capturedAt])
+  @@index([photoSha256])
+  @@map("field_visit_captures")
+}
+
+// Something for a manager to look at. Never proof: status starts OPEN and only a person changes it.
+model FieldTrackingFlag {
+  id                String          @id @default(uuid())
+  employeeProfileId String
+  employeeProfile   EmployeeProfile @relation(fields: [employeeProfileId], references: [id], onDelete: Cascade)
+  sessionId         String?
+  visitId           String?
+  type              String          @db.VarChar(30)
+  severity          String          @db.VarChar(8)
+  status            String          @default("OPEN") @db.VarChar(10)
+  occurredAt        DateTime
+  detail            String          @db.VarChar(500)
+  // Stops the same finding being raised again and again.
+  dedupeKey         String          @unique @db.VarChar(160)
+  reviewNote        String?         @db.VarChar(1000)
+  reviewedAt        DateTime?
+  reviewedByUserId  String?
+  createdAt         DateTime        @default(now())
+
+  @@index([status, occurredAt])
+  @@index([employeeProfileId, occurredAt])
+  @@index([visitId])
+  @@map("field_tracking_flags")
 }
 
 model RefreshToken {
@@ -1374,6 +1549,7 @@ model Salon {
   manualChairOccupancies      ManualChairOccupancy[]
   // FastQue internal field CRM attribution — at most one employee lead may claim a registered shop.
   crmLeadAttribution          EmployeeCrmLead?             @relation("CrmLeadOnboardedSalon")
+  fieldVisitCaptures                FieldVisitCapture[] @relation("FieldVisitSalon")
   favoritedBy                 CustomerFavorite[]
   recentViews            CustomerRecentSalonView[]
   billingProfile              SalonBillingProfile?
