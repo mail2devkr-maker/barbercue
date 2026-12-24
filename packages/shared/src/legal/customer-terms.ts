@@ -1,9 +1,9 @@
-import { LEGAL_VERSION, type LegalDocument } from './meta';
+import { LEGAL_VERSION, legalDay, type LegalDocument } from './meta';
 
 /** What a customer accepts when making or using an account. */
 export const CUSTOMER_TERMS: LegalDocument = {
   path: '/terms',
-  updated: LEGAL_VERSION.CUSTOMER_TERMS,
+  updated: legalDay(LEGAL_VERSION.CUSTOMER_TERMS),
   title: ['Terms for Customers', 'ग्राहकों के नियम और शर्तें'],
   lead: [
     'These terms apply when you use the FastQue website or app to find a shop, book a visit, join a live line or use any other feature. FastQue is run by FastQue Digital Technology Private Limited ("FastQue").',
@@ -31,6 +31,7 @@ export const CUSTOMER_TERMS: LegalDocument = {
       title: ['What FastQue does', 'FastQue क्या करता है'],
       body: [
         ['FastQue is a technology platform. It shows information given by shops and passes your booking or place in the line to the shop you choose. When the shop accepts you, the contract for the service is between you and that shop.', 'FastQue एक तकनीकी प्लेटफ़ॉर्म है। यह दुकानों की दी हुई जानकारी दिखाता है और आपकी बुकिंग या लाइन की जगह आपकी चुनी हुई दुकान तक पहुँचाता है। दुकान के मानने पर सर्विस का समझौता आपके और उस दुकान के बीच होता है।'],
+        ['The information, prices, offers and photos of a shop, and the reviews of customers, come from them. For this content FastQue is an intermediary under section 79 of the Information Technology Act, 2000.', 'किसी दुकान की जानकारी, कीमतें, ऑफ़र और फ़ोटो दुकान देती है, और रिव्यू ग्राहक लिखते हैं। इस कंटेंट के लिए FastQue सूचना प्रौद्योगिकी अधिनियम, 2000 की धारा 79 के तहत एक मध्यस्थ (intermediary) है।'],
         ['Shops are independent businesses. Their owners and staff do not work for FastQue. FastQue does not give the services and does not guarantee them.', 'दुकानें स्वतंत्र व्यवसाय हैं। उनके मालिक और स्टाफ़ FastQue के लिए काम नहीं करते। सर्विस FastQue नहीं देता और उसकी गारंटी भी नहीं देता।'],
       ],
     },
@@ -138,14 +139,14 @@ export const CUSTOMER_TERMS: LegalDocument = {
       id: 'complaints',
       title: ['Complaints', 'शिकायत'],
       body: [
-        ['Write to support@fastque.com or use "Report a problem". The Grievance page explains the steps and the time limits. You can also call the National Consumer Helpline on 1915 or go to a consumer commission.', 'support@fastque.com पर लिखें या "Report a problem" का इस्तेमाल करें। पूरा तरीक़ा और समय सीमा शिकायत पेज पर है। आप राष्ट्रीय उपभोक्ता हेल्पलाइन 1915 पर फ़ोन भी कर सकते हैं या उपभोक्ता आयोग जा सकते हैं।'],
+        ['Write to support@fastque.com or use "Report a problem". "Report a problem" gives you a complaint number, so that you can follow it. The Grievance page explains the steps and the time limits. You can also call the National Consumer Helpline on 1915 or go to a consumer commission.', 'support@fastque.com पर लिखें या "Report a problem" का इस्तेमाल करें। "Report a problem" से आपको शिकायत नंबर मिलता है, जिससे आप उसकी स्थिति देख सकते हैं। पूरा तरीक़ा और समय सीमा शिकायत पेज पर है। आप राष्ट्रीय उपभोक्ता हेल्पलाइन 1915 पर फ़ोन भी कर सकते हैं या उपभोक्ता आयोग जा सकते हैं।'],
       ],
     },
     {
       id: 'law',
       title: ['Law, changes and language', 'कानून, बदलाव और भाषा'],
       body: [
-        ['Indian law applies. We first try to settle a dispute by talking. The courts at the place of FastQue\'s registered office decide, but you can always use the consumer commission where you live.', 'भारतीय कानून लागू है। हम पहले बातचीत से विवाद सुलझाने की कोशिश करते हैं। फ़ैसला उस जगह की अदालतें करती हैं जहाँ FastQue का रजिस्टर्ड ऑफ़िस है, पर आप हमेशा अपने इलाक़े के उपभोक्ता आयोग जा सकते हैं।'],
+        ['Indian law applies. We first try to settle a dispute by talking. After that the courts of Vaishali district in Bihar, where FastQue has its offices, decide. You can always go to the consumer commission where you live or work instead.', 'भारतीय कानून लागू है। हम पहले बातचीत से विवाद सुलझाने की कोशिश करते हैं। उसके बाद फ़ैसला बिहार के वैशाली ज़िले की अदालतें करती हैं, जहाँ FastQue के ऑफ़िस हैं। इसकी जगह आप हमेशा अपने रहने या काम करने की जगह के उपभोक्ता आयोग जा सकते हैं।'],
         ['When these terms change in an important way, we show them to you again and ask you to accept them. The Privacy Policy is a separate notice about your data. The English text applies if a translation differs.', 'इन शर्तों में कोई ज़रूरी बदलाव होने पर हम इन्हें फिर दिखाते हैं और आपकी सहमति माँगते हैं। प्राइवेसी पॉलिसी आपके डेटा के बारे में एक अलग सूचना है। अनुवाद में फ़र्क़ हो, तो अंग्रेज़ी वाला पाठ लागू होगा।'],
       ],
     },

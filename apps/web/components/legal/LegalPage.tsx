@@ -44,7 +44,8 @@ function Company({ language }: { language: string }) {
   const c = COMPANY_DETAILS;
   const rows: Array<[string, ReactNode]> = [
     [t(["Company", "कंपनी"]), c.legalName],
-    [t(["Registered office", "रजिस्टर्ड ऑफ़िस"]), c.address],
+    [t(["Registered address", "रजिस्टर्ड पता"]), c.address],
+    [t(["Current office", "मौजूदा ऑफ़िस"]), c.office],
     ["CIN", c.cin],
     ["GSTIN", c.gstin],
     [t(["Email", "ईमेल"]), <a key="e" href={`mailto:${c.email}`}>{c.email}</a>],

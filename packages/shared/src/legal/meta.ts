@@ -7,13 +7,16 @@ import { toHinglish } from '../i18n';
  * files beside it and is loaded only where it is read (`@barbercue/shared/dist/legal/documents`).
  *
  * Changing the meaning of a text that people accept needs a new version here: everyone is then asked
- * once more. Correcting a spelling mistake does not.
+ * once more. Correcting a spelling mistake does not. The version starts with the day of the change;
+ * a second change on the same day adds .2, .3 and so on.
  */
 export const LEGAL_VERSION = {
-  OWNER_TERMS: '2026-12-25',
-  CUSTOMER_TERMS: '2026-12-25',
+  OWNER_TERMS: '2026-12-25.2',
+  CUSTOMER_TERMS: '2026-12-25.2',
 } as const;
 export type TermsDocument = keyof typeof LEGAL_VERSION;
+/** The day of a version, yyyy-mm-dd. */
+export const legalDay = (version: string): string => version.slice(0, 10);
 
 export const LEGAL_PATHS = { root: 'legal', terms: 'terms', accept: 'accept' } as const;
 /** The page of each text on fastque.com. */
@@ -68,20 +71,21 @@ export const legalText = ([english, hindi]: LegalText, language: string | null |
   language === Language.HI ? hindi : language === Language.HINGLISH ? toHinglish(hindi) : english;
 
 /**
- * Who runs FastQue. The consumer rules also want the registered address, a phone number and the name
- * of the grievance officer on the website; fill them in here when the company supplies them and every
- * page shows them. Never put a guess here.
+ * Who runs FastQue. The consumer rules want the address of the headquarters and of every other office,
+ * a phone number and the name of the grievance officer on the website; fill them in here when the company
+ * supplies them and every page shows them. Never put a guess here.
  */
 export const COMPANY_DETAILS: {
   legalName: string; email: string; website: string;
-  address: string | null; phone: string | null; cin: string | null; gstin: string | null; grievanceOfficer: string | null;
+  address: string | null; office: string | null; phone: string | null; cin: string | null; gstin: string | null; grievanceOfficer: string | null;
 } = {
   legalName: 'FastQue Digital Technology Private Limited',
   email: 'support@fastque.com',
   website: 'fastque.com',
-  address: null,
+  address: 'Ground Floor, C/O Devdutta, near Shiv Temple, Barahrup, PO Warishpur, PS Bhagwanpur, Vaishali, Bihar 844114',
+  office: 'Shri Krishna Puri Colony, Ward No. 09, near Narayani Sewa Sansthan and Laliteshna ITI College, Adalpur Bagmusha, Hajipur, Vaishali, Bihar 844101',
   phone: null,
-  cin: null,
-  gstin: null,
+  cin: 'U62020BR2026PTC089573',
+  gstin: '10AAHCF3522A1ZK',
   grievanceOfficer: null,
 };
