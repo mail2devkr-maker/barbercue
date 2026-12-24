@@ -13,18 +13,21 @@ export function SiteLanguage() {
   const { language } = useSiteLanguage();
   useSaveSiteLanguage();
   const pathname = usePathname() ?? "/";
-  // Shop owner, employee and FastQue staff pages are not translated yet; a half-translated page is worse.
-  const wanted = /^\/(dashboard|employee|work)(\/|$)/.test(pathname) ? "EN" : language;
+  // FastQue staff pages stay in English.
+  const wanted = pathname.startsWith("/dashboard/admin") ? "EN" : language;
+  const workspace = /^\/(dashboard|employee|work)(\/|$)/.test(pathname);
 
   useEffect(() => {
     if (wanted === "EN") return undefined;
     let stop: (() => void) | undefined;
     let cancelled = false;
-    import("../../lib/site-language/hi-site.json")
-      .then((file) => {
+    const parts: Promise<{ default: Dictionary }>[] = [import("../../lib/site-language/hi-site.json")];
+    if (workspace) parts.push(import("../../lib/site-language/hi-workspace.json"));
+    Promise.all(parts)
+      .then((files) => {
         if (cancelled) return;
         document.documentElement.lang = HTML_LANG[wanted];
-        stop = startPageTranslator(document.body, createTranslator([file.default as Dictionary], wanted));
+        stop = startPageTranslator(document.body, createTranslator(files.map((f) => f.default), wanted));
       })
       .catch(() => {
         /* the page stays in English */
@@ -34,7 +37,7 @@ export function SiteLanguage() {
       stop?.();
       document.documentElement.lang = HTML_LANG.EN;
     };
-  }, [wanted]);
+  }, [wanted, workspace]);
 
   return null;
 }

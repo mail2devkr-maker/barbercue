@@ -2,6 +2,7 @@ import { JSDOM } from 'jsdom';
 import { createTranslator } from '../translate';
 import { startPageTranslator } from '../page-translator';
 import site from '../hi-site.json';
+import workspace from '../hi-workspace.json';
 
 const words = {
   'Book now': 'अभी बुक करें',
@@ -13,9 +14,9 @@ const words = {
 };
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
-it('every entry is filled and only uses parts its English has', () => {
+it.each([['site', site], ['workspace', workspace]])('every %s entry is filled and only uses parts its English has', (_, file) => {
   const slots = (s) => s.match(/\{\d+\}/g) ?? [];
-  const wrong = Object.entries(site).filter(([en, hi]) => !hi.trim() || slots(hi).some((x) => !slots(en).includes(x)));
+  const wrong = Object.entries(file).filter(([en, hi]) => !hi.trim() || slots(hi).some((x) => !slots(en).includes(x)));
   expect(wrong).toEqual([]);
 });
 
@@ -32,6 +33,12 @@ describe('translate', () => {
     expect(hi('₹200')).toBeNull();
     expect(hi('2 salons')).toBe('2 सैलून');
     expect(hi('2 salons near Noida')).toBeNull();
+  });
+  it('uses the button wording only on buttons and links', () => {
+    const open = createTranslator([{ Open: 'खुला', '[button] Open': 'खोलें' }], 'HI');
+    expect(open('Open')).toBe('खुला');
+    expect(open('Open', true)).toBe('खोलें');
+    expect(open('Open')).toBe('खुला');
   });
   it('writes Hinglish in Roman letters', () => {
     const text = createTranslator([words], 'HINGLISH')('Book now');

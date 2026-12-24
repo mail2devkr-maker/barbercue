@@ -91,16 +91,22 @@ export function createTranslator(dictionaries: Dictionary[], language: Exclude<S
   }
 
   const cache = new Map<string, string | null>();
-  /** The sentence in the chosen language, or null when it has no translation. Outer spaces are kept. */
-  return function translate(raw: string): string | null {
+  /**
+   * The sentence in the chosen language, or null when it has no translation. Outer spaces are kept.
+   * `action` is for buttons and links: "Open" there means "open it", elsewhere "the shop is open".
+   * Such words have a second entry, "[button] Open".
+   */
+  return function translate(raw: string, action = false): string | null {
     if (letters(raw) < 2) return null;
-    const seen = cache.get(raw);
+    const key = action ? `[button] ${raw}` : raw;
+    const seen = cache.get(key);
     if (seen !== undefined) return seen;
     const [, before, , after] = /^(\s*)([\s\S]*?)(\s*)$/.exec(raw)!;
-    const hindi = lookup(squash(raw), 0);
+    const text = squash(raw);
+    const hindi = (action ? exact.get(`[button] ${text}`) : undefined) ?? lookup(text, 0);
     const result = hindi === undefined ? null : before + (language === "HINGLISH" ? toHinglish(hindi) : hindi) + after;
     if (cache.size >= CACHE_LIMIT) cache.clear();
-    cache.set(raw, result);
+    cache.set(key, result);
     return result;
   };
 }

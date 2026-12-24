@@ -29,6 +29,7 @@ import { Icon } from "./icons";
 import { BrandLockup } from "../ui/BrandLockup";
 import { NAV_GROUPS, NAV_ITEMS, activeGroupId, activeItemId, groupHomeItem, hrefFor, navItemsFor, type NavGroupId, type NavItem } from "./owner-nav";
 import { initialsOf, shortName } from "./format";
+import { LanguageSwitcher } from "../language/LanguageSwitcher";
 import { ThemeSwitcher } from "../theme/ThemeSwitcher";
 import ui from "./owner.module.css";
 import { setVisibleInterval } from "../../lib/visible-interval";
@@ -384,6 +385,7 @@ function ShellInner({ salonId, children }: { salonId: string; children: ReactNod
                     ))}
                   </select>
                 )}
+                <LanguageSwitcher />
                 <ThemeSwitcher />
                 <Link
                   href={`/dashboard/salons/${salonId}/notifications`}

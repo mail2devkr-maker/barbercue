@@ -31,9 +31,10 @@ export function startPageTranslator(root: HTMLElement, translate: Translate): ()
   /** A sentence like "3 people waiting" is several neighbouring text nodes; they are read as one. */
   function translateRun(run: Text[]) {
     const english = run.map(englishOf);
-    const whole = run.length > 1 ? translate(english.join("")) : null;
+    const action = !!run[0]!.parentElement?.closest("a,button");
+    const whole = run.length > 1 ? translate(english.join(""), action) : null;
     run.forEach((node, i) => {
-      const shown = whole !== null ? (i === 0 ? whole : "") : (translate(english[i]!) ?? english[i]!);
+      const shown = whole !== null ? (i === 0 ? whole : "") : (translate(english[i]!, action) ?? english[i]!);
       if (shown !== english[i]) texts.set(node, { english: english[i]!, shown });
       else texts.delete(node);
       if (node.data !== shown) node.data = shown;
