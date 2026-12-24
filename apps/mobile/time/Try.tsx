@@ -106,9 +106,9 @@ export default function Try() {
                 ) : null}
                 {signedIn ? <T size={16} weight={600} color={known && !enough ? colors.warn : colors.ink} style={{ marginTop: 16 }}>{leftText(free, enough, needed, say)}</T> : null}
                 {busy ? <T size={16} color={colors.mut} accessibilityLiveRegion="polite" style={{ marginTop: 6 }}>{known?.queued ? say('Sending your photo…', 'आपकी फ़ोटो भेज रहे हैं…') : say('Making your look. This takes about 15 seconds for each picture.', 'आपका लुक बन रहा है। हर तस्वीर में करीब 15 सेकंड लगते हैं।')}</T> : null}
-                <T size={15} color={colors.mut} style={{ marginTop: 14 }}>{known?.queued
+                {known ? <T size={15} color={colors.mut} style={{ marginTop: 14 }}>{known.queued
                   ? say('Your photo goes to FastQue\'s own computer only to make this look, and is not kept. The finished picture is saved in My looks.', 'आपकी फ़ोटो सिर्फ़ यह लुक बनाने के लिए FastQue के अपने कंप्यूटर पर जाती है और रखी नहीं जाती। तैयार तस्वीर "मेरे लुक" में सेव होती है।')
-                  : say('Your photo and your words go to Google Gemini only to make this look. FastQue keeps nothing unless you save the look.', 'आपकी फ़ोटो और आपके शब्द सिर्फ़ यह लुक बनाने के लिए Google Gemini को जाते हैं। लुक सेव न करें तो FastQue कुछ नहीं रखता।')}</T>
+                  : say('Your photo and your words go to Google Gemini only to make this look. FastQue keeps nothing unless you save the look.', 'आपकी फ़ोटो और आपके शब्द सिर्फ़ यह लुक बनाने के लिए Google Gemini को जाते हैं। लुक सेव न करें तो FastQue कुछ नहीं रखता।')}</T> : null}
                 {look ? <Example look={look} signedIn={signedIn} here={here} /> : null}
               </>
             )}
