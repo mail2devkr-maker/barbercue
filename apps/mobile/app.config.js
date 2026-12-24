@@ -37,7 +37,36 @@ function withIosAppleSignIn(config) {
   };
 }
 
-module.exports = ({ config }) => {
+/**
+ * Field sales tracking (docs/field-tracking/): lets the location service keep running while the app is
+ * minimised, during working hours only. Off by default, so ordinary builds keep today's permissions.
+ * "Always" location (ACCESS_BACKGROUND_LOCATION) is deliberately never requested.
+ */
+function withFieldTracking(config) {
+  const extra = {
+    'expo-location': {
+      locationWhenInUsePermission:
+        'FastQue uses your location to show nearby barbershops. For FastQue field sales employees it also records work visits during working hours.',
+      isIosBackgroundLocationEnabled: true,
+      isAndroidForegroundServiceEnabled: true,
+      isAndroidBackgroundLocationEnabled: false,
+    },
+    'expo-camera': {
+      cameraPermission:
+        'FastQue uses the camera to read product barcodes when you add stock (no photo is saved), and for FastQue field sales employees to photograph the salon they visit.',
+    },
+  };
+  return {
+    ...config,
+    plugins: (config.plugins || []).map((plugin) => {
+      const [name, options] = Array.isArray(plugin) ? plugin : [plugin, {}];
+      return extra[name] ? [name, { ...options, ...extra[name] }] : plugin;
+    }),
+  };
+}
+
+module.exports = ({ config: base }) => {
+  const config = process.env.FASTQUE_FIELD_TRACKING_BUILD === 'true' ? withFieldTracking(base) : base;
   if (process.env.FASTQUE_IOS_BUILD !== 'true') return config;
 
   const iosUrlScheme = googleIosUrlScheme(process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID);
@@ -54,3 +83,4 @@ module.exports = ({ config }) => {
 module.exports.googleIosUrlScheme = googleIosUrlScheme;
 module.exports.withIosGoogleUrlScheme = withIosGoogleUrlScheme;
 module.exports.withIosAppleSignIn = withIosAppleSignIn;
+module.exports.withFieldTracking = withFieldTracking;

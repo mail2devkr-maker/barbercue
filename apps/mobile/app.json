@@ -81,6 +81,7 @@
       ],
       "./plugins/withAndroidLargeScreenOrientation",
       "./plugins/withAndroidR8Optimization",
+      "./plugins/withoutBackgroundFetch",
       "expo-sharing",
       [
         "expo-camera",

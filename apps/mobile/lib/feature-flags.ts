@@ -12,3 +12,11 @@
 export function isCreditsEnabled(): boolean {
   return process.env.EXPO_PUBLIC_FASTQUE_CREDITS_ENABLED === 'true';
 }
+
+/**
+ * Field sales tracking (docs/field-tracking/). Off unless exactly "true". Turning it on is not enough on
+ * its own: it also needs an app build made with FASTQUE_FIELD_TRACKING_BUILD=true, and the server's flag.
+ */
+export function isFieldTrackingEnabled(): boolean {
+  return process.env.EXPO_PUBLIC_FIELD_TRACKING_ENABLED === 'true';
+}

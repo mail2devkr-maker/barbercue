@@ -9,7 +9,12 @@ import {
   WebSocketServer,
 } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
-import { UserStatus, type AuthenticatedUser } from '@barbercue/shared';
+import {
+  FIELD_ADMIN_ROLES,
+  SessionAudience,
+  UserStatus,
+  type AuthenticatedUser,
+} from '@barbercue/shared';
 import { PrismaService } from '../prisma/prisma.service';
 import type { JwtPayload } from '../auth/services/token.service';
 import { resolveCorsOrigins } from '../common/cors-origins';
@@ -120,6 +125,30 @@ export class RealtimeGateway implements OnGatewayConnection {
       return { ok: false };
     await client.join('vi:live');
     return { ok: true };
+  }
+
+  /**
+   * Field Intelligence live map: the roles that may open it. The room only ever hears "something
+   * changed, refetch", never a position; the REST endpoint decides what the caller may see.
+   */
+  @SubscribeMessage('join:field-intel')
+  async handleJoinFieldIntel(
+    @ConnectedSocket() client: Socket,
+  ): Promise<{ ok: boolean }> {
+    const user = (client.data as { user?: AuthenticatedUser }).user;
+    if (
+      user?.audience !== SessionAudience.ADMIN ||
+      !FIELD_ADMIN_ROLES.some((r) => user.roles.includes(r))
+    )
+      return { ok: false };
+    await client.join('field:live');
+    return { ok: true };
+  }
+
+  emitFieldLive(): void {
+    this.server
+      ?.to('field:live')
+      .emit('field.live.updated', { revision: Date.now() });
   }
 
   /** Registers a listener for booking/queue events. Returns the unsubscribe function. */

@@ -81,6 +81,8 @@ export function canOpenAdminPath(roles: Role[], pathname: string, delegated: rea
   if (pathname.startsWith("/dashboard/admin/onboarding-review")) {
     return superAdmin || coFounder || sales || roles.includes(Role.PLATFORM_VIEWER);
   }
+  // Field Intelligence: precise staff location, so no PLATFORM_VIEWER or HR (FIELD_ADMIN_ROLES; checked again on the server).
+  if (pathname.startsWith("/dashboard/admin/field-intelligence")) return superAdmin || coFounder || sales;
   // Field CRM 2.0 (manager/admin views): mirrors the crm/* API roles (SALES_ADMIN, PLATFORM_ADMIN, CO_FOUNDER; PLATFORM_VIEWER read-only).
   if (pathname.startsWith("/dashboard/admin/field-crm")) return superAdmin || coFounder || sales || roles.includes(Role.PLATFORM_VIEWER);
   // The platform CRM analytics and its cursor-paged rows are PLATFORM_ADMIN only on the server (ADMIN_CRM_ANALYTICS_V1).
