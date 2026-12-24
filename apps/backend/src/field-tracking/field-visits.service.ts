@@ -9,6 +9,7 @@ import {
   SalonStatus,
   fieldNameMatch,
   fieldNameTokens,
+  fieldTrackingAllowedAt,
   fieldWorkWindow,
   type FieldVisitMeta,
   type FieldVisitResultDto,
@@ -159,6 +160,11 @@ export class FieldVisitsService {
       now.getTime() - capturedAt.getTime() > MAX_LATE_MS
     )
       throw this.bad('This photo is too old to be used for a visit.');
+    // A visit carries the employee's position, so the night is off limits for it too.
+    if (!fieldTrackingAllowedAt(capturedAt))
+      throw this.bad(
+        'Visits can only be recorded between 7:00 AM and 9:00 PM.',
+      );
 
     // Decoding proves it is a real JPEG; re-encoding drops everything hidden in the file.
     let picture: Buffer;

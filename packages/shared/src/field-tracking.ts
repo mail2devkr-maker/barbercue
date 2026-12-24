@@ -34,11 +34,12 @@ export const FIELD_PATHS = {
 /** Header carrying the upload-only tracking token. */
 export const FIELD_SESSION_HEADER = "x-field-session";
 /** Employees must accept this exact notice before anything is collected. Bump when the text changes. */
-export const FIELD_NOTICE_VERSION = "2026-12-1";
+export const FIELD_NOTICE_VERSION = "2026-12-2";
 export const FIELD_NOTICE_POINTS: readonly string[] = [
   "FastQue records your phone's location during your working hours only, while you are signed in as an employee.",
   "It keeps recording when the app is minimised or the screen is locked. You always see a location notice on your phone while it is on.",
   "It stops by itself when your working hours end, and immediately when you sign out.",
+  "It never records before 7:00 AM or after 9:00 PM, whatever working hours are set.",
   "It is used to verify salon visits and plan field work. Only authorised FastQue managers can see it.",
   "Location history is deleted automatically after the retention period shown below.",
   "You can switch location off in your phone settings at any time. Your manager will see that tracking is off.",
@@ -70,6 +71,13 @@ export interface FieldWorkHours {
   days: number[];
 }
 
+/**
+ * Staff are never tracked outside these hours (IST), for their privacy. Not a setting: working hours can
+ * be shorter, never longer, and hours stored outside the limits are cut to them.
+ */
+export const FIELD_EARLIEST_START = "07:00";
+export const FIELD_LATEST_END = "21:00";
+
 const IST_MS = 5.5 * 3_600_000;
 const DAY_MS = 86_400_000;
 const minutesOf = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
@@ -83,16 +91,25 @@ export function fieldDayStart(dateKey: string): Date {
   return new Date(new Date(`${dateKey}T00:00:00Z`).getTime() - IST_MS);
 }
 
+/** False between 9 PM and 7 AM in India: nothing about a field employee is recorded then. */
+export function fieldTrackingAllowedAt(at: Date): boolean {
+  const day = fieldDayStart(fieldDateKey(at)).getTime();
+  return at.getTime() >= day + minutesOf(FIELD_EARLIEST_START) * 60_000 && at.getTime() < day + minutesOf(FIELD_LATEST_END) * 60_000;
+}
+
 /** Is `now` inside working hours, when does today's window end, and when does the next one start? */
 export function fieldWorkWindow(now: Date, hours: FieldWorkHours): { within: boolean; start: Date | null; end: Date | null; nextStart: Date | null } {
+  const from = Math.max(minutesOf(hours.start), minutesOf(FIELD_EARLIEST_START));
+  const to = Math.min(minutesOf(hours.end), minutesOf(FIELD_LATEST_END));
+  if (from >= to) return { within: false, start: null, end: null, nextStart: null };
   const today = fieldDayStart(fieldDateKey(now)).getTime();
   let nextStart: Date | null = null;
   let current: { start: Date; end: Date } | null = null;
   for (let i = 0; i <= 7; i++) {
     const day = today + i * DAY_MS;
     if (!hours.days.includes(new Date(day + IST_MS).getUTCDay())) continue;
-    const start = new Date(day + minutesOf(hours.start) * 60_000);
-    const end = new Date(day + minutesOf(hours.end) * 60_000);
+    const start = new Date(day + from * 60_000);
+    const end = new Date(day + to * 60_000);
     if (now >= start && now < end) current = { start, end };
     else if (start > now) {
       nextStart = start;
@@ -104,7 +121,10 @@ export function fieldWorkWindow(now: Date, hours: FieldWorkHours): { within: boo
 
 // ---------- Settings ----------
 
-const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a time such as 10:00.");
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a time such as 10:00.").refine(
+  (t) => minutesOf(t) >= minutesOf(FIELD_EARLIEST_START) && minutesOf(t) <= minutesOf(FIELD_LATEST_END),
+  "Staff can only be tracked between 7:00 AM and 9:00 PM.",
+);
 const days = z.array(z.number().int().min(0).max(6)).min(1).max(7).transform((d) => [...new Set(d)].sort());
 
 export const fieldSettingsSchema = z
@@ -144,8 +164,8 @@ export const fieldSettingsSchema = z
 export type FieldSettings = z.infer<typeof fieldSettingsSchema>;
 
 export const FIELD_DEFAULT_SETTINGS: FieldSettings = {
-  workStart: "10:00",
-  workEnd: "19:00",
+  workStart: FIELD_EARLIEST_START,
+  workEnd: FIELD_LATEST_END,
   workDays: [1, 2, 3, 4, 5, 6],
   movingIntervalSec: 45,
   stationaryIntervalSec: 180,

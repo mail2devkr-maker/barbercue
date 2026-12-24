@@ -24,6 +24,8 @@ import {
   type FieldStatus,
   type FieldVisitDto,
   type FieldWorkHours,
+  FIELD_EARLIEST_START,
+  FIELD_LATEST_END,
 } from "@barbercue/shared";
 import { apiFetch, apiFetchBlob } from "../../../lib/api";
 import { DataTable, Drawer, Empty, ErrorBox, Kpi, LevelPill, Panel, Skeleton } from "../visitor-intel/parts";
@@ -488,10 +490,10 @@ export function SettingsTab({ meta, onSaved }: { meta: FieldAdminMetaDto; onSave
         {meta.employees.length === 0 && <Empty title="No field employees yet">Add them in Field CRM first.</Empty>}
         {meta.employees.map((e) => <EmployeeRow key={`${e.id}|${e.enabled}|${JSON.stringify(e.hours)}`} employee={e} company={meta.settings} locked={locked} onSaved={onSaved} />)}
       </Panel>
-      <Panel title="Company rules" subtitle="Times are Indian Standard Time">
+      <Panel title="Company rules" subtitle="Times are Indian Standard Time. Staff are never tracked before 7:00 AM or after 9:00 PM.">
         <div className={s.form}>
-          <label className={s.field}>Work starts<input type="time" className={s.input} disabled={locked} value={form.workStart} onChange={(e) => setForm({ ...form, workStart: e.target.value })} /></label>
-          <label className={s.field}>Work ends<input type="time" className={s.input} disabled={locked} value={form.workEnd} onChange={(e) => setForm({ ...form, workEnd: e.target.value })} /></label>
+          <label className={s.field}>Work starts<input type="time" min={FIELD_EARLIEST_START} max={FIELD_LATEST_END} className={s.input} disabled={locked} value={form.workStart} onChange={(e) => setForm({ ...form, workStart: e.target.value })} /></label>
+          <label className={s.field}>Work ends<input type="time" min={FIELD_EARLIEST_START} max={FIELD_LATEST_END} className={s.input} disabled={locked} value={form.workEnd} onChange={(e) => setForm({ ...form, workEnd: e.target.value })} /></label>
         </div>
         <div style={{ margin: "12px 0" }}><DayPicker value={form.workDays} disabled={locked} onChange={(workDays) => setForm({ ...form, workDays })} /></div>
         <div className={s.form}>
@@ -540,8 +542,8 @@ function EmployeeRow({ employee: e, company, locked, onSaved }: { employee: Fiel
         {editing && (
           <div className={s.stack} style={{ marginTop: 10 }}>
             <div className={s.row}>
-              <input type="time" className={s.input} aria-label="Own start" value={own.start} onChange={(ev) => setHours({ ...own, start: ev.target.value })} />
-              <input type="time" className={s.input} aria-label="Own end" value={own.end} onChange={(ev) => setHours({ ...own, end: ev.target.value })} />
+              <input type="time" min={FIELD_EARLIEST_START} max={FIELD_LATEST_END} className={s.input} aria-label="Own start" value={own.start} onChange={(ev) => setHours({ ...own, start: ev.target.value })} />
+              <input type="time" min={FIELD_EARLIEST_START} max={FIELD_LATEST_END} className={s.input} aria-label="Own end" value={own.end} onChange={(ev) => setHours({ ...own, end: ev.target.value })} />
             </div>
             <DayPicker value={own.days} onChange={(days) => setHours({ ...own, days })} />
             <div className={s.row}>

@@ -18,7 +18,8 @@ Everything is off until switched on (see [SETUP_AND_DEVICE_TESTS.md](SETUP_AND_D
 4. Locations are saved on the phone and uploaded in batches. Without internet they wait, for up to 72 hours.
 5. **Capture Salon Visit** opens the camera (no gallery), adds employee, position, accuracy and time, and
    the server picks the nearest registered salon inside the allowed distance.
-6. Tracking stops at the end of working hours, or at once on sign-out.
+6. Tracking stops at the end of working hours, or at once on sign-out. Nothing is recorded between 9:00 PM and
+   7:00 AM; no setting can change that, and a visit photo from that time is refused.
 
 ## Parts
 
@@ -79,7 +80,7 @@ An open live map also asks the server every minute.
 
 | Setting | Default |
 | --- | --- |
-| Working hours | 10:00 to 19:00, Monday to Saturday, Indian time; can differ per employee |
+| Working hours | 7:00 AM to 9:00 PM, Monday to Saturday, Indian time; can be shorter per employee, never longer (`FIELD_EARLIEST_START`, `FIELD_LATEST_END`) |
 | Location while moving / standing still | every 45 s / every 3 min |
 | Upload | every 60 s |
 | Allowed distance from salon | 75 m |

@@ -13,7 +13,7 @@ protection rules (DPDP Act) and your employment terms before switching anyone on
 | Text read from the photo | Compare shop name | With the visit |
 
 Deletion runs automatically on the server. Customers and salon owners are never asked and are refused by the
-server. Nothing is recorded outside working hours. Photos may show passers-by: ask staff to photograph the
+server. Nothing is recorded outside working hours, and never between 9:00 PM and 7:00 AM. Photos may show passers-by: ask staff to photograph the
 board, not people.
 
 The employee sees the full notice before anything is recorded and must agree. If its text changes, raise

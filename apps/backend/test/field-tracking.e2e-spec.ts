@@ -311,7 +311,7 @@ maybe('Field sales tracking (authenticated, disposable PostgreSQL)', () => {
         enrolled: true,
         withinHours: true,
         notice: { accepted: true },
-        endsAt: new Date(`${TODAY}T19:00:00+05:30`).toISOString(),
+        endsAt: new Date(`${TODAY}T21:00:00+05:30`).toISOString(),
       });
       await enroll('ana', {
         enabled: true,
@@ -674,14 +674,14 @@ maybe('Field sales tracking (authenticated, disposable PostgreSQL)', () => {
       expect(flags[0]).toMatchObject({ severity: 'LOW', status: 'OPEN' });
       expect(flags[0].detail).toMatch(/without internet/);
 
-      jest.setSystemTime(min(5 * 60)); // 20:00, after work
+      jest.setSystemTime(min(7 * 60)); // 22:00, after work
       await maintenance.sweep();
       const row = await prisma.fieldTrackingSession.findUniqueOrThrow({
         where: { id: g.sessionId },
       });
       expect(row).toMatchObject({
         endReason: 'WORK_HOURS_END',
-        endedAt: new Date(`${TODAY}T19:00:00+05:30`),
+        endedAt: new Date(`${TODAY}T21:00:00+05:30`),
       });
       const live = (
         await api(
@@ -742,7 +742,14 @@ maybe('Field sales tracking (authenticated, disposable PostgreSQL)', () => {
         .send(FIELD_DEFAULT_SETTINGS)
         .expect(200);
       await api('put', 'admin/settings', 'admin')
-        .send({ ...FIELD_DEFAULT_SETTINGS, workEnd: '08:00' })
+        .send({
+          ...FIELD_DEFAULT_SETTINGS,
+          workStart: '10:00',
+          workEnd: '08:00',
+        })
+        .expect(400);
+      await api('put', 'admin/settings', 'admin')
+        .send({ ...FIELD_DEFAULT_SETTINGS, workEnd: '22:00' })
         .expect(400);
     });
 
