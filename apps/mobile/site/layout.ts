@@ -369,8 +369,8 @@ function makeBox(node: Node, flow: Flow): Style {
   if (css.opacity !== undefined) s.opacity = Number(css.opacity.endsWith('%') ? parseFloat(css.opacity) / 100 : css.opacity);
   // Fade-in effects are shown finished.
   if (css.animation && css.animation !== 'none' && s.opacity === 0) { s.opacity = 1; delete s.transform; }
-  // Android does not draw a picture at all when it has a "drop-shadow" filter, and it makes scrolling slow.
-  const filter = css.filter && (Platform.OS === 'web' ? css.filter : css.filter.replace(/drop-shadow\((?:[^()]|\([^()]*\))*\)/g, '').trim());
+  // Android may not draw a picture at all with the colour and shadow effects; blur and brightness work.
+  const filter = css.filter && (Platform.OS === 'android' ? (css.filter.match(/(?:blur|brightness)\([^)]*\)/g) ?? []).join(' ') : css.filter);
   if (filter && filter !== 'none') s.filter = pxText(filter);
   if (/hidden|clip|auto|scroll/.test(`${css['overflow-x'] ?? ''}${css['overflow-y'] ?? ''}`)) s.overflow = 'hidden';
   if (css['pointer-events'] === 'none') s.pointerEvents = 'none';

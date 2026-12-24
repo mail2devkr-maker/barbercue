@@ -1,4 +1,5 @@
 import { Fragment, isValidElement, memo, useContext, useEffect, useLayoutEffect, useReducer, useRef, type ComponentType, type ReactNode } from 'react';
+import { ActivityIndicator, View } from 'react-native';
 import { UpContext } from './context';
 import { El } from './element';
 
@@ -65,9 +66,16 @@ function needsBox(out: ReactNode): boolean {
 
 /** A page: shows `fallback` (the website's loading.tsx) until an `async` one has its data. */
 export function Gate({ type, props, fallback }: { type: unknown; props: Record<string, unknown>; fallback: ReactNode }): ReactNode {
-  return useComponent(type as Fn, props, fallback);
+  return useComponent(type as Fn, props, fallback ?? <Loading />);
 }
 Gate.native = true;
+
+/** Nothing to show yet: keeps the foot of the page out of sight, so it does not jump when the page arrives. */
+function Loading(): ReactNode {
+  const up = useContext(UpContext);
+  return <View style={{ height: up?.node.env.height ?? 600, paddingTop: 140 }}><ActivityIndicator color="#ff3e57" /></View>;
+}
+(Loading as { native?: boolean }).native = true;
 
 const wrapped = new Map<unknown, unknown>();
 const MEMO = Symbol.for('react.memo');
