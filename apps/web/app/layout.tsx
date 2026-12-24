@@ -5,6 +5,7 @@ import "./theme-vars.css";
 import "./theme-fixes.css";
 import { THEME_BOOT_SCRIPT } from "../components/theme/ThemeSwitcher";
 import { AuthProvider } from "../lib/auth-context";
+import { SiteLanguage } from "../components/language/SiteLanguage";
 import { SiteHeader } from "../components/layout/SiteHeader";
 import { CompactSiteFooter, SiteFooter } from "../components/layout/SiteFooter";
 import { HideOnOwnerShell } from "../components/layout/HideOnOwnerShell";
@@ -72,6 +73,7 @@ export default function RootLayout({
         <UniqueVisitorTracker />
         <MetaPixel />
         <AuthProvider>
+          <SiteLanguage />
           <SiteHeader />
           {children}
           <HideOnOwnerShell compact={<CompactSiteFooter />}>
