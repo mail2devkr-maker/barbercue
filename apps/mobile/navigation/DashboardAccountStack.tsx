@@ -1,9 +1,12 @@
+import { readsHindi } from '@barbercue/shared';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import DashboardAccountScreen from '../screens/dashboard/DashboardAccountScreen';
 import NotificationsScreen from '../screens/NotificationsScreen';
 import AssistantScreen from '../screens/AssistantScreen';
 import IssueDropBoxScreen from '../screens/IssueDropBoxScreen';
 import MyProfileScreen from '../screens/MyProfileScreen';
+import OwnerBookingVoiceScreen from '../screens/owner/OwnerBookingVoiceScreen';
+import { hiText } from '../lib/hi-text';
 import { useLanguage } from '../lib/language-context';
 import { useStackOptions } from './screenOptions';
 
@@ -13,6 +16,7 @@ export type DashboardAccountStackParamList = {
   Assistant: { salonId?: string } | undefined;
   IssueDropBox: undefined;
   MyProfile: undefined;
+  BookingVoice: undefined;
 };
 
 const Stack = createNativeStackNavigator<DashboardAccountStackParamList>();
@@ -23,7 +27,7 @@ const Stack = createNativeStackNavigator<DashboardAccountStackParamList>();
 // count on their Account tab icon (see OwnerNavigator/StaffNavigator's tabBarBadge). Shared by both
 // navigators' Account tab rather than declared twice, since they show the exact same two screens.
 export default function DashboardAccountStack() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const stackOptions = useStackOptions();
   return (
     // Headers follow the theme (no light native default above a dark screen).
@@ -33,6 +37,8 @@ export default function DashboardAccountStack() {
       <Stack.Screen name="Assistant" component={AssistantScreen} options={{ title: 'FastQue Assistant' }} />
       <Stack.Screen name="IssueDropBox" component={IssueDropBoxScreen} options={{ title: 'Issue DropBox' }} />
       <Stack.Screen name="MyProfile" component={MyProfileScreen} options={{ title: 'My profile' }} />
+      {/* Owners only: reached from the owner's menu and from the button an owner sees on the Account tab. */}
+      <Stack.Screen name="BookingVoice" component={OwnerBookingVoiceScreen} options={{ title: readsHindi(language) ? hiText('बुकिंग की आवाज़') : 'Booking voice' }} />
     </Stack.Navigator>
   );
 }
