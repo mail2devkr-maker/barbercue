@@ -141,6 +141,25 @@ const NOT_A_SERVICE = new Set(
   ).split(' '),
 );
 
+/** The place in "salons in Patna" or "Hajipur me salon dikhao"; not the "me" of "near me" or "show me". */
+function wantedCity(text: string): string | null {
+  const english = text.match(
+    /(?:^|\s)in\s+(\p{L}[\p{L}\p{M}]{2,})(?:\s|$)/u,
+  )?.[1];
+  if (english) return english;
+  const word = text.match(
+    /(?:^|\s)(\p{L}[\p{L}\p{M}]{2,})\s+(?:me|mein|में)(?:\s|$)/u,
+  )?.[1];
+  return word &&
+    !NOT_A_SERVICE.has(word) &&
+    !/^(near|nearby|give|tell|get|help|let|call|line|queue)$/.test(word) &&
+    !SALON.test(word) &&
+    !SEARCH.test(word) &&
+    !SHOW.test(word)
+    ? word
+    : null;
+}
+
 /** The service named in a request for salons; null when it names none ("the salons near me"). */
 export function wantedService(
   text: string,
@@ -385,8 +404,7 @@ function parsePhase1(text: string, raw: string): ParsedIntent | null {
   }
 
   if (SALON.test(text) && (SEARCH.test(text) || SHOW.test(text))) {
-    const city =
-      text.match(/(?:^|\s)in\s+(\p{L}[\p{L}\p{M}]{2,})(?:\s|$)/u)?.[1] ?? null;
+    const city = wantedCity(text);
     return {
       action: AssistantActionId.SALON_SEARCH,
       serviceQuery: wantedService(text, city),

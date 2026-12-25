@@ -107,6 +107,20 @@ describe('assistant understanding (Hinglish / Hindi / English)', () => {
     });
   });
 
+  it.each([
+    ['Hajipur me salon dikhao', null, 'hajipur'],
+    ['हाजीपुर में सैलून दिखाओ', null, 'हाजीपुर'],
+    ['patna mein haircut ka salon dikhao', 'haircut', 'patna'],
+    ['show me salons in patna', null, 'patna'],
+    ['show me salons near me', null, null],
+  ])('finds the place: %s', (text, serviceQuery, city) => {
+    expect(parseAssistantText(text, 'customer')).toEqual({
+      action: A.SALON_SEARCH,
+      serviceQuery,
+      city,
+    });
+  });
+
   it('a named deactivation is a staff status change; "active" stays the existing service-restore phrasing', () => {
     for (const t of [
       'ramesh ko inactive kar do',
