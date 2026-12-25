@@ -1,5 +1,5 @@
 import type { BookingDetailDto, CustomerQueueHistoryItemDto } from '@barbercue/shared';
-import { ALL, canChange, canCheckIn, dayText, endOf, narrowed, pastOf, shortId, untilText } from '../../time/visit-data';
+import { ALL, canChange, canCheckIn, canSayComing, dayText, endOf, narrowed, pastOf, shortId, untilText } from '../../time/visit-data';
 
 jest.mock('../api', () => ({ apiFetch: jest.fn() }));
 const say = (en: string) => en;
@@ -28,6 +28,14 @@ describe('the line of earlier visits', () => {
 });
 
 describe('one visit', () => {
+  it('asks "are you coming" only for a confirmed visit within the next day and a half', () => {
+    expect(canSayComing(booking('a', 24, 'CONFIRMED'))).toBe(true);
+    expect(canSayComing(booking('a', 2, 'CONFIRMED'))).toBe(true);
+    expect(canSayComing(booking('a', 40, 'CONFIRMED'))).toBe(false);
+    expect(canSayComing(booking('a', -1, 'CONFIRMED'))).toBe(false);
+    expect(canSayComing(booking('a', 24, 'CANCELLED'))).toBe(false);
+    expect(canSayComing(booking('a', 24, 'PENDING_PAYMENT'))).toBe(false);
+  });
   it('never calls a past, unfinished booking confirmed', () => {
     expect(endOf('CONFIRMED', say, booking('b', 5, 'CONFIRMED')).text).toBe('Confirmed');
     expect(endOf('CONFIRMED', say, booking('b', -5, 'CONFIRMED')).text).toBe('Time passed, not marked done');

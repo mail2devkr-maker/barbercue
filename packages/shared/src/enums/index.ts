@@ -497,6 +497,8 @@ export const BookingErrorCode = {
   // P0 arrival-alert mission — BookingNoShowService.correctToCompleted's gate: only a currently
   // NO_SHOW booking can be corrected this way.
   BOOKING_NOT_NO_SHOW: 'BOOKING_NOT_NO_SHOW',
+  // "Did the customer come?" / "I'm coming": the booking is not in a state this answer fits.
+  VISIT_ANSWER_NOT_POSSIBLE: 'VISIT_ANSWER_NOT_POSSIBLE',
 } as const;
 export type BookingErrorCode = (typeof BookingErrorCode)[keyof typeof BookingErrorCode];
 

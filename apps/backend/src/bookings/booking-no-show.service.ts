@@ -125,7 +125,7 @@ export class BookingNoShowService {
     // A guest (IN_SHOP) appointment has no account to bill: it is recorded as a no-show but never
     // carries a charge that could not be collected.
     const chargeAmount = booking.customerId
-      ? this.computeNoShowCharge(booking, policy)
+      ? computeNoShowCharge(booking, policy)
       : 0;
 
     const claimed = await this.prisma.$transaction(async (tx) => {
@@ -336,40 +336,41 @@ export class BookingNoShowService {
       waivedLedgerEntryIds,
     };
   }
+}
 
-  private computeNoShowCharge(
-    booking: {
+/** What a missed appointment costs under the shop's own rules. */
+export function computeNoShowCharge(
+  booking: {
+    serviceId: string;
+    onlineBookingDiscountAmount?: Prisma.Decimal;
+    service: { name: string; durationMinutes: number; price: Prisma.Decimal };
+    services: Array<{
       serviceId: string;
-      onlineBookingDiscountAmount?: Prisma.Decimal;
-      service: { name: string; durationMinutes: number; price: Prisma.Decimal };
-      services: Array<{
-        serviceId: string;
-        serviceName: string;
-        durationMinutes: number;
-        price: Prisma.Decimal;
-      }>;
-    },
-    policy: CancellationPolicyDto,
-  ): number {
-    // Multi-service financial correctness: no-show percentage charges must apply to the complete
-    // appointment value, never only Booking.service (the primary/first compatibility pointer).
-    // Integer-paise summation avoids float drift.
-    const effectiveServices = resolveEffectiveBookingServices(booking);
-    const originalSubtotalPaise = effectiveServices.reduce(
-      (sum, service) => sum + decimalStringToPaise(service.price.toString()),
+      serviceName: string;
+      durationMinutes: number;
+      price: Prisma.Decimal;
+    }>;
+  },
+  policy: CancellationPolicyDto,
+): number {
+  // Multi-service financial correctness: no-show percentage charges must apply to the complete
+  // appointment value, never only Booking.service (the primary/first compatibility pointer).
+  // Integer-paise summation avoids float drift.
+  const effectiveServices = resolveEffectiveBookingServices(booking);
+  const originalSubtotalPaise = effectiveServices.reduce(
+    (sum, service) => sum + decimalStringToPaise(service.price.toString()),
+    0,
+  );
+  const appointmentPrice = paiseToRupees(
+    Math.max(
       0,
-    );
-    const appointmentPrice = paiseToRupees(
-      Math.max(
-        0,
-        originalSubtotalPaise -
-          (booking.onlineBookingDiscountAmount
-            ? decimalStringToPaise(
-                booking.onlineBookingDiscountAmount.toString(),
-              )
-            : 0),
-      ),
-    );
-    return computeCancellationCharge(policy, appointmentPrice, 0, true);
-  }
+      originalSubtotalPaise -
+        (booking.onlineBookingDiscountAmount
+          ? decimalStringToPaise(
+              booking.onlineBookingDiscountAmount.toString(),
+            )
+          : 0),
+    ),
+  );
+  return computeCancellationCharge(policy, appointmentPrice, 0, true);
 }

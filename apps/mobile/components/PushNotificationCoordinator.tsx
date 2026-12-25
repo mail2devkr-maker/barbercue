@@ -10,6 +10,8 @@ import { claimBookingVoiceEvent } from '../lib/booking-voice-dedupe';
 import {
   ARRIVAL_ACTION_ARRIVED,
   ARRIVAL_ACTION_NOT_ARRIVED,
+  COMING_ACTION_TIME,
+  COMING_ACTION_YES,
   isPushEligibleUser,
   registerPushDeviceForUser,
   reregisterRefreshedPushToken,
@@ -119,7 +121,8 @@ export function PushNotificationCoordinator() {
     }
     const payload = parseCustomerBookingPushData(response.notification.request.content.data);
     if (!payload) return false;
-    requestCustomerBookingPushNavigation(payload);
+    const wish = response.actionIdentifier === COMING_ACTION_YES ? 'coming' : response.actionIdentifier === COMING_ACTION_TIME ? 'time' : undefined;
+    requestCustomerBookingPushNavigation({ ...payload, ...(wish ? { wish } : {}) });
     return true;
   }
 
@@ -163,6 +166,8 @@ export function PushNotificationCoordinator() {
       requestOwnerArrivalPrompt(payload);
       return;
     }
+    // "Did the customer come?" waits quietly in the list; there is nothing to speak.
+    if (payload.type === 'booking.visit_check') return;
     setTimeout(() => {
       if (!isOwner(currentUserRef.current)) return;
       const activeLanguage = languageRef.current;

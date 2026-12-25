@@ -130,6 +130,19 @@ it('NOT ARRIVED before grace expiry offers "not here yet" and never charges or c
   expect(apiFetch).not.toHaveBeenCalledWith(expect.stringContaining('/no-show'), expect.anything());
 });
 
+it('with no-show switched off, NOT ARRIVED after grace closes the appointment without a charge', async () => {
+  await renderOverlay([{ ...NOT_DUE, graceExpired: true, noShowEnabled: false }]);
+  await act(async () => findByText('button', 'Not arrived').props.onClick());
+  expect(findByText('h2', 'Close this appointment?')).toBeDefined();
+  expect(findByTextIncludes('h2', 'No Show')).toBeUndefined();
+  await act(async () => findByText('button', 'Close, did not come').props.onClick());
+  expect(apiFetch).toHaveBeenCalledWith(
+    'dashboard/bookings/b1/visit',
+    expect.objectContaining({ method: 'POST', body: JSON.stringify({ came: false }) }),
+  );
+  expect(apiFetch).not.toHaveBeenCalledWith(expect.stringContaining('/no-show'), expect.anything());
+});
+
 it('NOT ARRIVED after grace expiry escalates to a backend-authoritative Mark No Show confirmation', async () => {
   const dueAlert = { ...NOT_DUE, graceExpired: true, noShowChargePreview: 150 };
   await renderOverlay([dueAlert]);

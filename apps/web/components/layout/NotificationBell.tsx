@@ -28,6 +28,8 @@ export const TYPE_LABEL: Record<string, string> = {
   "queue.feedback_request": "How was your visit? Rate it",
   "staff.assigned": "You were assigned a customer",
   "owner.booking.arrival_check": "Appointment arrival check",
+  "owner.booking.visit_check": "Did the customer come?",
+  "booking.reminder": "Your appointment is coming up",
   "booking.cancelled_by_shop": "Appointment cancelled by the shop",
   "booking.rescheduled_by_shop": "Appointment time changed by the shop",
   "owner.inventory.reorder": "Time to reorder stock",

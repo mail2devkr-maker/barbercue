@@ -17,6 +17,7 @@ import { BookingNoShowService } from './booking-no-show.service';
 import { ServicePopularityService } from './service-popularity.service';
 import { BookingPaymentInfoService } from './booking-payment-info.service';
 import { ArrivalAlertsService } from './arrival-alerts.service';
+import { VisitChecksService } from './visit-checks.service';
 
 @Module({
   // forwardRef: QueueModule already imports BookingsModule (for AvailabilityService/
@@ -40,6 +41,7 @@ import { ArrivalAlertsService } from './arrival-alerts.service';
     BookingNoShowService,
     BookingPaymentInfoService,
     ArrivalAlertsService,
+    VisitChecksService,
     ServicePopularityService,
   ],
   // AvailabilityService is reused by Phase 3C's queue module (qualified-staff-pool logic for live
@@ -61,6 +63,7 @@ import { ArrivalAlertsService } from './arrival-alerts.service';
     CancellationPolicyService,
     BookingNoShowService,
     ArrivalAlertsService,
+    VisitChecksService,
     BookingsService,
     ServicePopularityService,
   ],

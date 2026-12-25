@@ -26,6 +26,7 @@ import { Button } from "../ui/Button";
 import { ShopBookingActions } from "../owner/ShopBookingActions";
 import { VisitFeedback } from "../owner/VisitFeedback";
 import { OwnerQueueVisits } from "./OwnerQueueVisits";
+import { VisitChecks } from "./VisitChecks";
 import { SalonLookThumb } from "../style-advisor/LookImage";
 import styles from "./bookings.module.css";
 import { claimOwnerAlert } from "../../lib/owner-alert-dedupe";
@@ -95,6 +96,7 @@ function BookingCard({ booking, isNew, onOutcome }: { booking: OwnerBookingDetai
         <div>
           <span className={styles.cardTitle}>{booking.serviceName}</span>
           {isNew && <span className={styles.newBadge}>NEW</span>}
+          {booking.status === "CONFIRMED" && booking.customerComingAt && <span className={styles.newBadge}>Coming</span>}
           <p className={styles.cardMeta}>
             {formatSlot(booking.slotStart)}
             {booking.guestName ? ` · ${booking.guestName}` : ""}
@@ -107,7 +109,7 @@ function BookingCard({ booking, isNew, onOutcome }: { booking: OwnerBookingDetai
           </p>
         </div>
         <span className={`${styles.statusBadge} ${statusClass(booking.status)}`}>
-          {STATUS_LABEL[booking.status] ?? booking.status}
+          {booking.status === "EXPIRED" && booking.visitCame === false ? "Did not come" : (STATUS_LABEL[booking.status] ?? booking.status)}
         </span>
       </button>
       <VisitFeedback feedback={booking.feedback} phone={booking.customerPhone} customerName={booking.guestName} />
@@ -400,8 +402,8 @@ export function OwnerBookingsView({ salonId }: { salonId: string }) {
       if (alertsEnabledRef.current) speak(ownerVoiceAnnouncements(preferredLanguageRef.current).bookingCancelled());
     }
 
-    // A NO_SHOW booking corrected to COMPLETED — nothing to announce, just refresh the list so the
-    // row's status/charge reflect backend truth.
+    // A NO_SHOW booking corrected to COMPLETED, a past visit answered, or a customer who said "I'm
+    // coming" — nothing to announce, just refresh the list so the row reflects backend truth.
     function onCorrected(payload: { salonId: string; bookingId: string }) {
       if (payload.salonId !== salonId) return;
       void loadPage(filterRef.current, undefined, false);
@@ -410,6 +412,7 @@ export function OwnerBookingsView({ salonId }: { salonId: string }) {
     socket.on("booking.created", onCreated);
     socket.on("booking.cancelled", onCancelled);
     socket.on("booking.corrected", onCorrected);
+    socket.on("booking.coming", onCorrected);
     // Phase 15: resync the list once the socket reconnects — a dropped connection may have
     // missed a booking.created/cancelled event entirely, and there's no server-side replay.
     const unsubscribeReconnect = onReconnect(() => void loadPage(filterRef.current, undefined, false));
@@ -417,6 +420,7 @@ export function OwnerBookingsView({ salonId }: { salonId: string }) {
       socket.off("booking.created", onCreated);
       socket.off("booking.cancelled", onCancelled);
       socket.off("booking.corrected", onCorrected);
+      socket.off("booking.coming", onCorrected);
       unsubscribeReconnect();
     };
   }, [salonId, loadPage, playChime, speak]);
@@ -471,6 +475,8 @@ export function OwnerBookingsView({ salonId }: { salonId: string }) {
           </div>
         )}
       </div>
+
+      <VisitChecks salonId={salonId} />
 
       {range && (
         <p className={styles.filterRow} role="status">

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, Share, View } from 'react-native';
 import { useFocusEffect, useRoute, type RouteProp } from '@react-navigation/native';
 import {
@@ -20,13 +20,13 @@ import { clockAt } from './moment';
 import { Bar, Field, Frame, Ghost, Go, Num, Quiet, Round, Row, Sheet, Strip, T, Tap, Title, Wrong } from './parts';
 import { isFree, slotsOn } from './salon-data';
 import { useSay } from './say';
-import { canChange, canCheckIn, dayText, endOf, servicesText, shortId, untilText } from './visit-data';
+import { canChange, canCheckIn, canSayComing, dayText, endOf, servicesText, shortId, untilText } from './visit-data';
 
 const one = (id: string, rest = ''): string => `${BOOKING_PATHS.bookings}/${id}${rest && `/${rest}`}`;
 
 /** One booked visit: when to be there, how to get there, and everything that can still be changed. */
 export default function Visit() {
-  const { id } = useRoute<RouteProp<TimeParams, 'TimeVisit'>>().params;
+  const { id, wish } = useRoute<RouteProp<TimeParams, 'TimeVisit'>>().params;
   const { status } = useAuth();
   const { say } = useSay();
   const go = useGo();
@@ -42,7 +42,7 @@ export default function Visit() {
     socket.on('booking.corrected', again);
     return () => { socket.off('booking.corrected', again); };
   }, [load, status]);
-  if (visit) return <Shown visit={visit} change={setVisit} reload={load} />;
+  if (visit) return <Shown key={wish} visit={visit} wish={wish} change={setVisit} reload={load} />;
   return (
     <Frame>
       <Bar title={say('Your visit', 'आपकी विज़िट')} onBack={back} />
@@ -55,13 +55,13 @@ export default function Visit() {
   );
 }
 
-function Shown({ visit, change, reload }: { visit: BookingDetailDto; change: (v: BookingDetailDto) => void; reload: () => Promise<void> }) {
+function Shown({ visit, wish, change, reload }: { visit: BookingDetailDto; wish?: 'coming' | 'time'; change: (v: BookingDetailDto) => void; reload: () => Promise<void> }) {
   const { say, locale } = useSay();
   const look = useLook();
   const go = useGo();
   const back = useBack();
-  const [sheet, setSheet] = useState<'time' | 'cancel' | null>(null);
-  const [busy, setBusy] = useState<'in' | 'bill' | 'chat' | null>(null);
+  const [sheet, setSheet] = useState<'time' | 'cancel' | null>(wish === 'time' && canChange(visit) ? 'time' : null);
+  const [busy, setBusy] = useState<'in' | 'bill' | 'chat' | 'coming' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const { saved, allowed, toggle } = useSaved(visit.salonId);
@@ -75,7 +75,7 @@ function Shown({ visit, change, reload }: { visit: BookingDetailDto; change: (v:
   const invoice = useInvoice(visit);
   const services = visit.services.length ? visit.services : [{ serviceId: 'one', name: visit.serviceName, price: visit.servicePrice, durationMinutes: visit.serviceDurationMinutes }];
   const less = services.reduce((sum, s) => sum + s.price, 0) - visit.payableAmount;
-  const run = async (what: 'in' | 'bill' | 'chat', work: () => Promise<void>, text: (e: unknown) => string) => {
+  const run = async (what: 'in' | 'bill' | 'chat' | 'coming', work: () => Promise<void>, text: (e: unknown) => string) => {
     setBusy(what);
     setError(null);
     try { await work(); } catch (e) { setError(text(e)); } finally { setBusy(null); }
@@ -85,6 +85,15 @@ function Shown({ visit, change, reload }: { visit: BookingDetailDto; change: (v:
     await apiFetch(one(visit.id, BOOKING_PATHS.checkIn), { method: 'POST', headers: { 'Idempotency-Key': newIdempotencyKey() } });
     go('/account/live-queue', 'replace');
   }, said(say('Could not check in. Please try again.', 'चेक इन नहीं हो सका। दोबारा कोशिश करें।')));
+  const coming = () => void run('coming', async () => change(await apiFetch<BookingDetailDto>(one(visit.id, BOOKING_PATHS.coming), { method: 'POST' })), said(say('Could not tell the salon. Please try again.', 'सैलून को नहीं बता सके। फिर कोशिश करें।')));
+  // "I'm coming" tapped under the reminder: said once, as soon as the visit is open.
+  const answered = useRef(false);
+  useEffect(() => {
+    if (wish !== 'coming' || answered.current) return;
+    answered.current = true;
+    if (canSayComing(visit) && !visit.customerComingAt) coming();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [wish]);
   const message = () => void run('chat', async () => {
     const chat = await connectApi<{ id: string }>('me/conversations', 'POST', { bookingId: visit.id });
     go(`/account/messages?c=${encodeURIComponent(chat.id)}`);
@@ -137,6 +146,15 @@ function Shown({ visit, change, reload }: { visit: BookingDetailDto; change: (v:
         </Row>
         {Head}
         {error ? <Wrong text={error} style={{ marginTop: 14 }} /> : null}
+        {!canSayComing(visit) ? null : visit.customerComingAt ? (
+          <Row style={{ gap: 10, marginTop: 14, borderRadius: 18, paddingHorizontal: 18, minHeight: 56, backgroundColor: look.goSoft }}><Icon name="check" size={22} color={look.go} width={2.4} /><T size={17} weight={600} color={look.go} style={{ flexShrink: 1, paddingVertical: 12 }}>{say('The salon knows you are coming', 'सैलून को पता है कि आप आ रहे हैं')}</T></Row>
+        ) : (
+          <View style={{ marginTop: 14, borderRadius: 22, padding: 18, backgroundColor: look.soft }}>
+            <T size={21} weight={700}>{say('Are you coming?', 'क्या आप आ रहे हैं?')}</T>
+            <T color={look.mut} style={{ marginTop: 2 }}>{say('One tap tells the salon to keep your chair ready.', 'एक टैप से सैलून आपकी कुर्सी तैयार रखेगा।')}</T>
+            <Go title={say('I am coming', 'आ रहा हूँ')} icon="check" busy={busy === 'coming'} onPress={coming} style={{ marginTop: 14 }} />
+          </View>
+        )}
         {visit.status === 'PENDING_PAYMENT' ? <Quiet style={{ marginTop: 14 }} title={say('This booking waits for its payment', 'इस बुकिंग का पेमेंट बाकी है')} action={say('See how to pay', 'पेमेंट का तरीका देखें')} onPress={() => go('/account/bookings?view=site')} /> : null}
         {visit.status === 'COMPLETED' ? <Review visit={visit} onGiven={() => change({ ...visit, hasReview: true })} /> : null}
 

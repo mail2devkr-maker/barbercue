@@ -51,6 +51,8 @@ export class RemindersService {
         },
         reminderSentAt: null,
         slotStart: { gt: now },
+        // Same rule as the sweep: a booking it never claims must not keep the timer due.
+        customerId: { not: null },
       },
       orderBy: { slotStart: 'asc' },
       select: { slotStart: true },

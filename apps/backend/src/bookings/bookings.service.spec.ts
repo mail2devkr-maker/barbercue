@@ -1483,10 +1483,15 @@ describe('BookingsService', () => {
       expect(prisma.booking.update).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: 'b1' },
-          data: {
+          data: expect.objectContaining({
             slotStart: new Date(newFutureSlot),
             slotEnd: expect.any(Date),
-          },
+            // Everything said or sent about the old time starts over with the new one.
+            reminderSentAt: null,
+            arrivalAlertSentAt: null,
+            visitCheckSentAt: null,
+            customerComingAt: null,
+          }),
         }),
       );
       const auditData = lastCreateData(prisma.auditLog.create);

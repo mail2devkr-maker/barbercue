@@ -100,4 +100,10 @@ export class BookingsController {
   ) {
     return this.bookingsService.reschedule(user.id, id, body);
   }
+
+  @Post(`:id/${BOOKING_PATHS.coming}`)
+  @HttpCode(HttpStatus.OK)
+  coming(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    return this.bookingsService.confirmComing(user.id, id);
+  }
 }

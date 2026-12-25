@@ -127,6 +127,60 @@ const INVENTORY = W(
 );
 const ONBOARDING = W('registration|onboarding|application|रजिस्ट्रेशन|आवेदन');
 
+// Words of "show me a salon near me" that name no service. Without them "mere paas ka salon dikhao" was
+// a search for the service "mere paas ka", which no salon offers.
+const NOT_A_SERVICE = new Set(
+  (
+    'a an the for me my i in at of to is are there please some any good best close closest nearest around here location ' +
+    'mere meri mera mujhe mujhko hum hume hamare apne aap ' +
+    'paas pass aas aaspaas nazdeek nazdik najdik nazdeeki kareeb karib ' +
+    'mein main ka ki ke ko se par liye koi ek wala wale wali accha achha acha sabse yahan yaha hai hain ' +
+    'do dijiye dijie karo kijiye zara jara ' +
+    'मेरे मेरी मेरा मुझे मुझको हमारे अपने आप पास आस आसपास आस-पास नज़दीक नजदीक नज़दीकी नजदीकी करीब क़रीब ' +
+    'में का की के को से पर लिए कोई एक वाला वाले वाली अच्छा सबसे यहाँ यहां है हैं दो दीजिए दीजिये करो कीजिए कीजिये ज़रा जरा'
+  ).split(' '),
+);
+
+/** The place in "salons in Patna" or "Hajipur me salon dikhao"; not the "me" of "near me" or "show me". */
+function wantedCity(text: string): string | null {
+  const english = text.match(
+    /(?:^|\s)in\s+(\p{L}[\p{L}\p{M}]{2,})(?:\s|$)/u,
+  )?.[1];
+  if (english) return english;
+  const word = text.match(
+    /(?:^|\s)(\p{L}[\p{L}\p{M}]{2,})\s+(?:me|mein|में)(?:\s|$)/u,
+  )?.[1];
+  return word &&
+    !NOT_A_SERVICE.has(word) &&
+    !/^(near|nearby|give|tell|get|help|let|call|line|queue)$/.test(word) &&
+    !SALON.test(word) &&
+    !SEARCH.test(word) &&
+    !SHOW.test(word)
+    ? word
+    : null;
+}
+
+/** The service named in a request for salons; null when it names none ("the salons near me"). */
+export function wantedService(
+  text: string,
+  city: string | null = null,
+): string | null {
+  const words = text
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(
+      (w) =>
+        !SALON.test(w) &&
+        !SEARCH.test(w) &&
+        !SHOW.test(w) &&
+        !NOT_A_SERVICE.has(w) &&
+        w !== city?.toLowerCase(),
+    )
+    .join(' ')
+    .trim();
+  return words.length >= 2 ? words : null;
+}
+
 const NUMBER = /(?:₹\s*|rs\.?\s*|inr\s*)?(\d{1,7}(?:\.\d{1,2})?)(?!\d)/gu;
 
 // An amount immediately followed by the change verb, optionally with a currency word and "aur/more":
@@ -350,38 +404,10 @@ function parsePhase1(text: string, raw: string): ParsedIntent | null {
   }
 
   if (SALON.test(text) && (SEARCH.test(text) || SHOW.test(text))) {
-    const city =
-      text.match(/(?:^|\s)in\s+(\p{L}[\p{L}\p{M}]{2,})(?:\s|$)/u)?.[1] ?? null;
-    const query = text
-      .split(' ')
-      .filter(
-        (w) =>
-          !SALON.test(w) &&
-          !SEARCH.test(w) &&
-          !SHOW.test(w) &&
-          ![
-            'a',
-            'the',
-            'for',
-            'me',
-            'mein',
-            'mujhe',
-            'ke',
-            'liye',
-            'in',
-            'near',
-            'koi',
-            'ek',
-            'wala',
-            'wale',
-          ].includes(w) &&
-          w !== city,
-      )
-      .join(' ')
-      .trim();
+    const city = wantedCity(text);
     return {
       action: AssistantActionId.SALON_SEARCH,
-      serviceQuery: query.length >= 2 ? query : null,
+      serviceQuery: wantedService(text, city),
       city,
     };
   }

@@ -1044,6 +1044,8 @@ export interface BookingDetailDto extends BookingDto {
   // latest check-in time before the booking is eligible to be marked NO_SHOW.
   checkInOpensAt: string | null;
   checkInDueBy: string | null;
+  // When the customer answered a reminder with "I'm coming"; optional so older servers stay compatible.
+  customerComingAt?: string | null;
   // Multi-service booking core mission: these three now summarize the COMPLETE selection — a
   // concise truthful name summary (see summarizeServiceNames), and the TOTAL duration/price across
   // every selected service — never just the first one. See `services` below for the full,
@@ -1115,6 +1117,8 @@ export interface OwnerBookingDetailDto extends BookingDetailDto {
   hasCheckedIn: boolean;
   arrivalAlertDue: boolean;
   noShowEligible: boolean;
+  /** What the shop answered to "Did the customer come?"; null when it was closed the normal way. */
+  visitCame?: boolean | null;
   /** Completed bookings only. */
   feedback?: VisitFeedbackDto;
 }
@@ -1137,6 +1141,33 @@ export interface ArrivalAlertDto {
   noShowEnabled?: boolean;
   noShowChargePreview: number | null;
   currency: string | null;
+}
+
+/** A past appointment nobody closed: the shop is asked whether the customer came. */
+export interface VisitCheckDto {
+  bookingId: string;
+  salonId: string;
+  slotStart: string; // ISO 8601
+  slotEnd: string; // ISO 8601
+  salonTimezone: string | null;
+  serviceName: string;
+  /** Only for appointments the shop typed in itself; accounts have no name. */
+  guestName: string | null;
+  /** Last four digits only: enough to recognise the customer, never the whole number. */
+  phoneEnding: string | null;
+  staffName: string | null;
+  /** With no-show switched off this is false and "did not come" closes the booking without a charge. */
+  noShowEnabled: boolean;
+  /** What "did not come" would charge under the shop's own rules; null when it charges nothing. */
+  charge: number | null;
+  currency: string | null;
+}
+
+export interface VisitAnswerDto {
+  bookingId: string;
+  status: BookingStatus;
+  came: boolean;
+  chargeAmount: number;
 }
 
 // ---------- Owner customer CRM (Phase 8) ----------
@@ -1640,6 +1671,8 @@ export const NOTIFICATION_TYPES = [
   // 'owner.booking.no_show' (a terminal, financially-consequential state) and from
   // 'booking.reminder' (customer-facing, much larger lead window).
   "owner.booking.arrival_check",
+  // After the appointment, when nobody closed it: "Did the customer come?"
+  "owner.booking.visit_check",
   // Owner-operations mission — told to a customer when THE SHOP cancels or moves their booking.
   // Distinct from 'booking.cancelled' (the customer's own cancellation echoed back) so the copy,
   // deep link and delivery ledger can never confuse who did what.

@@ -43,6 +43,10 @@ function arrivePath(bookingId: string): string {
 function noShowPath(bookingId: string): string {
   return `${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.bookings}/${bookingId}/${DASHBOARD_PATHS.noShow}`;
 }
+// With no-show switched off (the default) "did not come" closes the appointment without a charge.
+function visitPath(bookingId: string): string {
+  return `${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.bookings}/${bookingId}/${DASHBOARD_PATHS.visit}`;
+}
 
 function formatTime(iso: string, language: Language): string {
   return new Date(iso).toLocaleTimeString(readsHindi(language) ? hiDateLocale() : 'en-IN', {
@@ -72,6 +76,9 @@ function copyFor(language: Language) {
       cancel: 'रद्द करें',
       chargePrefix: 'संभावित नो-शो शुल्क:',
       noCharge: 'इस समय कोई नो-शो शुल्क नहीं है।',
+      closeTitle: 'यह अपॉइंटमेंट बंद करें?',
+      closeBody: 'ग्राहक नहीं आया। अपॉइंटमेंट बंद हो जाएगी और कोई शुल्क नहीं लगेगा।',
+      confirmClose: 'बंद करें, नहीं आए',
       error: 'कार्रवाई पूरी नहीं हो सकी। कृपया फिर कोशिश करें।',
     };
   }
@@ -94,6 +101,9 @@ function copyFor(language: Language) {
     cancel: 'Cancel',
     chargePrefix: 'Possible no-show charge:',
     noCharge: 'There is no no-show charge at this time.',
+    closeTitle: 'Close this appointment?',
+    closeBody: 'The customer did not come. The appointment is closed and nothing is charged.',
+    confirmClose: 'Close, did not come',
     error: 'Could not complete that action. Please try again.',
   };
 }
@@ -221,6 +231,8 @@ export function OwnerArrivalPromptCoordinator() {
     [],
   );
 
+  const withoutCharge = active?.noShowEnabled === false;
+
   function snoozeCurrent(): void {
     if (!active) return;
     const { bookingId, salonId } = active;
@@ -269,9 +281,10 @@ export function OwnerArrivalPromptCoordinator() {
     setBusy(true);
     setError(null);
     try {
-      await apiFetch(noShowPath(active.bookingId), {
+      await apiFetch(withoutCharge ? visitPath(active.bookingId) : noShowPath(active.bookingId), {
         method: 'POST',
         headers: { 'Idempotency-Key': newIdempotencyKey() },
+        ...(withoutCharge ? { body: JSON.stringify({ came: false }) } : {}),
       });
       const salonId = active.salonId;
       setActive(null);
@@ -351,12 +364,12 @@ export function OwnerArrivalPromptCoordinator() {
           {confirmStep === 'not-arrived-late' && (
             <>
               <Text style={styles.eyebrow}>{copy.eyebrow}</Text>
-              <Text style={styles.confirmTitle}>{copy.noShowTitle}</Text>
-              <Text style={styles.body}>{copy.noShowBody}</Text>
-              <Text style={styles.charge}>{charge ? `${copy.chargePrefix} ${charge}` : copy.noCharge}</Text>
+              <Text style={styles.confirmTitle}>{withoutCharge ? copy.closeTitle : copy.noShowTitle}</Text>
+              <Text style={styles.body}>{withoutCharge ? copy.closeBody : copy.noShowBody}</Text>
+              {!withoutCharge && <Text style={styles.charge}>{charge ? `${copy.chargePrefix} ${charge}` : copy.noCharge}</Text>}
               {error && <Text style={styles.error}>{error}</Text>}
               <View style={styles.actions}>
-                <Button title={copy.confirmNoShow} onPress={() => void confirmNoShow()} loading={busy} />
+                <Button title={withoutCharge ? copy.confirmClose : copy.confirmNoShow} onPress={() => void confirmNoShow()} loading={busy} />
                 <Button title={copy.cancel} variant="outline" onPress={() => setConfirmStep(null)} disabled={busy} />
               </View>
             </>

@@ -73,6 +73,8 @@ export class ArrivalAlertsService {
       where: {
         status: BookingStatus.CONFIRMED,
         arrivalAlertSentAt: null,
+        // An appointment that is over is asked about by VisitChecksService instead.
+        slotEnd: { gt: new Date() },
         queueEntries: { none: {} },
       },
       orderBy: { slotStart: 'asc' },
@@ -99,6 +101,7 @@ export class ArrivalAlertsService {
         status: BookingStatus.CONFIRMED,
         arrivalAlertSentAt: null,
         slotStart: { lte: dueBefore },
+        slotEnd: { gt: new Date(now) },
         queueEntries: { none: {} },
       },
       select: arrivalCandidateSelect,
@@ -177,6 +180,9 @@ export class ArrivalAlertsService {
         status: BookingStatus.CONFIRMED,
         queueEntries: { none: {} },
         slotStart: { lte: new Date(now + ARRIVAL_ALERT_LEAD_MINUTES * 60_000) },
+        // Once the appointment is over the full-screen question makes way for the quiet
+        // "Did the customer come?" list (VisitChecksService), also for past days.
+        slotEnd: { gt: new Date(now) },
       },
       select: arrivalCandidateSelect,
       orderBy: { slotStart: 'asc' },

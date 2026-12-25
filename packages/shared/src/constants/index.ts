@@ -264,6 +264,8 @@ export const BOOKING_PATHS = {
   cancel: 'cancel',
   checkIn: 'check-in',
   reschedule: 'reschedule',
+  // The customer's "I'm coming" answer to a reminder.
+  coming: 'coming',
 } as const;
 
 // Sub-paths under `salons/:salonId/queue` (SalonQueueController) — a 3-segment shape deliberately,
@@ -609,6 +611,10 @@ export const DASHBOARD_PATHS = {
   arrive: 'arrive',
   correctNoShow: 'correct-no-show',
   arrivalAlerts: 'arrival-alerts',
+  // "Did the customer come?" - GET dashboard/salons/:salonId/visit-checks lists past appointments still
+  // open, POST dashboard/bookings/:id/visit answers for one of them.
+  visitChecks: 'visit-checks',
+  visit: 'visit',
 } as const;
 
 export const OWNER_ASSISTANT_QUERY_LIMITS = {

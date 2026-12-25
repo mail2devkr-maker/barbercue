@@ -9,7 +9,7 @@ import {
   zonedDateToDayOfWeek,
   zonedWallTimeToUtc,
 } from '../../common/timezone/timezone';
-import { matchByName } from '../assistant-parser';
+import { matchByName, wantedService } from '../assistant-parser';
 import { resolveDay, type DaySpec } from '../assistant-when';
 import { localTime, prettyDate } from './shop-ops.actions';
 import {
@@ -135,12 +135,20 @@ async function myBookingNow(c: ExecCtx, id: string): Promise<BookingDetailDto> {
 export const CUSTOMER_HANDLERS: HandlerMap = {
   [AssistantActionId.SALON_SEARCH]: {
     async plan(c, p) {
-      const serviceQuery = p.serviceQuery as string | null;
+      // The language model can hand over the same filler words as the rules ("mere paas ka").
+      const serviceQuery = wantedService(
+        (p.serviceQuery as string | null) ?? '',
+        p.city ? text(p.city) : null,
+      );
+      // "Show me the salons near me" names no service: the search page itself is the answer.
       if (!serviceQuery)
         return {
-          status: 'NEEDS_INPUT',
-          message:
-            'Which service are you looking for? For example "haircut salon dhoondo".',
+          status: 'DONE',
+          message: p.city
+            ? `Here is the salon list. Choose ${text(p.city)} as the place.`
+            : 'Here are the salons near you.',
+          navigateTo: '/search',
+          mainScreen: true,
         };
       const today = utcToZonedDateStr(new Date(), 'Asia/Kolkata');
       const r = await c.deps.search.search({

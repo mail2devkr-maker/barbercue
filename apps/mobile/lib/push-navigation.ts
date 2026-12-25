@@ -8,14 +8,18 @@ export type OwnerBookingPushData =
   | (OwnerBookingPushBase & { type: 'booking.created' })
   | (OwnerBookingPushBase & { type: 'booking.rescheduled' })
   | (OwnerBookingPushBase & { type: 'booking.cancelled' })
-  | (OwnerBookingPushBase & { type: 'booking.arrival_check' });
+  | (OwnerBookingPushBase & { type: 'booking.arrival_check' })
+  | (OwnerBookingPushBase & { type: 'booking.visit_check' });
 type OwnerBookingPushListener = (payload: OwnerBookingPushData) => boolean;
 
 export type CustomerBookingPushData = {
   type: 'booking.reminder';
   salonId: string;
   bookingId: string;
+  /** The button tapped under the reminder; without one the visit just opens. */
+  wish?: VisitWish;
 };
+export type VisitWish = 'coming' | 'time';
 type CustomerBookingPushListener = (payload: CustomerBookingPushData) => boolean;
 
 /** A new chat message for the customer (never the salon side): only the conversation's id is used. */
@@ -72,7 +76,8 @@ export function parseOwnerBookingPushData(value: unknown): OwnerBookingPushData 
     data.type !== 'booking.created' &&
     data.type !== 'booking.rescheduled' &&
     data.type !== 'booking.cancelled' &&
-    data.type !== 'booking.arrival_check'
+    data.type !== 'booking.arrival_check' &&
+    data.type !== 'booking.visit_check'
   ) return null;
   if (typeof data.salonId !== 'string' || data.salonId.length === 0) return null;
   if (typeof data.bookingId !== 'string' || data.bookingId.length === 0) return null;

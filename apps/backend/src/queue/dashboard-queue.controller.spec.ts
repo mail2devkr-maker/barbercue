@@ -29,6 +29,7 @@ describe('DashboardQueueController — operator route table', () => {
     ['noShow', 'queue-entries/:id/no-show'],
     ['cancel', 'queue-entries/:id/cancel'],
     ['complete', 'service-sessions/:id/complete'],
+    ['answerVisit', 'bookings/:id/visit'],
   ])('%s is POST %s (under dashboard/)', (handler, path) => {
     expect(route(handler)).toEqual({ method: RequestMethod.POST, path });
   });
@@ -42,13 +43,22 @@ describe('DashboardQueueController — operator route table', () => {
       cancelByStaff: jest.fn(),
       completeSession: jest.fn(),
     };
+    const visitChecks = { list: jest.fn(), answer: jest.fn() };
     const controller = new DashboardQueueController(
       queueService as never,
       {} as never,
       {} as never,
       {} as never,
+      visitChecks as never,
     );
     const user = { id: 'staff-1' } as never;
+
+    it('the past-visit question and its answer go to VisitChecksService', () => {
+      controller.getVisitChecks(user, 's1');
+      expect(visitChecks.list).toHaveBeenCalledWith('staff-1', 's1');
+      controller.answerVisit(user, 'b1', { came: false });
+      expect(visitChecks.answer).toHaveBeenCalledWith('staff-1', 'b1', false);
+    });
 
     beforeEach(() => jest.clearAllMocks());
 

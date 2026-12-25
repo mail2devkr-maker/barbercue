@@ -1969,6 +1969,18 @@ model Booking {
   // is always re-derived live (CONFIRMED, no QueueEntry, now >= slotStart - lead) so a reconnect or
   // hard refresh can never lose an unresolved alert; this column only dedupes the one-time push.
   arrivalAlertSentAt           DateTime?
+  // The reminders one day and two hours before. Like reminderSentAt they are claimed once per slot; a
+  // booking made (or moved) too close to its time is born with them set, so nobody is reminded of
+  // something they arranged a moment ago (see bookings/reminder-markers.ts).
+  dayReminderSentAt            DateTime?
+  soonReminderSentAt           DateTime?
+  // The customer answered such a reminder with "I'm coming". Cleared when the booking moves.
+  customerComingAt             DateTime?
+  // "Did the customer come?" asked after an appointment nobody closed in the Live Queue: when the shop
+  // was reminded, and what it answered. Null = never asked / closed the normal way.
+  visitCheckSentAt             DateTime?
+  visitAnsweredAt              DateTime?
+  visitCame                    Boolean?
   // FastQue Credits / Wallet V1 — a snapshot, not a live-recomputed value, so a later change to
   // CREDIT_SLAB_AMOUNT_INR or the wallet balance can never retroactively change what a past
   // booking shows it redeemed. Set once, at creation, to the ACTUAL amount applied after the
