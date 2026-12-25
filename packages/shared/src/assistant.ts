@@ -224,6 +224,8 @@ export interface AssistantTurnDto {
   // Screens whose data the server just changed; the client reloads them from the API.
   refresh?: AssistantResource[];
   navigateTo?: string;
+  /** With `navigateTo: "/search"`: the service that page should show. Separate, so an older app still opens the page. */
+  searchService?: string;
   // Issue #371: set when a speech ALTERNATIVE (not the top transcript) was used, so the screen can
   // show "Understood as: ...".
   understoodAs?: string;

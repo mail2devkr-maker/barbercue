@@ -7,6 +7,7 @@ describe('website pages in the app', () => {
     expect(siteHrefFor('QueueHome', undefined, true)).toBe('/account/live-queue');
     expect(siteHrefFor('SalonSearch', { initialFavoritesOnly: true }, true)).toBe('/account/favorites');
     expect(siteHrefFor('SalonSearch', { initialQuery: 'hair & spa' }, false)).toBe('/search?shopName=hair%20%26%20spa');
+    expect(siteHrefFor('SalonSearch', { service: 'Hair Spa' }, true)).toBe('/account/discover?service=Hair%20Spa');
     expect(siteHrefFor('SalonProfile', { countryCode: 'in', citySlug: 'delhi', salonSlug: 'a' }, true)).toBe('/in/delhi/a');
   });
 

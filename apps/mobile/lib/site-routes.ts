@@ -35,7 +35,7 @@ export function siteHrefFor(screen: string, params: Params, signedIn: boolean): 
   switch (screen) {
     case 'SalonSearch': {
       if (p.initialFavoritesOnly) return '/account/favorites';
-      return `${signedIn ? '/account/discover' : '/search'}${query({ shopName: p.initialQuery, style: p.selectedStyleName })}`;
+      return `${signedIn ? '/account/discover' : '/search'}${query({ shopName: p.initialQuery, service: p.service, style: p.selectedStyleName })}`;
     }
     case 'SalonProfile': return `/${id(p.countryCode)}/${id(p.citySlug)}/${id(p.salonSlug)}${query({ offer: p.offerId, style: p.selectedStyleName })}`;
     case 'BookingDetail': return `/account/bookings#booking-${id(p.bookingId)}`;

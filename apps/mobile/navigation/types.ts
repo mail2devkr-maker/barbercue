@@ -21,7 +21,7 @@ export type SearchStackParamList = {
   // a query (and, when the customer's location is already known, coordinates) into this screen's
   // own search state without duplicating the search engine itself — SalonSearchScreen still owns
   // `q`/`nearMe` and the one real request to DISCOVERY_PATHS.salons.
-  SalonSearch: { selectedStyleName?: string; initialQuery?: string; initialLat?: number; initialLng?: number; initialFavoritesOnly?: boolean } | undefined;
+  SalonSearch: { selectedStyleName?: string; initialQuery?: string; service?: string; initialLat?: number; initialLng?: number; initialFavoritesOnly?: boolean } | undefined;
   Offers: undefined;
   SalonProfile: {
     countryCode: string;

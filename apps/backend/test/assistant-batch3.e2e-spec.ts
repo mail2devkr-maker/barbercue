@@ -274,6 +274,12 @@ maybe('Action Assistant batch 3 (e2e, disposable local database)', () => {
     expect(await prisma.notification.count({ where: { userId: ids.custA, readAt: null } })).toBeGreaterThanOrEqual(1);
     const custUnread = await notificationsService.unreadCount(ids.custA);
     expect(custUnread).toBeGreaterThanOrEqual(1);
+    // A service near the customer opens the search page with that service; the page knows the place.
+    expect(await say('custA', 'mere paas haircut', { surface: 'customer', salonId: null })).toMatchObject({
+      status: 'DONE',
+      navigateTo: '/search',
+      searchService: 'haircut',
+    });
     expect((await say('custA', 'notifications dikhao', { surface: 'customer', salonId: null })).message).toBe(
       `${custUnread} unread notification${custUnread === 1 ? '' : 's'}.`,
     );

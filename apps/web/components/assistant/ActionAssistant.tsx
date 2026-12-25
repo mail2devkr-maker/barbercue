@@ -100,6 +100,11 @@ const EXAMPLES: Record<AssistantSurface, string[]> = {
  * these from a fixed list for the authorized shop), or a known signed-in area for other surfaces.
  * Anything else (another shop, an absolute URL, "//host") is never followed.
  */
+/** The page an answer is about; a search keeps the service the customer named. */
+export function pageOf(turn: AssistantTurnDto): string | undefined {
+  return turn.navigateTo === "/search" && turn.searchService ? `/search?service=${encodeURIComponent(turn.searchService)}` : turn.navigateTo;
+}
+
 export function safeRoute(path: string | undefined, salonId?: string): string | null {
   if (!path || !path.startsWith("/") || path.startsWith("//") || /[\s\\]/.test(path)) return null;
   // A shop page, optionally with a plain query the assistant builds (Bookings period: ?from=&to=&period=&filter=).
@@ -111,6 +116,7 @@ export function safeRoute(path: string | undefined, salonId?: string): string | 
     const keys = [...new URLSearchParams(shop[3]).keys()];
     return shop[2] === "/bookings" && keys.length > 0 && keys.every((k) => ["from", "to", "period", "filter"].includes(k)) ? path : null;
   }
+  if (/^\/search\?service=[A-Za-z0-9%._~!'()*-]{1,400}$/.test(path)) return path;
   if (/^\/(account|employee|search)(\/[a-z-]+)?$/.test(path) || /^\/dashboard\/admin(\/[a-z-]+){0,2}$/.test(path)) return path;
   return null;
 }
@@ -254,7 +260,7 @@ function AssistantDrawer({ salonId, surface = "shop", onRevoked }: { salonId?: s
         turn.status === "DONE" &&
         (turn.action?.id === AssistantActionId.NAVIGATE || turn.action?.id === AssistantActionId.ADMIN_NAVIGATE);
       if (isNav || turn.mainScreen) {
-        const to = safeRoute(turn.navigateTo, salonId);
+        const to = safeRoute(pageOf(turn), salonId);
         if (!to) return isNav ? { ...turn, message: "I can't open that page from here.", navigateTo: undefined } : turn;
         // The page this answer, question or preview is about opens on the MAIN screen (only when it is
         // not already open, so a refresh-only change does not reload the page).
@@ -710,7 +716,7 @@ function TurnCard({
   const tone =
     turn.status === "DONE" ? styles.ok : turn.status === "NEEDS_CONFIRMATION" || turn.status === "NEEDS_INPUT" ? styles.ask : styles.stop;
   // A navigation turn already opened its page; other answers offer to open theirs.
-  const openTo = turn.action?.id === AssistantActionId.NAVIGATE ? null : safeRoute(turn.navigateTo, salonId);
+  const openTo = turn.action?.id === AssistantActionId.NAVIGATE ? null : safeRoute(pageOf(turn), salonId);
   return (
     <article className={`${styles.card} ${tone}`} data-status={turn.status}>
       <div className={styles.cardHead}>

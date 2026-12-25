@@ -69,6 +69,8 @@ interface ConversationTurn {
   voice?: boolean;
   assistant?: AssistantDisplayTurn;
   destination?: AssistantDestination | null;
+  /** The service the search page should show. */
+  service?: string;
   canConfirm?: boolean;
 }
 
@@ -230,6 +232,7 @@ export default function AssistantScreen({ route }: { route?: { params?: Assistan
         text: '',
         assistant: displayed,
         destination,
+        service: response.searchService,
         canConfirm: pendingConfirmation !== null,
       }]);
       return response;
@@ -411,10 +414,10 @@ export default function AssistantScreen({ route }: { route?: { params?: Assistan
     setConfirmationDialogId(turn.id);
   }
 
-  function openDestination(destination: AssistantDestination) {
+  function openDestination(destination: AssistantDestination, service?: string) {
     if (!navigationRef.isReady()) return;
     switch (destination) {
-      case 'customer-search': navigationRef.navigate('SearchTab', { screen: 'SalonSearch' }); break;
+      case 'customer-search': navigationRef.navigate('SearchTab', { screen: 'SalonSearch', params: service ? { service } : undefined }); break;
       case 'customer-favorites': navigationRef.navigate('SearchTab', { screen: 'SalonSearch', params: { initialFavoritesOnly: true } }); break;
       case 'customer-bookings': navigationRef.navigate('BookingsTab', { screen: 'MyBookings' }); break;
       case 'customer-queue': navigationRef.navigate('QueueTab', { screen: 'QueueHome' }); break;
@@ -521,7 +524,7 @@ export default function AssistantScreen({ route }: { route?: { params?: Assistan
                         {turn.canConfirm ? <PremiumButton title={confirmingId === turn.id ? 'Sending decision…' : 'Review & confirm'} onPress={() => requestDecision(turn)} disabled={confirmingId !== null} style={styles.openButton} /> : null}
                       </>
                     ) : null}
-                    {turn.destination ? <PremiumButton title="Open this screen" variant="secondary" onPress={() => openDestination(turn.destination!)} style={styles.openButton} /> : null}
+                    {turn.destination ? <PremiumButton title="Open this screen" variant="secondary" onPress={() => openDestination(turn.destination!, turn.service)} style={styles.openButton} /> : null}
                     {turn.assistant.status === 'NEEDS_INPUT' ? turn.assistant.options?.map((option) => (
                       <PremiumButton key={option.text} title={option.label} variant="secondary" onPress={() => void send(option.text)} style={styles.option} />
                     )) : null}
