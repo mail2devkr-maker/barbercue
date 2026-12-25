@@ -1,4 +1,8 @@
-import { AssistantActionId } from '@barbercue/shared';
+import {
+  AssistantActionId,
+  resolveServiceNameGroup,
+  SALON_DISCOVERY_CATEGORIES,
+} from '@barbercue/shared';
 import { parsePhase2, type Phase2Intent } from './assistant-parser-phase2';
 import { parsePhase3, type Phase3Intent } from './assistant-parser-phase3';
 import { parsePhase4, type Phase4Intent } from './assistant-parser-phase4';
@@ -181,6 +185,51 @@ export function wantedService(
   return words.length >= 2 ? words : null;
 }
 
+const NEAR = W(
+  'near|nearby|nearest|closest|around|paas|pass|aaspaas|nazdeek|nazdik|najdik|nazdeeki|kareeb|karib|' +
+    'पास|आसपास|आस-पास|नज़दीक|नजदीक|नज़दीकी|नजदीकी|करीब|क़रीब',
+);
+const WANT = W(
+  'find|search|want|need|looking|chahiye|chahie|chaiye|dhoondo|dhundo|dhundho|khojo|karwana|karwani|karvana|karana|katwana|katwane|' +
+    'चाहिए|चाहिये|ढूंढो|ढूँढो|खोजो|करवाना|करवानी|कराना|कटवाना|कटवाने',
+);
+// These sentences ask for something else than a list of salons: a time, an own visit, a home service.
+const NOT_A_SEARCH = W(
+  'cancel|not|no|nahi|nahin|nhi|mat|kab|when|why|kyun|kyon|kal|parso|tomorrow|baje|ghar|home|' +
+    'नहीं|नही|मत|रद्द|कब|क्यों|कल|परसों|बजे|घर',
+);
+const SEARCH_FILLER = W(
+  'want|need|looking|get|have|karwana|karwani|karvana|karana|karna|karni|lena|leni|book|kahan|kaha|where|' +
+    'करवाना|करवानी|कराना|करना|करनी|लेना|लेनी|कहाँ|कहां',
+);
+
+/** A service FastQue knows, by the one name used for it; null for anything else ("pizza", "doctor"). */
+function knownService(words: string): string | null {
+  const group = resolveServiceNameGroup(words);
+  if (group) return group.label;
+  const word = ` ${words} `;
+  return (
+    SALON_DISCOVERY_CATEGORIES.find((c) => word.includes(` ${c.query} `))
+      ?.query ?? null
+  );
+}
+
+/** "Haircut near me", "mere paas facial", "bal katwana hai": a customer who names a service, not a salon. */
+function serviceNearMe(text: string): ParsedIntent | null {
+  if (!(NEAR.test(text) || WANT.test(text))) return null;
+  if (/\d/.test(text) || NOT_A_SEARCH.test(text)) return null;
+  const city = wantedCity(text);
+  const words = wantedService(text, city)
+    ?.split(' ')
+    .filter((w) => !NEAR.test(w) && !SEARCH_FILLER.test(w))
+    .join(' ');
+  if (!words || words.split(' ').length > 4) return null;
+  const serviceQuery = knownService(words);
+  return serviceQuery
+    ? { action: AssistantActionId.SALON_SEARCH, serviceQuery, city }
+    : null;
+}
+
 const NUMBER = /(?:₹\s*|rs\.?\s*|inr\s*)?(\d{1,7}(?:\.\d{1,2})?)(?!\d)/gu;
 
 // An amount immediately followed by the change verb, optionally with a currency word and "aur/more":
@@ -296,7 +345,8 @@ function parseNormalized(
   if (surface === 'customer') {
     // A customer can still search for salons; shop-management phrases are not theirs to run.
     const general = parsePhase1(text, raw);
-    return general?.action === AssistantActionId.SALON_SEARCH ? general : null;
+    if (general) return general.action === AssistantActionId.SALON_SEARCH ? general : null;
+    return serviceNearMe(text);
   }
   return parsePhase1(text, raw);
 }
@@ -403,7 +453,10 @@ function parsePhase1(text: string, raw: string): ParsedIntent | null {
     };
   }
 
-  if (SALON.test(text) && (SEARCH.test(text) || SHOW.test(text))) {
+  if (
+    SALON.test(text) &&
+    (SEARCH.test(text) || SHOW.test(text) || NEAR.test(text))
+  ) {
     const city = wantedCity(text);
     return {
       action: AssistantActionId.SALON_SEARCH,

@@ -1,6 +1,6 @@
 import React, { act } from 'react';
 import TestRenderer from 'react-test-renderer';
-import { ActionAssistant, safeRoute, spokenReply } from '../ActionAssistant';
+import { ActionAssistant, pageOf, safeRoute, spokenReply } from '../ActionAssistant';
 import { apiFetch, ApiError } from '../../../lib/api';
 
 // Issue #368: hands-free voice conversation and navigation on the MAIN screen.
@@ -170,6 +170,16 @@ describe('navigation happens on the MAIN screen', () => {
     expect(link[0].props.href).toBe('/dashboard/salons/s1/staff');
     await act(async () => link[0].props.onClick());
     expect(tree.root.findAllByType('aside')).toHaveLength(0);
+  });
+
+  it('opens the search page with the service the customer named, and nothing else', () => {
+    expect(safeRoute(pageOf({ navigateTo: '/search', searchService: 'Haircut' }))).toBe('/search?service=Haircut');
+    expect(safeRoute(pageOf({ navigateTo: '/search', searchService: 'Hair Spa' }))).toBe('/search?service=Hair%20Spa');
+    expect(safeRoute(pageOf({ navigateTo: '/search', searchService: 'हेयर स्पा' }))).toMatch(/^\/search\?service=%E0/);
+    expect(safeRoute(pageOf({ navigateTo: '/search', searchService: 'a&next=//evil.example' }))).toBe('/search?service=a%26next%3D%2F%2Fevil.example');
+    expect(safeRoute(pageOf({ navigateTo: '/search' }))).toBe('/search');
+    expect(safeRoute('/search?next=//evil.example')).toBeNull();
+    expect(safeRoute('/search?service=a&next=/x')).toBeNull();
   });
 
   it('safeRoute', () => {

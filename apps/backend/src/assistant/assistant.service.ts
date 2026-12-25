@@ -892,6 +892,7 @@ export class AssistantService {
       ...(turn.result ? { result: turn.result } : {}),
       ...(turn.refresh ? { refresh: turn.refresh } : {}),
       ...(turn.navigateTo ? { navigateTo: turn.navigateTo } : {}),
+      ...(turn.searchService ? { searchService: turn.searchService } : {}),
       ...(turn.reportContext ? { reportContext: turn.reportContext } : {}),
       ...(turn.mainScreen ? { mainScreen: true } : {}),
       completedAt: new Date().toISOString(),

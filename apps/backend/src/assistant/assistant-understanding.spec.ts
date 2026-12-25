@@ -71,6 +71,7 @@ const CASES: Array<[string, string, 'shop' | 'customer']> = [
   ['queue se hata do mujhe', A.MY_QUEUE_LEAVE, 'customer'],
   ['paas mein salon dhundo', A.SALON_SEARCH, 'customer'],
   ['kal 5 baje haircut book karo', A.BOOK_APPOINTMENT, 'customer'],
+  ['book haircut near me', A.BOOK_APPOINTMENT, 'customer'],
 ];
 
 describe('assistant understanding (Hinglish / Hindi / English)', () => {
@@ -105,6 +106,61 @@ describe('assistant understanding (Hinglish / Hindi / English)', () => {
       action: A.SALON_SEARCH,
       serviceQuery,
     });
+  });
+
+  // 25 Dec: a customer who named a service but no salon ("haircut near me") was not understood.
+  it.each([
+    ['find haircut near me', 'Haircut'],
+    ['haircut near me', 'Haircut'],
+    ['i want to get a haircut nearby', 'Haircut'],
+    ['mere paas haircut', 'Haircut'],
+    ['mujhe haircut chahiye', 'Haircut'],
+    ['mere paas haircut karwana hai', 'Haircut'],
+    ['bal katwana hai', 'Haircut'],
+    ['मेरे पास हेयरकट', 'Haircut'],
+    ['मुझे बाल कटवाने हैं', 'Haircut'],
+    ['facial near me', 'Facial'],
+    ['nearest massage', 'massage'],
+    ['मेरे पास फेशियल', 'Facial'],
+  ])('finds the service near the customer: %s', (text, serviceQuery) => {
+    expect(parseAssistantText(text, 'customer')).toEqual({
+      action: A.SALON_SEARCH,
+      serviceQuery,
+      city: null,
+    });
+  });
+
+  it('keeps the place of a service, and "nearest salon" is a search', () => {
+    expect(
+      parseAssistantText('patna me haircut chahiye', 'customer'),
+    ).toEqual({
+      action: A.SALON_SEARCH,
+      serviceQuery: 'Haircut',
+      city: 'patna',
+    });
+    expect(parseAssistantText('nearest salon', 'customer')).toEqual({
+      action: A.SALON_SEARCH,
+      serviceQuery: null,
+      city: null,
+    });
+  });
+
+  it.each([
+    'pizza near me',
+    'doctor chahiye',
+    'mujhe haircut nahi chahiye',
+    'mera haircut kab hai',
+    'ghar pe haircut chahiye',
+    'mujhe kal haircut chahiye',
+    'haircut',
+  ])('does not turn this into a salon search: %s', (text) => {
+    expect(parseAssistantText(text, 'customer')?.action).not.toBe(
+      A.SALON_SEARCH,
+    );
+  });
+
+  it('a shop owner naming a service is not sent to the customer search', () => {
+    expect(parseAssistantText('haircut near me', 'shop')).toBeNull();
   });
 
   it.each([

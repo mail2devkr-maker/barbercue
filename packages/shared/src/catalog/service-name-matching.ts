@@ -26,7 +26,10 @@ export const SERVICE_NAME_GROUPS: readonly ServiceNameGroup[] = [
       'haircut', 'hair cut', 'hair cutting', 'haircutting', 'hair trim', 'buzz cut', 'crew cut',
       'skin fade', 'zero fade', 'हेयरकट', 'हेयर कट', 'बाल कटाई',
     ],
-    aliases: ['cutting', 'baal katna', 'bal katna', 'baal kataai', 'bal katai', 'baal cutting', 'bal cutting', 'hair kat'],
+    aliases: [
+      'cutting', 'baal katna', 'bal katna', 'baal kataai', 'bal katai', 'baal cutting', 'bal cutting', 'hair kat',
+      'baal katwana', 'bal katwana', 'baal katwane', 'bal katwane', 'baal katana', 'bal katana', 'बाल कटवाना', 'बाल कटवाने', 'बाल कटाना',
+    ],
   },
   {
     id: 'shave',

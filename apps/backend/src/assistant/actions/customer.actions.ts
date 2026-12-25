@@ -140,21 +140,25 @@ export const CUSTOMER_HANDLERS: HandlerMap = {
         (p.serviceQuery as string | null) ?? '',
         p.city ? text(p.city) : null,
       );
-      // "Show me the salons near me" names no service: the search page itself is the answer.
-      if (!serviceQuery)
+      // "Salons near me" and "haircut near me": the search page knows where the customer is, this
+      // request does not, so that page is the answer.
+      if (!serviceQuery || !p.city)
         return {
           status: 'DONE',
           message: p.city
             ? `Here is the salon list. Choose ${text(p.city)} as the place.`
-            : 'Here are the salons near you.',
+            : serviceQuery
+              ? `Here are the salons near you for “${serviceQuery}”.`
+              : 'Here are the salons near you.',
           navigateTo: '/search',
+          ...(serviceQuery ? { searchService: serviceQuery } : {}),
           mainScreen: true,
         };
       const today = utcToZonedDateStr(new Date(), 'Asia/Kolkata');
       const r = await c.deps.search.search({
         serviceQuery,
         date: today,
-        ...(p.city ? { city: text(p.city) } : {}),
+        city: text(p.city),
       } as never);
       return {
         status: 'DONE',
