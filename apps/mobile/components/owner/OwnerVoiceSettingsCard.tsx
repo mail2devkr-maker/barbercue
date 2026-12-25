@@ -3,14 +3,14 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Speech from 'expo-speech';
 import {
   OWNER_VOICE_STYLES,
-  OWNER_VOICE_STYLE_LABELS,
   OWNER_VOICE_TONES,
-  OWNER_VOICE_TONE_LABELS,
+  readsHindi,
   speechLocaleForVoiceStyle,
   type OwnerVoiceStyle,
   type OwnerVoiceTone,
 } from '@barbercue/shared';
 import { useLanguage } from '../../lib/language-context';
+import { hiText } from '../../lib/hi-text';
 import {
   setMobileOwnerVoiceProfile,
   useMobileOwnerVoiceProfile,
@@ -24,10 +24,45 @@ function primarySubtag(locale: string | undefined): string {
   return locale?.split(/[-_]/)[0]?.toLowerCase() ?? '';
 }
 
+const EN = {
+  title: 'Booking voice & regional announcements',
+  note: 'FastQue speaks when a booking or a Live Queue customer comes in while the app is open. Your choice is saved on this phone only.',
+  language: 'Announcement language',
+  tone: 'Voice tone',
+  toneNote: 'The voices themselves come from your phone. Listen before you choose.',
+  voice: 'Installed voice',
+  automatic: 'Best match, chosen by FastQue',
+  noVoice: 'This phone has no voice for this language. Add one in the phone settings, under text-to-speech.',
+  noHindi: 'This phone has no Hindi voice. Add one in the phone settings, under text-to-speech, then try again.',
+  more: 'Show all voices',
+  listen: 'Preview selected voice',
+  styles: { ACCOUNT: 'Same as app language', HINDI: 'Hindi', ENGLISH: 'English', HINDI_BIHAR: 'Hindi (Bihar style)' } as Record<OwnerVoiceStyle, string>,
+  tones: { NATURAL: 'Natural', LIGHT: 'Female style (lighter)', DEEP: 'Male style (deeper)' } as Record<OwnerVoiceTone, string>,
+};
+const HI: typeof EN = {
+  title: 'बुकिंग की आवाज़ और क्षेत्रीय घोषणाएँ',
+  note: 'ऐप खुला हो और नई बुकिंग या लाइव क्यू का ग्राहक आए, तो FastQue बोलकर बताता है। आपकी पसंद सिर्फ़ इसी फ़ोन में सेव होती है।',
+  language: 'किस भाषा में बोले',
+  tone: 'आवाज़ कैसी हो',
+  toneNote: 'आवाज़ें आपके फ़ोन की अपनी हैं। चुनने से पहले सुन लें।',
+  voice: 'इस फ़ोन की आवाज़ें',
+  automatic: 'सबसे सही आवाज़ FastQue चुने',
+  noVoice: 'इस फ़ोन में इस भाषा की आवाज़ नहीं है। फ़ोन की सेटिंग में text-to-speech से जोड़ें।',
+  noHindi: 'इस फ़ोन में हिंदी आवाज़ नहीं है। फ़ोन की सेटिंग में text-to-speech से जोड़ें, फिर कोशिश करें।',
+  more: 'सारी आवाज़ें दिखाएँ',
+  listen: 'चुनी हुई आवाज़ सुनें',
+  styles: { ACCOUNT: 'ऐप की भाषा में', HINDI: 'हिंदी', ENGLISH: 'अंग्रेज़ी', HINDI_BIHAR: 'हिंदी (बिहारी अंदाज़)' },
+  tones: { NATURAL: 'सामान्य', LIGHT: 'महिला जैसी, हल्की', DEEP: 'पुरुष जैसी, भारी' },
+};
+/** Some phones carry fifty voices for one language; the rest open on request. */
+const FIRST_VOICES = 5;
+
 export function OwnerVoiceSettingsCard() {
   const styles = useThemedStyles(makeStyles);
   const { language } = useLanguage();
+  const c = readsHindi(language) ? hiText(HI) : EN;
   const profile = useMobileOwnerVoiceProfile();
+  const [showAll, setShowAll] = useState(false);
   const [voices, setVoices] = useState<Speech.Voice[]>([]);
   const [warning, setWarning] = useState<string | null>(null);
 
@@ -57,6 +92,11 @@ export function OwnerVoiceSettingsCard() {
       });
   }, [locale, voices]);
 
+  // The chosen voice stays in sight even when it is far down the list.
+  const shownVoices = showAll
+    ? compatibleVoices
+    : compatibleVoices.filter((voice, index) => index < FIRST_VOICES || voice.identifier === profile.voiceIdentifier);
+
   function setStyle(style: OwnerVoiceStyle) {
     setWarning(null);
     void setMobileOwnerVoiceProfile({ ...profile, style, voiceIdentifier: null });
@@ -79,79 +119,89 @@ export function OwnerVoiceSettingsCard() {
       bookingId: 'voice-preview',
       language,
       onHindiVoiceMissing: () =>
-        setWarning('Hindi voice is not installed on this phone. Enable a Hindi TTS voice in Android text-to-speech settings, then try again.'),
+        setWarning(c.noHindi),
     });
   }
 
   return (
     <Card style={styles.card}>
-      <Text style={styles.title}>Booking voice & regional announcements</Text>
+      <Text style={styles.title}>{c.title}</Text>
       <Text style={styles.note}>
-        Choose announcement language independently from the app language. Voice choices are saved on
-        this phone because installed TTS voices differ from device to device.
+        {c.note}
       </Text>
 
-      <Text style={styles.label}>Announcement language</Text>
+      <Text style={styles.label}>{c.language}</Text>
       <View style={styles.pillRow}>
         {OWNER_VOICE_STYLES.map((style) => (
           <Pressable
             key={style}
             onPress={() => setStyle(style)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: profile.style === style }}
             style={[styles.pill, profile.style === style && styles.pillActive]}
           >
             <Text style={[styles.pillText, profile.style === style && styles.pillTextActive]}>
-              {OWNER_VOICE_STYLE_LABELS[style]}
+              {c.styles[style]}
             </Text>
           </Pressable>
         ))}
       </View>
 
-      <Text style={styles.label}>Voice tone</Text>
+      <Text style={styles.label}>{c.tone}</Text>
       <View style={styles.pillRow}>
         {OWNER_VOICE_TONES.map((tone) => (
           <Pressable
             key={tone}
             onPress={() => setTone(tone)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: profile.tone === tone }}
             style={[styles.pill, profile.tone === tone && styles.pillActive]}
           >
             <Text style={[styles.pillText, profile.tone === tone && styles.pillTextActive]}>
-              {OWNER_VOICE_TONE_LABELS[tone]}
+              {c.tones[tone]}
             </Text>
           </Pressable>
         ))}
       </View>
       <Text style={styles.caption}>
-        Female-style and male-style adjust pitch. The actual voice identity comes from the TTS voices
-        installed on this phone, so use Preview before choosing.
+        {c.toneNote}
       </Text>
 
-      <Text style={styles.label}>Installed voice</Text>
+      <Text style={styles.label}>{c.voice}</Text>
       <Pressable
         onPress={() => selectVoice(null)}
+        accessibilityRole="button"
+        accessibilityState={{ selected: profile.voiceIdentifier === null }}
         style={[styles.voiceRow, profile.voiceIdentifier === null && styles.voiceRowActive]}
       >
-        <Text style={styles.voiceName}>Automatic best match</Text>
+        <Text style={styles.voiceName}>{c.automatic}</Text>
         <Text style={styles.voiceMeta}>{locale}</Text>
       </Pressable>
-      {compatibleVoices.map((voice) => (
+      {shownVoices.map((voice) => (
         <Pressable
           key={voice.identifier}
           onPress={() => selectVoice(voice.identifier)}
+          accessibilityRole="button"
+          accessibilityState={{ selected: profile.voiceIdentifier === voice.identifier }}
           style={[styles.voiceRow, profile.voiceIdentifier === voice.identifier && styles.voiceRowActive]}
         >
           <Text style={styles.voiceName}>{voice.name}</Text>
           <Text style={styles.voiceMeta}>{voice.language}</Text>
         </Pressable>
       ))}
+      {shownVoices.length < compatibleVoices.length && (
+        <Pressable onPress={() => setShowAll(true)} accessibilityRole="button" style={styles.more}>
+          <Text style={styles.voiceName}>{`${c.more} (${compatibleVoices.length})`}</Text>
+        </Pressable>
+      )}
       {compatibleVoices.length === 0 && (
         <Text style={styles.warning}>
-          No matching installed voice was found for {locale}. FastQue will use the safest available
-          system behavior; Hindi announcements will not fall back to an English voice.
+          {c.noVoice}
         </Text>
       )}
 
       {warning && <Text style={styles.warning}>{warning}</Text>}
-      <Button title="Preview selected voice" variant="outline" onPress={preview} style={styles.previewButton} />
+      <Button title={c.listen} variant="outline" onPress={preview} style={styles.previewButton} />
     </Card>
   );
 }
@@ -215,6 +265,7 @@ const makeStyles = ({ color, surface }: ThemeTokens) => StyleSheet.create({
     paddingVertical: space[2],
     marginBottom: space[2],
   },
+  more: { minHeight: 48, justifyContent: 'center', alignItems: 'center' },
   voiceRowActive: { borderColor: color.accent, backgroundColor: color.goldSoft },
   voiceName: {
     fontFamily: font.bodySemiBold,

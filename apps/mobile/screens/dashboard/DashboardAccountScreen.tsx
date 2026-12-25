@@ -90,8 +90,13 @@ export default function DashboardAccountScreen() {
       </View>
 
       <AssistantEntry onPress={() => navigation.navigate('Assistant', { salonId: selectedSalonId ?? undefined })} />
-      <Button title={readsHindi(language) ? hiText('मेरी प्रोफ़ाइल') : 'My profile'} variant="outline" onPress={() => navigation.navigate('MyProfile')} />
-      <Button title="Issue DropBox — report a problem" variant="outline" onPress={() => navigation.navigate('IssueDropBox')} />
+      <View style={styles.links}>
+        <Button title={readsHindi(language) ? hiText('मेरी प्रोफ़ाइल') : 'My profile'} variant="outline" onPress={() => navigation.navigate('MyProfile')} />
+        {user?.roles.includes(Role.SALON_OWNER) && (
+          <Button title={readsHindi(language) ? hiText('बुकिंग की आवाज़ और क्षेत्रीय घोषणाएँ') : 'Booking voice & regional announcements'} variant="outline" onPress={() => navigation.navigate('BookingVoice')} />
+        )}
+        <Button title="Issue DropBox — report a problem" variant="outline" onPress={() => navigation.navigate('IssueDropBox')} />
+      </View>
 
       <AppearanceCard />
 
@@ -141,6 +146,7 @@ export default function DashboardAccountScreen() {
 
 const makeStyles = ({ color }: ThemeTokens) => StyleSheet.create({
   headerRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: space[2] },
+  links: { gap: space[2], marginBottom: space[4] },
   card: { marginBottom: space[4] },
   cardTitle: { fontFamily: font.displaySemiBold, fontSize: fontSize.lg, color: color.ink, marginBottom: space[3] },
   fieldRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: space[3], borderBottomWidth: 1, borderBottomColor: color.border },

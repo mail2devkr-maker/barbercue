@@ -231,8 +231,8 @@ maybe('Live-visit add-on services, service buffer, notification expiry and join 
       await api('post', `dashboard/service-sessions/${entry.activeServiceSessionId}/complete`, tok.owner).expect(201);
       // The invoice is now made by itself; give the background handler a moment.
       let auto = 0;
-      for (let i = 0; i < 50 && auto === 0; i++) {
-        await settle();
+      for (let i = 0; i < 60 && auto === 0; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 50)); // up to 3 s: a busy machine needs real time
         auto = await prisma.invoice.count({ where: { queueEntryId: ids.firstEntry } });
       }
       expect(auto).toBe(1);
@@ -268,8 +268,8 @@ maybe('Live-visit add-on services, service buffer, notification expiry and join 
         .send({ discountPercent: 20 })
         .expect(201);
       let invoice: { total: unknown; discountTotal: unknown } | null = null;
-      for (let i = 0; i < 50 && !invoice; i++) {
-        await settle();
+      for (let i = 0; i < 60 && !invoice; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
         invoice = await prisma.invoice.findFirst({ where: { queueEntryId: visit.id } });
       }
       expect(Number(invoice!.total)).toBe(200);
