@@ -15,10 +15,12 @@ const IN_A_SENTENCE: Record<string, readonly [string, string]> = {
   haircut: ['haircut', 'हेयरकट'], 'beard-styling': ['beard trim', 'दाढ़ी स्टाइल'], shaving: ['shave', 'शेव'], facial: ['facial', 'फेशियल'], 'hair-spa': ['hair spa', 'हेयर स्पा'],
   'hair-color': ['hair colour', 'हेयर कलर'], massage: ['massage', 'मसाज'], cleanup: ['cleanup', 'क्लीनअप'], bleach: ['bleach', 'ब्लीच'], detan: ['detan', 'डी-टैन'],
 };
+/** Services outside the popular list that our own screens open by name. */
+const BY_NAME: Record<string, readonly [string, string]> = { bridal: ['bridal makeup', 'ब्राइडल मेकअप'], manicure: ['manicure', 'मैनीक्योर'] };
 const upper = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 export function wishText(wish: Pick<Wish, 'popular' | 'text' | 'shopName'>, say: Say, first = false): string {
   if (wish.shopName) return wish.shopName;
-  const known = wish.popular ? IN_A_SENTENCE[wish.popular] : undefined;
+  const known = wish.popular ? IN_A_SENTENCE[wish.popular] : wish.text ? BY_NAME[wish.text.toLowerCase()] : undefined;
   const text = known ? say(known[0], known[1]) : wish.text || say('any service', 'कोई भी सर्विस');
   return first ? upper(text) : text;
 }

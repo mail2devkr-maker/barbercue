@@ -50,6 +50,14 @@ describe('the bar at the bottom', () => {
     expect(tabFor('/account/profile', true)).toBe('you');
     expect(tabFor('/offers', false)).toBe('explore');
   });
+  it('Explore opens the front page with the videos and all services, for everyone', () => {
+    for (const signedIn of [false, true]) {
+      expect(tabHref('explore', signedIn)).toBe('/#services');
+      expect(names(tabHref('explore', signedIn), signedIn)).toBeNull();
+      expect(tabFor(tabHref('explore', signedIn), signedIn)).toBe('explore');
+      expect(names(tabHref('home', signedIn), signedIn)).toBe('TimeHome');
+    }
+  });
   it('stays away from pages outside of it', () => {
     expect(tabFor('/register', false)).toBeNull();
     expect(tabFor('/for-business', true)).toBeNull();
