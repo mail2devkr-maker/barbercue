@@ -80,7 +80,7 @@ export function OwnerSoundAlertsCard({ onChooseVoice }: { onChooseVoice?: () => 
           accessibilityLabel={say('Spoken announcements', 'बोलकर सूचना')}
           value={profile.enabled}
           onValueChange={(enabled) => { void setMobileOwnerVoiceProfile({ ...profile, enabled }); }}
-          trackColor={{ true: color.accent }}
+          trackColor={{ true: color.accent, false: color.muted }}
           thumbColor="#fff"
         />
       </View>
