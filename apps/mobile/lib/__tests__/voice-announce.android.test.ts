@@ -5,7 +5,12 @@ jest.mock('expo-speech', () => ({
   getAvailableVoicesAsync: jest.fn(),
 }));
 
+jest.mock('../owner-voice-preference', () => ({
+  hydrateOwnerVoiceProfile: jest.fn(),
+}));
+
 import * as Speech from 'expo-speech';
+import { hydrateOwnerVoiceProfile } from '../owner-voice-preference';
 import {
   androidSpeechLanguageFor,
   speakBooking,
@@ -15,8 +20,10 @@ import {
 
 const speakMock = Speech.speak as jest.Mock;
 const getVoicesMock = Speech.getAvailableVoicesAsync as jest.Mock;
+const profileMock = hydrateOwnerVoiceProfile as jest.Mock;
 
 async function flush(): Promise<void> {
+  await Promise.resolve();
   await Promise.resolve();
   await Promise.resolve();
   await Promise.resolve();
@@ -28,6 +35,7 @@ describe('voice-announce.android — Expo SDK 57 Locale(String) workaround', () 
     jest.resetAllMocks();
     __resetVoiceCacheForTests();
     __resetHindiVoiceWarningThrottleForTests();
+    profileMock.mockResolvedValue({ style: 'ACCOUNT', tone: 'NATURAL', voiceIdentifier: null });
     // Normal successful native lifecycle so watchdog timers are cleared in ordinary tests.
     speakMock.mockImplementation((_text: string, options: { onStart?: () => void; onDone?: () => void }) => {
       options.onStart?.();
@@ -146,6 +154,47 @@ describe('voice-announce.android — Expo SDK 57 Locale(String) workaround', () 
     expect(speakMock.mock.calls[1][1]).toEqual(expect.objectContaining({ language: 'hi', voice: 'hi-b' }));
     expect(speakMock.mock.calls.some((call) => call[1].voice === 'en')).toBe(false);
     expect(onHindiVoiceMissing).not.toHaveBeenCalled();
+  });
+
+  it('uses the Hindi voice and tone the owner picked, even when the app is in English', async () => {
+    profileMock.mockResolvedValue({ style: 'HINDI_BIHAR', tone: 'DEEP', voiceIdentifier: 'hi-b' });
+    getVoicesMock.mockResolvedValue([
+      { identifier: 'hi-a', name: 'Hindi A', language: 'hi-IN', quality: 'Default' },
+      { identifier: 'hi-b', name: 'Hindi B', language: 'hi-IN', quality: 'Default' },
+    ]);
+
+    speakBooking({ event: 'booking.cancelled', bookingId: 'b7', language: Language.EN });
+    await flush();
+
+    expect(speakMock).toHaveBeenCalledTimes(1);
+    expect(speakMock.mock.calls[0][0]).toBe('बुकिंग रद्द हो गई है।');
+    expect(speakMock.mock.calls[0][1]).toEqual(expect.objectContaining({ language: 'hi', voice: 'hi-b', pitch: 0.86 }));
+  });
+
+  it('uses the English voice the owner picked and ignores one that is not English', async () => {
+    getVoicesMock.mockResolvedValue([
+      { identifier: 'en-a', name: 'English A', language: 'en-IN', quality: 'Default' },
+      { identifier: 'en-b', name: 'English B', language: 'en-GB', quality: 'Default' },
+      { identifier: 'hi-a', name: 'Hindi A', language: 'hi-IN', quality: 'Default' },
+    ]);
+    profileMock.mockResolvedValue({ style: 'ENGLISH', tone: 'LIGHT', voiceIdentifier: 'en-b' });
+    speakBooking({ event: 'booking.cancelled', bookingId: 'b8', language: Language.HI });
+    await flush();
+    expect(speakMock.mock.calls[0][1]).toEqual(expect.objectContaining({ voice: 'en-b', pitch: 1.15 }));
+
+    profileMock.mockResolvedValue({ style: 'ENGLISH', tone: 'LIGHT', voiceIdentifier: 'hi-a' });
+    speakBooking({ event: 'booking.cancelled', bookingId: 'b9', language: Language.HI });
+    await flush();
+    expect(speakMock.mock.calls[1][1]).toEqual(expect.objectContaining({ voice: 'en-a' }));
+  });
+
+  it('previews with the voice test sentence, never a booking announcement', async () => {
+    getVoicesMock.mockResolvedValue([
+      { identifier: 'hi-a', name: 'Hindi A', language: 'hi-IN', quality: 'Default' },
+    ]);
+    speakBooking({ event: 'preview', bookingId: 'voice-preview', language: Language.HI });
+    await flush();
+    expect(speakMock.mock.calls[0][0]).toBe('आवाज़ में सूचनाएं चालू हैं।');
   });
 
   it('surfaces a visible failure callback if Android accepts speak but produces no native callbacks', async () => {

@@ -13,6 +13,7 @@ import { Screen, SectionHeader, Card, Button, InlineError, LanguageSwitcher } fr
 import { AppearanceCard } from '../../components/AppearanceCard';
 import { AccountDeletionRequestCard } from '../../components/account/AccountDeletionRequestCard';
 import { AssistantEntry } from '../../components/assistant/AssistantEntry';
+import { OwnerVoiceSettingsCard } from '../../components/owner/OwnerVoiceSettingsCard';
 import { useOptionalSalon } from '../../lib/salon-context';
 import type { DashboardAccountStackParamList } from '../../navigation/DashboardAccountStack';
 import { TabBackButton } from '../../components/TabBackButton';
@@ -50,6 +51,8 @@ export default function DashboardAccountScreen() {
   const [error, setError] = useState<string | null>(null);
   const [revokingId, setRevokingId] = useState<string | null>(null);
   const isCustomerOnly = user?.roles.length === 1 && user.roles[0] === Role.CUSTOMER;
+  // Booking announcements are spoken only in the owner shell, so staff do not get this card.
+  const isSalonOwner = Boolean(user?.roles.includes(Role.SALON_OWNER));
 
   const load = useCallback((isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -92,6 +95,8 @@ export default function DashboardAccountScreen() {
       <AssistantEntry onPress={() => navigation.navigate('Assistant', { salonId: selectedSalonId ?? undefined })} />
       <Button title={readsHindi(language) ? hiText('मेरी प्रोफ़ाइल') : 'My profile'} variant="outline" onPress={() => navigation.navigate('MyProfile')} />
       <Button title="Issue DropBox — report a problem" variant="outline" onPress={() => navigation.navigate('IssueDropBox')} />
+
+      {isSalonOwner && <OwnerVoiceSettingsCard />}
 
       <AppearanceCard />
 
