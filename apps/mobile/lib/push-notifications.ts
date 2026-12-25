@@ -11,6 +11,10 @@ export const ANDROID_BOOKING_CHANNEL_ID = 'booking-updates';
 export const ARRIVAL_CHECK_CATEGORY_ID = 'booking_arrival_check';
 export const ARRIVAL_ACTION_ARRIVED = 'ARRIVED';
 export const ARRIVAL_ACTION_NOT_ARRIVED = 'NOT_ARRIVED';
+/** The two buttons under a customer's reminder one day and two hours before. */
+export const COMING_CATEGORY_ID = 'booking_coming';
+export const COMING_ACTION_YES = 'COMING';
+export const COMING_ACTION_TIME = 'CHANGE_TIME';
 
 interface StoredPushDevice {
   expoPushToken: string;
@@ -84,6 +88,16 @@ export async function ensureArrivalCheckNotificationCategory(language: Language 
   );
 }
 
+/** Both buttons open the visit: "I'm coming" is sent from there, so the customer sees that it arrived. */
+export async function ensureComingNotificationCategory(language: Language | null | undefined): Promise<void> {
+  if (!isNativePlatform()) return;
+  const isHindi = readsHindi(language);
+  await Notifications.setNotificationCategoryAsync(COMING_CATEGORY_ID, [
+    { identifier: COMING_ACTION_YES, buttonTitle: isHindi ? hiText('आ रहा हूँ') : 'I\u2019m coming', options: { opensAppToForeground: true } },
+    { identifier: COMING_ACTION_TIME, buttonTitle: isHindi ? hiText('समय बदलें') : 'Change time', options: { opensAppToForeground: true } },
+  ]);
+}
+
 async function getGrantedPermission(): Promise<boolean> {
   const existing = await Notifications.getPermissionsAsync();
   if (existing.granted) return true;
@@ -120,6 +134,7 @@ export async function registerPushDeviceForUser(user: MeResponse | null): Promis
   try {
     await ensureBookingNotificationChannel();
     await ensureArrivalCheckNotificationCategory(user.preferredLanguage);
+    await ensureComingNotificationCategory(user.preferredLanguage);
   } catch (err) {
     console.warn('[push] could not create the Android notification channel', err);
     // Non-fatal: getExpoPushTokenAsync can still succeed without a channel pre-created.

@@ -17,6 +17,7 @@ import {
   reassignQueueEntrySchema,
   serviceBufferSchema,
   staffStatusSchema,
+  visitAnswerSchema,
   completeServiceSchema,
   type CompleteServiceInput,
   type AddQueueEntryAddOnInput,
@@ -25,6 +26,7 @@ import {
   type ReassignQueueEntryInput,
   type AuthenticatedUser,
   type StaffStatusInput,
+  type VisitAnswerInput,
 } from '@barbercue/shared';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
@@ -34,6 +36,7 @@ import { QueueService } from './queue.service';
 import { StaffStatusService } from './staff-status.service';
 import { BookingNoShowService } from '../bookings/booking-no-show.service';
 import { ArrivalAlertsService } from '../bookings/arrival-alerts.service';
+import { VisitChecksService } from '../bookings/visit-checks.service';
 
 // PLATFORM_ADMIN allowed at the route level (Part 2 delegated shop management) —
 // SalonAccessService.assertAccessOrAdminAccess inside every method below enforces ACTIVE-only +
@@ -47,6 +50,7 @@ export class DashboardQueueController {
     private readonly staffStatusService: StaffStatusService,
     private readonly bookingNoShowService: BookingNoShowService,
     private readonly arrivalAlertsService: ArrivalAlertsService,
+    private readonly visitChecksService: VisitChecksService,
   ) {}
 
   @Get(`${DASHBOARD_PATHS.salons}/:salonId/${DASHBOARD_PATHS.queue}`)
@@ -118,6 +122,25 @@ export class DashboardQueueController {
     @Param('id') id: string,
   ) {
     return this.bookingNoShowService.correctToCompleted(user.id, id);
+  }
+
+  // "Did the customer come?" for appointments nobody closed in the Live Queue.
+  @Get(`${DASHBOARD_PATHS.salons}/:salonId/${DASHBOARD_PATHS.visitChecks}`)
+  getVisitChecks(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('salonId') salonId: string,
+  ) {
+    return this.visitChecksService.list(user.id, salonId);
+  }
+
+  @Post(`${DASHBOARD_PATHS.bookings}/:id/${DASHBOARD_PATHS.visit}`)
+  @Idempotent()
+  answerVisit(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(visitAnswerSchema)) body: VisitAnswerInput,
+  ) {
+    return this.visitChecksService.answer(user.id, id, body.came);
   }
 
   @Post(`${DASHBOARD_PATHS.queueEntries}/:id/${DASHBOARD_PATHS.call}`)

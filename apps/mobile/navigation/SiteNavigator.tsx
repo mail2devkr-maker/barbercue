@@ -92,7 +92,7 @@ function Requests() {
   useEffect(() => {
     if (status === 'authenticated') {
       const ends = [
-        subscribeToCustomerBookingPushNavigation((p) => show(siteHrefFor('BookingDetail', { bookingId: p.bookingId }, true))),
+        subscribeToCustomerBookingPushNavigation((p) => show(p.wish ? `/account/bookings?visit=${encodeURIComponent(p.bookingId)}&do=${p.wish}` : siteHrefFor('BookingDetail', { bookingId: p.bookingId }, true))),
         subscribeToCustomerChatPushNavigation((p) => show(siteHrefFor('Conversation', { conversationId: p.conversationId }, true))),
         subscribeQueueArrivalNavigation('customer', () => show('/account/live-queue')),
       ];

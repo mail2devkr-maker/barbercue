@@ -436,6 +436,8 @@ export class DashboardBookingsService {
       hasCheckedIn,
       arrivalAlertDue,
       noShowEligible,
+      customerComingAt: booking.customerComingAt?.toISOString() ?? null,
+      visitCame: booking.visitCame,
       ...(booking.status === 'COMPLETED'
         ? {
             feedback: booking.customerId

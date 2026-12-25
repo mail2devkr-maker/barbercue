@@ -138,6 +138,10 @@ export const rescheduleBookingSchema = z.object({
 });
 export type RescheduleBookingInput = z.infer<typeof rescheduleBookingSchema>;
 
+/** The shop's answer to "Did the customer come?" for an appointment nobody closed. */
+export const visitAnswerSchema = z.object({ came: z.boolean() }).strict();
+export type VisitAnswerInput = z.infer<typeof visitAnswerSchema>;
+
 // A GET query string can only ever carry plain strings, so the ordered service-id list travels as
 // one comma-separated param (`serviceIds=id1,id2,id3`) rather than a repeated key — repeated-key
 // array parsing is a query-library convention (qs) that both web fetch() and mobile's URLSearchParams

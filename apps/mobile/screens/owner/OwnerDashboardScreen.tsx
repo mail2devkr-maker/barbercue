@@ -29,6 +29,7 @@ import { OwnerOverviewPanel } from '../../components/owner/OwnerOverviewPanel';
 import { Icon3D, type Icon3DTone } from '../../components/dashboard/Icon3D';
 import { DASHBOARD_ART } from '../../components/dashboard/FloatingArt';
 import { OwnerLocationNudge } from '../../components/owner/OwnerLocationNudge';
+import { OwnerVisitChecks } from '../../components/owner/OwnerVisitChecks';
 import type { OwnerTabParamList } from '../../navigation/OwnerNavigator';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
 import { hiText } from '../../lib/hi-text';
@@ -359,6 +360,8 @@ export default function OwnerDashboardScreen() {
           onSetLocation={() => navigation.navigate('OwnerShopTab', { screen: 'OwnerShop', params: { openLocation: true } })}
         />
       )}
+
+      {selectedSalonId && <OwnerVisitChecks key={selectedSalonId} salonId={selectedSalonId} language={language} />}
 
       {selectedSalonId && <CapacitySummaryPanel salonId={selectedSalonId} />}
 

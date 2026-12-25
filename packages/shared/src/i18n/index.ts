@@ -2779,6 +2779,7 @@ const enNotificationTypeLabels: NotificationTypeLabels = {
   'queue.feedback_request': 'How was your visit? Rate it',
   'staff.assigned': 'You were assigned a customer',
   'owner.booking.arrival_check': 'Appointment arrival check',
+  'owner.booking.visit_check': 'Did the customer come?',
   'booking.cancelled_by_shop': 'Appointment cancelled by the shop',
   'booking.rescheduled_by_shop': 'Appointment time changed by the shop',
   'owner.inventory.reorder': 'Time to reorder stock',
@@ -2847,6 +2848,7 @@ const hiNotificationTypeLabels: NotificationTypeLabels = {
   'queue.feedback_request': 'आपकी विज़िट कैसी रही? रेटिंग दें',
   'staff.assigned': 'आपको एक ग्राहक सौंपा गया',
   'owner.booking.arrival_check': 'अपॉइंटमेंट आगमन जांच',
+  'owner.booking.visit_check': 'क्या ग्राहक आया था?',
   'booking.cancelled_by_shop': 'दुकान ने अपॉइंटमेंट रद्द की',
   'booking.rescheduled_by_shop': 'दुकान ने अपॉइंटमेंट का समय बदला',
   'owner.inventory.reorder': 'स्टॉक फिर से मंगाने का समय',
@@ -2931,6 +2933,10 @@ export interface PushCopy {
   arrivalCheck(serviceName: string | null): { title: string; body: string };
   /** Owner-reported (13 Nov): a customer joined the shop's Live Queue (walk-in or guest). */
   queueJoined(serviceName: string | null): { title: string; body: string };
+  /** To the customer, one day and two hours before. `answered`: they already said they are coming. */
+  appointmentComing(input: { day: 'today' | 'tomorrow'; shopName: string; serviceName: string | null; timeText: string | null; answered: boolean }): { title: string; body: string };
+  /** To the shop, after appointments nobody closed: did the customer come? */
+  visitCheck(input: { count: number; serviceName: string | null; timeText: string | null }): { title: string; body: string };
   /** Owner-operations mission — CUSTOMER-facing push when the shop cancels their appointment.
    * `whenText` is the already-formatted, salon-local date/time (or null when it cannot be
    * resolved — the copy then simply omits it rather than guessing a timezone). */
@@ -2969,6 +2975,17 @@ const enPush: PushCopy = {
   queueJoined: (serviceName) => ({
     title: 'New customer in Live Queue',
     body: serviceName ? `A customer joined your Live Queue for ${serviceName}.` : 'A customer joined your Live Queue.',
+  }),
+  appointmentComing: ({ day, shopName, serviceName, timeText, answered }) => ({
+    title: day === 'tomorrow' ? 'Your appointment is tomorrow' : 'Your appointment is today',
+    body: `${serviceName ? `${serviceName} at ` : ''}${shopName}${timeText ? `, ${timeText}` : ''}.${answered ? '' : ' Are you coming?'}`,
+  }),
+  visitCheck: ({ count, serviceName, timeText }) => ({
+    title: 'Did the customer come?',
+    body:
+      count > 1
+        ? `${count} appointments are waiting for your answer: yes or no.`
+        : `${[serviceName, timeText].filter(Boolean).join(', ') || 'An appointment'} is over. Tell FastQue yes or no.`,
   }),
   shopCancelledBooking: ({ shopName, serviceName, whenText }) => ({
     title: 'Appointment cancelled by the shop',
@@ -3010,6 +3027,17 @@ const hiPush: PushCopy = {
   queueJoined: (serviceName) => ({
     title: 'Live Queue में नया ग्राहक',
     body: serviceName ? `${serviceName} के लिए एक ग्राहक आपकी Live Queue में जुड़ा।` : 'एक ग्राहक आपकी Live Queue में जुड़ा।',
+  }),
+  appointmentComing: ({ day, shopName, serviceName, timeText, answered }) => ({
+    title: day === 'tomorrow' ? 'कल आपकी अपॉइंटमेंट है' : 'आज आपकी अपॉइंटमेंट है',
+    body: `${shopName}${serviceName ? ` पर ${serviceName}` : ''}${timeText ? `, ${timeText}` : ''}।${answered ? '' : ' क्या आप आ रहे हैं?'}`,
+  }),
+  visitCheck: ({ count, serviceName, timeText }) => ({
+    title: 'क्या ग्राहक आया था?',
+    body:
+      count > 1
+        ? `${count} अपॉइंटमेंट पर आपका जवाब बाकी है: हाँ या नहीं।`
+        : `${[serviceName, timeText].filter(Boolean).join(', ') || 'एक अपॉइंटमेंट'} का समय पूरा हुआ। हाँ या नहीं बताएँ।`,
   }),
   shopCancelledBooking: ({ shopName, serviceName, whenText }) => ({
     title: 'दुकान ने अपॉइंटमेंट रद्द की',

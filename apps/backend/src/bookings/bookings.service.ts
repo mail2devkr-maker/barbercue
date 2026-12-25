@@ -66,6 +66,7 @@ import { ReservationService } from './reservation.service';
 import { CancellationPolicyService } from './cancellation-policy.service';
 import { computeArrivalGuidance } from './arrival-guidance';
 import { resolveEffectiveBookingServices } from './effective-booking-services';
+import { movedBookingMarkers, reminderMarkers } from './reminder-markers';
 import { attachNextStyleLook } from '../style-advisor/style-looks.service';
 import {
   OffersService,
@@ -522,6 +523,7 @@ export class BookingsService {
           selectedStyleName: input.selectedStyleName ?? null,
           checkInOpensMinutesBefore: EARLY_CHECKIN_WINDOW_MINUTES,
           checkInDueGraceMinutes: arrivalPolicy.appointmentArrivalGraceMinutes,
+          ...reminderMarkers(slotStart),
           services: {
             create: services.map((s, sortOrder) => ({
               serviceId: s.id,
@@ -1385,6 +1387,34 @@ export class BookingsService {
     }
   }
 
+  /** The customer's "I'm coming". Said once per appointment time; moving the booking asks again. */
+  async confirmComing(
+    customerId: string,
+    bookingId: string,
+  ): Promise<BookingDetailDto> {
+    const said = await this.prisma.booking.updateMany({
+      where: {
+        id: bookingId,
+        customerId,
+        status: BookingStatus.CONFIRMED,
+        slotStart: { gt: new Date() },
+        customerComingAt: null,
+      },
+      data: { customerComingAt: new Date() },
+    });
+    const booking = await this.getDetailOrThrow(bookingId, customerId);
+    if (said.count > 0) {
+      this.realtime.emitBookingComing(booking.salonId, bookingId);
+    } else if (!booking.customerComingAt) {
+      throw new AppException(
+        BookingErrorCode.VISIT_ANSWER_NOT_POSSIBLE,
+        'This appointment is no longer waiting for an answer.',
+        HttpStatus.CONFLICT,
+      );
+    }
+    return booking;
+  }
+
   private async rescheduleLoaded(
     booking: BookingWithDetails,
     actorUserId: string,
@@ -1511,7 +1541,11 @@ export class BookingsService {
 
       const result = await tx.booking.update({
         where: { id: bookingId },
-        data: { slotStart: newSlotStart, slotEnd: newSlotEnd },
+        data: {
+          slotStart: newSlotStart,
+          slotEnd: newSlotEnd,
+          ...movedBookingMarkers(newSlotStart),
+        },
         include: bookingDetailInclude,
       });
 
@@ -1681,6 +1715,7 @@ export class BookingsService {
       ),
       preferredStaffName: booking.preferredStaff?.displayName ?? null,
       hasReview: booking.reviews.length > 0,
+      customerComingAt: booking.customerComingAt?.toISOString() ?? null,
     };
   }
 

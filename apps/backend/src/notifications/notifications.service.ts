@@ -37,6 +37,7 @@ const TYPE_CATEGORY: Record<NotificationType, NotificationCategory> = {
   'owner.walk_in.joined': NotificationCategory.QUEUE_UPDATES,
   'staff.assigned': NotificationCategory.QUEUE_UPDATES,
   'owner.booking.arrival_check': NotificationCategory.BOOKING_UPDATES,
+  'owner.booking.visit_check': NotificationCategory.BOOKING_UPDATES,
   'booking.cancelled_by_shop': NotificationCategory.BOOKING_UPDATES,
   'booking.rescheduled_by_shop': NotificationCategory.BOOKING_UPDATES,
   // Inventory Phase 3 — stock reminders for the owner (no inventory category exists yet).
@@ -150,6 +151,13 @@ function stillCurrentSql(): Prisma.Sql {
             b."slotEnd" <= (NOW() AT TIME ZONE 'UTC')
             OR b."status"::text IN ('COMPLETED', 'NO_SHOW', 'EXPIRED')
           )
+      )
+    )
+    AND NOT (
+      n."type" = 'owner.booking.visit_check'
+      AND EXISTS (
+        SELECT 1 FROM "bookings" b
+        WHERE b."id" = n."payload"->>'bookingId' AND b."status"::text <> 'CONFIRMED'
       )
     )`;
 }

@@ -78,6 +78,35 @@ describe('assistant understanding (Hinglish / Hindi / English)', () => {
     expect(parseAssistantText(text, surface)?.action ?? null).toBe(want);
   });
 
+  // 25 Dec: "mere paas ka salon dikhao" searched for a service called "mere paas ka".
+  it.each([
+    'mere paas ka salon dikhao',
+    'mere aas paas ke salon dikhao',
+    'mujhe nazdeek ke salon batao',
+    'show me salons near me',
+    'nearest salon dikhao',
+    'मेरे पास का सैलून दिखाओ',
+    'मेरे आसपास के सैलून दिखाओ',
+    'मुझे नज़दीक का सैलून बताओ',
+  ])('names no service: %s', (text) => {
+    expect(parseAssistantText(text, 'customer')).toEqual({
+      action: A.SALON_SEARCH,
+      serviceQuery: null,
+      city: null,
+    });
+  });
+
+  it.each([
+    ['mere paas haircut ka salon dikhao', 'haircut'],
+    ['मेरे पास फेशियल का सैलून दिखाओ', 'फेशियल'],
+    ['hair spa salon near me', 'hair spa'],
+  ])('keeps the service: %s', (text, serviceQuery) => {
+    expect(parseAssistantText(text, 'customer')).toMatchObject({
+      action: A.SALON_SEARCH,
+      serviceQuery,
+    });
+  });
+
   it('a named deactivation is a staff status change; "active" stays the existing service-restore phrasing', () => {
     for (const t of [
       'ramesh ko inactive kar do',

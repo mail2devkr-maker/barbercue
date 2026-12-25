@@ -41,6 +41,10 @@ function arrivePath(bookingId: string): string {
 function noShowPath(bookingId: string): string {
   return `${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.bookings}/${bookingId}/${DASHBOARD_PATHS.noShow}`;
 }
+// With no-show switched off (the default) "did not come" closes the appointment without a charge.
+function visitPath(bookingId: string): string {
+  return `${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.bookings}/${bookingId}/${DASHBOARD_PATHS.visit}`;
+}
 
 function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
@@ -111,6 +115,7 @@ export function ArrivalAlertOverlay({ salonId }: { salonId: string }) {
     socket.on("queue.updated", onSalonEvent);
     socket.on("booking.no_show", onSalonEvent);
     socket.on("booking.cancelled", onSalonEvent);
+    socket.on("booking.corrected", onSalonEvent);
     const unsubscribeReconnect = onReconnect(refresh);
     const stopSafetyRefetch = setSocketBackupInterval(refresh, SAFETY_REFETCH_MS);
     // Re-renders once a minute purely so a snooze that just expired (or a booking that just
@@ -121,6 +126,7 @@ export function ArrivalAlertOverlay({ salonId }: { salonId: string }) {
       socket.off("queue.updated", onSalonEvent);
       socket.off("booking.no_show", onSalonEvent);
       socket.off("booking.cancelled", onSalonEvent);
+      socket.off("booking.corrected", onSalonEvent);
       unsubscribeReconnect();
       stopSafetyRefetch();
       clearInterval(tickInterval);
@@ -206,16 +212,18 @@ export function ArrivalAlertOverlay({ salonId }: { salonId: string }) {
   async function confirmNoShow() {
     setBusy(true);
     setError(null);
+    const withoutCharge = active!.noShowEnabled === false;
     try {
-      await apiFetch(noShowPath(active!.bookingId), {
+      await apiFetch(withoutCharge ? visitPath(active!.bookingId) : noShowPath(active!.bookingId), {
         method: "POST",
         headers: { "Idempotency-Key": newIdempotencyKey() },
+        ...(withoutCharge ? { body: JSON.stringify({ came: false }) } : {}),
       });
       stopVoice();
       setConfirmStep(null);
       refresh();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Could not mark this booking no-show. Please try again.");
+      setError(err instanceof ApiError ? err.message : withoutCharge ? "Could not save your answer. Please try again." : "Could not mark this booking no-show. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -287,7 +295,23 @@ export function ArrivalAlertOverlay({ salonId }: { salonId: string }) {
           </>
         )}
 
-        {confirmStep === "not-arrived-late" && (
+        {confirmStep === "not-arrived-late" && active.noShowEnabled === false && (
+          <>
+            <h2 className={styles.headline}>Close this appointment?</h2>
+            <p className={styles.question}>The customer did not come. The appointment is closed and nothing is charged.</p>
+            {error && <p className={styles.error}>{error}</p>}
+            <div className={styles.actions}>
+              <Button type="button" variant="primary" onClick={() => void confirmNoShow()} disabled={busy}>
+                Close, did not come
+              </Button>
+              <Button type="button" variant="outline" onClick={closeConfirm} disabled={busy}>
+                Go Back
+              </Button>
+            </div>
+          </>
+        )}
+
+        {confirmStep === "not-arrived-late" && active.noShowEnabled !== false && (
           <>
             <h2 className={styles.headline}>Mark customer as No Show?</h2>
             <p className={styles.question}>

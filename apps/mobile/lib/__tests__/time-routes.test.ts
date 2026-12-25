@@ -19,6 +19,9 @@ describe('which addresses are the app’s own screens', () => {
   it('visits and one visit, however the address names it', () => {
     expect(names('/account/bookings', true)).toBe('TimeVisits');
     for (const href of ['/account/bookings?visit=b-1', '/account/bookings#booking-b-1']) expect(appScreenFor(href, true)).toEqual({ name: 'TimeVisit', params: { id: 'b-1' } });
+    // The buttons under a reminder; anything else in the address is ignored.
+    expect(appScreenFor('/account/bookings?visit=b-1&do=time', true)).toEqual({ name: 'TimeVisit', params: { id: 'b-1', wish: 'time' } });
+    expect(appScreenFor('/account/bookings?visit=b-1&do=cancel', true)).toEqual({ name: 'TimeVisit', params: { id: 'b-1' } });
     expect(names('/account/bookings?view=site&tab=all', true)).toBeNull();
   });
 

@@ -32,6 +32,7 @@ import { ChatWithSalonButton } from "../../../../components/connect/ChatWithSalo
 import { CancelBookingButton } from "../../../../components/booking/CancelBookingButton";
 import { CancelBookingDialog } from "../../../../components/booking/CancelBookingDialog";
 import { RescheduleBookingDialog } from "../../../../components/booking/RescheduleBookingDialog";
+import { ComingAnswer } from "../../../../components/booking/ComingAnswer";
 import { BookingActionsBar } from "../../../../components/booking/BookingActionsBar";
 import { ReviewPanel } from "../../../../components/booking/ReviewPanel";
 import { ShopContactNote } from "../../../../components/booking/ShopContactNote";
@@ -483,6 +484,7 @@ function Appointments() {
                   </div>
                 )}
 
+                <ComingAnswer booking={booking} onSaid={replaceBooking} onChangeTime={setRescheduleTarget} />
                 <BookingActionsBar
                   booking={booking}
                   onReschedule={setRescheduleTarget}

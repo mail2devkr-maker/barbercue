@@ -107,5 +107,11 @@ export function untilText(iso: string, say: Say, now = Date.now()): string {
 const CHECK_IN_MINUTES = 15;
 export const canCheckIn = (b: BookingDetailDto): boolean => b.status === 'CONFIRMED' && isBookingSlotInFuture(b.slotStart) && Date.parse(b.slotStart) - Date.now() <= CHECK_IN_MINUTES * 60_000;
 export const canChange = (b: BookingDetailDto): boolean => ['CONFIRMED', 'PENDING_PAYMENT'].includes(b.status) && isCustomerBookingActionable(b);
+/** Asked from a day and a half before: the first reminder comes a day before. */
+const ASK_HOURS = 36;
+export function canSayComing(b: Pick<BookingDetailDto, 'status' | 'slotStart'>, now = Date.now()): boolean {
+  const left = Date.parse(b.slotStart) - now;
+  return b.status === 'CONFIRMED' && left > 0 && left <= ASK_HOURS * 3_600_000;
+}
 export const shortId = (id: string): string => id.replace(/-/g, '').slice(0, 8).toUpperCase();
 export const servicesText = (b: BookingDetailDto): string => namesOf(b).join(', ');

@@ -323,6 +323,32 @@ export class RealtimeGateway implements OnGatewayConnection {
         .emit('booking.corrected', payload);
   }
 
+  /** The customer said "I'm coming": the shop's booking lists show it. */
+  emitBookingComing(salonId: string, bookingId: string): void {
+    this.server
+      .to(`salon:${salonId}`)
+      .emit('booking.coming', { salonId, bookingId });
+  }
+
+  /**
+   * The shop answered "Did the customer come?". Every open list reads the booking again, over the event
+   * clients already refetch on; deliberately not published to Connect, whose text would tell the customer
+   * that something was corrected.
+   */
+  emitBookingVisitAnswered(
+    salonId: string,
+    bookingId: string,
+    customerId: string | null,
+  ): void {
+    this.deadlineScheduler?.signal('booking');
+    const payload = { salonId, bookingId };
+    this.server.to(`salon:${salonId}`).emit('booking.corrected', payload);
+    if (customerId)
+      this.server
+        .to(`customer:${customerId}`)
+        .emit('booking.corrected', payload);
+  }
+
   // P0 arrival-alert mission — the one-shot "a booking just crossed T-5" nudge for any connected
   // owner/staff dashboard. Ids-only, same convention as every other emit here: the client's own
   // GET .../arrival-alerts is the source of truth this just tells it to re-fetch, so a client that

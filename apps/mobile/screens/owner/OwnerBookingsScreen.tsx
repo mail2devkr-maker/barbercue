@@ -26,6 +26,7 @@ import InShopAppointmentPanel from './InShopAppointmentPanel';
 import { BookingActions } from '../../components/owner/BookingActions';
 import { QueueVisitsList } from '../../components/owner/QueueVisitsList';
 import { DaySchedule } from '../../components/owner/DaySchedule';
+import { OwnerVisitChecks } from '../../components/owner/OwnerVisitChecks';
 import { openOwnerInvoice } from '../../lib/owner-invoice-link';
 import type { InvoiceDetailDto } from '@barbercue/shared';
 import { color, font, fontSize, lineHeightFor, radius, space } from '../../lib/theme';
@@ -93,6 +94,7 @@ function BookingRow({ booking, isNew, onChanged }: { booking: OwnerBookingDetail
           <Text style={styles.serviceName}>
             {booking.serviceName}
             {isNew && <Text style={styles.newBadge}> {t.newBadge}</Text>}
+            {booking.status === 'CONFIRMED' && booking.customerComingAt ? <Text style={styles.newBadge}> {readsHindi(language) ? hiText('आ रहे हैं') : 'Coming'} </Text> : null}
           </Text>
           <Text style={styles.meta}>{formatSlot(booking.slotStart, language)}</Text>
           {booking.customerPhone && <Text style={styles.meta}>{booking.customerPhone}</Text>}
@@ -102,7 +104,7 @@ function BookingRow({ booking, isNew, onChanged }: { booking: OwnerBookingDetail
             </Text>
           )}
         </View>
-        <Text style={styles.statusBadge}>{statusLabel(t, booking.status)}</Text>
+        <Text style={styles.statusBadge}>{booking.status === 'EXPIRED' && booking.visitCame === false ? (readsHindi(language) ? hiText('नहीं आए') : 'Did not come') : statusLabel(t, booking.status)}</Text>
       </View>
       <Text style={styles.priceText}>
         {booking.currency ?? ''} {booking.servicePrice} · {t.bookingRefPrefix}{booking.id.slice(0, 8)}
@@ -332,6 +334,12 @@ export default function OwnerBookingsScreen({ route, navigation }: Props) {
     socket.on('booking.created', onCreated);
     socket.on('booking.rescheduled', onRescheduled);
     socket.on('booking.cancelled', onCancelled);
+    // Answered visits, corrections and "I'm coming": nothing to announce, only the list to read again.
+    const onQuietChange = (payload: { salonId: string }) => {
+      if (payload.salonId === selectedSalonId) void loadPage(filterRef.current, undefined, false);
+    };
+    socket.on('booking.corrected', onQuietChange);
+    socket.on('booking.coming', onQuietChange);
     // Phase 15: resync once the socket reconnects — a missed booking.created/cancelled while
     // offline is never replayed by the backend, so the list catches up but any voice/toast for
     // whatever was missed during the disconnect never fires. Diagnostic-only warn (no behavior
@@ -346,6 +354,8 @@ export default function OwnerBookingsScreen({ route, navigation }: Props) {
       socket.off('booking.created', onCreated);
       socket.off('booking.rescheduled', onRescheduled);
       socket.off('booking.cancelled', onCancelled);
+      socket.off('booking.corrected', onQuietChange);
+      socket.off('booking.coming', onQuietChange);
       unsubscribeReconnect();
     };
   }, [selectedSalonId, loadPage]);
@@ -453,6 +463,7 @@ export default function OwnerBookingsScreen({ route, navigation }: Props) {
             />
           }
         >
+          <OwnerVisitChecks key={selectedSalonId} salonId={selectedSalonId} language={language} />
           {items.length === 0 ? (
             <EmptyState title={t.noBookingsTitle} message={t.noBookingsHint} />
           ) : (

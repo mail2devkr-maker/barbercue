@@ -13,6 +13,7 @@ import { formatMoney, formatPercentChange, formatShopDate, formatShopTime, initi
 import { NewQueueCustomerDialog } from "./NewQueueCustomerDialog";
 import { Banner, Btn, BtnLink, Card, EmptyState, PageHead, Skeleton, Tabs } from "./parts";
 import { LocationNudge } from "./LocationNudge";
+import { VisitChecks } from "../bookings/VisitChecks";
 import { Icon, type IconName } from "./icons";
 import { IntakeControls } from "./IntakeControls";
 import ui from "./owner.module.css";
@@ -217,6 +218,7 @@ export function OwnerOverview({ salonId }: { salonId: string }) {
       {notice && <Banner tone="ok">{notice}</Banner>}
       {error && <Banner tone="warn">{error.message} Showing the last loaded numbers.</Banner>}
       <LocationNudge salonId={salonId} />
+      <VisitChecks salonId={salonId} onAnswered={load} />
 
       <section className={ui.ovTop} aria-label="Welcome">
         <div className={ui.ovWelcome}>

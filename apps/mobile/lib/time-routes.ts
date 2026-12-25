@@ -16,7 +16,8 @@ export type TimeParams = {
   TimeMenu: undefined;
   TimeNews: undefined;
   TimeVisits: undefined;
-  TimeVisit: { id: string };
+  /** `wish`: the button tapped under a reminder, carried out when the visit opens. */
+  TimeVisit: { id: string; wish?: 'coming' | 'time' };
   TimeStyles: undefined;
   /** One look of the gallery on the customer's photo; without it, the looks that suit their face. */
   TimeTry: { look?: string } | undefined;
@@ -51,7 +52,8 @@ export function appScreenFor(href: string, signedIn: boolean): AppScreen | null 
   if (path === '/account/bookings') {
     // A message names its booking after a '#', as on the website.
     const id = q.visit || /#booking-([\w-]+)$/.exec(href)?.[1];
-    return id ? { name: 'TimeVisit', params: { id } } : { name: 'TimeVisits', params: undefined };
+    const wish = q.do === 'coming' || q.do === 'time' ? { wish: q.do as 'coming' | 'time' } : {};
+    return id ? { name: 'TimeVisit', params: { id, ...wish } } : { name: 'TimeVisits', params: undefined };
   }
   if (path === '/style-gallery') return q.look ? { name: 'TimeTry', params: { look: q.look } } : { name: 'TimeStyles', params: undefined };
   if (path === '/style-advisor') return { name: 'TimeTry', params: undefined };
