@@ -1016,6 +1016,8 @@ export interface OwnerOverviewDto {
   nextAppointment?: OwnerNextAppointmentDto | null;
   /** Active products at or below their low-stock threshold. */
   lowStockCount?: number;
+  /** Whether the opening hours cover this moment; null when no hours are set for today. */
+  withinOpeningHours?: boolean | null;
 }
 
 export interface CancellationBucketDto {

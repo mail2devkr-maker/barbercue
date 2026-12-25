@@ -23,7 +23,8 @@ export type OwnerShopStackParamList = {
   OwnerShop: { openLocation?: boolean; section?: OwnerShopSection } | undefined;
   OwnerCustomers: undefined;
   OwnerCustomerDetail: { customerId: string };
-  OwnerInventory: undefined;
+  /** lowStock: opened from the Dashboard's low-stock alert, so list only those products. */
+  OwnerInventory: { lowStock?: true } | undefined;
   OwnerBusiness: { initialPanel?: 'analytics' | 'insights' | 'report' | 'sources' | 'team' | 'schedule' | 'subscription' | 'contacts' | 'demo' | 'cancellations' | 'invoices' | 'payments' | 'reviews' | 'offers' | 'verification'; openInvoiceId?: string } | undefined;
   OwnerSettings: undefined;
   OwnerQrPoster: undefined;

@@ -23,6 +23,7 @@ import {
   type RevenuePointDto,
 } from '@barbercue/shared';
 import { PrismaService } from '../prisma/prisma.service';
+import { isOpenAt } from '../common/timezone/timezone';
 import { AppException } from '../common/exceptions/app.exception';
 import { SalonAccessService } from '../common/salon-access/salon-access.service';
 import { ReservationService } from '../bookings/reservation.service';
@@ -105,6 +106,7 @@ export class OwnerOverviewService {
       bookingsToday,
       nextAppointment,
       lowStockCount,
+      openingHours,
     ] = await Promise.all([
       this.loadSettings(salonId),
       this.prisma.booking.count({
@@ -153,6 +155,10 @@ export class OwnerOverviewService {
       this.bookingsToday(salonId, dayWindow, generatedAt),
       this.nextAppointment(salonId, generatedAt),
       this.lowStockCount(salonId),
+      this.prisma.operatingHours.findMany({
+        where: { salonId },
+        select: { dayOfWeek: true, isClosed: true, openTime: true, closeTime: true },
+      }),
     ]);
 
     // Split today's completed services by how the customer came in: a booking (the queue entry
@@ -244,6 +250,7 @@ export class OwnerOverviewService {
       bookingsToday,
       nextAppointment,
       lowStockCount,
+      withinOpeningHours: isOpenAt(openingHours, salon.timeZone),
     };
   }
 

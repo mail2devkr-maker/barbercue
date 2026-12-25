@@ -345,5 +345,6 @@ maybe('Owner dashboard: overview additions and insights (e2e)', () => {
     expect(body.bookingsToday).toEqual({ total: 4, upcoming: 0, inProgress: 1, completed: 1, cancelled: 1, noShow: 1 });
     expect(body.nextAppointment).toMatchObject({ customerName: 'Asha', serviceNames: ['Haircut', 'Beard Trim'], staffName: 'Sunil', slotStart: at(1, '08:00').toISOString() });
     expect(body.lowStockCount).toBe(1);
+    expect([true, false, null]).toContain(body.withinOpeningHours);
   });
 });

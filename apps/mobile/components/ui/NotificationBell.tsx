@@ -9,13 +9,14 @@ import { useThemedStyles, useThemeTokens, type ThemeTokens } from '../../lib/the
  * Account first. Native-drawn (matches TabIcon's own reasoning: no font-glyph dependency), badge
  * count capped the same way the Account tab's own tabBarBadge already is.
  */
-export function NotificationBell({ unreadCount, onPress, tone = 'light' }: { unreadCount: number; onPress: () => void; tone?: 'light' | 'dark' }) {
+export function NotificationBell({ unreadCount, onPress, tone = 'light' }: { unreadCount: number; onPress: () => void; tone?: 'light' | 'dark' | 'onBrandBar' }) {
   const { color, fastQue } = useThemeTokens();
   const styles = useThemedStyles(makeStyles);
   const { t } = useLanguage();
   // Owner report (16 Nov): the bell was dark ink on the dark owner dashboard and effectively
   // invisible. Every place the bell is used sits on a dark surface, so 'light' is the default.
-  const stroke = tone === 'light' ? fastQue.text : color.ink;
+  // The brand bar is dark in every theme, also when fastQue.text is dark ink (light theme).
+  const stroke = tone === 'onBrandBar' ? '#f7f5f4' : tone === 'light' ? fastQue.text : color.ink;
   return (
     <Pressable
       onPress={onPress}
@@ -26,6 +27,7 @@ export function NotificationBell({ unreadCount, onPress, tone = 'light' }: { unr
     >
       <View style={styles.bellShape}>
         <View style={[styles.bellBody, { borderColor: stroke }]} />
+        {tone === 'onBrandBar' ? <View style={[styles.bellBrim, { backgroundColor: stroke }]} /> : null}
         <View style={[styles.bellClapper, { backgroundColor: stroke }]} />
       </View>
       {unreadCount > 0 && (
@@ -49,6 +51,7 @@ const makeStyles = ({ color }: ThemeTokens) => StyleSheet.create({
     borderTopLeftRadius: 9,
     borderTopRightRadius: 9,
   },
+  bellBrim: { width: 20, height: 2, borderRadius: 1 },
   bellClapper: { width: 6, height: 3, borderRadius: 2, backgroundColor: color.ink, marginTop: 1 },
   badge: {
     position: 'absolute',
