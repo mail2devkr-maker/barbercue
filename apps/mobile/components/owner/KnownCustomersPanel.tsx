@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   DASHBOARD_PATHS,
   KNOWN_CUSTOMERS_MAX_PER_REQUEST,
-  Language,
+  joinWhatsAppText,
   parseKnownCustomerLines,
+  type KnownCustomersImportInput,
   type KnownCustomersImportResultDto,
   type KnownCustomersPageDto,
   readsHindi,
@@ -15,14 +16,22 @@ import { apiFetch, ApiError } from '../../lib/api';
 import { contactFileToList, hasAcceptedExtension, MAX_FILE_BYTES } from '../../lib/contact-file';
 import { useLanguage } from '../../lib/language-context';
 import { hasExpoNativeModule } from '../../lib/native-availability';
+import type { ShopLink } from '../../lib/shop-link';
+import { whatsappLink } from '../../lib/whatsapp';
 import { font, fontSize, radius, space } from '../../lib/theme';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
-import { Button, Card, InlineError } from '../ui';
+import { ActionPill, Button, Card, InlineError } from '../ui';
 import { hiText } from '../../lib/hi-text';
 
 const EN = {
   title: 'Your existing customers',
-  about: 'Add the customers your shop had before FastQue. They are then marked as existing, and everyone else is shown as new. Only you can see this list, and nobody on it is contacted.',
+  about: 'Add the customers your shop had before FastQue. They are then marked as existing, and everyone else is shown as new. Only you can see this list. FastQue contacts nobody on it; you can invite each person from your own WhatsApp.',
+  phone: 'Phone number',
+  name: 'Name (optional)',
+  add: 'Add',
+  many: 'Add many at once',
+  invite: 'Invite',
+  invited: 'Invited',
   open: 'Add or view the list',
   close: 'Close',
   hint: `One person per line: phone number, then a comma and the name if you want. Up to ${KNOWN_CUSTOMERS_MAX_PER_REQUEST} at a time.`,
@@ -46,9 +55,15 @@ const EN = {
 };
 const HI: typeof EN = {
   title: 'आपके पुराने ग्राहक',
-  about: 'FastQue से पहले के अपने ग्राहक जोड़ें। वे पुराने ग्राहक दिखेंगे और बाकी सभी नए। यह सूची सिर्फ़ आप देख सकते हैं, और इसमें किसी को संदेश नहीं भेजा जाता।',
+  about: 'FastQue से पहले के अपने ग्राहक जोड़ें। वे पुराने ग्राहक दिखेंगे और बाकी सभी नए। यह सूची सिर्फ़ आप देख सकते हैं। FastQue इसमें किसी से संपर्क नहीं करता; आप अपने WhatsApp से हर एक को बुला सकते हैं।',
   open: 'सूची जोड़ें या देखें',
   close: 'बंद करें',
+  phone: 'फ़ोन नंबर',
+  name: 'नाम (चाहें तो)',
+  add: 'जोड़ें',
+  many: 'एक साथ कई जोड़ें',
+  invite: 'बुलाएँ',
+  invited: 'बुलावा भेजा',
   hint: `हर लाइन में एक व्यक्ति: फ़ोन नंबर, फिर चाहें तो कॉमा और नाम। एक बार में ${KNOWN_CUSTOMERS_MAX_PER_REQUEST} तक।`,
   file: 'संपर्क फ़ाइल जोड़ें (.csv, .txt, .vcf)',
   check: 'जाँचें',
@@ -82,9 +97,10 @@ function loadDocumentPicker(): typeof DocumentPickerModule | null {
 
 /**
  * Issue DropBox #11, same as apps/web/components/dashboard/KnownCustomersPanel.tsx: the owner adds the customers the shop
- * already had, so Customers can show who is existing and who is new from FastQue. Check first, then save.
+ * already had, so Customers can show who is existing and who is new from FastQue. One person at a time, or a whole list
+ * (check first, then save). FastQue contacts nobody; the shop can open a ready WhatsApp invitation for each person.
  */
-export function KnownCustomersPanel({ salonId, onChanged }: { salonId: string; onChanged: () => void }) {
+export function KnownCustomersPanel({ salonId, shop = null, onChanged }: { salonId: string; shop?: ShopLink | null; onChanged: () => void }) {
   const styles = useThemedStyles(makeStyles);
   const { language } = useLanguage();
   const l = readsHindi(language) ? hiText(HI) : EN;
@@ -92,6 +108,9 @@ export function KnownCustomersPanel({ salonId, onChanged }: { salonId: string; o
   const [page, setPage] = useState<KnownCustomersPageDto | null>(null);
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
+  const [many, setMany] = useState(false);
+  const [phone, setPhone] = useState('');
+  const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<KnownCustomersImportResultDto | null>(null);
   const [fileCount, setFileCount] = useState(0);
@@ -111,21 +130,42 @@ export function KnownCustomersPanel({ salonId, onChanged }: { salonId: string; o
   );
   useEffect(() => { void load(); }, [load]);
 
-  const submit = async (save: boolean) => {
-    const contacts = parseKnownCustomerLines(text);
+  const send = async (contacts: KnownCustomersImportInput['contacts'], save: boolean): Promise<KnownCustomersImportResultDto | null> => {
     setError(null); setResult(null); setFileCount(0);
-    if (contacts.length === 0) { setError(l.empty); return; }
-    if (contacts.length > KNOWN_CUSTOMERS_MAX_PER_REQUEST) { setError(l.tooMany); return; }
+    if (contacts.length === 0) { setError(l.empty); return null; }
+    if (contacts.length > KNOWN_CUSTOMERS_MAX_PER_REQUEST) { setError(l.tooMany); return null; }
     setBusy(true);
     try {
       const answer = await apiFetch<KnownCustomersImportResultDto>(base, { method: 'POST', body: JSON.stringify({ contacts, save }) });
       setResult(answer);
-      if (answer.saved) { setText(''); await load(); onChanged(); }
+      if (answer.saved) { await load(); onChanged(); }
+      return answer;
     } catch (err) {
       setError(err instanceof ApiError ? err.message : l.failed);
+      return null;
     } finally {
       setBusy(false);
     }
+  };
+
+  const submit = async (save: boolean) => {
+    if ((await send(parseKnownCustomerLines(text), save))?.saved) setText('');
+  };
+
+  const addOne = async () => {
+    const answer = await send(phone.trim() ? [{ phone: phone.trim(), ...(name.trim() ? { name: name.trim() } : {}) }] : [], true);
+    if (answer && answer.invalid.length === 0) { setPhone(''); setName(''); }
+  };
+
+  // WhatsApp opens with the message ready; the shop presses send there itself.
+  const invite = (k: KnownCustomersPageDto['items'][number], link: ShopLink) => {
+    void Linking.openURL(whatsappLink(joinWhatsAppText(language, { customerName: k.name, shopName: link.name, url: link.url }), k.phone))
+      .then(() => {
+        const invitedAt = new Date().toISOString();
+        setPage((p) => p && { ...p, items: p.items.map((x) => (x.id === k.id ? { ...x, invitedAt } : x)) });
+        return apiFetch(`${base}/${k.id}/${DASHBOARD_PATHS.invited}`, { method: 'POST' });
+      })
+      .catch(() => undefined);
   };
 
   const importFile = async () => {
@@ -170,9 +210,13 @@ export function KnownCustomersPanel({ salonId, onChanged }: { salonId: string; o
       <Button title={open ? l.close : l.open} variant="outline" onPress={() => setOpen(!open)} />
       {open && (
         <>
-          <Text style={styles.muted}>{l.hint}</Text>
-          {hasExpoNativeModule('ExpoDocumentPicker') ? <Button title={l.file} variant="outline" onPress={() => void importFile()} /> : null}
-          <TextInput
+          <TextInput accessibilityLabel={l.phone} placeholder={l.phone} placeholderTextColor={styles.muted.color} value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={32} style={styles.field} />
+          <TextInput accessibilityLabel={l.name} placeholder={l.name} placeholderTextColor={styles.muted.color} value={name} onChangeText={setName} maxLength={60} style={styles.field} />
+          <Button title={l.add} onPress={() => void addOne()} disabled={busy || !phone.trim()} loading={busy} />
+          <Button title={many ? l.close : l.many} variant="outline" onPress={() => setMany(!many)} style={styles.gap} />
+          {many && <Text style={styles.muted}>{l.hint}</Text>}
+          {many && hasExpoNativeModule('ExpoDocumentPicker') ? <Button title={l.file} variant="outline" onPress={() => void importFile()} /> : null}
+          {many && <TextInput
             accessibilityLabel={l.title}
             value={text}
             onChangeText={(v) => { setText(v); setResult(null); }}
@@ -181,9 +225,9 @@ export function KnownCustomersPanel({ salonId, onChanged }: { salonId: string; o
             autoCorrect={false}
             autoCapitalize="none"
             style={styles.input}
-          />
+          />}
           {fileCount > 0 && <Text style={styles.muted}>{l.read(fileCount)}</Text>}
-          <Button title={l.check} variant="outline" onPress={() => void submit(false)} disabled={busy} loading={busy} />
+          {many && <Button title={l.check} variant="outline" onPress={() => void submit(false)} disabled={busy} loading={busy} />}
           {result && (
             <View accessibilityLiveRegion="polite">
               <Text style={styles.strong}>{result.saved ? l.saved(result.added) : l.willAdd(result.added)}</Text>
@@ -199,7 +243,9 @@ export function KnownCustomersPanel({ salonId, onChanged }: { salonId: string; o
               <View style={styles.flex}>
                 <Text style={styles.strong}>{k.name ?? k.phone}</Text>
                 {k.name ? <Text style={styles.muted}>{k.phone}</Text> : null}
+                {k.invitedAt ? <Text style={styles.done}>{l.invited}</Text> : null}
               </View>
+              {shop && <ActionPill kind="whatsapp" compact title={l.invite} onPress={() => invite(k, shop)} />}
               <Pressable accessibilityRole="button" accessibilityLabel={`${l.remove} ${k.name ?? k.phone}`} hitSlop={12} onPress={() => remove(k.id, k.name ?? k.phone)}>
                 <Text style={styles.remove}>{l.remove}</Text>
               </Pressable>
@@ -216,6 +262,9 @@ const makeStyles = ({ color }: ThemeTokens) => StyleSheet.create({
   heading: { fontFamily: font.bodyBold, color: color.ink, fontSize: fontSize.base, marginVertical: space[1] },
   muted: { fontFamily: font.bodyRegular, color: color.muted, fontSize: fontSize.xs, marginVertical: space[1] },
   strong: { fontFamily: font.bodySemiBold, color: color.ink, fontSize: fontSize.sm },
+  done: { fontFamily: font.bodySemiBold, color: color.success, fontSize: fontSize.xs },
+  gap: { marginTop: space[2] },
+  field: { minHeight: 48, borderWidth: 1, borderColor: color.border, backgroundColor: color.surface, borderRadius: radius.sm, paddingHorizontal: space[3], marginBottom: space[2], color: color.ink, fontFamily: font.bodyRegular },
   remove: { fontFamily: font.bodySemiBold, color: color.accent, fontSize: fontSize.sm },
   input: { minHeight: 110, textAlignVertical: 'top', borderWidth: 1, borderColor: color.border, backgroundColor: color.surface, borderRadius: radius.sm, padding: space[3], color: color.ink, fontFamily: font.bodyRegular, marginVertical: space[2] },
   item: { flexDirection: 'row', alignItems: 'center', gap: space[2], minHeight: 48, paddingVertical: space[2], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.border },

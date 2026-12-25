@@ -58,6 +58,7 @@ describe('AuthService', () => {
     pushDevice: { deleteMany: jest.Mock };
     customerRecentSalonView: { deleteMany: jest.Mock };
     notificationPreference: { deleteMany: jest.Mock };
+    salonCustomerInvite: { deleteMany: jest.Mock };
     notification: { deleteMany: jest.Mock };
     queueEntry: { updateMany: jest.Mock };
     review: { deleteMany: jest.Mock };
@@ -145,6 +146,7 @@ describe('AuthService', () => {
       pushDevice: { deleteMany: jest.fn() },
       customerRecentSalonView: { deleteMany: jest.fn() },
       notificationPreference: { deleteMany: jest.fn() },
+      salonCustomerInvite: { deleteMany: jest.fn() },
       notification: { deleteMany: jest.fn() },
       queueEntry: { updateMany: jest.fn() },
       review: { deleteMany: jest.fn() },
@@ -2022,6 +2024,9 @@ describe('AuthService', () => {
       });
       expect(prisma.pushDevice.deleteMany).toHaveBeenCalledWith({
         where: { userId: 'customer-1' },
+      });
+      expect(prisma.salonCustomerInvite.deleteMany).toHaveBeenCalledWith({
+        where: { person: 'customer-1' },
       });
       expect(prisma.queueEntry.updateMany).toHaveBeenCalledWith({
         where: { customerId: 'customer-1' },

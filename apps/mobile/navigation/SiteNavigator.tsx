@@ -6,7 +6,7 @@ import AssistantScreen from '../screens/AssistantScreen';
 import { AssistantFab } from '../components/assistant/AssistantFab';
 import { useAuth } from '../lib/auth-context';
 import { takePendingCustomerDestination } from '../lib/customer-navigation-intent';
-import { subscribeToCustomerBookingPushNavigation, subscribeToCustomerChatPushNavigation } from '../lib/push-navigation';
+import { subscribeToCustomerBookingPushNavigation, subscribeToCustomerChatPushNavigation, subscribeToShopMessagePushNavigation } from '../lib/push-navigation';
 import { subscribeQueueArrivalNavigation } from '../lib/queue-push-navigation';
 import { siteHrefFor } from '../lib/site-routes';
 import { tabFor, type TimeParams } from '../lib/time-routes';
@@ -94,6 +94,7 @@ function Requests() {
       const ends = [
         subscribeToCustomerBookingPushNavigation((p) => show(p.wish ? `/account/bookings?visit=${encodeURIComponent(p.bookingId)}&do=${p.wish}` : siteHrefFor('BookingDetail', { bookingId: p.bookingId }, true))),
         subscribeToCustomerChatPushNavigation((p) => show(siteHrefFor('Conversation', { conversationId: p.conversationId }, true))),
+        subscribeToShopMessagePushNavigation((p) => show(p.path)),
         subscribeQueueArrivalNavigation('customer', () => show('/account/live-queue')),
       ];
       const wish = takePendingCustomerDestination();

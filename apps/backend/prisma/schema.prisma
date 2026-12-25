@@ -1530,6 +1530,7 @@ model Salon {
   offers                      Offer[]
   contactConsents              ContactConsentRecord[]
   knownCustomers               SalonKnownCustomer[]
+  customerInvites              SalonCustomerInvite[]
   bookings                    Booking[]
   bookingAttributionCampaigns BookingAttributionCampaign[]
   queueEntries                QueueEntry[]
@@ -3913,6 +3914,23 @@ model SalonKnownCustomer {
 
   @@unique([salonId, phone])
   @@map("salon_known_customers")
+}
+
+// When a shop last asked one of its customers to come: WIN_BACK (no visit for a month) or JOIN (someone on the shop's
+// own list from before FastQue). One row per person and kind, so nobody is asked twice in a short time.
+model SalonCustomerInvite {
+  id        String   @id @default(uuid())
+  salonId   String
+  salon     Salon    @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  kind      String   @db.VarChar(16)
+  // The customer's account id, or the phone number (E.164) of someone without an account.
+  person    String   @db.VarChar(64)
+  // APP = FastQue sent it in the app. WHATSAPP = the shop opened a ready message on its own phone.
+  channel   String   @db.VarChar(16)
+  invitedAt DateTime
+
+  @@unique([salonId, kind, person])
+  @@map("salon_customer_invites")
 }
 
 model CustomerFavorite {

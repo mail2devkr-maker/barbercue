@@ -55,6 +55,16 @@ export class KnownCustomersController {
     return this.known.import(user.id, salonId, body);
   }
 
+  @Post(`:id/${DASHBOARD_PATHS.invited}`)
+  @HttpCode(200)
+  invited(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('salonId') salonId: string,
+    @Param('id') id: string,
+  ) {
+    return this.known.markInvited(user.id, salonId, id);
+  }
+
   @Delete(':id')
   remove(
     @CurrentUser() user: AuthenticatedUser,

@@ -13,6 +13,7 @@ import {
 import { AppException } from '../common/exceptions/app.exception';
 import { SalonAccessService } from '../common/salon-access/salon-access.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { recordInvite } from './customer-invites';
 
 /**
  * Issue DropBox #11: the shop's own list of customers it had before FastQue. Only the shop's owner reads or changes it,
@@ -49,10 +50,24 @@ export class KnownCustomersService {
         select: { id: true, phone: true, name: true },
       }),
     ]);
+    const invites =
+      rows.length === 0
+        ? []
+        : await this.prisma.salonCustomerInvite.findMany({
+            where: {
+              salonId,
+              kind: 'JOIN',
+              person: { in: rows.map((r) => r.phone) },
+            },
+            select: { person: true, invitedAt: true },
+          });
+    const at = new Map(
+      invites.map((i) => [i.person, i.invitedAt.toISOString()]),
+    );
     const end = query.offset + rows.length;
     return {
       total,
-      items: rows,
+      items: rows.map((r) => ({ ...r, invitedAt: at.get(r.phone) ?? null })),
       nextOffset: rows.length > 0 && end < total ? end : null,
     };
   }
@@ -120,9 +135,46 @@ export class KnownCustomersService {
     id: string,
   ): Promise<{ removed: number }> {
     await this.salonAccess.assertOwnerAccess(userId, salonId);
-    const { count } = await this.prisma.salonKnownCustomer.deleteMany({
+    const row = await this.prisma.salonKnownCustomer.findFirst({
       where: { id, salonId },
+      select: { phone: true },
     });
+    if (!row) return { removed: 0 };
+    const [{ count }] = await this.prisma.$transaction([
+      this.prisma.salonKnownCustomer.deleteMany({ where: { id, salonId } }),
+      this.prisma.salonCustomerInvite.deleteMany({
+        where: { salonId, kind: 'JOIN', person: row.phone },
+      }),
+    ]);
     return { removed: count };
+  }
+
+  /** The shop opened a ready WhatsApp invitation for this person on its own phone. FastQue sends nothing. */
+  async markInvited(
+    userId: string,
+    salonId: string,
+    id: string,
+  ): Promise<{ invitedAt: string }> {
+    await this.salonAccess.assertOwnerAccess(userId, salonId);
+    const row = await this.prisma.salonKnownCustomer.findFirst({
+      where: { id, salonId },
+      select: { phone: true },
+    });
+    if (!row) {
+      throw new AppException(
+        BookingErrorCode.INVALID_FILTER,
+        'This person is no longer on your list.',
+        HttpStatus.NOT_FOUND,
+      );
+    }
+    const now = new Date();
+    await recordInvite(this.prisma, {
+      salonId,
+      kind: 'JOIN',
+      person: row.phone,
+      channel: 'WHATSAPP',
+      now,
+    });
+    return { invitedAt: now.toISOString() };
   }
 }

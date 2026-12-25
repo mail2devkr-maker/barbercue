@@ -9,7 +9,9 @@ import { color, font, fontSize, space } from '../../lib/theme';
 import { Screen, SectionHeader, Button, EmptyState, Skeleton, InlineError } from '../../components/ui';
 import { GuestCustomersPanel } from '../../components/owner/GuestCustomersPanel';
 import { KnownCustomersPanel } from '../../components/owner/KnownCustomersPanel';
+import { WinBackPanel } from '../../components/owner/WinBackPanel';
 import { useLanguage } from '../../lib/language-context';
+import { useShopLink } from '../../lib/shop-link';
 import type { UiStrings } from '@barbercue/shared';
 import type { OwnerShopStackParamList } from '../../navigation/OwnerShopStack';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
@@ -48,6 +50,7 @@ export default function OwnerCustomersScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<OwnerShopStackParamList>>();
   const { selectedSalonId } = useSalon();
   const { t, language } = useLanguage();
+  const shop = useShopLink(selectedSalonId);
   const [relation, setRelation] = useState<'' | CustomerRelation>('');
   const [items, setItems] = useState<CustomerRow[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -104,7 +107,8 @@ export default function OwnerCustomersScreen() {
   return (
     <Screen refreshing={refreshing} onRefresh={() => { setRefreshing(true); void loadPage(undefined, false); }}>
       <SectionHeader eyebrow={t.ownerEyebrow} title={t.customersTitle} subtitle={t.customersSubtitle} />
-      <KnownCustomersPanel key={selectedSalonId} salonId={selectedSalonId} onChanged={() => void loadPage(undefined, false)} />
+      <WinBackPanel key={`back-${selectedSalonId}`} salonId={selectedSalonId} shop={shop} />
+      <KnownCustomersPanel key={selectedSalonId} salonId={selectedSalonId} shop={shop} onChanged={() => void loadPage(undefined, false)} />
       <View style={styles.chips}>
         {RELATIONS.map((r) => (
           <Pressable

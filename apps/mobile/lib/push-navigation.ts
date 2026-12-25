@@ -84,6 +84,41 @@ export function parseOwnerBookingPushData(value: unknown): OwnerBookingPushData 
   return { type: data.type, salonId: data.salonId, bookingId: data.bookingId };
 }
 
+/** A shop's message to its customer (an offer, or "time for your next visit"): opens that shop's booking page. */
+export type ShopMessagePushData = { path: string };
+type ShopMessagePushListener = (payload: ShopMessagePushData) => boolean;
+let pendingShopMessagePush: ShopMessagePushData | null = null;
+const shopMessagePushListeners = new Set<ShopMessagePushListener>();
+
+export function parseShopMessagePushData(value: unknown): ShopMessagePushData | null {
+  if (!value || typeof value !== 'object') return null;
+  const data = value as Record<string, unknown>;
+  if (data.type !== 'shop.win_back' && data.type !== 'shop.offer') return null;
+  // Only a booking page of this app, never another address.
+  return typeof data.path === 'string' && /^book\/[\w-]+(\?[\w=&%-]*)?$/.test(data.path) ? { path: `/${data.path}` } : null;
+}
+
+export function requestShopMessagePushNavigation(payload: ShopMessagePushData): void {
+  pendingShopMessagePush = payload;
+  replayPendingShopMessagePushNavigation();
+}
+
+export function subscribeToShopMessagePushNavigation(listener: ShopMessagePushListener): () => void {
+  shopMessagePushListeners.add(listener);
+  replayPendingShopMessagePushNavigation();
+  return () => shopMessagePushListeners.delete(listener);
+}
+
+export function replayPendingShopMessagePushNavigation(): void {
+  if (!pendingShopMessagePush) return;
+  for (const listener of shopMessagePushListeners) {
+    if (listener(pendingShopMessagePush)) {
+      pendingShopMessagePush = null;
+      return;
+    }
+  }
+}
+
 export function requestOwnerBookingPushNavigation(payload: OwnerBookingPushData): void {
   pendingOwnerBookingPush = payload;
   replayPendingOwnerBookingPushNavigation();
