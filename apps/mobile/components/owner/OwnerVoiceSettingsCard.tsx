@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Speech from 'expo-speech';
 import {
   OWNER_VOICE_STYLES,
@@ -34,6 +34,7 @@ const EN = {
   automatic: 'Best match, chosen by FastQue',
   noVoice: 'This phone has no voice for this language. Add one in the phone settings, under text-to-speech.',
   noHindi: 'This phone has no Hindi voice. Add one in the phone settings, under text-to-speech, then try again.',
+  noHindiIphone: 'This iPhone has no Hindi voice. Add one in Settings, Accessibility, under Spoken Content or Read & Speak, then open FastQue again.',
   more: 'Show all voices',
   listen: 'Preview selected voice',
   styles: { ACCOUNT: 'Same as app language', HINDI: 'Hindi', ENGLISH: 'English', HINDI_BIHAR: 'Hindi (Bihar style)' } as Record<OwnerVoiceStyle, string>,
@@ -49,6 +50,7 @@ const HI: typeof EN = {
   automatic: 'सबसे सही आवाज़ FastQue चुने',
   noVoice: 'इस फ़ोन में इस भाषा की आवाज़ नहीं है। फ़ोन की सेटिंग में text-to-speech से जोड़ें।',
   noHindi: 'इस फ़ोन में हिंदी आवाज़ नहीं है। फ़ोन की सेटिंग में text-to-speech से जोड़ें, फिर कोशिश करें।',
+  noHindiIphone: 'इस iPhone में हिंदी आवाज़ नहीं है। Settings, Accessibility में Spoken Content या Read & Speak से जोड़ें, फिर FastQue दोबारा खोलें।',
   more: 'सारी आवाज़ें दिखाएँ',
   listen: 'चुनी हुई आवाज़ सुनें',
   styles: { ACCOUNT: 'ऐप की भाषा में', HINDI: 'हिंदी', ENGLISH: 'अंग्रेज़ी', HINDI_BIHAR: 'हिंदी (बिहारी अंदाज़)' },
@@ -119,7 +121,7 @@ export function OwnerVoiceSettingsCard() {
       bookingId: 'voice-preview',
       language,
       onHindiVoiceMissing: () =>
-        setWarning(c.noHindi),
+        setWarning(Platform.OS === 'ios' ? c.noHindiIphone : c.noHindi),
     });
   }
 
