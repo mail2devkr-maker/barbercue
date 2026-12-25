@@ -334,16 +334,17 @@ export const createQueueCustomerSchema = z
   .object({
     name: nameField,
     phone: phoneField.optional(),
+    email: z.string().trim().email('Enter a valid email address').max(160).optional(),
     contactConsent: z.boolean().default(false),
     serviceId: z.string().uuid().optional(),
     preferredStaffId: z.string().uuid().optional(),
   })
   .superRefine((value, ctx) => {
-    if (value.phone && !value.contactConsent) {
+    if ((value.phone || value.email) && !value.contactConsent) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['contactConsent'],
-        message: 'Confirm the customer agreed to be contacted before saving their number.',
+        message: 'Confirm the customer agreed to be contacted before saving their number or email.',
       });
     }
   });

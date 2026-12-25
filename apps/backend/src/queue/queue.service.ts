@@ -2677,6 +2677,8 @@ export class QueueService {
     }
     const contactPhone =
       input.contactConsent && input.phone ? input.phone : null;
+    const contactEmail =
+      input.contactConsent && input.email ? input.email : null;
 
     const entryId = await this.prisma.$transaction(async (tx) => {
       const tokenNumber = await this.nextTokenNumber(tx, salonId);
@@ -2709,6 +2711,7 @@ export class QueueService {
           status: QueueEntryStatus.WAITING,
           contactName: input.name,
           contactPhone,
+          contactEmail,
           arrivedAt: new Date(),
           createdByUserId: userId,
           preferredStaffId: input.preferredStaffId ?? null,
@@ -2724,6 +2727,7 @@ export class QueueService {
             salonId,
             actor,
             phoneStored: Boolean(contactPhone),
+            emailStored: Boolean(contactEmail),
             serviceId: input.serviceId ?? null,
             preferredStaffId: input.preferredStaffId ?? null,
           },
@@ -3575,6 +3579,7 @@ export class QueueService {
       serviceName,
       position,
       customerPhone: entry.contactPhone ?? entry.customer?.phone ?? null,
+      customerEmail: entry.contactEmail,
       customerName: entry.contactName ?? null,
       arrivedAt: entry.arrivedAt?.toISOString() ?? null,
       arrivalPromptSentAt: entry.arrivalPromptSentAt?.toISOString() ?? null,

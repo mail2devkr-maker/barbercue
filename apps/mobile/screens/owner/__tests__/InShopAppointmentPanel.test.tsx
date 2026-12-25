@@ -66,4 +66,22 @@ describe('InShopAppointmentPanel', () => {
     expect(onCreated).toHaveBeenCalledTimes(1);
     expect(await screen.findByText('Appointment booked')).toBeTruthy();
   }, 15000);
+
+  it('shows staff names before a service is chosen, and drops someone who cannot do it', async () => {
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((path: string, options?: { method?: string }) => {
+      if (path.endsWith('/queue')) return Promise.resolve({ staffRoster: [{ id: 'st-a', displayName: 'Adam', status: 'ACTIVE' }, { id: 'st-b', displayName: 'Bela', status: 'ACTIVE' }] });
+      if (path.includes('/booking/staff?')) return Promise.resolve([{ id: 'st-a', displayName: 'Adam' }]);
+      if (path.includes('staffId=st-b')) return Promise.reject(new Error('not qualified'));
+      return base(path, options);
+    });
+    await render(<InShopAppointmentPanel salonId="salon-1" onBack={jest.fn()} onCreated={jest.fn()} />);
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Bela' })).toBeTruthy());
+    await act(async () => { fireEvent.press(screen.getByRole('radio', { name: 'Bela' })); });
+    await act(async () => { fireEvent.press(screen.getByRole('checkbox', { name: 'Service Haircut' })); });
+    await waitFor(() => expect(screen.getByRole('radio', { name: `Appointment slot ${slotStart}` })).toBeTruthy());
+    expect(screen.queryByRole('radio', { name: 'Bela' })).toBeNull();
+    expect(screen.getByText(/Bela does not do the chosen service/)).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
 });

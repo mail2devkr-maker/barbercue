@@ -193,3 +193,34 @@ it('shares one tile for cancelled and no-show, with each count and its page one 
   await fireEvent.press(view.getByLabelText('No-show today, 1'));
   expect(mockNavigate).toHaveBeenCalledWith('OwnerBookingsTab', expect.anything());
 });
+
+it('offers the shop’s services and the barbers who do them, and sends the email only with consent', async () => {
+  answers['/queue'] = () => Promise.resolve({ services: [{ id: '11111111-1111-4111-8111-111111111111', name: 'Haircut' }], staffRoster: [
+    { id: '22222222-2222-4222-8222-222222222222', displayName: 'Adam', status: 'ACTIVE' }, { id: '33333333-3333-4333-8333-333333333333', displayName: 'Bela', status: 'ACTIVE' }] });
+  answers['booking/staff'] = () => Promise.resolve([{ id: '22222222-2222-4222-8222-222222222222', displayName: 'Adam' }]);
+  const view = await render(<OwnerDashboardScreen />);
+  await fireEvent.press(await view.findByLabelText(/^Add walk-in$/));
+  await fireEvent.press(await view.findByText('Bela'));
+  await fireEvent.press(view.getByText('Haircut'));
+  await waitFor(() => expect(view.queryByText('Bela')).toBeNull());
+  await fireEvent.press(view.getByText('Adam'));
+  await fireEvent.changeText(view.getByLabelText('Customer name'), 'Asha');
+  await fireEvent.changeText(view.getByLabelText('Email (optional)'), 'asha@example.com');
+  answers['queue/customers'] = () => Promise.resolve({});
+  await fireEvent.press(view.getByText('Add to Live Queue'));
+  expect(calls('queue/customers')).toHaveLength(0);
+  await fireEvent.press(view.getByRole('checkbox'));
+  await fireEvent.press(view.getByText('Add to Live Queue'));
+  await view.findByText(/Asha is in the Live Queue/);
+  expect(JSON.parse(calls('queue/customers')[0][1].body)).toEqual({ name: 'Asha', email: 'asha@example.com', contactConsent: true, serviceId: '11111111-1111-4111-8111-111111111111', preferredStaffId: '22222222-2222-4222-8222-222222222222' });
+});
+
+it('says when services and staff did not load, and loads them again', async () => {
+  answers['/queue'] = () => Promise.reject(new Error('offline'));
+  const view = await render(<OwnerDashboardScreen />);
+  await fireEvent.press(await view.findByLabelText(/^Add walk-in$/));
+  await view.findByText('Could not load your services.');
+  answers['/queue'] = () => Promise.resolve({ services: [{ id: 's', name: 'Facial' }], staffRoster: [] });
+  await fireEvent.press(view.getByText(/Load services and staff again/));
+  expect(await view.findByText('Facial')).toBeTruthy();
+});

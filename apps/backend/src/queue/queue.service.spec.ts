@@ -2533,6 +2533,19 @@ describe('QueueService', () => {
         } as never),
       ).resolves.toBeDefined();
     });
+
+    it('stores a walk-in email only with consent', async () => {
+      jest.setSystemTime(new Date('2026-11-17T06:00:00.000Z'));
+      prisma.operatingHours.findMany.mockResolvedValue(tuesdayHours);
+      prisma.queueEntry.findFirst.mockResolvedValue(null);
+      prisma.queueEntry.create.mockResolvedValue({ id: 'q4' });
+      const add = (contactConsent: boolean) =>
+        service.createOperatorEntry('owner1', 's1', { name: 'Ravi', email: 'ravi@example.com', contactConsent } as never);
+      await add(true);
+      expect(lastCallData(prisma.queueEntry.create).contactEmail).toBe('ravi@example.com');
+      await add(false);
+      expect(lastCallData(prisma.queueEntry.create).contactEmail).toBeNull();
+    });
   });
 
   describe('assign — walk-in placement keeps the buffer and the visit\'s add-ons', () => {

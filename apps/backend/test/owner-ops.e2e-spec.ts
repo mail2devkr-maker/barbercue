@@ -1137,6 +1137,15 @@ maybe('Owner operations (e2e, disposable local database)', () => {
       };
     const idsIn = (entries: Array<{ id: string }>) => entries.map((e) => e.id);
 
+    it('keeps a walk-in email only with consent, and shows it with the chosen service and barber', async () => {
+      const path = `dashboard/salons/${ids.salon}/queue/customers`;
+      await api('post', path, tok.owner).send({ name: 'Email Eva', email: 'eva@example.com' }).expect(400);
+      const entry = await addCustomer('Email Eva', { email: 'eva@example.com', contactConsent: true, serviceId: ids.haircut, preferredStaffId: ids.raviStaff });
+      const shown = (await board()).sections.waiting.find((e: { id: string }) => e.id === entry.id);
+      expect(shown).toMatchObject({ customerEmail: 'eva@example.com', serviceId: ids.haircut, preferredStaffId: ids.raviStaff });
+      await api('post', `dashboard/queue-entries/${entry.id}/cancel`, tok.owner).expect(201);
+    });
+
     it('adds a local customer who is waiting, named, present, and in exactly one section', async () => {
       const entry = await addCustomer('Anil Verma');
       expect(entry).toMatchObject({

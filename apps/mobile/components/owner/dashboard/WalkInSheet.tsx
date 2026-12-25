@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { DASHBOARD_PATHS, StaffMemberStatus, createQueueCustomerSchema, type DashboardQueueDto, type QueueEntryDetailDto } from '@barbercue/shared';
+import { DASHBOARD_PATHS, StaffMemberStatus, createQueueCustomerSchema, type DashboardQueueDto, type QueueEntryDetailDto, type StaffOptionDto } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../../../lib/api';
 import { newIdempotencyKey } from '../../../lib/idempotency';
 import { font, fontSize, lineHeightFor, radius, space } from '../../../lib/theme';
@@ -11,7 +11,7 @@ import { DetailSheet, TextLink, useSay } from './parts';
 
 /**
  * "Add walk-in": the website's "New Live Queue customer" form (NewQueueCustomerDialog.tsx) over the same
- * endpoint. The phone number is only sent when the customer agreed to be contacted.
+ * endpoint. The phone number and email are only sent when the customer agreed to be contacted.
  */
 export function WalkInSheet({ salonId, onClose, onAdded, onOpenQueue, onNewBooking }: {
   salonId: string;
@@ -26,9 +26,13 @@ export function WalkInSheet({ salonId, onClose, onAdded, onOpenQueue, onNewBooki
   const [pickersFailed, setPickersFailed] = useState(false);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [consent, setConsent] = useState(false);
   const [serviceId, setServiceId] = useState('');
   const [staffId, setStaffId] = useState('');
+  // Who does the chosen service; null = no service chosen, or the list did not load (then everyone is offered and the server checks).
+  const [qualified, setQualified] = useState<string[] | null>(null);
+  const [reloads, setReloads] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState<string | null>(null);
@@ -37,26 +41,47 @@ export function WalkInSheet({ salonId, onClose, onAdded, onOpenQueue, onNewBooki
 
   useEffect(() => {
     let cancelled = false;
+    setPickersFailed(false);
     apiFetch<DashboardQueueDto>(salonPath(salonId, DASHBOARD_PATHS.queue))
       .then((next) => { if (!cancelled) setSnapshot(next); })
       .catch(() => { if (!cancelled) setPickersFailed(true); });
     return () => { cancelled = true; };
-  }, [salonId]);
+  }, [salonId, reloads]);
+
+  useEffect(() => {
+    setQualified(null);
+    if (!serviceId) return undefined;
+    let cancelled = false;
+    apiFetch<StaffOptionDto[]>(`salons/${salonId}/booking/staff?serviceIds=${serviceId}`)
+      .then((list) => {
+        if (cancelled) return;
+        const ids = list.map((s) => s.id);
+        setQualified(ids);
+        setStaffId((current) => (ids.includes(current) ? current : ''));
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [salonId, serviceId]);
+
+  const hasContact = Boolean(phone.trim() || email.trim());
 
   async function submit() {
     setError(null);
     if (!name.trim()) { setError(say('Write the customer’s name.', 'ग्राहक का नाम लिखें।')); return; }
-    if (phone.trim() && !consent) { setError(say('Tick the box if the customer agreed to be contacted, or remove the number.', 'ग्राहक ने संपर्क की सहमति दी हो तो बॉक्स चुनें, नहीं तो नंबर हटा दें।')); return; }
+    if (hasContact && !consent) { setError(say('Tick the box if the customer agreed to be contacted, or remove the number and email.', 'ग्राहक ने संपर्क की सहमति दी हो तो बॉक्स चुनें, नहीं तो नंबर और ईमेल हटा दें।')); return; }
     const parsed = createQueueCustomerSchema.safeParse({
       name,
       ...(phone.trim() ? { phone: phone.trim() } : {}),
-      contactConsent: phone.trim() ? consent : false,
+      ...(email.trim() ? { email: email.trim() } : {}),
+      contactConsent: hasContact ? consent : false,
       ...(serviceId ? { serviceId } : {}),
       ...(staffId ? { preferredStaffId: staffId } : {}),
     });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.path[0] === 'phone'
+      const field = parsed.error.issues[0]?.path[0];
+      setError(field === 'phone'
         ? say('Check the mobile number.', 'मोबाइल नंबर जाँचें।')
+        : field === 'email' ? say('Check the email address.', 'ईमेल पता जाँचें।')
         : say('Check the customer’s name.', 'ग्राहक का नाम जाँचें।'));
       return;
     }
@@ -76,10 +101,10 @@ export function WalkInSheet({ salonId, onClose, onAdded, onOpenQueue, onNewBooki
 
   function another() {
     attempt.current = null;
-    setAdded(null); setName(''); setPhone(''); setConsent(false); setServiceId(''); setStaffId('');
+    setAdded(null); setName(''); setPhone(''); setEmail(''); setConsent(false); setServiceId(''); setStaffId('');
   }
 
-  const barbers = (snapshot?.staffRoster ?? []).filter((s) => s.status === StaffMemberStatus.ACTIVE);
+  const barbers = (snapshot?.staffRoster ?? []).filter((s) => s.status === StaffMemberStatus.ACTIVE && (!qualified || qualified.includes(s.id)));
   const services = snapshot?.services ?? [];
   const option = (key: string, label: string, on: boolean, choose: () => void) => (
     <Pressable key={key} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={choose} style={[styles.option, on && styles.optionOn]}>
@@ -103,32 +128,37 @@ export function WalkInSheet({ salonId, onClose, onAdded, onOpenQueue, onNewBooki
           <PremiumTextField accessibilityLabel={say('Customer name', 'ग्राहक का नाम')} value={name} onChangeText={setName} maxLength={60} autoComplete="off" />
           <Text style={styles.label}>{say('Mobile number (optional)', 'मोबाइल नंबर (वैकल्पिक)')}</Text>
           <PremiumTextField accessibilityLabel={say('Mobile number (optional)', 'मोबाइल नंबर (वैकल्पिक)')} value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={20} placeholder="98765 43210" autoComplete="off" />
-          {phone.trim() ? (
+          <Text style={styles.label}>{say('Email (optional)', 'ईमेल (वैकल्पिक)')}</Text>
+          <PremiumTextField accessibilityLabel={say('Email (optional)', 'ईमेल (वैकल्पिक)')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} maxLength={160} placeholder="name@example.com" autoComplete="off" />
+          {hasContact ? (
             <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: consent }} onPress={() => setConsent((v) => !v)} style={styles.check}>
               <View style={[styles.box, consent && styles.boxOn]}>{consent ? <Text style={styles.tick}>✓</Text> : null}</View>
-              <Text style={styles.checkText}>{say('The customer agreed that the shop may save their number and contact them about this visit.', 'ग्राहक ने इस विज़िट के बारे में संपर्क के लिए नंबर सहेजने की सहमति दी है।')}</Text>
+              <Text style={styles.checkText}>{say('The customer agreed that the shop may save their number or email and contact them about this visit.', 'ग्राहक ने इस विज़िट के बारे में संपर्क के लिए नंबर या ईमेल सहेजने की सहमति दी है।')}</Text>
             </Pressable>
           ) : null}
+          <Text style={styles.label}>{say('Service', 'सेवा')}</Text>
           {services.length > 0 ? (
             <>
-              <Text style={styles.label}>{say('Service', 'सेवा')}</Text>
-              <View accessibilityRole="radiogroup" style={styles.options}>
+              <View accessibilityRole="radiogroup" accessibilityLabel={say('Service', 'सेवा')} style={styles.options}>
                 {option('later', say('Choose later', 'बाद में चुनें'), serviceId === '', () => setServiceId(''))}
                 {services.map((s) => option(s.id, s.name, serviceId === s.id, () => setServiceId(s.id)))}
               </View>
               <Text style={styles.muted}>{say('Needed before a barber can be assigned automatically.', 'बार्बर अपने आप असाइन होने के लिए सेवा ज़रूरी है।')}</Text>
             </>
-          ) : null}
+          ) : <Text style={styles.muted}>{pickersFailed ? say('Could not load your services.', 'आपकी सेवाएँ लोड नहीं हुईं।') : snapshot ? say('Your shop has no active service yet. Add one in the Shop page.', 'दुकान में अभी कोई चालू सेवा नहीं है। दुकान पेज पर जोड़ें।') : say('Loading services…', 'सेवाएँ लोड हो रही हैं…')}</Text>}
+          <Text style={styles.label}>{say('Staff name (optional)', 'स्टाफ़ का नाम (वैकल्पिक)')}</Text>
           {barbers.length > 0 ? (
+            <View accessibilityRole="radiogroup" accessibilityLabel={say('Staff name (optional)', 'स्टाफ़ का नाम (वैकल्पिक)')} style={styles.options}>
+              {option('any', say('Any available barber', 'कोई भी उपलब्ध बार्बर'), staffId === '', () => setStaffId(''))}
+              {barbers.map((s) => option(s.id, s.displayName, staffId === s.id, () => setStaffId(s.id)))}
+            </View>
+          ) : <Text style={styles.muted}>{pickersFailed ? say('Could not load your staff.', 'आपका स्टाफ़ लोड नहीं हुआ।') : !snapshot ? say('Loading staff…', 'स्टाफ़ लोड हो रहा है…') : qualified ? say('No active staff member does this service.', 'कोई चालू स्टाफ़ यह सेवा नहीं करता।') : say('Your shop has no active staff yet.', 'दुकान में अभी कोई चालू स्टाफ़ नहीं है।')}</Text>}
+          {pickersFailed ? (
             <>
-              <Text style={styles.label}>{say('Preferred barber (optional)', 'पसंदीदा बार्बर (वैकल्पिक)')}</Text>
-              <View accessibilityRole="radiogroup" style={styles.options}>
-                {option('any', say('Any available barber', 'कोई भी उपलब्ध बार्बर'), staffId === '', () => setStaffId(''))}
-                {barbers.map((s) => option(s.id, s.displayName, staffId === s.id, () => setStaffId(s.id)))}
-              </View>
+              <TextLink title={say('Load services and staff again', 'सेवाएँ और स्टाफ़ फिर से लोड करें')} onPress={() => setReloads((n) => n + 1)} />
+              <Text style={styles.muted}>{say('You can still add the customer now and choose these in Live Queue.', 'ग्राहक को अभी जोड़ सकते हैं और ये लाइव कतार में चुन सकते हैं।')}</Text>
             </>
           ) : null}
-          {pickersFailed ? <Text style={styles.muted}>{say('Services could not be loaded. You can still add the customer and choose the service in Live Queue.', 'सेवाएँ लोड नहीं हुईं। ग्राहक को अभी जोड़ सकते हैं और सेवा लाइव कतार में चुन सकते हैं।')}</Text> : null}
           <PremiumButton title={say('Add to Live Queue', 'लाइव कतार में जोड़ें')} onPress={() => void submit()} loading={busy} style={styles.submit} />
           <TextLink title={say('Need a set time instead? New booking', 'तय समय चाहिए? नई बुकिंग')} onPress={onNewBooking} />
         </>

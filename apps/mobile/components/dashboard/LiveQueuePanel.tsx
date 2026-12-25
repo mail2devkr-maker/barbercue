@@ -234,6 +234,7 @@ function EntryRow({
         )}
       </View>
 
+      {entry.customerEmail ? <Text selectable style={styles.meta}>{entry.customerEmail}</Text> : null}
       {visitServiceLabel(entry) && <Text style={styles.meta}>{visitServiceLabel(entry)}</Text>}
       <Text style={[styles.arrivalState, arrived ? styles.arrivalYes : styles.arrivalNo]}>
         {arrived ? t.arrivedStatus : t.notYetArrivedStatus}

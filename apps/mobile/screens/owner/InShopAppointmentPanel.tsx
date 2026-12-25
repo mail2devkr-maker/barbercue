@@ -5,7 +5,9 @@ import {
   DASHBOARD_PATHS,
   Language,
   MAX_SERVICES_PER_BOOKING,
+  StaffMemberStatus,
   type AvailabilitySlotDto,
+  type DashboardQueueDto,
   type InShopBookingDto,
   type SalonServiceDto,
   type SalonTimezoneResultDto,
@@ -38,7 +40,10 @@ export default function InShopAppointmentPanel({ salonId, onBack, onCreated }: {
   const { language } = useLanguage();
   const hi = readsHindi(language);
   const [services, setServices] = useState<SalonServiceDto[]>([]);
-  const [staff, setStaff] = useState<StaffOptionDto[]>([]);
+  // Everyone active at the shop, shown until a service is chosen; after that only `staff`, who can do it.
+  const [roster, setRoster] = useState<Pick<StaffOptionDto, 'id' | 'displayName'>[]>([]);
+  const [staff, setStaff] = useState<StaffOptionDto[] | null>(null);
+  const [staffNote, setStaffNote] = useState<string | null>(null);
   const [slots, setSlots] = useState<AvailabilitySlotDto[]>([]);
   const [timeZone, setTimeZone] = useState<string | null>(null);
   const [serviceIds, setServiceIds] = useState<string[]>([]);
@@ -75,13 +80,17 @@ export default function InShopAppointmentPanel({ salonId, onBack, onCreated }: {
     }).catch((err: unknown) => {
       if (active) setError(err instanceof ApiError ? err.message : 'Could not load shop services.');
     }).finally(() => { if (active) setLoading(false); });
+    // Only for showing names early, so a failure here is not an error.
+    apiFetch<DashboardQueueDto>(`${base}/${DASHBOARD_PATHS.queue}`)
+      .then((queue) => { if (active) setRoster((queue.staffRoster ?? []).filter((item) => item.status === StaffMemberStatus.ACTIVE)); })
+      .catch(() => undefined);
     return () => { active = false; };
   }, [base]);
 
   useEffect(() => {
     const seq = ++requestSeq.current;
     if (!serviceKey) {
-      setStaff([]);
+      setStaff(null);
       setSlots([]);
       setSlotStart('');
       return;
@@ -90,14 +99,21 @@ export default function InShopAppointmentPanel({ salonId, onBack, onCreated }: {
     setSlotStart('');
     setError(null);
     const params = new URLSearchParams({ serviceIds: serviceKey, date, ...(staffId ? { staffId } : {}) });
-    void Promise.all([
-      apiFetch<StaffOptionDto[]>(`salons/${salonId}/booking/staff?serviceIds=${serviceKey}`),
-      apiFetch<AvailabilitySlotDto[]>(`salons/${salonId}/booking/availability?${params.toString()}`),
-    ]).then(([qualifiedStaff, availability]) => {
+    const qualified = apiFetch<StaffOptionDto[]>(`salons/${salonId}/booking/staff?serviceIds=${serviceKey}`);
+    const times = apiFetch<AvailabilitySlotDto[]>(`salons/${salonId}/booking/availability?${params.toString()}`);
+    times.catch(() => undefined);
+    void qualified.then(async (qualifiedStaff) => {
       if (seq !== requestSeq.current) return;
       setStaff(qualifiedStaff);
-      if (staffId && !qualifiedStaff.some((item) => item.id === staffId)) setStaffId('');
-      setSlots(availability);
+      // The times asked for someone who cannot do this service are refused: go back to "any" and load again.
+      if (staffId && !qualifiedStaff.some((item) => item.id === staffId)) {
+        const name = roster.find((item) => item.id === staffId)?.displayName;
+        setStaffNote(name ? (hi ? hiText(`${name} चुनी हुई सेवा नहीं करते, इसलिए "कोई भी योग्य कर्मचारी" चुना गया।`) : `${name} does not do the chosen service, so “Any qualified staff” is selected.`) : null);
+        setStaffId('');
+        return;
+      }
+      const availability = await times;
+      if (seq === requestSeq.current) setSlots(availability);
     }).catch((err: unknown) => {
       if (seq === requestSeq.current) setError(err instanceof ApiError ? err.message : 'Could not load qualified staff and available times.');
     });
@@ -141,7 +157,7 @@ export default function InShopAppointmentPanel({ salonId, onBack, onCreated }: {
       {error ? <InlineError message={error} /> : null}
       {created ? <Card>
         <Text style={styles.heading}>{hi ? hiText('अपॉइंटमेंट बुक हो गया') : 'Appointment booked'}</Text>
-        <Text style={styles.body}>{created.guestName} · {localTime(created.slotStart, timeZone)} · {created.serviceNames.join(' + ')}</Text>
+        <Text style={styles.body}>{created.guestName} · {localTime(created.slotStart, timeZone)} · {created.serviceNames.join(' + ')}{created.staffName ? ` · ${created.staffName}` : ''}</Text>
         <Text style={styles.muted}>{hi ? hiText('संदर्भ') : 'Reference'} {created.id.slice(0, 8).toUpperCase()}</Text>
         <Button title={hi ? hiText('बुकिंग पर वापस जाएँ') : 'Return to bookings'} onPress={onBack} style={styles.button} />
       </Card> : <>
@@ -158,11 +174,17 @@ export default function InShopAppointmentPanel({ salonId, onBack, onCreated }: {
           })}
           {total > 0 ? <Text style={styles.muted}>{hi ? hiText(`कुल समय: ${total} मिनट`) : `Combined duration: ${total} minutes`}</Text> : null}
         </Card>
+        <Card><Text style={styles.heading}>{hi ? hiText('कर्मचारी का नाम (वैकल्पिक)') : 'Staff name (optional)'}</Text>
+          <View accessibilityRole="radiogroup">
+            {[{ id: '', displayName: hi ? hiText('कोई भी योग्य कर्मचारी') : 'Any qualified staff' }, ...(staff ?? roster)].map((item) => <Pressable key={item.id || 'any'} accessibilityRole="radio" accessibilityLabel={item.displayName} accessibilityState={{ checked: staffId === item.id }} onPress={() => { setStaffId(item.id); setStaffNote(null); }} style={styles.checkRow}><Text style={styles.check}>{staffId === item.id ? '◉' : '○'}</Text><Text style={styles.body}>{item.displayName}</Text></Pressable>)}
+          </View>
+          {staffNote ? <Text style={styles.muted}>{staffNote}</Text> : null}
+          <Text style={styles.muted}>{serviceKey ? (staff?.length === 0 ? (hi ? hiText('कोई कर्मचारी चुनी हुई सेवाएँ नहीं करता।') : 'No staff member does the chosen services.') : (hi ? hiText('सिर्फ़ चुनी हुई सेवाएँ करने वाले कर्मचारी दिख रहे हैं।') : 'Showing only staff who do the chosen services.')) : (hi ? hiText('सेवा चुनने पर सिर्फ़ उसे करने वाले कर्मचारी दिखेंगे।') : 'After you choose a service, only staff who do it are shown.')}</Text>
+        </Card>
         <Card><Text style={styles.heading}>{hi ? hiText('तारीख और समय') : 'Date and available time'}</Text>
           <TextInput accessibilityLabel={hi ? hiText('अपॉइंटमेंट की तारीख') : 'Appointment date'} value={date} onChangeText={(value) => { setDate(value); setSlotStart(''); }} placeholder="YYYY-MM-DD" autoCapitalize="none" style={styles.input} />
           {slots.filter((item) => item.available).length === 0 ? <Text style={styles.muted}>{serviceKey ? (hi ? hiText('कोई समय उपलब्ध नहीं। तारीख या कर्मचारी चुनें।') : 'No available times. Check the date or selected staff.') : (hi ? hiText('समय देखने के लिए कम से कम एक सेवा चुनें।') : 'Choose at least one service to load available times.')}</Text> : <View style={styles.slotRow}>{slots.filter((item) => item.available).map((item) => <Pressable key={item.slotStart} accessibilityRole="radio" accessibilityLabel={`Appointment slot ${item.slotStart}`} accessibilityState={{ checked: slotStart === item.slotStart }} onPress={() => setSlotStart(item.slotStart)} style={[styles.slot, slotStart === item.slotStart && styles.slotSelected]}><Text style={[styles.slotText, slotStart === item.slotStart && styles.slotTextSelected]}>{localTime(item.slotStart, timeZone)}</Text></Pressable>)}</View>}
         </Card>
-        {serviceKey ? <Card><Text style={styles.heading}>{hi ? hiText('पसंदीदा कर्मचारी (वैकल्पिक)') : 'Preferred staff (optional)'}</Text><Pressable accessibilityRole="radio" accessibilityState={{ checked: !staffId }} onPress={() => setStaffId('')} style={styles.checkRow}><Text style={styles.check}>{!staffId ? '◉' : '○'}</Text><Text style={styles.body}>{hi ? hiText('कोई भी योग्य कर्मचारी') : 'Any qualified staff'}</Text></Pressable>{staff.map((item) => <Pressable key={item.id} accessibilityRole="radio" accessibilityState={{ checked: staffId === item.id }} onPress={() => setStaffId(item.id)} style={styles.checkRow}><Text style={styles.check}>{staffId === item.id ? '◉' : '○'}</Text><Text style={styles.body}>{item.displayName}</Text></Pressable>)}</Card> : null}
         <Card><Text style={styles.heading}>{hi ? hiText('आंतरिक नोट (वैकल्पिक)') : 'Internal note (optional)'}</Text><TextInput accessibilityLabel={hi ? hiText('आंतरिक नोट') : 'Internal note'} value={note} onChangeText={setNote} placeholder={hi ? hiText('ग्राहक को नहीं दिखेगा') : 'Not shown to the customer'} maxLength={500} multiline style={[styles.input, styles.multiline]} /></Card>
         <Button title={busy ? (hi ? hiText('बन रहा है…') : 'Creating…') : (hi ? hiText('अपॉइंटमेंट बनाएँ') : 'Create appointment')} onPress={() => void submit()} loading={busy} disabled={loading} style={styles.button} />
       </>}

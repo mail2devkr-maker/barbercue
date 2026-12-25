@@ -1437,6 +1437,8 @@ export interface QueueEntryDetailDto extends QueueEntryDto {
   // reach the customer; only ever returned by owner/staff dashboard reads and to the customer
   // themselves — never by the public queue status APIs.
   customerPhone: string | null;
+  // The email a shop typed in for a walk-in, under the same visibility rule as the phone. Absent on older servers.
+  customerEmail?: string | null;
   // The display name the customer gave when joining. Null for entries that never provided one
   // (older joins, appointment check-ins) — FastQue stores no customer name anywhere else, so it is
   // never derived from an email or phone.
