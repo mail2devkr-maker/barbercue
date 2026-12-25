@@ -94,9 +94,9 @@ function BookingRow({ booking, isNew, onChanged }: { booking: OwnerBookingDetail
           <Text style={styles.serviceName}>
             {booking.serviceName}
             {isNew && <Text style={styles.newBadge}> {t.newBadge}</Text>}
-            {booking.status === 'CONFIRMED' && booking.customerComingAt ? <Text style={styles.newBadge}> {readsHindi(language) ? hiText('आ रहे हैं') : 'Coming'} </Text> : null}
           </Text>
           <Text style={styles.meta}>{formatSlot(booking.slotStart, language)}</Text>
+          {booking.status === 'CONFIRMED' && booking.customerComingAt ? <Text style={styles.coming}>✓ {readsHindi(language) ? hiText('ग्राहक ने कहा: आ रहा हूँ') : 'The customer said: I am coming'}</Text> : null}
           {booking.customerPhone && <Text style={styles.meta}>{booking.customerPhone}</Text>}
           {(booking.assignedStaffName ?? booking.preferredStaffName) && (
             <Text style={styles.meta}>
@@ -463,7 +463,7 @@ export default function OwnerBookingsScreen({ route, navigation }: Props) {
             />
           }
         >
-          <OwnerVisitChecks key={selectedSalonId} salonId={selectedSalonId} language={language} />
+          <OwnerVisitChecks key={selectedSalonId} salonId={selectedSalonId} language={language} plain />
           {items.length === 0 ? (
             <EmptyState title={t.noBookingsTitle} message={t.noBookingsHint} />
           ) : (
@@ -524,6 +524,7 @@ const makeStyles = ({ color }: ThemeTokens) => StyleSheet.create({
   cardHeadRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   cardHeadText: { flex: 1, paddingRight: space[2] },
   serviceName: { fontFamily: font.displaySemiBold, fontSize: fontSize.base, lineHeight: lineHeightFor(fontSize.base), color: color.ink },
+  coming: { fontFamily: font.bodySemiBold, fontSize: fontSize.sm, lineHeight: lineHeightFor(fontSize.sm), color: color.success, marginTop: 2 },
   newBadge: { fontFamily: font.bodyBold, fontSize: 10, color: ON_ACCENT, backgroundColor: '#2e7d32' },
   meta: { fontFamily: font.bodyRegular, fontSize: fontSize.sm, lineHeight: lineHeightFor(fontSize.sm), color: color.muted, marginTop: 2 },
   statusBadge: {

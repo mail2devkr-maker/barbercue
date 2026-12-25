@@ -17,11 +17,10 @@ jest.mock('../../../lib/realtime', () => ({
 jest.mock('../../ui', () => {
   const { Pressable, Text, View } = require('react-native');
   const { createElement } = require('react');
-  return {
-    PremiumButton: ({ title, onPress, disabled }: { title: string; onPress: () => void; disabled?: boolean }) =>
-      createElement(Pressable, { accessibilityRole: 'button', accessibilityLabel: title, disabled, onPress }, createElement(Text, null, title)),
-    PremiumCard: ({ children }: { children: React.ReactNode }) => createElement(View, null, children),
-  };
+  const Button = ({ title, onPress, disabled }: { title: string; onPress: () => void; disabled?: boolean }) =>
+    createElement(Pressable, { accessibilityRole: 'button', accessibilityLabel: title, disabled, onPress }, createElement(Text, null, title));
+  const Card = ({ children }: { children: React.ReactNode }) => createElement(View, null, children);
+  return { Button, Card, PremiumButton: Button, PremiumCard: Card };
 });
 
 const fetchMock = apiFetch as jest.Mock;
