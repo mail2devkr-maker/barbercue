@@ -67,7 +67,6 @@ export class BookingInfoController {
       query.serviceIds,
       query.date,
       query.staffId,
-      query.staffAware === 'true',
     );
   }
 

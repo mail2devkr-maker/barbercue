@@ -139,7 +139,6 @@ describe('InShopAppointmentPanel', () => {
     await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Service Haircut' })).toBeTruthy());
     await act(async () => { fireEvent.press(screen.getByRole('checkbox', { name: 'Service Haircut' })); });
     expect(await screen.findByRole('radio', { name: '12:30 PM' })).toBeTruthy();
-    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('staffAware=true'));
     expect(screen.queryByText('1:30 PM')).toBeNull();
 
     await act(async () => { fireEvent.press(screen.getByRole('radio', { name: 'Adam' })); });

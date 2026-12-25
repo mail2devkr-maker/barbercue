@@ -497,8 +497,8 @@ export class AvailabilityService {
   }
 
   /**
-   * The staffAware "any staff" rule of getAvailability, checked again when an in-shop appointment is
-   * saved: a qualified person must be working and free, beyond those needed by overlapping bookings
+   * The "Any Staff" rule of getAvailability, checked again when an appointment that names nobody is
+   * saved or moved: a qualified person must be working and free, beyond those needed by overlapping bookings
    * that name nobody. Call it under the per-salon lock.
    */
   async assertSomeStaffFree(
@@ -508,6 +508,7 @@ export class AvailabilityService {
     slotStart: Date,
     slotEnd: Date,
     bufferMinutes: number,
+    excludeBookingId?: string,
   ): Promise<void> {
     const timeZone = await this.resolveTimeZoneOrThrow(salonId);
     const shifts = await this.qualifiedStaffShifts(
@@ -517,25 +518,13 @@ export class AvailabilityService {
       utcToZonedDateStr(slotStart, timeZone),
       timeZone,
     );
-    let free = 0;
-    for (const shift of shifts) {
-      if (!shift.worksDuring(slotStart, slotEnd)) continue;
-      const check = await this.reservations.isStaffFreeForInterval(
-        db,
-        salonId,
-        shift.id,
-        slotStart,
-        slotEnd,
-        { bufferMinutes },
-      );
-      if (check.free) free += 1;
-    }
     const padMs = bufferMs({ bufferMinutes });
     const unnamed = await db.booking.findMany({
       where: {
         salonId,
         ...this.reservations.reservingBookingWhere(),
         preferredStaffId: null,
+        ...(excludeBookingId ? { id: { not: excludeBookingId } } : {}),
         slotStart: { lt: new Date(slotEnd.getTime() + padMs) },
         slotEnd: { gt: new Date(slotStart.getTime() - padMs) },
       },
@@ -560,7 +549,20 @@ export class AvailabilityService {
           select: { id: true },
         })
       : [];
-    if (free > unnamed.length - seated.length) return;
+    const needed = unnamed.length - seated.length;
+    let free = 0;
+    for (const shift of shifts) {
+      if (!shift.worksDuring(slotStart, slotEnd)) continue;
+      const check = await this.reservations.isStaffFreeForInterval(
+        db,
+        salonId,
+        shift.id,
+        slotStart,
+        slotEnd,
+        { bufferMinutes, excludeBookingId },
+      );
+      if (check.free && ++free > needed) return;
+    }
     throw new AppException(
       BookingErrorCode.SLOT_FULL,
       'No staff member is free at this time. Please choose another time.',
@@ -578,7 +580,7 @@ export class AvailabilityService {
    * same "0 rows = unrestricted" fallback qualifiedStaffWhere already uses for StaffService) AND
    * makes that specific barber's own exclusivity authoritative: a slot where the pool has spare
    * capacity is still marked unavailable if this exact barber already holds a conflicting booking.
-   * "Any Staff" (no staffId) is unaffected by this and continues to reflect pool capacity alone —
+   * "Any Staff" (no staffId) needs pool capacity AND a qualified person who works then and is free —
    * see BookingsService.create()/reschedule(), which enforce the identical rule at write time so
    * the grid a customer sees here can never disagree with what booking actually allows.
    */
@@ -587,7 +589,6 @@ export class AvailabilityService {
     serviceIds: string[],
     date: string,
     staffId?: string,
-    staffAware = false,
   ): Promise<AvailabilitySlotDto[]> {
     const salon = await this.getSalonOrThrow(salonId);
     // Live-visit add-on mission: the shop's planning gap after every service (0 = none). Every other
@@ -753,17 +754,16 @@ export class AvailabilityService {
       serviceIds,
     );
 
-    // staffAware "any staff": who could take the appointment, and when each of them works that day.
-    const shifts =
-      staffAware && !staffId
-        ? await this.qualifiedStaffShifts(
-            this.prisma,
-            salonId,
-            serviceIds,
-            date,
-            timeZone,
-          )
-        : null;
+    // "Any Staff": who could take the appointment, and when each of them works that day.
+    const shifts = !staffId
+      ? await this.qualifiedStaffShifts(
+          this.prisma,
+          salonId,
+          serviceIds,
+          date,
+          timeZone,
+        )
+      : null;
     // A booking whose customer is already with a staff member holds that person, not "someone".
     const seatedBookingIds = new Set(projectedSessions.map((s) => s.bookingId));
 
@@ -797,8 +797,7 @@ export class AvailabilityService {
             checkEnd,
           ),
       );
-      // Pool capacity governs "Any Staff" bookability regardless of who holds each overlapping
-      // slot. A specific requested staffId additionally needs that exact professional free — the
+      // Pool capacity always applies, regardless of who holds each overlapping slot. A specific requested staffId additionally needs that exact professional free — the
       // pool could have room while that one named barber is already taken, and vice versa.
       const isTaken = (id: string) =>
         overlappingBookings.some((b) => b.preferredStaffId === id) ||
@@ -834,7 +833,7 @@ export class AvailabilityService {
         slotEnd: slotEnd.toISOString(),
         available,
         state: available ? 'AVAILABLE' : 'OCCUPIED',
-        ...(staffAware && staffTaken ? { staffBusy: true as const } : {}),
+        ...(staffTaken ? { staffBusy: true as const } : {}),
       });
     }
     return slots;

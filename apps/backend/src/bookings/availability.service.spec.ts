@@ -71,6 +71,10 @@ describe('AvailabilityService', () => {
         { provide: PrismaService, useValue: prisma },
       ],
     }).compile();
+    // Default: as many qualified people as the mocked count, all free and with no saved hours.
+    prisma.salonStaff.findMany.mockImplementation(async () =>
+      Array.from({ length: (await prisma.salonStaff.count({})) ?? 0 }, (_, i) => ({ id: `st${i + 1}` })),
+    );
     service = moduleRef.get(AvailabilityService);
   });
 
@@ -505,7 +509,7 @@ describe('AvailabilityService', () => {
       });
     });
 
-    describe('staffAware (owner New booking)', () => {
+    describe('staff who are working and free', () => {
       const day = futureDateString(2);
       const [y, m, d] = day.split('-').map(Number);
       const at = (h: number, min = 0) => new Date(Date.UTC(y, m - 1, d, h, min) - 330 * 60_000);
@@ -529,13 +533,11 @@ describe('AvailabilityService', () => {
           { staffId: 'st1', openTime: '10:00', closeTime: '18:00', isClosed: false },
           { staffId: 'st2', openTime: '09:00', closeTime: '20:00', isClosed: true },
         ]);
-        const slots = await service.getAvailability('s1', ['sv1'], day, undefined, true);
+        const slots = await service.getAvailability('s1', ['sv1'], day);
         expect(find(slots, 9)).toMatchObject({ available: false });
         expect(find(slots, 10)).toMatchObject({ available: true });
         expect(find(slots, 17, 30)).toMatchObject({ available: true });
         expect(find(slots, 17, 45)).toMatchObject({ available: false });
-        const customer = await service.getAvailability('s1', ['sv1'], day);
-        expect(find(customer, 9)).toMatchObject({ available: true });
       });
 
       it('hides a time when the only person working is taken, or is needed by a booking that names nobody', async () => {
@@ -543,19 +545,17 @@ describe('AvailabilityService', () => {
           { staffId: 'st2', openTime: '09:00', closeTime: '20:00', isClosed: true },
         ]);
         prisma.booking.findMany.mockResolvedValue([bookingAt('b1', 11, 'st1'), bookingAt('b2', 13, null)]);
-        const slots = await service.getAvailability('s1', ['sv1'], day, undefined, true);
+        const slots = await service.getAvailability('s1', ['sv1'], day);
         expect(find(slots, 11)).toMatchObject({ available: false });
         expect(find(slots, 12)).toMatchObject({ available: true });
         expect(find(slots, 13)).toMatchObject({ available: false });
       });
 
-      it('marks the chosen person busy, and only when asked to', async () => {
+      it('marks the chosen person busy, only at the taken time', async () => {
         prisma.booking.findMany.mockResolvedValue([bookingAt('b1', 11, 'st1')]);
-        const slots = await service.getAvailability('s1', ['sv1'], day, 'st1', true);
+        const slots = await service.getAvailability('s1', ['sv1'], day, 'st1');
         expect(find(slots, 11)).toMatchObject({ available: false, staffBusy: true });
         expect(find(slots, 12)).not.toHaveProperty('staffBusy');
-        const plain = await service.getAvailability('s1', ['sv1'], day, 'st1');
-        expect(find(plain, 11)).not.toHaveProperty('staffBusy');
       });
     });
 
@@ -677,7 +677,7 @@ describe('AvailabilityService', () => {
         expect(slot).toMatchObject({ available: true, state: 'AVAILABLE' });
       });
 
-      it('"Any Staff" (no staffId) is unaffected by a specific barber being taken — pool capacity alone governs it', async () => {
+      it('"Any Staff" (no staffId) stays available when one specific barber is taken but others are free', async () => {
         prisma.salonStaff.count.mockResolvedValue(5);
         prisma.chair.count.mockResolvedValue(5);
         prisma.operatingHours.findUnique.mockResolvedValue({

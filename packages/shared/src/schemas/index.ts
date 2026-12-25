@@ -162,9 +162,6 @@ export const availabilityQuerySchema = z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/, "date must be in YYYY-MM-DD format"),
     staffId: z.string().uuid().optional(),
-    // Owner's New booking: without a staffId, a time is free only when a qualified staff member is
-    // working and not taken; with one, that person's taken times are marked `staffBusy`.
-    staffAware: z.enum(["true", "false"]).optional(),
   })
   .superRefine(checkServiceSelection)
   .transform(normalizeServiceSelection);

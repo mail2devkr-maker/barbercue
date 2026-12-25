@@ -112,7 +112,7 @@ export default function InShopAppointmentPanel({ salonId, onBack, onCreated }: {
     setSlotStart('');
     // After a refused save the times load again; the reason must stay on screen.
     if (keepError.current) keepError.current = false; else setError(null);
-    const params = new URLSearchParams({ serviceIds: serviceKey, date, staffAware: 'true', ...(staffId ? { staffId } : {}) });
+    const params = new URLSearchParams({ serviceIds: serviceKey, date, ...(staffId ? { staffId } : {}) });
     const qualified = apiFetch<StaffOptionDto[]>(`salons/${salonId}/booking/staff?serviceIds=${serviceKey}`);
     const times = apiFetch<AvailabilitySlotDto[]>(`salons/${salonId}/booking/availability?${params.toString()}`);
     times.catch(() => undefined);
