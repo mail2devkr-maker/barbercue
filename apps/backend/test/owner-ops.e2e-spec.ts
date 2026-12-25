@@ -2335,10 +2335,48 @@ maybe('Owner operations (e2e, disposable local database)', () => {
       await api('get', known, tok.outsider).expect(403);
       await api('post', known, tok.outsider).send({ contacts, save: true }).expect(403);
       const page = (await api('get', `${known}?q=Asha`, tok.owner).expect(200)).body;
-      expect(page.items).toEqual([{ id: expect.any(String), phone: `+91${listed}`, name: 'Asha' }]);
+      expect(page.items).toEqual([{ id: expect.any(String), phone: `+91${listed}`, name: 'Asha', invitedAt: null }]);
+      // The shop opened a WhatsApp invitation for this person: remembered, and only by the shop itself.
+      await api('post', `${known}/${page.items[0].id}/invited`, tok.outsider).expect(403);
+      await api('post', `${known}/${page.items[0].id}/invited`, tok.owner).expect(200);
+      expect((await api('get', `${known}?q=Asha`, tok.owner).expect(200)).body.items[0].invitedAt).toEqual(expect.any(String));
       await api('delete', `${known}/${page.items[0].id}`, tok.outsider).expect(403);
       await api('delete', `${known}/${page.items[0].id}`, tok.owner).expect(200);
       expect(await directory('existing')).toEqual([[b.id, true]]);
+    });
+
+    it('calls back customers who have not come for a month: one message each, never to those who switched offers off', async () => {
+      const visit = async (label: string, daysAgo: number, status: 'COMPLETED' | 'CANCELLED' = 'COMPLETED') => {
+        const user = await makeUser(`back-${label}`, Role.CUSTOMER, null);
+        await prisma.queueEntry.create({
+          data: {
+            salonId: ids.salon, serviceId: ids.haircut, customerId: user.id, source: 'WALK_IN', tokenNumber: 9970 + daysAgo,
+            status, joinedAt: new Date(Date.now() - daysAgo * 86_400_000), contactName: label,
+          },
+        });
+        return user.id;
+      };
+      const away = await visit('away', 40);
+      const recent = await visit('recent', 5);
+      const never = await visit('never', 41, 'CANCELLED');
+      const off = await visit('off', 42);
+      await prisma.notificationPreference.create({ data: { userId: off, channel: 'IN_APP', category: 'PROMOTIONAL', enabled: false } });
+
+      const winBack = `dashboard/salons/${ids.salon}/win-back`;
+      const mine = [away, recent, never, off];
+      type Person = { key: string; name: string | null; invitedAt: string | null };
+      const people = async () => ((await api('get', winBack, tok.owner).expect(200)).body.people as Person[]).filter((p) => mine.includes(p.key));
+      const messages = () => prisma.notification.count({ where: { userId: { in: mine }, type: 'shop.win_back' } });
+
+      expect(await people()).toEqual([expect.objectContaining({ key: away, name: 'away', invitedAt: null })]);
+      await api('get', winBack, tok.outsider).expect(403);
+      await api('post', winBack, tok.outsider).expect(403);
+
+      expect((await api('post', winBack, tok.owner).expect(200)).body.sent).toBeGreaterThanOrEqual(1);
+      expect(await messages()).toBe(1);
+      expect((await people())[0].invitedAt).toEqual(expect.any(String));
+      expect((await api('post', winBack, tok.owner).expect(200)).body).toEqual({ sent: 0 });
+      expect(await messages()).toBe(1);
     });
 
     it('advances signed customer-directory keysets across timestamp ties and null visits in PostgreSQL', async () => {
