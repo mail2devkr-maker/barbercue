@@ -81,6 +81,7 @@ export function OwnerSoundAlertsCard({ onChooseVoice }: { onChooseVoice?: () => 
           value={profile.enabled}
           onValueChange={(enabled) => { void setMobileOwnerVoiceProfile({ ...profile, enabled }); }}
           trackColor={{ true: color.accent }}
+          thumbColor="#fff"
         />
       </View>
       {profile.enabled ? <Text style={styles.switchNote}>{say('Hear nothing? Turn up the volume and turn off silent mode.', 'कुछ सुनाई नहीं दिया? वॉल्यूम बढ़ाएँ और साइलेंट मोड बंद करें।')}</Text> : null}

@@ -501,7 +501,7 @@ export const LiveQueuePanel = forwardRef<LiveQueuePanelHandle, { salonId: string
 
   // Owners have this card in Shop settings, one tap away; staff have no settings page, so it stays here for them.
   const chairStatus = ownerTools ? (
-    <Button title={hi ? hiText('कुर्सी ऑनलाइन / ऑफ़लाइन करें') : 'Set chairs online / offline'} variant="outline" onPress={() => navigationRef.navigate('OwnerShopTab', { screen: 'OwnerSettings' })} style={styles.chairsLink} />
+    <Button title={hi ? hiText('कुर्सी ऑनलाइन / ऑफ़लाइन करें') : 'Set chairs online / offline'} variant="outline" onPress={() => navigationRef.navigate('OwnerShopTab', { screen: 'OwnerSettings', initial: false })} style={styles.chairsLink} />
   ) : <ChairStatusCard salonId={salonId} chairs={data.chairs} onChanged={() => load(true)} />;
 
   // Website parity (LiveQueueConsole): Completed today / No-show / History views from the server's
