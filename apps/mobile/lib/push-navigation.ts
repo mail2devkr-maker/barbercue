@@ -9,7 +9,9 @@ export type OwnerBookingPushData =
   | (OwnerBookingPushBase & { type: 'booking.rescheduled' })
   | (OwnerBookingPushBase & { type: 'booking.cancelled' })
   | (OwnerBookingPushBase & { type: 'booking.arrival_check' })
-  | (OwnerBookingPushBase & { type: 'booking.visit_check' });
+  | (OwnerBookingPushBase & { type: 'booking.visit_check' })
+  /** "Good morning": about the shop, not one booking; opens that shop's dashboard. */
+  | { type: 'shop.morning_report'; salonId: string };
 type OwnerBookingPushListener = (payload: OwnerBookingPushData) => boolean;
 
 export type CustomerBookingPushData = {
@@ -72,6 +74,8 @@ const customerBookingPushListeners = new Set<CustomerBookingPushListener>();
 export function parseOwnerBookingPushData(value: unknown): OwnerBookingPushData | null {
   if (!value || typeof value !== 'object') return null;
   const data = value as Record<string, unknown>;
+  if (data.type === 'shop.morning_report')
+    return typeof data.salonId === 'string' && data.salonId ? { type: data.type, salonId: data.salonId } : null;
   if (
     data.type !== 'booking.created' &&
     data.type !== 'booking.rescheduled' &&
@@ -84,7 +88,7 @@ export function parseOwnerBookingPushData(value: unknown): OwnerBookingPushData 
   return { type: data.type, salonId: data.salonId, bookingId: data.bookingId };
 }
 
-/** A shop's message to its customer (an offer, or "time for your next visit"): opens that shop's booking page. */
+/** An offer, "time for your next visit", or a time that opened: opens that shop's booking page. */
 export type ShopMessagePushData = { path: string };
 type ShopMessagePushListener = (payload: ShopMessagePushData) => boolean;
 let pendingShopMessagePush: ShopMessagePushData | null = null;
@@ -93,7 +97,7 @@ const shopMessagePushListeners = new Set<ShopMessagePushListener>();
 export function parseShopMessagePushData(value: unknown): ShopMessagePushData | null {
   if (!value || typeof value !== 'object') return null;
   const data = value as Record<string, unknown>;
-  if (data.type !== 'shop.win_back' && data.type !== 'shop.offer') return null;
+  if (data.type !== 'shop.win_back' && data.type !== 'shop.offer' && data.type !== 'booking.time_open') return null;
   // Only a booking page of this app, never another address.
   return typeof data.path === 'string' && /^book\/[\w-]+(\?[\w=&%-]*)?$/.test(data.path) ? { path: `/${data.path}` } : null;
 }

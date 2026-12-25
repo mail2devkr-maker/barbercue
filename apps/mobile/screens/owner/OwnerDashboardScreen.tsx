@@ -7,6 +7,7 @@ import {
   SHOP_CLOSED_TODAY_MESSAGE,
   SalonSetupErrorCode,
   SalonStatus,
+  type MorningTask,
   type OwnerBookingDetailDto,
   type OwnerBookingFilter,
   type PaginatedResult,
@@ -30,6 +31,7 @@ import { Icon3D, type Icon3DTone } from '../../components/dashboard/Icon3D';
 import { DASHBOARD_ART } from '../../components/dashboard/FloatingArt';
 import { OwnerLocationNudge } from '../../components/owner/OwnerLocationNudge';
 import { OwnerVisitChecks } from '../../components/owner/OwnerVisitChecks';
+import { OwnerMorningReport } from '../../components/owner/OwnerMorningReport';
 import type { OwnerTabParamList } from '../../navigation/OwnerNavigator';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
 import { hiText } from '../../lib/hi-text';
@@ -290,6 +292,15 @@ export default function OwnerDashboardScreen() {
       : []),
   ];
 
+  const openTask = (task: MorningTask) => {
+    if (task === 'visit_checks') navigation.navigate('OwnerBookingsTab');
+    else if (task === 'location') navigation.navigate('OwnerShopTab', { screen: 'OwnerShop', params: { openLocation: true }, initial: false });
+    else if (task === 'win_back') navigation.navigate('OwnerShopTab', { screen: 'OwnerCustomers', initial: false });
+    else if (task === 'photos') navigation.navigate('OwnerShopTab', { screen: 'OwnerPhotosVideos', initial: false });
+    else if (task === 'share') navigation.navigate('OwnerShopTab', { screen: 'OwnerQrPoster', initial: false });
+    else navigation.navigate('OwnerShopTab', { screen: 'OwnerBusiness', params: { initialPanel: task === 'offer' ? 'offers' : 'invoices' }, initial: false });
+  };
+
   // The bell sits in the top-right corner of the cover hero when a cover photo is shown, else in the
   // header row (owner report 16 Nov: it had dropped below the hero).
   const bell = (
@@ -362,6 +373,8 @@ export default function OwnerDashboardScreen() {
       )}
 
       {selectedSalonId && <OwnerVisitChecks key={selectedSalonId} salonId={selectedSalonId} language={language} />}
+
+      {selectedSalonId && <OwnerMorningReport key={`report-${selectedSalonId}`} salonId={selectedSalonId} language={language} onTask={openTask} />}
 
       {selectedSalonId && <CapacitySummaryPanel salonId={selectedSalonId} />}
 

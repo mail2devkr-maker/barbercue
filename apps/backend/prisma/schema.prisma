@@ -660,6 +660,7 @@ model User {
   ledgerEntries                 CustomerLedgerEntry[]
   auditLogs                     AuditLog[]
   favoriteSalons                CustomerFavorite[]
+  slotWaits                     SlotWait[]
   recentSalonViews              CustomerRecentSalonView[]
   inventoryMovements            InventoryMovement[]
   globalProductsCreated  GlobalProduct[] @relation("GlobalProductCreator")
@@ -1451,6 +1452,8 @@ model Salon {
   email                             String?
   description                       String?
   status                            SalonStatus @default(PENDING)
+  // The shop's calendar day (YYYY-MM-DD) for which its owner got the morning report.
+  morningReportDate                 String?     @db.VarChar(10)
   // Shop deletion workflow (owner decision 3 Dec 2026): a co-founder/admin REQUESTS deletion (the
   // shop leaves the admin dashboard), a platform admin CONFIRMS (fresh TOTP) or cancels. A confirmed
   // deletion suspends the shop (hidden from customers) and stays restorable for 30 days. Nothing is
@@ -1531,6 +1534,7 @@ model Salon {
   contactConsents              ContactConsentRecord[]
   knownCustomers               SalonKnownCustomer[]
   customerInvites              SalonCustomerInvite[]
+  slotWaits                    SlotWait[]
   bookings                    Booking[]
   bookingAttributionCampaigns BookingAttributionCampaign[]
   queueEntries                QueueEntry[]
@@ -3931,6 +3935,30 @@ model SalonCustomerInvite {
 
   @@unique([salonId, kind, person])
   @@map("salon_customer_invites")
+}
+
+// "Tell me when a time opens": a customer who found no suitable time on this day at this shop. Told when a booking
+// of the day is cancelled or moved; no time is held. Rows go when the day is over.
+model SlotWait {
+  id          String     @id @default(uuid())
+  salonId     String
+  salon       Salon      @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  customerId  String
+  customer    User       @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  // The shop's calendar day, YYYY-MM-DD.
+  day         String     @db.VarChar(10)
+  serviceIds  String[]
+  // Only with this barber; null = anyone.
+  staffId     String?
+  // Times this person already saw as free, or was told about: never announced again.
+  knownStarts DateTime[]
+  toldCount   Int        @default(0)
+  createdAt   DateTime   @default(now())
+
+  @@unique([salonId, day, customerId])
+  @@index([customerId])
+  @@index([day])
+  @@map("slot_waits")
 }
 
 model CustomerFavorite {

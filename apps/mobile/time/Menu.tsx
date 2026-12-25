@@ -15,6 +15,8 @@ import { Bar, Chip, Frame, Ghost, Logo, Quiet, Row, T, Tap, Title } from './part
 import { useSay } from './say';
 import { lastViewedLabel } from '../lib/customer-dashboard';
 
+const SHOP_MESSAGES: string[] = ['shop.offer', 'shop.win_back', 'booking.time_open'];
+
 function Line({ title, note, icon, onPress }: { title: string; note?: string; icon?: IconName; onPress: () => void }) {
   const look = useLook();
   return (
@@ -152,7 +154,12 @@ export function News() {
               : items.map((n) => (
                 <Tap key={n.id} onPress={() => open(n)} label={notificationTypeLabel(language, n.type)} style={{ flexDirection: 'row', gap: 12, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: look.line }}>
                   <View style={{ width: 9, height: 9, borderRadius: 5, marginTop: 7, backgroundColor: n.readAt ? 'transparent' : look.pink }} />
-                  <View style={{ flex: 1 }}><T size={17} weight={700}>{notificationTypeLabel(language, n.type)}</T><T size={15} color={look.mut}>{lastViewedLabel(n.createdAt, language)}</T></View>
+                  <View style={{ flex: 1 }}>
+                    <T size={17} weight={700}>{notificationTypeLabel(language, n.type)}</T>
+                    {/* Same as the website's bell: which shop, and which time. */}
+                    {SHOP_MESSAGES.includes(n.type) && typeof n.payload?.serviceName === 'string' ? <T size={15}>{n.payload.serviceName}</T> : null}
+                    <T size={15} color={look.mut}>{lastViewedLabel(n.createdAt, language)}</T>
+                  </View>
                 </Tap>
               ))}
         {next && items?.length ? <Tap onPress={() => void load(next)} label={say('Show older', 'पुरानी दिखाएँ')} style={{ minHeight: 56, justifyContent: 'center' }}><T weight={700} color={look.pink}>{say('Show older', 'पुरानी दिखाएँ')}</T></Tap> : null}

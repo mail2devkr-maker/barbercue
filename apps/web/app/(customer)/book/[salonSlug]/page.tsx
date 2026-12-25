@@ -26,10 +26,10 @@ export default async function BookPage({
   searchParams,
 }: {
   params: Promise<BookPageParams>;
-  searchParams: Promise<{ city?: string; country?: string; style?: string; serviceId?: string; staffId?: string; offer?: string }>;
+  searchParams: Promise<{ city?: string; country?: string; style?: string; serviceId?: string; staffId?: string; offer?: string; date?: string }>;
 }) {
   const { salonSlug } = await params;
-  const { city, country, style, serviceId, staffId, offer } = await searchParams;
+  const { city, country, style, serviceId, staffId, offer, date } = await searchParams;
   // Multi-service booking core mission — `serviceId` accepts a comma-separated list (set by
   // rebookUrl/AI Style Advisor hand-off) so "Book again" can carry a previous appointment's
   // COMPLETE service selection, not just its first service. A bare single id still works
@@ -89,6 +89,8 @@ export default async function BookPage({
         // already made on the original booking — default to "Any Staff" (null) rather than leaving
         // the picker unset, unless a specific staffId was actually carried over.
         initialStaffId={initialServiceIds ? (staffId ?? null) : undefined}
+        // "A time opened" message: straight to the times of that day.
+        initialDate={initialServiceIds && /^\d{4}-\d{2}-\d{2}$/.test(date ?? "") ? date : undefined}
       />
       {publicStatus && <div className={styles.snapshot}><PublicSalonStatus status={publicStatus} compact /></div>}
     </main>

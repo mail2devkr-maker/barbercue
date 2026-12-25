@@ -27,6 +27,6 @@ import { CancellationCourtesyWaiverService } from './cancellation-courtesy-waive
     WinBackService,
     CancellationCourtesyWaiverService,
   ],
-  exports: [DashboardCustomersService],
+  exports: [DashboardCustomersService, WinBackService],
 })
 export class DashboardCustomersModule {}

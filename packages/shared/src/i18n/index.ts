@@ -16,6 +16,7 @@
 
 import { Language } from '../enums';
 import { NOTIFICATION_TYPES, type NotificationType } from '../types';
+import { morningTaskText, type MorningTaskDto } from '../morning-report';
 import { hinglishCopy } from './hinglish';
 
 export { hinglishCopy, toHinglish } from './hinglish';
@@ -2776,6 +2777,7 @@ const enNotificationTypeLabels: NotificationTypeLabels = {
   'owner.walk_in.joined': 'New walk-in',
   'shop.offer': 'Offer from your shop',
   'shop.win_back': 'Time for your next visit',
+  'booking.time_open': 'A time opened',
   'style.look.ready': 'Your new look is ready',
   'queue.feedback_request': 'How was your visit? Rate it',
   'staff.assigned': 'You were assigned a customer',
@@ -2846,6 +2848,7 @@ const hiNotificationTypeLabels: NotificationTypeLabels = {
   'owner.walk_in.joined': 'नया वॉक-इन',
   'shop.offer': 'आपकी दुकान का ऑफ़र',
   'shop.win_back': 'अगली विज़िट का समय',
+  'booking.time_open': 'एक समय खुला है',
   'style.look.ready': 'आपका नया लुक तैयार है',
   'queue.feedback_request': 'आपकी विज़िट कैसी रही? रेटिंग दें',
   'staff.assigned': 'आपको एक ग्राहक सौंपा गया',
@@ -2939,6 +2942,10 @@ export interface PushCopy {
   appointmentComing(input: { day: 'today' | 'tomorrow'; shopName: string; serviceName: string | null; timeText: string | null; answered: boolean }): { title: string; body: string };
   /** To the shop, after appointments nobody closed: did the customer come? */
   visitCheck(input: { count: number; serviceName: string | null; timeText: string | null }): { title: string; body: string };
+  /** To the shop owner in the morning: today, yesterday and the first things to do. */
+  morningReport(input: { shopName: string; bookings: number; firstTime: string | null; customers: number; earnings: string | null; tasks: MorningTaskDto[] }): { title: string; body: string };
+  /** To a customer who waits for a time on a day: `when` is one that just became free. */
+  timeOpen(input: { shopName: string; when: string }): { title: string; body: string };
   /** To a customer who has not come for a month, when the shop asks them back. */
   winBack(input: { shopName: string }): { title: string; body: string };
   /** Owner-operations mission — CUSTOMER-facing push when the shop cancels their appointment.
@@ -2990,6 +2997,18 @@ const enPush: PushCopy = {
       count > 1
         ? `${count} appointments are waiting for your answer: yes or no.`
         : `${[serviceName, timeText].filter(Boolean).join(', ') || 'An appointment'} is over. Tell FastQue yes or no.`,
+  }),
+  morningReport: ({ shopName, bookings, firstTime, customers, earnings, tasks }) => ({
+    title: bookings > 0 ? `${shopName}: ${bookings} booking${bookings === 1 ? '' : 's'} today` : `Good morning, ${shopName}`,
+    body: [
+      firstTime && `First at ${firstTime}.`,
+      (customers > 0 || earnings) && `Yesterday: ${[customers > 0 && `${customers} customer${customers === 1 ? '' : 's'}`, earnings].filter(Boolean).join(', ')}.`,
+      tasks.length > 0 && `To do: ${tasks.slice(0, 2).map((t) => morningTaskText(Language.EN, t)).join(', ')}.`,
+    ].filter(Boolean).join(' '),
+  }),
+  timeOpen: ({ shopName, when }) => ({
+    title: `A time opened at ${shopName}`,
+    body: `${when} is free now. The first to book gets it.`,
   }),
   winBack: ({ shopName }) => ({
     title: shopName,
@@ -3046,6 +3065,18 @@ const hiPush: PushCopy = {
       count > 1
         ? `${count} अपॉइंटमेंट पर आपका जवाब बाकी है: हाँ या नहीं।`
         : `${[serviceName, timeText].filter(Boolean).join(', ') || 'एक अपॉइंटमेंट'} का समय पूरा हुआ। हाँ या नहीं बताएँ।`,
+  }),
+  morningReport: ({ shopName, bookings, firstTime, customers, earnings, tasks }) => ({
+    title: bookings > 0 ? `${shopName}: आज ${bookings} बुकिंग` : `सुप्रभात, ${shopName}`,
+    body: [
+      firstTime && `पहली ${firstTime} पर।`,
+      (customers > 0 || earnings) && `कल: ${[customers > 0 && `${customers} ग्राहक`, earnings].filter(Boolean).join(', ')}।`,
+      tasks.length > 0 && `आज करें: ${tasks.slice(0, 2).map((t) => morningTaskText(Language.HI, t)).join(', ')}।`,
+    ].filter(Boolean).join(' '),
+  }),
+  timeOpen: ({ shopName, when }) => ({
+    title: `${shopName} में समय खुला है`,
+    body: `${when} अब ख़ाली है। जो पहले बुक करेगा, उसे मिलेगा।`,
   }),
   winBack: ({ shopName }) => ({
     title: shopName,

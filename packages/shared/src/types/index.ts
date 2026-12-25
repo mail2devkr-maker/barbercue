@@ -1668,6 +1668,8 @@ export const NOTIFICATION_TYPES = [
   "shop.offer",
   // The shop asks a customer who has not come for a month to book again. Respects the PROMOTIONAL preference.
   "shop.win_back",
+  // The customer asked to be told when a time opens on a day: a booking of that day was cancelled or moved.
+  "booking.time_open",
   "style.look.ready",
   // P0 arrival-alert mission — the T-5-minute "has this customer arrived?" nudge, distinct from
   // 'owner.booking.no_show' (a terminal, financially-consequential state) and from
@@ -1744,6 +1746,7 @@ export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 const CUSTOMER_ACTIVITY_TYPES: ReadonlySet<NotificationType> = new Set<NotificationType>([
   "shop.offer",
   "shop.win_back",
+  "booking.time_open",
   "style.look.ready",
   "booking.confirmed",
   "booking.cancelled",

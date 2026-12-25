@@ -102,6 +102,11 @@ export class WinBackService {
     };
   }
 
+  /** How many are on the list and were not asked this month, for the shop's morning report. */
+  async waiting(salonId: string, now: Date): Promise<number> {
+    return (await this.people(salonId, now)).filter((p) => !p.invitedAt).length;
+  }
+
   /** One press: an in-app message to everyone on the list who has an account and was not asked this month. */
   async send(userId: string, salonId: string): Promise<WinBackSendResultDto> {
     await this.salonAccess.assertOwnerAccess(userId, salonId);

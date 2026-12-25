@@ -564,6 +564,7 @@ export const DASHBOARD_PATHS = {
   customerDirectory: 'directory',
   knownCustomers: 'known-customers',
   winBack: 'win-back',
+  morningReport: 'morning-report',
   invited: 'invited',
   customerServices: 'services',
   // Read-only provider-free queries against the salon's deterministic Owner Overview data.

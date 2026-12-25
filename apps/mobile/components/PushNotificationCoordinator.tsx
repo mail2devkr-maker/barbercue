@@ -174,7 +174,7 @@ export function PushNotificationCoordinator() {
       return;
     }
     // "Did the customer come?" waits quietly in the list; there is nothing to speak.
-    if (payload.type === 'booking.visit_check') return;
+    if (payload.type === 'booking.visit_check' || payload.type === 'shop.morning_report') return;
     setTimeout(() => {
       if (!isOwner(currentUserRef.current)) return;
       const activeLanguage = languageRef.current;

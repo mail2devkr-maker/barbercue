@@ -142,8 +142,24 @@ type BookingWithDetails = Prisma.BookingGetPayload<{
   include: typeof bookingDetailInclude;
 }>;
 
+/** A booked time that is free again. */
+export interface FreedTime {
+  salonId: string;
+  slotStart: Date;
+  slotEnd: Date;
+  /** Who gave it up; needs no message about it. */
+  customerId: string | null;
+}
+
 @Injectable()
 export class BookingsService {
+  /** Set by SlotWaitsService: tells customers who wait for a time on that day. Never throws, never awaited. */
+  onTimeFreed?: (freed: FreedTime) => void;
+  /** Set by SlotWaitsService: this customer has chosen a time, so they no longer wait for one on that day. */
+  onTimeTaken?: (
+    taken: Pick<FreedTime, 'salonId' | 'slotStart' | 'customerId'>,
+  ) => void;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly availability: AvailabilityService,
@@ -600,6 +616,7 @@ export class BookingsService {
     // surface below. See summarizeServiceNames's own doc comment for the exact rule.
     const serviceSummary = summarizeServiceNames(services.map((s) => s.name));
     this.realtime.emitBookingCreated(input.salonId, bookingId);
+    this.onTimeTaken?.({ salonId: input.salonId, slotStart, customerId });
     // Booking/queue resource-reservation mission (Part 15) — a new appointment can immediately
     // change a barber's derived operational availability (Part 9) on the owner/staff Live Queue
     // dashboard, which only listens for queue.updated, not the booking.* events. Without this, the
@@ -1070,6 +1087,7 @@ export class BookingsService {
       // A cancelled assigned customer frees a barber and chair for the next person in line.
       this.queue.onCapacityFreed?.(updated.salonId);
     }
+    this.onTimeFreed?.(booking);
     await this.notifications.notify(
       customerId,
       'booking.cancelled',
@@ -1247,6 +1265,7 @@ export class BookingsService {
       this.queue.onCapacityFreed?.(salonId);
     }
     this.realtime.emitQueueUpdated(salonId);
+    this.onTimeFreed?.(booking);
     return {
       booking: updated,
       customerId: booking.customerId,
@@ -1569,6 +1588,13 @@ export class BookingsService {
     }, TRANSACTION_OPTIONS);
 
     this.realtime.emitBookingRescheduled(booking.salonId, bookingId);
+    this.onTimeFreed?.(booking);
+    if (actor === 'CUSTOMER')
+      this.onTimeTaken?.({
+        salonId: booking.salonId,
+        slotStart: newSlotStart,
+        customerId: booking.customerId,
+      });
     // See the matching comment in create() above — a reschedule moves (or newly creates) a
     // reservation window, which must reach the Live Queue dashboard's staff-availability display
     // the same way.

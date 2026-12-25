@@ -26,6 +26,7 @@ import { BRAND, ON, SIDE, useLook } from './look';
 import { Bar, Frame, Ghost, Go, Logo, Num, Quiet, Row, Sentence, Strip, T, Tap, Title, Wrong, type Piece } from './parts';
 import { billOf, chosenOf, daysOf, isFree, slotsOn, useSalon, useStaff } from './salon-data';
 import { useSay } from './say';
+import { SlotWait } from './SlotWait';
 
 /** Services of one booking; the server's own limit. */
 const MAX_SERVICES = MAX_SERVICES_PER_BOOKING;
@@ -233,6 +234,10 @@ function Form({ salon, params, reload }: { salon: SalonProfileDto; params: TimeP
                     </Row>
                   </View>
                 ))}
+        {/* Only a taken time can open again: a day without any times has nothing to wait for. */}
+        {chosen.length && !slot && slots?.some((s) => !isFree(s)) ? (
+          <SlotWait salonId={salon.id} date={date} serviceIds={ids} staffId={staffId} signedIn={signedIn} loginHref={`/login?next=${encodeURIComponent(flowHref('book', salon, { serviceId: key, staffId, date, offer: params.offer, style: params.style }))}`} style={{ marginTop: 32 }} />
+        ) : null}
         {chosen.length ? (
           <View style={{ marginTop: 28, gap: 6 }}>
             {offerTitle ? <T weight={600} color={look.go}>{say(`${offerTitle}. The final price is confirmed when you book.`, `${offerTitle}। आख़िरी कीमत बुक करते समय पक्की होगी।`)}</T> : null}

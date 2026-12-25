@@ -915,6 +915,41 @@ maybe('Owner operations (e2e, disposable local database)', () => {
       }
     });
 
+    it('tells customers who wait for a time on that day, and forgets the request once they have booked', async () => {
+      const [first, waiting, stranger] = await Promise.all(
+        ['slot-first', 'slot-waiting', 'slot-stranger'].map((label) => makeUser(label, Role.CUSTOMER, null)),
+      );
+      const day = addZonedCalendarDays(utcToZonedDateStr(new Date(), TZ), 3);
+      const book = async (who: string) => (await createBookingAs(who, slot('15:00', 3), { staffId: ids.raviStaff })).id as string;
+      // The cancellation is answered before the waiting list is worked through.
+      const until = async (done: () => Promise<boolean>) => {
+        for (let i = 0; i < 50 && !(await done()); i++) await new Promise((resolve) => setTimeout(resolve, 100));
+        expect(await done()).toBe(true);
+      };
+      const messages = (userId: string) => prisma.notification.count({ where: { type: 'booking.time_open', userId } });
+
+      const bookingId = await book('slot-first');
+      const input = { salonId: ids.salon, date: day, serviceIds: [ids.haircut], staffId: ids.raviStaff };
+      await api('post', 'slot-waits', tok.owner).send(input).expect(403);
+      const wait = (await api('post', 'slot-waits', tok['slot-waiting']).send(input).expect(200)).body as { id: string };
+      const list = `slot-waits?salonId=${ids.salon}`;
+      expect((await api('get', list, tok['slot-waiting']).expect(200)).body).toEqual([
+        { id: wait.id, date: day, serviceIds: [ids.haircut], staffId: ids.raviStaff },
+      ]);
+      // Somebody else's request can be neither seen nor removed.
+      await api('delete', `slot-waits/${wait.id}`, tok['slot-stranger']);
+      expect((await api('get', list, tok['slot-stranger']).expect(200)).body).toEqual([]);
+
+      await api('post', `bookings/${bookingId}/cancel`, tok['slot-first']).expect(200);
+      await until(async () => (await messages(waiting.id)) === 1);
+      expect([await messages(first.id), await messages(stranger.id)]).toEqual([0, 0]);
+      const { deepLink } = await prisma.notification.findFirstOrThrow({ where: { userId: waiting.id, type: 'booking.time_open' } });
+      expect(deepLink).toContain(`date=${day}`);
+
+      await book('slot-waiting');
+      await until(async () => (await prisma.slotWait.count({ where: { id: wait.id } })) === 0);
+    });
+
     it('attributes cancellations to the real actor and never guesses for legacy rows', async () => {
       // customer's own cancellation
       const mine = await createBookingAs('cust1', slot('13:00'));
