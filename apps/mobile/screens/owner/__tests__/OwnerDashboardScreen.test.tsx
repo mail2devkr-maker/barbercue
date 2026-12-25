@@ -224,3 +224,20 @@ it('says when services and staff did not load, and loads them again', async () =
   await fireEvent.press(view.getByText(/Load services and staff again/));
   expect(await view.findByText('Facial')).toBeTruthy();
 });
+
+it('lists every active shop service with its price, finds one by search, and lets it be changed', async () => {
+  const service = (id: string, name: string, price: number, isActive = true) => ({ id, name, price, durationMinutes: 30, isActive, currency: 'INR', category: null, description: null });
+  answers['/services'] = () => Promise.resolve([service('a', 'Haircut', 200), service('b', 'Beard trim', 99.5), service('c', 'Old facial', 500, false)]);
+  const view = await render(<OwnerDashboardScreen />);
+  await fireEvent.press(await view.findByLabelText(/^Add walk-in$/));
+  expect(await view.findByLabelText('Haircut, ₹200 · 30 min')).toBeTruthy();
+  expect(view.getByLabelText(/^Beard trim, ₹99\.50? · 30 min$/)).toBeTruthy();
+  expect(view.queryByText('Old facial')).toBeNull();
+  expect(view.getByText(/1 switched-off service is not shown/)).toBeTruthy();
+  await fireEvent.changeText(view.getByLabelText('Search services'), 'bea');
+  expect(view.queryByText('Haircut')).toBeNull();
+  await fireEvent.press(view.getByText('Beard trim'));
+  expect(view.queryByLabelText('Search services')).toBeNull();
+  await fireEvent.press(view.getByLabelText('Change the service'));
+  expect(view.getByLabelText('Search services')).toBeTruthy();
+});

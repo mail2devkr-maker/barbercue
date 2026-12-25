@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { DASHBOARD_PATHS, StaffMemberStatus, createQueueCustomerSchema, type DashboardQueueDto, type QueueEntryDetailDto, type StaffOptionDto } from '@barbercue/shared';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { DASHBOARD_PATHS, StaffMemberStatus, createQueueCustomerSchema, formatMoney, searchSalonServices, type DashboardQueueDto, type QueueEntryDetailDto, type SalonServiceDto, type ServiceOptionDto, type StaffOptionDto } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../../../lib/api';
 import { newIdempotencyKey } from '../../../lib/idempotency';
 import { font, fontSize, lineHeightFor, radius, space } from '../../../lib/theme';
@@ -23,6 +23,10 @@ export function WalkInSheet({ salonId, onClose, onAdded, onOpenQueue, onNewBooki
   const styles = useThemedStyles(makeStyles);
   const { say } = useSay();
   const [snapshot, setSnapshot] = useState<DashboardQueueDto | null>(null);
+  // The Shop page's own service list. The queue's shorter copy is only used when this one does not load.
+  const [catalog, setCatalog] = useState<SalonServiceDto[] | null>(null);
+  const [catalogFailed, setCatalogFailed] = useState(false);
+  const [search, setSearch] = useState('');
   const [pickersFailed, setPickersFailed] = useState(false);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -42,6 +46,10 @@ export function WalkInSheet({ salonId, onClose, onAdded, onOpenQueue, onNewBooki
   useEffect(() => {
     let cancelled = false;
     setPickersFailed(false);
+    setCatalogFailed(false);
+    apiFetch<SalonServiceDto[]>(salonPath(salonId, DASHBOARD_PATHS.services))
+      .then((next) => { if (!cancelled) setCatalog(next); })
+      .catch(() => { if (!cancelled) setCatalogFailed(true); });
     apiFetch<DashboardQueueDto>(salonPath(salonId, DASHBOARD_PATHS.queue))
       .then((next) => { if (!cancelled) setSnapshot(next); })
       .catch(() => { if (!cancelled) setPickersFailed(true); });
@@ -101,11 +109,21 @@ export function WalkInSheet({ salonId, onClose, onAdded, onOpenQueue, onNewBooki
 
   function another() {
     attempt.current = null;
-    setAdded(null); setName(''); setPhone(''); setEmail(''); setConsent(false); setServiceId(''); setStaffId('');
+    setAdded(null); setName(''); setPhone(''); setEmail(''); setConsent(false); setServiceId(''); setStaffId(''); setSearch('');
   }
 
   const barbers = (snapshot?.staffRoster ?? []).filter((s) => s.status === StaffMemberStatus.ACTIVE && (!qualified || qualified.includes(s.id)));
-  const services = snapshot?.services ?? [];
+  const services: (ServiceOptionDto & Partial<SalonServiceDto>)[] = catalog?.filter((s) => s.isActive) ?? (catalogFailed ? snapshot?.services : null) ?? [];
+  const switchedOff = catalog ? catalog.length - services.length : 0;
+  const servicesFailed = catalogFailed && pickersFailed;
+  const servicesLoaded = Boolean(catalog || (catalogFailed && snapshot));
+  const found = searchSalonServices(services, search);
+  const chosen = services.find((s) => s.id === serviceId);
+  // Same wording as the Shop page: "₹200 · 30 min".
+  const details = (s: (typeof services)[number]) => [
+    s.price === undefined ? null : formatMoney(s.price, s.currency ?? null),
+    s.durationMinutes ? `${s.durationMinutes} ${say('min', 'मिनट')}` : null,
+  ].filter(Boolean).join(' · ');
   const option = (key: string, label: string, on: boolean, choose: () => void) => (
     <Pressable key={key} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={choose} style={[styles.option, on && styles.optionOn]}>
       <Text style={[styles.optionText, on && styles.optionTextOn]}>{label}</Text>
@@ -138,14 +156,33 @@ export function WalkInSheet({ salonId, onClose, onAdded, onOpenQueue, onNewBooki
           ) : null}
           <Text style={styles.label}>{say('Service', 'सेवा')}</Text>
           {services.length > 0 ? (
-            <>
-              <View accessibilityRole="radiogroup" accessibilityLabel={say('Service', 'सेवा')} style={styles.options}>
-                {option('later', say('Choose later', 'बाद में चुनें'), serviceId === '', () => setServiceId(''))}
-                {services.map((s) => option(s.id, s.name, serviceId === s.id, () => setServiceId(s.id)))}
+            chosen ? (
+              <View style={[styles.serviceRow, styles.serviceChosen]}>
+                <View style={styles.serviceWords}>
+                  <Text style={styles.serviceName}>{chosen.name}</Text>
+                  <Text style={styles.servicePrice}>{details(chosen)}</Text>
+                </View>
+                <Pressable accessibilityRole="button" accessibilityLabel={say('Change the service', 'सेवा बदलें')} hitSlop={10} onPress={() => setServiceId('')} style={styles.change}>
+                  <Text style={styles.changeText}>{say('Change', 'बदलें')}</Text>
+                </Pressable>
               </View>
-              <Text style={styles.muted}>{say('Needed before a barber can be assigned automatically.', 'बार्बर अपने आप असाइन होने के लिए सेवा ज़रूरी है।')}</Text>
-            </>
-          ) : <Text style={styles.muted}>{pickersFailed ? say('Could not load your services.', 'आपकी सेवाएँ लोड नहीं हुईं।') : snapshot ? say('Your shop has no active service yet. Add one in the Shop page.', 'दुकान में अभी कोई चालू सेवा नहीं है। दुकान पेज पर जोड़ें।') : say('Loading services…', 'सेवाएँ लोड हो रही हैं…')}</Text>}
+            ) : (
+              <>
+                <PremiumTextField accessibilityLabel={say('Search services', 'सेवा खोजें')} value={search} onChangeText={setSearch} placeholder={say(`Search ${services.length} services`, `${services.length} सेवाओं में खोजें`)} maxLength={60} autoCorrect={false} autoComplete="off" />
+                <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" style={styles.serviceList} accessibilityLabel={say('Service', 'सेवा')}>
+                  {found.map((s, i) => (
+                    <Pressable key={s.id} accessibilityRole="button" accessibilityLabel={`${s.name}, ${details(s)}`} onPress={() => setServiceId(s.id)} style={({ pressed }) => [styles.serviceRow, i > 0 && styles.serviceLine, pressed && styles.pressed]}>
+                      <Text style={[styles.serviceName, styles.serviceWords]}>{s.name}</Text>
+                      <Text style={styles.servicePrice}>{details(s)}</Text>
+                    </Pressable>
+                  ))}
+                  {found.length === 0 ? <Text style={[styles.muted, styles.noMatch]}>{say(`No service matches “${search.trim()}”.`, `“${search.trim()}” से कोई सेवा नहीं मिली।`)}</Text> : null}
+                </ScrollView>
+                <Text style={styles.muted}>{say('You can also choose it later. A service is needed before a barber can be assigned automatically.', 'सेवा बाद में भी चुन सकते हैं। बार्बर अपने आप असाइन होने के लिए सेवा ज़रूरी है।')}</Text>
+                {switchedOff > 0 ? <Text style={styles.muted}>{say(`${switchedOff} switched-off ${switchedOff === 1 ? 'service is' : 'services are'} not shown. Turn ${switchedOff === 1 ? 'it' : 'them'} on in the Shop page.`, `${switchedOff} बंद सेवाएँ नहीं दिखाई गईं। दुकान पेज पर चालू करें।`)}</Text> : null}
+              </>
+            )
+          ) : <Text style={styles.muted}>{servicesFailed ? say('Could not load your services.', 'आपकी सेवाएँ लोड नहीं हुईं।') : servicesLoaded ? say('Your shop has no active service yet. Add one in the Shop page.', 'दुकान में अभी कोई चालू सेवा नहीं है। दुकान पेज पर जोड़ें।') : say('Loading services…', 'सेवाएँ लोड हो रही हैं…')}</Text>}
           <Text style={styles.label}>{say('Staff name (optional)', 'स्टाफ़ का नाम (वैकल्पिक)')}</Text>
           {barbers.length > 0 ? (
             <View accessibilityRole="radiogroup" accessibilityLabel={say('Staff name (optional)', 'स्टाफ़ का नाम (वैकल्पिक)')} style={styles.options}>
@@ -175,6 +212,17 @@ const makeStyles = ({ fastQue, resolved }: ThemeTokens) => StyleSheet.create({
   boxOn: { borderColor: fastQue.pink, backgroundColor: fastQue.pink },
   tick: { color: '#ffffff', fontFamily: font.bodyBold, fontSize: 14, lineHeight: 18 },
   checkText: { flex: 1, fontFamily: font.bodyRegular, fontSize: fontSize.sm, lineHeight: lineHeightFor(fontSize.sm), color: fastQue.textSecondary },
+  serviceList: { maxHeight: 292, borderWidth: 1, borderColor: fastQue.border, borderRadius: radius.md },
+  serviceRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: space[2], paddingHorizontal: space[3] },
+  serviceLine: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: fastQue.border },
+  serviceChosen: { borderWidth: 1, borderColor: fastQue.pink, borderRadius: radius.md, backgroundColor: resolved === 'light' ? 'rgba(209,8,111,0.08)' : 'rgba(242,10,131,0.16)' },
+  serviceWords: { flex: 1, minWidth: 0 },
+  serviceName: { fontFamily: font.bodySemiBold, fontSize: fontSize.sm, lineHeight: lineHeightFor(fontSize.sm), color: fastQue.text },
+  servicePrice: { fontFamily: font.bodyMedium, fontSize: fontSize.xs, lineHeight: lineHeightFor(fontSize.xs), color: fastQue.textSecondary },
+  change: { minHeight: 32, justifyContent: 'center' },
+  changeText: { fontFamily: font.bodyBold, fontSize: fontSize.sm, lineHeight: lineHeightFor(fontSize.sm), color: fastQue.pink },
+  noMatch: { padding: space[3] },
+  pressed: { opacity: 0.7 },
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
   option: { minHeight: 44, justifyContent: 'center', paddingHorizontal: space[3], borderRadius: radius.pill, borderWidth: 1, borderColor: fastQue.border },
   optionOn: { borderColor: fastQue.pink, backgroundColor: resolved === 'light' ? 'rgba(209,8,111,0.08)' : 'rgba(242,10,131,0.16)' },
