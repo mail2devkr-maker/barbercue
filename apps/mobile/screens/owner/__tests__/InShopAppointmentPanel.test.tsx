@@ -44,12 +44,12 @@ describe('InShopAppointmentPanel', () => {
 
     await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Service Haircut' })).toBeTruthy());
     await act(async () => { fireEvent.press(screen.getByRole('checkbox', { name: 'Service Haircut' })); });
-    await waitFor(() => expect(screen.getByRole('radio', { name: `Appointment slot ${slotStart}` })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole('radio', { name: '2:30 PM' })).toBeTruthy());
     await act(async () => {
       fireEvent.changeText(screen.getByLabelText('Customer name'), 'Synthetic Guest');
       fireEvent.changeText(screen.getByLabelText('Mobile number (optional)'), '9876543210');
     });
-    await act(async () => { fireEvent.press(screen.getByRole('radio', { name: `Appointment slot ${slotStart}` })); });
+    await act(async () => { fireEvent.press(screen.getByRole('radio', { name: '2:30 PM' })); });
 
     await act(async () => { fireEvent.press(screen.getByRole('button', { name: 'Create appointment' })); });
     expect(screen.getByRole('alert').props.children).toContain('agreed');
@@ -79,7 +79,7 @@ describe('InShopAppointmentPanel', () => {
     await waitFor(() => expect(screen.getByRole('radio', { name: 'Bela' })).toBeTruthy());
     await act(async () => { fireEvent.press(screen.getByRole('radio', { name: 'Bela' })); });
     await act(async () => { fireEvent.press(screen.getByRole('checkbox', { name: 'Service Haircut' })); });
-    await waitFor(() => expect(screen.getByRole('radio', { name: `Appointment slot ${slotStart}` })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole('radio', { name: '2:30 PM' })).toBeTruthy());
     expect(screen.queryByRole('radio', { name: 'Bela' })).toBeNull();
     expect(screen.getByText(/Bela does not do the chosen service/)).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
@@ -101,5 +101,26 @@ describe('InShopAppointmentPanel', () => {
     await act(async () => { fireEvent.changeText(screen.getByLabelText('Search services'), 'zzz'); });
     expect(screen.queryByRole('checkbox', { name: 'Service Pedicure' })).toBeNull();
     expect(screen.getByText(/No other service matches/)).toBeTruthy();
+  });
+
+  it('offers the next 30 days, blocks closed days, and explains a day without free times', async () => {
+    const base = fetchMock.getMockImplementation()!;
+    const tomorrow = new Date(Date.now() + 86_400_000 + 5.5 * 3_600_000);
+    const weekdayAfter = (n: number) => (tomorrow.getUTCDay() + n) % 7;
+    fetchMock.mockImplementation((path: string, options?: { method?: string }) => {
+      if (path.endsWith('/operating-hours')) return Promise.resolve([{ dayOfWeek: weekdayAfter(0), openTime: '09:00', closeTime: '20:00', isClosed: true }]);
+      if (path.includes('/booking/availability?')) return Promise.resolve([]);
+      return base(path, options);
+    });
+    await render(<InShopAppointmentPanel salonId="salon-1" onBack={jest.fn()} onCreated={jest.fn()} />);
+    await waitFor(() => expect(screen.getAllByRole('radio', { name: /, closed$/ }).length).toBeGreaterThan(3));
+    expect(screen.getAllByRole('radio', { name: /day, \d+ \w+/ })).toHaveLength(31);
+    expect(screen.getByText(/Choose at least one service to see free times/)).toBeTruthy();
+    await act(async () => { fireEvent.press(screen.getByRole('checkbox', { name: 'Service Haircut' })); });
+    await screen.findByText(/No free time on this day/);
+    fetchMock.mockClear();
+    await act(async () => { fireEvent.press(screen.getByText(/^Try /)); });
+    const skipped = new Date(tomorrow.getTime() + 86_400_000).toISOString().slice(0, 10);
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining(`date=${skipped}`));
   });
 });

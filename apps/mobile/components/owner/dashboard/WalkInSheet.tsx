@@ -6,6 +6,7 @@ import { newIdempotencyKey } from '../../../lib/idempotency';
 import { font, fontSize, lineHeightFor, radius, space } from '../../../lib/theme';
 import { useThemedStyles, type ThemeTokens } from '../../../lib/theme-mode';
 import { InlineError, PremiumButton, PremiumTextField } from '../../ui';
+import { StaffPicker } from '../StaffPicker';
 import { salonPath } from './data';
 import { DetailSheet, TextLink, useSay } from './parts';
 
@@ -36,11 +37,13 @@ export function WalkInSheet({ salonId, onClose, onAdded, onOpenQueue, onNewBooki
   const [staffId, setStaffId] = useState('');
   // Who does the chosen service; null = no service chosen, or the list did not load (then everyone is offered and the server checks).
   const [qualified, setQualified] = useState<string[] | null>(null);
+  const [dropped, setDropped] = useState<string | null>(null);
   const [reloads, setReloads] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState<string | null>(null);
   // The same details sent again (after a lost reply) carry the same key, so nobody is added twice.
+  const picked = useRef<{ id: string; displayName: string } | null>(null);
   const attempt = useRef<{ body: string; key: string } | null>(null);
 
   useEffect(() => {
@@ -65,7 +68,9 @@ export function WalkInSheet({ salonId, onClose, onAdded, onOpenQueue, onNewBooki
         if (cancelled) return;
         const ids = list.map((s) => s.id);
         setQualified(ids);
-        setStaffId((current) => (ids.includes(current) ? current : ''));
+        // The note names the person only when the choice really changes.
+        const current = picked.current;
+        if (current && !ids.includes(current.id)) { setStaffId(''); picked.current = null; setDropped(current.displayName); }
       })
       .catch(() => undefined);
     return () => { cancelled = true; };
@@ -109,7 +114,7 @@ export function WalkInSheet({ salonId, onClose, onAdded, onOpenQueue, onNewBooki
 
   function another() {
     attempt.current = null;
-    setAdded(null); setName(''); setPhone(''); setEmail(''); setConsent(false); setServiceId(''); setStaffId(''); setSearch('');
+    setAdded(null); setName(''); setPhone(''); setEmail(''); setConsent(false); setServiceId(''); setStaffId(''); picked.current = null; setDropped(null); setSearch('');
   }
 
   const barbers = (snapshot?.staffRoster ?? []).filter((s) => s.status === StaffMemberStatus.ACTIVE && (!qualified || qualified.includes(s.id)));
@@ -124,11 +129,6 @@ export function WalkInSheet({ salonId, onClose, onAdded, onOpenQueue, onNewBooki
     s.price === undefined ? null : formatMoney(s.price, s.currency ?? null),
     s.durationMinutes ? `${s.durationMinutes} ${say('min', 'मिनट')}` : null,
   ].filter(Boolean).join(' · ');
-  const option = (key: string, label: string, on: boolean, choose: () => void) => (
-    <Pressable key={key} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={choose} style={[styles.option, on && styles.optionOn]}>
-      <Text style={[styles.optionText, on && styles.optionTextOn]}>{label}</Text>
-    </Pressable>
-  );
 
   return (
     <DetailSheet visible title={say('Add walk-in', 'वॉक-इन जोड़ें')} onClose={onClose}>
@@ -184,12 +184,9 @@ export function WalkInSheet({ salonId, onClose, onAdded, onOpenQueue, onNewBooki
             )
           ) : <Text style={styles.muted}>{servicesFailed ? say('Could not load your services.', 'आपकी सेवाएँ लोड नहीं हुईं।') : servicesLoaded ? say('Your shop has no active service yet. Add one in the Shop page.', 'दुकान में अभी कोई चालू सेवा नहीं है। दुकान पेज पर जोड़ें।') : say('Loading services…', 'सेवाएँ लोड हो रही हैं…')}</Text>}
           <Text style={styles.label}>{say('Staff name (optional)', 'स्टाफ़ का नाम (वैकल्पिक)')}</Text>
-          {barbers.length > 0 ? (
-            <View accessibilityRole="radiogroup" accessibilityLabel={say('Staff name (optional)', 'स्टाफ़ का नाम (वैकल्पिक)')} style={styles.options}>
-              {option('any', say('Any available barber', 'कोई भी उपलब्ध बार्बर'), staffId === '', () => setStaffId(''))}
-              {barbers.map((s) => option(s.id, s.displayName, staffId === s.id, () => setStaffId(s.id)))}
-            </View>
-          ) : <Text style={styles.muted}>{pickersFailed ? say('Could not load your staff.', 'आपका स्टाफ़ लोड नहीं हुआ।') : !snapshot ? say('Loading staff…', 'स्टाफ़ लोड हो रहा है…') : qualified ? say('No active staff member does this service.', 'कोई चालू स्टाफ़ यह सेवा नहीं करता।') : say('Your shop has no active staff yet.', 'दुकान में अभी कोई चालू स्टाफ़ नहीं है।')}</Text>}
+          {snapshot && (barbers.length > 0 || qualified) ? (
+            <StaffPicker staff={barbers} value={staffId} filtered={qualified !== null} dropped={dropped} onChange={(id) => { setStaffId(id); picked.current = barbers.find((s) => s.id === id) ?? null; setDropped(null); }} />
+          ) : <Text style={styles.muted}>{pickersFailed ? say('Could not load your staff.', 'आपका स्टाफ़ लोड नहीं हुआ।') : !snapshot ? say('Loading staff…', 'स्टाफ़ लोड हो रहा है…') : say('Your shop has no active staff yet.', 'दुकान में अभी कोई चालू स्टाफ़ नहीं है।')}</Text>}
           {pickersFailed ? (
             <>
               <TextLink title={say('Load services and staff again', 'सेवाएँ और स्टाफ़ फिर से लोड करें')} onPress={() => setReloads((n) => n + 1)} />
@@ -223,11 +220,6 @@ const makeStyles = ({ fastQue, resolved }: ThemeTokens) => StyleSheet.create({
   changeText: { fontFamily: font.bodyBold, fontSize: fontSize.sm, lineHeight: lineHeightFor(fontSize.sm), color: fastQue.pink },
   noMatch: { padding: space[3] },
   pressed: { opacity: 0.7 },
-  options: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
-  option: { minHeight: 44, justifyContent: 'center', paddingHorizontal: space[3], borderRadius: radius.pill, borderWidth: 1, borderColor: fastQue.border },
-  optionOn: { borderColor: fastQue.pink, backgroundColor: resolved === 'light' ? 'rgba(209,8,111,0.08)' : 'rgba(242,10,131,0.16)' },
-  optionText: { fontFamily: font.bodyMedium, fontSize: fontSize.sm, lineHeight: lineHeightFor(fontSize.sm), color: fastQue.textSecondary },
-  optionTextOn: { fontFamily: font.bodyBold, color: fastQue.text },
   submit: { marginTop: space[2] },
   done: { fontFamily: font.bodySemiBold, fontSize: fontSize.base, lineHeight: lineHeightFor(fontSize.base), color: fastQue.success, marginVertical: space[3] },
 });
