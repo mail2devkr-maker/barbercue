@@ -10,6 +10,7 @@ import { apiFetch } from '../../../lib/api';
 // 4-6 s sequentially, 6-11 s under load) inside its own 5 s budget. It is not a hang or an act() deadlock: the tests are stable over
 // repeated and parallel runs with no open handles. A throwaway render of the same panel WITH queue cards runs in a warm-up hook with its own budget
 // (see below); every test keeps the default 5 s limit and every assertion is unchanged.
+jest.mock('../../../navigation/navigation-ref', () => ({ navigationRef: { navigate: jest.fn() } }));
 jest.mock('../../../lib/api', () => ({
   apiFetch: jest.fn(),
   ApiError: class ApiError extends Error {

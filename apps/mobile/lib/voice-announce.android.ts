@@ -308,6 +308,7 @@ export function speakBooking(
   // The Preview button must answer every tap: look for a newly installed voice and warn again if needed.
   if (params.event === 'preview') lastHindiVoiceMissingAt = 0;
   void hydrateOwnerVoiceProfile().then((profile) => {
+    if (profile.enabled === false && params.event !== 'preview') return;
     // Announcement language is independent of the app language: "Same as app language" resolves
     // back to `params.language`, the explicit choices override speech only.
     const t = voiceAnnouncementsForStyle(profile.style, params.language);

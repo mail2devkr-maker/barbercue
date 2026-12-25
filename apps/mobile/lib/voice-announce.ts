@@ -239,6 +239,7 @@ export function speakBooking(
   if (event === 'preview') lastHindiVoiceMissingAt = 0;
 
   void hydrateOwnerVoiceProfile().then((profile) => {
+    if (profile.enabled === false && event !== 'preview') return;
     const t = voiceAnnouncementsForStyle(profile.style, language);
     const text =
       event === 'booking.created'
