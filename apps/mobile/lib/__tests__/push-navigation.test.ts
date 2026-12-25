@@ -46,6 +46,13 @@ describe('customer chat push', () => {
   });
 });
 
+describe('the morning report', () => {
+  it('needs only the shop', () => {
+    expect(parseOwnerBookingPushData({ type: 'shop.morning_report', salonId: 's1' })).toEqual({ type: 'shop.morning_report', salonId: 's1' });
+    expect(parseOwnerBookingPushData({ type: 'shop.morning_report' })).toBeNull();
+  });
+});
+
 describe('a message from a shop', () => {
   it('opens that shop\'s booking page and nothing else', () => {
     const path = 'book/studio-360-a56b04?country=in&city=hajipur&offer=1b2c-3d';

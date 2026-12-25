@@ -25,6 +25,7 @@ import { SalonSetupModule } from './salon-setup/salon-setup.module';
 import { AdminModule } from './admin/admin.module';
 import { DashboardBookingsModule } from './dashboard-bookings/dashboard-bookings.module';
 import { DashboardCustomersModule } from './dashboard-customers/dashboard-customers.module';
+import { MorningReportModule } from './morning-report/morning-report.module';
 import { DashboardAnalyticsModule } from './dashboard-analytics/dashboard-analytics.module';
 import { DashboardOverviewModule } from './dashboard-overview/dashboard-overview.module';
 import { NotificationsModule } from './notifications/notifications.module';
@@ -120,6 +121,7 @@ import { ProfessionalCommitmentsModule } from './common/professional-commitments
     AdminModule,
     DashboardBookingsModule,
     DashboardCustomersModule,
+    MorningReportModule,
     DashboardAnalyticsModule,
     DashboardOverviewModule,
     NotificationsModule,

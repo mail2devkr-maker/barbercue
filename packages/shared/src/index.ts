@@ -68,5 +68,6 @@ export * from './video-studio';
 export * from './recommended-shops';
 export * from './known-customers';
 export * from './customer-invites';
+export * from './morning-report';
 export * from './talent-trust';
 export * from './legal/meta';

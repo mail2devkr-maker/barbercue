@@ -9,7 +9,9 @@ export type OwnerBookingPushData =
   | (OwnerBookingPushBase & { type: 'booking.rescheduled' })
   | (OwnerBookingPushBase & { type: 'booking.cancelled' })
   | (OwnerBookingPushBase & { type: 'booking.arrival_check' })
-  | (OwnerBookingPushBase & { type: 'booking.visit_check' });
+  | (OwnerBookingPushBase & { type: 'booking.visit_check' })
+  /** "Good morning": about the shop, not one booking; opens that shop's dashboard. */
+  | { type: 'shop.morning_report'; salonId: string };
 type OwnerBookingPushListener = (payload: OwnerBookingPushData) => boolean;
 
 export type CustomerBookingPushData = {
@@ -72,6 +74,8 @@ const customerBookingPushListeners = new Set<CustomerBookingPushListener>();
 export function parseOwnerBookingPushData(value: unknown): OwnerBookingPushData | null {
   if (!value || typeof value !== 'object') return null;
   const data = value as Record<string, unknown>;
+  if (data.type === 'shop.morning_report')
+    return typeof data.salonId === 'string' && data.salonId ? { type: data.type, salonId: data.salonId } : null;
   if (
     data.type !== 'booking.created' &&
     data.type !== 'booking.rescheduled' &&

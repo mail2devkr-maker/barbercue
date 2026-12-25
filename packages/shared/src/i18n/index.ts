@@ -16,6 +16,7 @@
 
 import { Language } from '../enums';
 import { NOTIFICATION_TYPES, type NotificationType } from '../types';
+import { morningTaskText, type MorningTaskDto } from '../morning-report';
 import { hinglishCopy } from './hinglish';
 
 export { hinglishCopy, toHinglish } from './hinglish';
@@ -2939,6 +2940,8 @@ export interface PushCopy {
   appointmentComing(input: { day: 'today' | 'tomorrow'; shopName: string; serviceName: string | null; timeText: string | null; answered: boolean }): { title: string; body: string };
   /** To the shop, after appointments nobody closed: did the customer come? */
   visitCheck(input: { count: number; serviceName: string | null; timeText: string | null }): { title: string; body: string };
+  /** To the shop owner in the morning: today, yesterday and the first things to do. */
+  morningReport(input: { shopName: string; bookings: number; firstTime: string | null; customers: number; earnings: string | null; tasks: MorningTaskDto[] }): { title: string; body: string };
   /** To a customer who has not come for a month, when the shop asks them back. */
   winBack(input: { shopName: string }): { title: string; body: string };
   /** Owner-operations mission — CUSTOMER-facing push when the shop cancels their appointment.
@@ -2990,6 +2993,14 @@ const enPush: PushCopy = {
       count > 1
         ? `${count} appointments are waiting for your answer: yes or no.`
         : `${[serviceName, timeText].filter(Boolean).join(', ') || 'An appointment'} is over. Tell FastQue yes or no.`,
+  }),
+  morningReport: ({ shopName, bookings, firstTime, customers, earnings, tasks }) => ({
+    title: bookings > 0 ? `${shopName}: ${bookings} booking${bookings === 1 ? '' : 's'} today` : `Good morning, ${shopName}`,
+    body: [
+      firstTime && `First at ${firstTime}.`,
+      (customers > 0 || earnings) && `Yesterday: ${[customers > 0 && `${customers} customer${customers === 1 ? '' : 's'}`, earnings].filter(Boolean).join(', ')}.`,
+      tasks.length > 0 && `To do: ${tasks.slice(0, 2).map((t) => morningTaskText(Language.EN, t)).join(', ')}.`,
+    ].filter(Boolean).join(' '),
   }),
   winBack: ({ shopName }) => ({
     title: shopName,
@@ -3046,6 +3057,14 @@ const hiPush: PushCopy = {
       count > 1
         ? `${count} अपॉइंटमेंट पर आपका जवाब बाकी है: हाँ या नहीं।`
         : `${[serviceName, timeText].filter(Boolean).join(', ') || 'एक अपॉइंटमेंट'} का समय पूरा हुआ। हाँ या नहीं बताएँ।`,
+  }),
+  morningReport: ({ shopName, bookings, firstTime, customers, earnings, tasks }) => ({
+    title: bookings > 0 ? `${shopName}: आज ${bookings} बुकिंग` : `सुप्रभात, ${shopName}`,
+    body: [
+      firstTime && `पहली ${firstTime} पर।`,
+      (customers > 0 || earnings) && `कल: ${[customers > 0 && `${customers} ग्राहक`, earnings].filter(Boolean).join(', ')}।`,
+      tasks.length > 0 && `आज करें: ${tasks.slice(0, 2).map((t) => morningTaskText(Language.HI, t)).join(', ')}।`,
+    ].filter(Boolean).join(' '),
   }),
   winBack: ({ shopName }) => ({
     title: shopName,

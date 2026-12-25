@@ -1451,6 +1451,8 @@ model Salon {
   email                             String?
   description                       String?
   status                            SalonStatus @default(PENDING)
+  // The shop's calendar day (YYYY-MM-DD) for which its owner got the morning report.
+  morningReportDate                 String?     @db.VarChar(10)
   // Shop deletion workflow (owner decision 3 Dec 2026): a co-founder/admin REQUESTS deletion (the
   // shop leaves the admin dashboard), a platform admin CONFIRMS (fresh TOTP) or cancels. A confirmed
   // deletion suspends the shop (hidden from customers) and stays restorable for 30 days. Nothing is

@@ -306,7 +306,7 @@ function OwnerPushNavigationBridge() {
         if (!workplaces.some((workplace) => workplace.id === payload.salonId)) return true;
         if (!navigationRef.isReady()) return false;
         selectSalon(payload.salonId);
-        navigationRef.navigate('OwnerBookingsTab');
+        navigationRef.navigate(payload.type === 'shop.morning_report' ? 'OwnerDashboardTab' : 'OwnerBookingsTab');
         return true;
       }),
     [workplaces, selectSalon],
