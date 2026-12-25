@@ -76,7 +76,8 @@ export function appScreenFor(href: string, signedIn: boolean): AppScreen | null 
 export type Tab = 'home' | 'explore' | 'visits' | 'styles' | 'you';
 export const tabHref = (tab: Tab, signedIn: boolean): string => {
   switch (tab) {
-    case 'explore': return signedIn ? '/account/discover' : '/search';
+    // The website's front page with its videos and every service, the same one its own menu opens as "Services".
+    case 'explore': return '/#services';
     case 'visits': return '/account/bookings';
     case 'styles': return '/style-gallery';
     case 'you': return signedIn ? '/account/menu' : '/login';
@@ -86,6 +87,7 @@ export const tabHref = (tab: Tab, signedIn: boolean): string => {
 /** Which tab a website page belongs to; null: the page has no bar (a sign-in form, a shop's own pages, …). */
 export function tabFor(href: string, signedIn: boolean): Tab | null {
   const { path } = read(href);
+  if (path === '/') return 'explore';
   if (/^\/(style-gallery|style-advisor)(\/|$)/.test(path)) return 'styles';
   if (!signedIn) return path === '/login' ? 'you' : path === '/offers' || path === '/search' ? 'explore' : null;
   if (path === '/account/bookings') return 'visits';
