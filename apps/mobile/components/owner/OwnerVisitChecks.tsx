@@ -9,9 +9,9 @@ import { newIdempotencyKey } from '../../lib/idempotency';
 import { getRealtimeSocket } from '../../lib/realtime';
 import { font, fontSize, lineHeightFor, space } from '../../lib/theme';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
-import { Button, Card, PremiumButton, PremiumCard } from '../ui';
+import { Button, Card, PremiumButton } from '../ui';
+import { CardTitle, DashCard } from './dashboard/parts';
 
-const SHORT = 3;
 
 const EN = {
   title: 'Did these customers come?',
@@ -50,12 +50,12 @@ function Side({ plain, ...button }: { plain?: boolean; title: string; onPress: (
 
 /**
  * The app's side of the website's VisitChecks card: past appointments nobody closed, answered with one tap.
- * Shows nothing when there is nothing to answer or the list cannot be read. `plain`: for a screen on the
- * light ground (Bookings), where the dashboard's dark card would stand out.
+ * Shows nothing when there is nothing to answer or the list cannot be read. On the dashboard one visit at a
+ * time, so the rest of it stays in sight. `plain`: for a screen on the light ground (Bookings), three at a time.
  */
 export function OwnerVisitChecks({ salonId, language, plain }: { salonId: string; language: Language; plain?: boolean }) {
   const styles = useThemedStyles(plain ? makePlainStyles : makeStyles);
-  const Box = plain ? Card : PremiumCard;
+  const Box = plain ? Card : DashCard;
   const Main = plain ? Button : PremiumButton;
   const copy = readsHindi(language) ? hiText(HI) : EN;
   const [rows, setRows] = useState<VisitCheckDto[]>([]);
@@ -124,14 +124,17 @@ export function OwnerVisitChecks({ salonId, language, plain }: { salonId: string
   }
 
   if (rows.length === 0) return null;
+  // An answered visit stays with its Change button; the next open one joins it.
+  const answered = rows.filter((row) => answers[row.bookingId] !== undefined).length;
+  const shown = all ? rows : rows.slice(0, plain ? 3 : 1 + answered);
   const when = (row: VisitCheckDto) =>
     formatZonedDateTime(row.slotStart, row.salonTimezone, dateLocaleFor(language), { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
   return (
     <Box style={styles.card}>
-      <Text style={styles.title} accessibilityRole="header">{copy.title}</Text>
+      {plain ? <Text style={styles.title} accessibilityRole="header">{copy.title}</Text> : <CardTitle icon="calendar" title={copy.title} />}
       <Text style={styles.sub}>{copy.sub}</Text>
       {error && <Text style={styles.error} accessibilityRole="alert">{error}</Text>}
-      {(all ? rows : rows.slice(0, SHORT)).map((row) => {
+      {shown.map((row) => {
         const said = answers[row.bookingId];
         const working = busy === row.bookingId;
         return (
@@ -162,17 +165,18 @@ export function OwnerVisitChecks({ salonId, language, plain }: { salonId: string
           </View>
         );
       })}
-      {rows.length > SHORT && (
+      {(all || rows.length > shown.length) && (
         <Side plain={plain} title={all ? copy.less : `${copy.all} (${rows.length})`} onPress={() => setAll(!all)} style={styles.more} />
       )}
     </Box>
   );
 }
 
-const makeStyles = ({ fastQue, color }: ThemeTokens) => sheet(fastQue.text, fastQue.textSecondary, fastQue.border, color.accent);
-const makePlainStyles = ({ color }: ThemeTokens) => sheet(color.ink, color.muted, color.border, color.accent);
-const sheet = (ink: string, soft: string, line: string, wrong: string) => StyleSheet.create({
-  card: { marginBottom: space[4] },
+// The dashboard spaces its cards itself.
+const makeStyles = ({ fastQue, color }: ThemeTokens) => sheet(fastQue.text, fastQue.textSecondary, fastQue.border, color.accent, 0);
+const makePlainStyles = ({ color }: ThemeTokens) => sheet(color.ink, color.muted, color.border, color.accent, space[4]);
+const sheet = (ink: string, soft: string, line: string, wrong: string, below: number) => StyleSheet.create({
+  card: { marginBottom: below },
   title: { fontFamily: font.displaySemiBold, fontSize: fontSize.lg, lineHeight: lineHeightFor(fontSize.lg), color: ink },
   sub: { fontFamily: font.bodyRegular, fontSize: fontSize.sm, lineHeight: lineHeightFor(fontSize.sm), color: soft, marginTop: 2 },
   error: { fontFamily: font.bodyMedium, fontSize: fontSize.sm, lineHeight: lineHeightFor(fontSize.sm), color: wrong, marginTop: space[2] },

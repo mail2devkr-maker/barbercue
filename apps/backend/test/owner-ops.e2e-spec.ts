@@ -1139,6 +1139,69 @@ maybe('Owner operations (e2e, disposable local database)', () => {
         .expect(400);
     });
 
+    it('free times: nobody working or free means no time, a taken person is marked busy, and saving agrees', async () => {
+      const at = (hhmm: string) => slot(hhmm, 6);
+      const date = utcToZonedDateStr(new Date(at('12:00')), TZ);
+      const dayOfWeek = new Date(`${date}T00:00:00Z`).getUTCDay();
+      await prisma.staffWorkingHours.createMany({
+        data: [
+          { staffId: ids.raviStaff, dayOfWeek, openTime: '10:00', closeTime: '20:00' },
+          { staffId: ids.sunilStaff, dayOfWeek, openTime: '10:00', closeTime: '18:00' },
+        ],
+      });
+      try {
+        const book = (hhmm: string, guestName: string, preferredStaffId?: string) =>
+          api('post', `dashboard/salons/${ids.salon}/bookings/in-shop`, tok.owner).send({
+            guestName,
+            serviceIds: [ids.haircut],
+            slotStart: at(hhmm),
+            ...(preferredStaffId ? { preferredStaffId } : {}),
+          });
+        const times = async (extra: string) => {
+          const res = await api('get', `salons/${ids.salon}/booking/availability?serviceIds=${ids.haircut}&date=${date}${extra}`).expect(200);
+          return (hhmm: string) => (res.body as Array<{ slotStart: string; available: boolean; staffBusy?: true }>).find((s) => s.slotStart === at(hhmm));
+        };
+        await book('18:30', 'Evening One', ids.raviStaff).expect(201);
+        await book('12:00', 'Noon One', ids.raviStaff).expect(201);
+
+        const any = await times('');
+        expect(any('09:00')?.available).toBe(false); // the shop is open, nobody works yet
+        expect(any('12:00')?.available).toBe(true); // Sunil is free
+        expect(any('18:30')?.available).toBe(false); // Sunil went home, Ravi is taken
+        expect(any('19:00')?.available).toBe(true);
+        expect(any('19:45')?.available).toBe(false); // would end after Ravi's day
+
+        const ravi = await times(`&staffId=${ids.raviStaff}`);
+        expect(ravi('12:00')).toMatchObject({ available: false, staffBusy: true });
+        expect(ravi('13:00')?.available).toBe(true);
+        expect(ravi('13:00')).not.toHaveProperty('staffBusy');
+
+        // A customer booking or moving an appointment online follows the same rule.
+        const online = (hhmm: string) =>
+          api('post', 'bookings', tok.cust2).send({ salonId: ids.salon, serviceIds: [ids.haircut], slotStart: at(hhmm) });
+        const early = await online('09:00').expect(409);
+        expect(early.body.error.code).toBe('SLOT_FULL');
+        await online('18:30').expect(409);
+        const mine = await online('14:00').expect(201);
+        const move = (hhmm: string) => api('post', `bookings/${mine.body.id}/reschedule`, tok.cust2).send({ slotStart: at(hhmm) });
+        await move('18:30').expect(409);
+        // Only Ravi works after 18:00, and the appointment being moved must not count against itself.
+        expect((await move('19:00')).status).toBeLessThan(300);
+        expect((await move('19:15')).status).toBeLessThan(300);
+        await move('14:00');
+
+        const nobody = await book('09:00', 'Too Early').expect(409);
+        expect(nobody.body.error.code).toBe('SLOT_FULL');
+        await book('18:30', 'Evening Two').expect(409);
+        // An appointment without a name uses up the last free person.
+        await book('12:00', 'Noon Two').expect(201);
+        expect((await times(''))('12:00')?.available).toBe(false);
+        await book('12:00', 'Noon Three').expect(409);
+      } finally {
+        await prisma.staffWorkingHours.deleteMany({ where: { staffId: { in: [ids.raviStaff, ids.sunilStaff] } } });
+      }
+    });
+
     it('a booking made by the shop for a guest can be cancelled with nobody to notify', async () => {
       const made = await api('post', `dashboard/salons/${ids.salon}/bookings/in-shop`, tok.owner)
         .send({
@@ -1171,6 +1234,15 @@ maybe('Owner operations (e2e, disposable local database)', () => {
         position: number | null;
       };
     const idsIn = (entries: Array<{ id: string }>) => entries.map((e) => e.id);
+
+    it('keeps a walk-in email only with consent, and shows it with the chosen service and barber', async () => {
+      const path = `dashboard/salons/${ids.salon}/queue/customers`;
+      await api('post', path, tok.owner).send({ name: 'Email Eva', email: 'eva@example.com' }).expect(400);
+      const entry = await addCustomer('Email Eva', { email: 'eva@example.com', contactConsent: true, serviceId: ids.haircut, preferredStaffId: ids.raviStaff });
+      const shown = (await board()).sections.waiting.find((e: { id: string }) => e.id === entry.id);
+      expect(shown).toMatchObject({ customerEmail: 'eva@example.com', serviceId: ids.haircut, preferredStaffId: ids.raviStaff });
+      await api('post', `dashboard/queue-entries/${entry.id}/cancel`, tok.owner).expect(201);
+    });
 
     it('adds a local customer who is waiting, named, present, and in exactly one section', async () => {
       const entry = await addCustomer('Anil Verma');

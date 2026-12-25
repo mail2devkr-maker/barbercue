@@ -309,6 +309,16 @@ describe("createQueueCustomerSchema", () => {
   });
 });
 
+describe("createQueueCustomerSchema email", () => {
+  it("is optional, must be a real address and needs consent like the phone", () => {
+    const parse = (extra: object) =>
+      createQueueCustomerSchema.safeParse({ name: "Amit", ...extra }).success;
+    expect(parse({ email: "amit@example.com" })).toBe(false);
+    expect(parse({ email: "amit@example.com", contactConsent: true })).toBe(true);
+    expect(parse({ email: "amit@", contactConsent: true })).toBe(false);
+  });
+});
+
 describe("shopCancelBookingSchema", () => {
   it("treats a blank reason as no reason and caps its length", () => {
     const blank = shopCancelBookingSchema.safeParse({ reason: "   " });

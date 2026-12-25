@@ -7,5 +7,5 @@ export function openOwnerInvoice(invoiceId: string): void {
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- deliberate lazy import (see above)
   const { navigationRef } = require('../navigation/navigation-ref') as typeof import('../navigation/navigation-ref');
   if (!navigationRef.isReady()) return;
-  navigationRef.navigate('OwnerShopTab', { screen: 'OwnerBusiness', params: { initialPanel: 'invoices', openInvoiceId: invoiceId } });
+  navigationRef.navigate('OwnerShopTab', { screen: 'OwnerBusiness', params: { initialPanel: 'invoices', openInvoiceId: invoiceId }, initial: false });
 }

@@ -1,14 +1,18 @@
 import React, { useCallback, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { DASHBOARD_PATHS, cardTasks, formatZonedDateTime, morningLines, morningTaskText } from '@barbercue/shared';
 import type { Language, MorningReportDto, MorningTask } from '@barbercue/shared';
 import { apiFetch } from '../../lib/api';
-import { font, fontSize, lineHeightFor, space } from '../../lib/theme';
+import { font, fontSize, lineHeightFor } from '../../lib/theme';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
-import { PremiumButton, PremiumCard } from '../ui';
+import { CardTitle, DashCard, LinkRow, type OwnerIconName } from './dashboard/parts';
 
-/** Yesterday, today and up to three things to do, each one tap away. The same numbers come as a message at 8. */
+const ICON: Record<MorningTask, OwnerIconName> = {
+  visit_checks: 'calendar', location: 'pin', unpaid: 'receipt', win_back: 'returning', photos: 'shop', offer: 'bulb', share: 'open',
+};
+
+/** Yesterday, today and up to three things to do, each one tap away. The same numbers come as a message at 8. Unpaid bills stand under "Needs attention". */
 export function OwnerMorningReport({ salonId, language, onTask }: { salonId: string; language: Language; onTask: (task: MorningTask) => void }) {
   const styles = useThemedStyles(makeStyles);
   const [report, setReport] = useState<MorningReportDto | null>(null);
@@ -25,24 +29,20 @@ export function OwnerMorningReport({ salonId, language, onTask }: { salonId: str
 
   if (!report) return null;
   const { firstAt, timezone } = report.today;
+  const tasks = cardTasks(report, ['unpaid']);
   const lines = morningLines(language, report, firstAt ? formatZonedDateTime(firstAt, timezone, 'en-IN', { hour: 'numeric', minute: '2-digit' }) : null);
   return (
-    <PremiumCard style={styles.card}>
-      <Text style={styles.title} accessibilityRole="header">{lines.title}</Text>
+    <DashCard>
+      <CardTitle icon="shop" title={lines.title} />
       <Text style={styles.line}>{lines.today}</Text>
       <Text style={styles.line}>{lines.yesterday}</Text>
-      <View style={styles.tasks}>
-        {cardTasks(report).map((t) => (
-          <PremiumButton key={t.task} title={morningTaskText(language, t)} variant="secondary" onPress={() => onTask(t.task)} />
-        ))}
-      </View>
-    </PremiumCard>
+      {tasks.map((t, i) => (
+        <LinkRow key={t.task} icon={ICON[t.task]} title={morningTaskText(language, t)} last={i === tasks.length - 1} onPress={() => onTask(t.task)} />
+      ))}
+    </DashCard>
   );
 }
 
 const makeStyles = ({ fastQue }: ThemeTokens) => StyleSheet.create({
-  card: { marginBottom: space[4] },
-  title: { fontFamily: font.displaySemiBold, fontSize: fontSize.lg, lineHeight: lineHeightFor(fontSize.lg), color: fastQue.text, marginBottom: 2 },
   line: { fontFamily: font.bodyRegular, fontSize: fontSize.sm, lineHeight: lineHeightFor(fontSize.sm), color: fastQue.textSecondary },
-  tasks: { gap: space[2], marginTop: space[3] },
 });

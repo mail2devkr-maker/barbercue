@@ -123,6 +123,7 @@ interface AvailabilityMock {
   getSlotCapacity: jest.Mock<Promise<number>, [unknown, string, string]>;
   getSlotCapacityForServices: jest.Mock<Promise<number>, [unknown, string, string[]]>;
   getServiceBufferMinutes: jest.Mock<Promise<number>, [unknown, string]>;
+  assertSomeStaffFree: jest.Mock<Promise<void>, unknown[]>;
 }
 
 describe('BookingsService', () => {
@@ -268,6 +269,7 @@ describe('BookingsService', () => {
       getServiceBufferMinutes: jest
         .fn<Promise<number>, [unknown, string]>()
         .mockResolvedValue(0),
+      assertSomeStaffFree: jest.fn<Promise<void>, unknown[]>().mockResolvedValue(undefined),
     };
     cancellationPolicy = {
       // Part 5 completion (arrival guidance): create() now also calls getEffectivePolicy to

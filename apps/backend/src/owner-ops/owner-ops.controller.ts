@@ -23,6 +23,8 @@ import {
   billingProfileSchema,
   cancellationAnalyticsQuerySchema,
   contactVisibilitySchema,
+  dailyRevenueTargetSchema,
+  ownerInsightsQuerySchema,
   createInShopBookingSchema,
   createInvoiceSchema,
   createQueueCustomerSchema,
@@ -39,6 +41,8 @@ import {
   type BillingProfileInput,
   type CancellationAnalyticsQuery,
   type ContactVisibilityInput,
+  type DailyRevenueTargetInput,
+  type OwnerInsightsQuery,
   type CreateInShopBookingInput,
   type CreateInvoiceInput,
   type CreateQueueCustomerInput,
@@ -66,6 +70,7 @@ import { RealtimeGateway } from '../realtime/realtime.gateway';
 import { QueueService } from '../queue/queue.service';
 import { CancellationAnalyticsService } from './cancellation-analytics.service';
 import { InvoicesService } from './invoices.service';
+import { OwnerInsightsService } from './owner-insights.service';
 import { OwnerOverviewService } from './owner-overview.service';
 import {
   buildRevenueExcelXml,
@@ -91,6 +96,7 @@ const SALON = 'dashboard/salons/:salonId';
 export class OwnerOpsController {
   constructor(
     private readonly overview: OwnerOverviewService,
+    private readonly insights: OwnerInsightsService,
     private readonly revenueReports: RevenueReportService,
     private readonly search: OwnerSearchService,
     private readonly cancellations: CancellationAnalyticsService,
@@ -126,6 +132,47 @@ export class OwnerOpsController {
     @Param('salonId', ParseUUIDPipe) salonId: string,
   ) {
     return this.overview.getOverview(user.id, salonId);
+  }
+
+  @Get(`${SALON}/insights`)
+  @Roles(Role.SALON_OWNER, Role.PLATFORM_ADMIN, Role.CO_FOUNDER)
+  getInsights(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('salonId', ParseUUIDPipe) salonId: string,
+    @Query(new ZodValidationPipe(ownerInsightsQuerySchema))
+    query: OwnerInsightsQuery,
+  ) {
+    return this.insights.getInsights(user.id, salonId, query);
+  }
+
+  @Patch(`${SALON}/revenue-target`)
+  @Roles(Role.SALON_OWNER, Role.PLATFORM_ADMIN, Role.CO_FOUNDER)
+  async setDailyRevenueTarget(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('salonId', ParseUUIDPipe) salonId: string,
+    @Body(new ZodValidationPipe(dailyRevenueTargetSchema))
+    body: DailyRevenueTargetInput,
+  ) {
+    const actor = await this.salonAccess.assertOwnerOrAdminAccess(
+      user.id,
+      salonId,
+    );
+    await this.prisma.$transaction([
+      this.prisma.salon.update({
+        where: { id: salonId },
+        data: { dailyRevenueTarget: body.dailyRevenueTarget },
+      }),
+      this.prisma.auditLog.create({
+        data: {
+          actorUserId: user.id,
+          action: 'SALON_REVENUE_TARGET_CHANGED',
+          entityType: 'Salon',
+          entityId: salonId,
+          metadata: { actor, dailyRevenueTarget: body.dailyRevenueTarget },
+        },
+      }),
+    ]);
+    return { dailyRevenueTarget: body.dailyRevenueTarget };
   }
 
   @Get(`${SALON}/revenue`)

@@ -1,6 +1,7 @@
 import { InventoryHistoryPanel } from '../../components/owner/InventoryHistoryPanel';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   InventoryUnit,
@@ -22,6 +23,7 @@ import { ProductUsagePanel, RecipesPanel } from '../../components/owner/Inventor
 import { PredictionsPanel } from '../../components/owner/InventoryPredictions';
 import { InventoryAnalyticsPanel, InventoryDashboardPanel } from '../../components/owner/InventoryInsights';
 import { ScanStockPanel } from '../../components/owner/ScanStockPanel';
+import type { OwnerShopStackParamList } from '../../navigation/OwnerShopStack';
 import { useSalon } from '../../lib/salon-context';
 import { useLanguage } from '../../lib/language-context';
 import { color, font, fontSize, radius, space } from '../../lib/theme';
@@ -77,7 +79,7 @@ function errorMessage(error: unknown, fallback: string): string {
   return error instanceof ApiError ? error.message : fallback;
 }
 
-export default function OwnerInventoryScreen() {
+export default function OwnerInventoryScreen({ route, navigation }: Partial<NativeStackScreenProps<OwnerShopStackParamList, 'OwnerInventory'>> = {}) {
   const styles = useThemedStyles(makeStyles);
   const { selectedSalonId } = useSalon();
   const { language } = useLanguage();
@@ -147,6 +149,17 @@ export default function OwnerInventoryScreen() {
     setMovementProductId(null);
     setFormError(null);
   }, [selectedSalonId]);
+
+  // Dashboard low-stock alert: show just those products, once per tap.
+  const askLowStock = route?.params?.lowStock === true;
+  useFocusEffect(
+    useCallback(() => {
+      if (!askLowStock) return;
+      setTab('stock');
+      setLowStockOnly(true);
+      navigation?.setParams({ lowStock: undefined });
+    }, [askLowStock, navigation]),
+  );
 
   useFocusEffect(
     useCallback(() => {

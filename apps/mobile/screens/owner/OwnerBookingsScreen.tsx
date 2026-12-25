@@ -215,6 +215,16 @@ export default function OwnerBookingsScreen({ route, navigation }: Props) {
     }, [route.params?.filter, route.params?.view]),
   );
 
+  // Dashboard "New booking": open the form once, then clear the request so a later visit shows the list.
+  const createRequested = route.params?.create === true;
+  useFocusEffect(
+    useCallback(() => {
+      if (!createRequested) return;
+      setCreatingInShopAppointment(true);
+      navigation.setParams({ create: undefined });
+    }, [createRequested, navigation]),
+  );
+
   useFocusEffect(
     useCallback(() => {
       void loadPage(filter, undefined, false);

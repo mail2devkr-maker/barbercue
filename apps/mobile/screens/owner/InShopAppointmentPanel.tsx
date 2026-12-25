@@ -1,24 +1,33 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   createInShopBookingSchema,
+  BookingErrorCode,
   DASHBOARD_PATHS,
   Language,
   MAX_SERVICES_PER_BOOKING,
+  StaffMemberStatus,
   type AvailabilitySlotDto,
+  type DashboardQueueDto,
   type InShopBookingDto,
+  type OperatingHoursDto,
   type SalonServiceDto,
   type SalonTimezoneResultDto,
   type StaffOptionDto,
+  formatMoney,
   readsHindi,
+  searchSalonServices,
 } from '@barbercue/shared';
 import { apiFetch, ApiError } from '../../lib/api';
 import { newIdempotencyKey } from '../../lib/idempotency';
 import { useLanguage } from '../../lib/language-context';
 import { color, font, fontSize, radius, space } from '../../lib/theme';
 import { Button, Card, InlineError, Screen, SectionHeader } from '../../components/ui';
+import { BookingTimePicker } from '../../components/owner/BookingTimePicker';
+import { StaffPicker } from '../../components/owner/StaffPicker';
+import { clockTime } from '../../lib/owner-dashboard';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
-import { hiText } from '../../lib/hi-text';
+import { hiDateLocale, hiText } from '../../lib/hi-text';
 
 const BASE = (salonId: string) => `${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.salons}/${salonId}`;
 
@@ -28,19 +37,20 @@ function shopDate(timeZone: string | null, offset = 0): string {
   catch { return date.toISOString().slice(0, 10); }
 }
 
-function localTime(value: string, timeZone: string | null): string {
-  try { return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZone: timeZone ?? undefined }).format(new Date(value)); }
-  catch { return new Date(value).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
-}
-
 export default function InShopAppointmentPanel({ salonId, onBack, onCreated }: { salonId: string; onBack: () => void; onCreated: () => void }) {
   const styles = useThemedStyles(makeStyles);
   const { language } = useLanguage();
   const hi = readsHindi(language);
   const [services, setServices] = useState<SalonServiceDto[]>([]);
-  const [staff, setStaff] = useState<StaffOptionDto[]>([]);
-  const [slots, setSlots] = useState<AvailabilitySlotDto[]>([]);
+  // Everyone active at the shop, shown until a service is chosen; after that only `staff`, who can do it.
+  const [roster, setRoster] = useState<Pick<StaffOptionDto, 'id' | 'displayName'>[]>([]);
+  const [staff, setStaff] = useState<StaffOptionDto[] | null>(null);
+  const [staffNote, setStaffNote] = useState<string | null>(null);
+  const [slots, setSlots] = useState<AvailabilitySlotDto[] | 'loading' | 'failed' | null>(null);
+  const [hours, setHours] = useState<OperatingHoursDto[]>([]);
+  const [attempt, setAttempt] = useState(0);
   const [timeZone, setTimeZone] = useState<string | null>(null);
+  const [serviceSearch, setServiceSearch] = useState('');
   const [serviceIds, setServiceIds] = useState<string[]>([]);
   const [staffId, setStaffId] = useState('');
   const [date, setDate] = useState(() => shopDate(null));
@@ -54,11 +64,15 @@ export default function InShopAppointmentPanel({ salonId, onBack, onCreated }: {
   const [error, setError] = useState<string | null>(null);
   const [created, setCreated] = useState<InShopBookingDto | null>(null);
   const [idempotencyKey, setIdempotencyKey] = useState(newIdempotencyKey);
+  const zone = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const locale = hi ? hiDateLocale() : 'en-IN';
   const requestSeq = useRef(0);
+  const keepError = useRef(false);
   const base = BASE(salonId);
   const serviceKey = serviceIds.join(',');
   const selectedServices = useMemo(() => services.filter((item) => serviceIds.includes(item.id)), [services, serviceIds]);
-  const currency = selectedServices[0]?.currency ?? services[0]?.currency ?? 'INR';
+  // Chosen services stay in view above the search, so a filter can never hide one.
+  const offered = useMemo(() => searchSalonServices(services.filter((item) => !serviceIds.includes(item.id)), serviceSearch), [services, serviceIds, serviceSearch]);
   const total = selectedServices.reduce((sum, item) => sum + (item.durationMinutes ?? 0), 0);
 
   useEffect(() => {
@@ -75,34 +89,63 @@ export default function InShopAppointmentPanel({ salonId, onBack, onCreated }: {
     }).catch((err: unknown) => {
       if (active) setError(err instanceof ApiError ? err.message : 'Could not load shop services.');
     }).finally(() => { if (active) setLoading(false); });
+    // Only marks closed days; the server decides which times are free.
+    apiFetch<OperatingHoursDto[]>(`${base}/${DASHBOARD_PATHS.operatingHours}`)
+      .then((list) => { if (active && Array.isArray(list)) setHours(list); })
+      .catch(() => undefined);
+    // Only for showing names early, so a failure here is not an error.
+    apiFetch<DashboardQueueDto>(`${base}/${DASHBOARD_PATHS.queue}`)
+      .then((queue) => { if (active) setRoster((queue.staffRoster ?? []).filter((item) => item.status === StaffMemberStatus.ACTIVE)); })
+      .catch(() => undefined);
     return () => { active = false; };
   }, [base]);
 
   useEffect(() => {
     const seq = ++requestSeq.current;
     if (!serviceKey) {
-      setStaff([]);
-      setSlots([]);
+      setStaff(null);
+      setSlots(null);
       setSlotStart('');
       return;
     }
-    setSlots([]);
+    setSlots('loading');
     setSlotStart('');
-    setError(null);
+    // After a refused save the times load again; the reason must stay on screen.
+    if (keepError.current) keepError.current = false; else setError(null);
     const params = new URLSearchParams({ serviceIds: serviceKey, date, ...(staffId ? { staffId } : {}) });
-    void Promise.all([
-      apiFetch<StaffOptionDto[]>(`salons/${salonId}/booking/staff?serviceIds=${serviceKey}`),
-      apiFetch<AvailabilitySlotDto[]>(`salons/${salonId}/booking/availability?${params.toString()}`),
-    ]).then(([qualifiedStaff, availability]) => {
+    const qualified = apiFetch<StaffOptionDto[]>(`salons/${salonId}/booking/staff?serviceIds=${serviceKey}`);
+    const times = apiFetch<AvailabilitySlotDto[]>(`salons/${salonId}/booking/availability?${params.toString()}`);
+    times.catch(() => undefined);
+    void qualified.then(async (qualifiedStaff) => {
       if (seq !== requestSeq.current) return;
       setStaff(qualifiedStaff);
-      if (staffId && !qualifiedStaff.some((item) => item.id === staffId)) setStaffId('');
-      setSlots(availability);
+      // The times asked for someone who cannot do this service are refused: go back to "any" and load again.
+      if (staffId && !qualifiedStaff.some((item) => item.id === staffId)) {
+        setStaffNote(roster.find((item) => item.id === staffId)?.displayName ?? null);
+        setStaffId('');
+        return;
+      }
+      const availability = await times;
+      if (seq === requestSeq.current) setSlots(availability);
     }).catch((err: unknown) => {
-      if (seq === requestSeq.current) setError(err instanceof ApiError ? err.message : 'Could not load qualified staff and available times.');
+      if (seq !== requestSeq.current) return;
+      setSlots('failed');
+      setError(err instanceof ApiError ? err.message : 'Could not load qualified staff and available times.');
     });
     return () => { requestSeq.current += 1; };
-  }, [salonId, serviceKey, date, staffId]);
+  }, [salonId, serviceKey, date, staffId, attempt]);
+
+  const serviceRow = (item: SalonServiceDto) => {
+    const checked = serviceIds.includes(item.id);
+    const maxReached = !checked && serviceIds.length >= MAX_SERVICES_PER_BOOKING;
+    return (
+      <Pressable key={item.id} accessibilityRole="checkbox" accessibilityLabel={`Service ${item.name}`} accessibilityState={{ checked, disabled: maxReached }} disabled={maxReached} onPress={() => { setServiceIds((current) => checked ? current.filter((id) => id !== item.id) : [...current, item.id]); setSlotStart(''); }} style={[styles.checkRow, styles.serviceRow, maxReached && styles.disabled]}>
+        <Text style={styles.check}>{checked ? '☑' : '☐'}</Text>
+        <Text style={[styles.body, styles.serviceName]}>{item.name}</Text>
+        <Text style={styles.servicePrice}>{formatMoney(item.price, item.currency)} · {item.durationMinutes} {hi ? hiText('मिनट') : 'min'}</Text>
+      </Pressable>
+    );
+  };
 
   const submit = async () => {
     setError(null);
@@ -131,6 +174,12 @@ export default function InShopAppointmentPanel({ salonId, onBack, onCreated }: {
       // Keep the same key after an ambiguous network error. The first request may have committed
       // even if its response was lost; retrying the same key lets the server replay that result.
       setError(err instanceof ApiError ? err.message : (hi ? hiText('अपॉइंटमेंट नहीं बन सका। उसी अनुरोध को सुरक्षित रूप से फिर आज़माएँ।') : 'Could not create the appointment. Retry this same request safely.'));
+      // Someone took this time in the meantime: show the times as they are now.
+      if (err instanceof ApiError && (err.code === BookingErrorCode.SLOT_FULL || err.code === BookingErrorCode.STAFF_SLOT_UNAVAILABLE)) {
+        keepError.current = true;
+        setIdempotencyKey(newIdempotencyKey());
+        setAttempt((n) => n + 1);
+      }
     } finally { setBusy(false); }
   };
 
@@ -141,7 +190,7 @@ export default function InShopAppointmentPanel({ salonId, onBack, onCreated }: {
       {error ? <InlineError message={error} /> : null}
       {created ? <Card>
         <Text style={styles.heading}>{hi ? hiText('अपॉइंटमेंट बुक हो गया') : 'Appointment booked'}</Text>
-        <Text style={styles.body}>{created.guestName} · {localTime(created.slotStart, timeZone)} · {created.serviceNames.join(' + ')}</Text>
+        <Text style={styles.body}>{created.guestName} · {new Date(created.slotStart).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: zone })}, {clockTime(created.slotStart, zone, locale)} · {created.serviceNames.join(' + ')}{created.staffName ? ` · ${created.staffName}` : ''}</Text>
         <Text style={styles.muted}>{hi ? hiText('संदर्भ') : 'Reference'} {created.id.slice(0, 8).toUpperCase()}</Text>
         <Button title={hi ? hiText('बुकिंग पर वापस जाएँ') : 'Return to bookings'} onPress={onBack} style={styles.button} />
       </Card> : <>
@@ -151,18 +200,36 @@ export default function InShopAppointmentPanel({ salonId, onBack, onCreated }: {
           {guestPhone.trim() ? <Pressable accessibilityRole="checkbox" accessibilityLabel={hi ? hiText('फोन से संपर्क की सहमति') : 'Customer contact consent'} accessibilityState={{ checked: contactConsent }} onPress={() => setContactConsent((value) => !value)} style={styles.checkRow}><Text style={styles.check}>{contactConsent ? '☑' : '☐'}</Text><Text style={styles.body}>{hi ? hiText('ग्राहक ने इस अपॉइंटमेंट के बारे में संपर्क के लिए नंबर सहेजने की सहमति दी है।') : 'Customer agreed that the shop may save and use this number about this appointment.'}</Text></Pressable> : null}
         </Card>
         <Card><Text style={styles.heading}>{hi ? hiText('सेवाएँ') : 'Services'}</Text>
-          {loading ? <Text style={styles.muted}>{hi ? hiText('सेवाएँ लोड हो रही हैं…') : 'Loading services…'}</Text> : services.length === 0 ? <Text style={styles.muted}>{hi ? hiText('कोई सक्रिय सेवा उपलब्ध नहीं है।') : 'No active services are available.'}</Text> : services.map((item) => {
-            const checked = serviceIds.includes(item.id);
-            const maxReached = !checked && serviceIds.length >= MAX_SERVICES_PER_BOOKING;
-            return <Pressable key={item.id} accessibilityRole="checkbox" accessibilityLabel={`Service ${item.name}`} accessibilityState={{ checked, disabled: maxReached }} disabled={maxReached} onPress={() => { setServiceIds((current) => checked ? current.filter((id) => id !== item.id) : [...current, item.id]); setSlotStart(''); }} style={[styles.checkRow, maxReached && styles.disabled]}><Text style={styles.check}>{checked ? '☑' : '☐'}</Text><Text style={styles.body}>{item.name} · {item.durationMinutes} {hi ? hiText('मिनट') : 'min'} · {new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(item.price)}</Text></Pressable>;
-          })}
+          {loading ? <Text style={styles.muted}>{hi ? hiText('सेवाएँ लोड हो रही हैं…') : 'Loading services…'}</Text> : services.length === 0 ? <Text style={styles.muted}>{hi ? hiText('कोई सक्रिय सेवा उपलब्ध नहीं है।') : 'No active services are available.'}</Text> : <>
+            {selectedServices.map(serviceRow)}
+            {selectedServices.length < services.length ? <>
+              <TextInput accessibilityLabel={hi ? hiText('सेवा खोजें') : 'Search services'} value={serviceSearch} onChangeText={setServiceSearch} placeholder={hi ? hiText(`${services.length} सेवाओं में खोजें`) : `Search ${services.length} services`} maxLength={60} autoCorrect={false} style={[styles.input, styles.search]} />
+              <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled" style={styles.serviceList}>
+                {offered.map(serviceRow)}
+                {offered.length === 0 ? <Text style={[styles.muted, styles.noMatch]}>{hi ? hiText(`“${serviceSearch.trim()}” से कोई और सेवा नहीं मिली।`) : `No other service matches “${serviceSearch.trim()}”.`}</Text> : null}
+              </ScrollView>
+            </> : null}
+            {serviceIds.length >= MAX_SERVICES_PER_BOOKING ? <Text style={styles.muted}>{hi ? hiText(`एक बुकिंग में ज़्यादा से ज़्यादा ${MAX_SERVICES_PER_BOOKING} सेवाएँ।`) : `A booking can have at most ${MAX_SERVICES_PER_BOOKING} services.`}</Text> : null}
+          </>}
           {total > 0 ? <Text style={styles.muted}>{hi ? hiText(`कुल समय: ${total} मिनट`) : `Combined duration: ${total} minutes`}</Text> : null}
         </Card>
-        <Card><Text style={styles.heading}>{hi ? hiText('तारीख और समय') : 'Date and available time'}</Text>
-          <TextInput accessibilityLabel={hi ? hiText('अपॉइंटमेंट की तारीख') : 'Appointment date'} value={date} onChangeText={(value) => { setDate(value); setSlotStart(''); }} placeholder="YYYY-MM-DD" autoCapitalize="none" style={styles.input} />
-          {slots.filter((item) => item.available).length === 0 ? <Text style={styles.muted}>{serviceKey ? (hi ? hiText('कोई समय उपलब्ध नहीं। तारीख या कर्मचारी चुनें।') : 'No available times. Check the date or selected staff.') : (hi ? hiText('समय देखने के लिए कम से कम एक सेवा चुनें।') : 'Choose at least one service to load available times.')}</Text> : <View style={styles.slotRow}>{slots.filter((item) => item.available).map((item) => <Pressable key={item.slotStart} accessibilityRole="radio" accessibilityLabel={`Appointment slot ${item.slotStart}`} accessibilityState={{ checked: slotStart === item.slotStart }} onPress={() => setSlotStart(item.slotStart)} style={[styles.slot, slotStart === item.slotStart && styles.slotSelected]}><Text style={[styles.slotText, slotStart === item.slotStart && styles.slotTextSelected]}>{localTime(item.slotStart, timeZone)}</Text></Pressable>)}</View>}
+        <Card><Text style={styles.heading}>{hi ? hiText('स्टाफ़ का नाम (वैकल्पिक)') : 'Staff name (optional)'}</Text>
+          <StaffPicker staff={staff ?? roster} value={staffId} filtered={staff !== null} dropped={staffNote} onChange={(id) => { setStaffId(id); setStaffNote(null); }} />
         </Card>
-        {serviceKey ? <Card><Text style={styles.heading}>{hi ? hiText('पसंदीदा कर्मचारी (वैकल्पिक)') : 'Preferred staff (optional)'}</Text><Pressable accessibilityRole="radio" accessibilityState={{ checked: !staffId }} onPress={() => setStaffId('')} style={styles.checkRow}><Text style={styles.check}>{!staffId ? '◉' : '○'}</Text><Text style={styles.body}>{hi ? hiText('कोई भी योग्य कर्मचारी') : 'Any qualified staff'}</Text></Pressable>{staff.map((item) => <Pressable key={item.id} accessibilityRole="radio" accessibilityState={{ checked: staffId === item.id }} onPress={() => setStaffId(item.id)} style={styles.checkRow}><Text style={styles.check}>{staffId === item.id ? '◉' : '○'}</Text><Text style={styles.body}>{item.displayName}</Text></Pressable>)}</Card> : null}
+        <Card><Text style={styles.heading}>{hi ? hiText('तारीख और समय') : 'Date and time'}</Text>
+          <BookingTimePicker
+            today={shopDate(timeZone)}
+            date={date}
+            // Choosing the same day again loads its times afresh.
+            onDate={(next) => { setDate(next); setAttempt((n) => n + 1); }}
+            hours={hours}
+            slots={slots}
+            value={slotStart}
+            onChange={setSlotStart}
+            timeZone={zone}
+            staffName={(staff ?? roster).find((item) => item.id === staffId)?.displayName ?? null}
+          />
+        </Card>
         <Card><Text style={styles.heading}>{hi ? hiText('आंतरिक नोट (वैकल्पिक)') : 'Internal note (optional)'}</Text><TextInput accessibilityLabel={hi ? hiText('आंतरिक नोट') : 'Internal note'} value={note} onChangeText={setNote} placeholder={hi ? hiText('ग्राहक को नहीं दिखेगा') : 'Not shown to the customer'} maxLength={500} multiline style={[styles.input, styles.multiline]} /></Card>
         <Button title={busy ? (hi ? hiText('बन रहा है…') : 'Creating…') : (hi ? hiText('अपॉइंटमेंट बनाएँ') : 'Create appointment')} onPress={() => void submit()} loading={busy} disabled={loading} style={styles.button} />
       </>}
@@ -179,11 +246,12 @@ const makeStyles = ({ color }: ThemeTokens) => StyleSheet.create({
   multiline: { minHeight: 90, textAlignVertical: 'top', paddingTop: space[3] },
   checkRow: { flexDirection: 'row', gap: space[2], alignItems: 'center', paddingVertical: space[2] },
   check: { fontSize: fontSize.lg, color: color.accent, minWidth: 24 },
-  slotRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2], marginTop: space[2] },
-  slot: { paddingVertical: space[2], paddingHorizontal: space[3], borderRadius: radius.pill, borderWidth: 1, borderColor: color.border, backgroundColor: color.surface },
-  slotSelected: { backgroundColor: color.accent, borderColor: color.accent },
-  slotText: { color: color.ink },
-  slotTextSelected: { color: color.accentContrast },
+  serviceRow: { minHeight: 48, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.border },
+  serviceName: { flex: 1, minWidth: 0 },
+  servicePrice: { color: color.muted, fontSize: fontSize.sm },
+  search: { marginBottom: space[2] },
+  serviceList: { maxHeight: 292, borderWidth: 1, borderColor: color.border, borderRadius: radius.sm, paddingHorizontal: space[3] },
+  noMatch: { marginBottom: space[2] },
   disabled: { opacity: 0.45 },
   button: { marginTop: space[2] },
 });

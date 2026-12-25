@@ -34,7 +34,7 @@ export type OwnerTabParamList = {
   OwnerQueueTab: undefined;
   // Optional initial filter so the Dashboard tab's booking summary cards can deep-link straight
   // into e.g. "Today" or "Cancelled" instead of always landing on the tab's own default.
-  OwnerBookingsTab: { filter?: OwnerBookingFilter; view?: 'list' | 'day' } | undefined;
+  OwnerBookingsTab: { filter?: OwnerBookingFilter; view?: 'list' | 'day'; /** Open the new in-shop appointment form. */ create?: true } | undefined;
   OwnerShopTab: NavigatorScreenParams<OwnerShopStackParamList> | undefined;
   OwnerAccountTab: NavigatorScreenParams<DashboardAccountStackParamList> | undefined;
   // Not a real page: pressing the Menu tab opens the menu sheet instead.
@@ -181,7 +181,9 @@ function OwnerNavigatorGate() {
   const styles = useThemedStyles(makeStyles);
   const { workplaces, loading, reload } = useSalon();
 
-  if (loading) {
+  // Only the first load: a reload (pull to refresh, opening or closing the shop) must not take down the
+  // tabs, or the owner is thrown back to the Dashboard in the middle of what they were doing.
+  if (loading && workplaces.length === 0) {
     return (
       <View style={styles.loading}>
         <ActivityIndicator color={fastQue.pink} size="large" />

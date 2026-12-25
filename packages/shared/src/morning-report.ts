@@ -94,6 +94,6 @@ export function morningLines(
   };
 }
 
-/** The dashboard already asks about past visits and the shop's location in cards of their own. */
-export const cardTasks = (report: MorningReportDto): MorningTaskDto[] =>
-  report.tasks.filter((t) => t.task !== 'visit_checks' && t.task !== 'location').slice(0, 3);
+/** The dashboard already asks about past visits and the shop's location in cards of their own; `alsoShown`: what else it lists. */
+export const cardTasks = (report: MorningReportDto, alsoShown: MorningTask[] = []): MorningTaskDto[] =>
+  report.tasks.filter(({ task }) => task !== 'visit_checks' && task !== 'location' && !alsoShown.includes(task)).slice(0, 3);

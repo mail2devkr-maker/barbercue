@@ -144,7 +144,8 @@ export default function OwnerBusinessScreen({ route }: { route?: { params?: { in
 
   useEffect(() => {
     if (route?.params?.initialPanel) setPanel(route.params.initialPanel);
-  }, [route?.params?.initialPanel]);
+    // The params object is new for every visit, so the same panel can be asked for twice.
+  }, [route?.params]);
 
   const load = useCallback(async () => {
     if (!selectedSalonId) return;
