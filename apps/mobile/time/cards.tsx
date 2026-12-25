@@ -1,7 +1,7 @@
 import { View } from 'react-native';
 import type { SalonListItemDto } from '@barbercue/shared';
 import { formatDistance } from '@barbercue/shared';
-import { money, priceOf, salonHref } from './data';
+import { salonHref } from './data';
 import { useGo } from './go';
 import { Icon } from './icons';
 import { ON, shade, useLook } from './look';
@@ -12,14 +12,25 @@ import { useSay, type Say } from './say';
 export const away = (s: Pick<SalonListItemDto, 'distanceKm' | 'countryCode'>): string | null => (s.distanceKm === null ? null : formatDistance(s.distanceKm, s.countryCode));
 /** A salon that is not on the map yet: its area and city, never a guessed distance. */
 export const areaOf = (s: Pick<SalonListItemDto, 'localitySlug' | 'citySlug'>): string => [s.localitySlug, s.citySlug].flatMap((x) => (x ? [x.replace(/-/g, ' ').replace(/\b[a-z]/g, (c) => c.toUpperCase())] : [])).join(', ');
-export function priceText(s: SalonListItemDto, say: Say): string | null {
-  const price = priceOf(s);
-  if (!price) return null;
-  const text = money(price.amount, s);
-  return price.exact ? text : say(`from ${text}`, `${text} से`);
+/** The address as the salon wrote it, with the city when it is not already in there. */
+export function placeOf(s: Pick<SalonListItemDto, 'addressLine' | 'citySlug' | 'localitySlug'>): string {
+  const line = s.addressLine.replace(/\s+/g, ' ').replace(/ ?,[ ,]*/g, ', ').replace(/^[, ]+|[, ]+$/g, '');
+  const city = s.citySlug.replace(/-/g, ' ').replace(/\b[a-z]/g, (c) => c.toUpperCase());
+  return !line ? areaOf(s) : line.toLowerCase().includes(city.toLowerCase()) ? line : `${line}, ${city}`;
 }
-/** "1.2 km, from ₹120": only what is known. */
-export const facts = (s: SalonListItemDto, say: Say): string => [away(s), priceText(s, say)].filter(Boolean).join(', ');
+export const ratingOf = (s: Pick<SalonListItemDto, 'ratingAverage' | 'ratingCount'>): string | null => (s.ratingCount > 0 && s.ratingAverage !== null ? s.ratingAverage.toFixed(1) : null);
+export const reviewsText = (s: Pick<SalonListItemDto, 'ratingCount'>, say: Say): string =>
+  s.ratingCount === 1 ? say('1 review', '1 रिव्यू') : s.ratingCount > 1 ? say(`${s.ratingCount} reviews`, `${s.ratingCount} रिव्यू`) : say('No reviews yet', 'अभी कोई रिव्यू नहीं');
+/** For people who listen to the screen: only what is known. */
+export const facts = (s: SalonListItemDto, say: Say): string => {
+  const stars = ratingOf(s);
+  return [away(s), placeOf(s), stars && say(`${stars} stars`, `${stars} स्टार`), reviewsText(s, say)].filter(Boolean).join(', ');
+};
+
+function Stars({ value }: { value: string | null }) {
+  if (!value) return null;
+  return <Row style={{ gap: 3 }}><T size={17} color="#f5a700" height={1.2}>★</T><T size={16} weight={700} height={1.25}>{value}</T></Row>;
+}
 
 /** The same moment in one line, for a card and for people who listen to the screen. */
 export function momentText(m: Moment, say: Say): string {
@@ -32,29 +43,36 @@ export function momentText(m: Moment, say: Say): string {
   }
 }
 
-/** A salon as a photo with its wait on it. */
-export function WaitCard({ salon, width = 236, height = 292 }: { salon: SalonListItemDto; width?: number; height?: number }) {
+/** A salon: its photo with the wait on it, and below that who, where and what people say. */
+export function WaitCard({ salon, width = 236 }: { salon: SalonListItemDto; width?: number }) {
   const { say, mid } = useSay();
+  const look = useLook();
   const go = useGo();
   const m = momentOf(salon);
   return (
-    <Tap onPress={() => go(salonHref(salon))} label={`${salon.name}, ${momentText(m, say)}, ${facts(salon, say)}`} style={{ width, height, borderRadius: 26, overflow: 'hidden' }}>
-      <Photo url={salon.coverPhotoUrl} name={salon.name} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
-      <View style={[{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }, shade('linear-gradient(180deg, rgba(20,6,28,0) 30%, rgba(20,6,28,.92) 100%)')]} />
-      <View style={{ position: 'absolute', left: 18, right: 14, bottom: 16 }}>
-        {m.kind === 'now' ? (
-          <Row style={{ alignItems: 'flex-end', gap: 7 }}>
-            <Num size={78} color={ON}>{m.minutes}</Num>
-            <T size={18} weight={600} color={ON} height={1.05}>{mid('min\nwait', 'मिनट\nइंतज़ार')}</T>
-          </Row>
-        ) : <T size={24} weight={700} color={ON} height={1.12}>{momentText(m, say)}</T>}
-        <T size={19} weight={700} color={ON} numberOfLines={1} style={{ marginTop: 13 }}>{salon.name}</T>
-        <T size={15} color="rgba(255,255,255,.9)" numberOfLines={1}>{facts(salon, say)}</T>
+    <Tap onPress={() => go(salonHref(salon))} label={`${salon.name}, ${momentText(m, say)}, ${facts(salon, say)}`} style={{ width }}>
+      <View style={{ height: 186, borderRadius: 24, overflow: 'hidden' }}>
+        <Photo url={salon.coverPhotoUrl} name={salon.name} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
+        <View style={[{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }, shade('linear-gradient(180deg, rgba(20,6,28,0) 35%, rgba(20,6,28,.88) 100%)')]} />
+        <View style={{ position: 'absolute', left: 16, right: 14, bottom: 12 }}>
+          {m.kind === 'now' ? (
+            <Row style={{ alignItems: 'flex-end', gap: 7 }}>
+              <Num size={64} color={ON}>{m.minutes}</Num>
+              <T size={17} weight={600} color={ON} height={1.05}>{mid('min\nwait', 'मिनट\nइंतज़ार')}</T>
+            </Row>
+          ) : <T size={21} weight={700} color={ON} height={1.12}>{momentText(m, say)}</T>}
+        </View>
       </View>
+      <Row style={{ marginTop: 10, gap: 8, alignItems: 'flex-start' }}>
+        <T size={18} weight={700} height={1.2} numberOfLines={2} style={{ flex: 1 }}>{salon.name}</T>
+        <Stars value={ratingOf(salon)} />
+      </Row>
+      <T size={14} color={look.mut} height={1.3} numberOfLines={2} style={{ marginTop: 3 }}>{placeOf(salon)}</T>
+      <T size={14} color={look.mut} height={1.3} numberOfLines={1} style={{ marginTop: 2 }}>{[away(salon), reviewsText(salon, say)].filter(Boolean).join('  •  ')}</T>
     </Tap>
   );
 }
-export const WaitCardGhost = () => <Ghost style={{ width: 236, height: 292, borderRadius: 26 }} />;
+export const WaitCardGhost = () => <Ghost style={{ width: 236, height: 290, borderRadius: 24 }} />;
 
 const LINE = ['#0b8a4d', '#5aa82f', '#d99200', '#ff5a45', '#ff1f6b'] as const;
 /** One stop on the time line: the farther down, the later the chair. */
@@ -90,8 +108,9 @@ export function Stop({ salon, later, last }: { salon: SalonListItemDto; later: b
               <Icon name="pin" size={16} color={look.ink} />
               <T size={16} weight={700} numberOfLines={1}>{say(`${away(salon)} away`, `${away(salon)} दूर`)}</T>
             </Row>
-          ) : salon.lat === null && areaOf(salon) ? <T size={15} color={look.mut} numberOfLines={1}>{areaOf(salon)}</T> : null}
-          {priceText(salon, say) ? <T size={15} color={look.mut} numberOfLines={1}>{priceText(salon, say)}</T> : null}
+          ) : null}
+          <T size={14} color={look.mut} height={1.3} numberOfLines={2} style={{ marginTop: 3 }}>{placeOf(salon)}</T>
+          <Row style={{ gap: 7, marginTop: 2 }}><Stars value={ratingOf(salon)} /><T size={14} color={look.mut} height={1.3} numberOfLines={1}>{reviewsText(salon, say)}</T></Row>
           <T size={16} weight={700} color={look.pink} style={{ marginTop: 6 }}>{act}</T>
         </View>
       </View>
