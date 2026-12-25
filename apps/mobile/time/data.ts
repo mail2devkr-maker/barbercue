@@ -105,14 +105,6 @@ export const flowHref = (flow: 'book' | 'queue', s: Pick<SalonListItemDto, 'coun
 };
 /** "₹120", and "₹99.50" rather than "₹99.5". */
 export const money = (amount: number, s: { currency: string | null; countryCode?: string | null }): string => formatMoney(amount, s.currency, s.countryCode).replace(/[.]\d(?!\d)/, (part) => `${part}0`);
-/** The price for what was asked for, with the shop's offer taken off; else the salon's lowest price. */
-export function priceOf(s: SalonListItemDto): { amount: number; exact: boolean } | null {
-  if (s.selectedService) {
-    const offer = s.serviceOffers?.find((o) => o.serviceId === s.selectedService!.id);
-    return { amount: offer?.offerPrice ?? s.selectedService.price, exact: true };
-  }
-  return s.priceMin === null ? null : { amount: s.priceMin, exact: false };
-}
 
 // ---------- the ticket in a live line ----------
 const LAST = 'fastque_guest_queue_last';
