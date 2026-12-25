@@ -34,5 +34,5 @@ export default function SecurityScreen() {
 }
 
 const makeStyles = ({ color }: ThemeTokens) => StyleSheet.create({
-  hint: { fontFamily: font.bodyRegular, fontSize: fontSize.sm, color: color.muted, lineHeight: 20, marginBottom: space[4] },
+  hint: { fontFamily: font.bodyRegular, fontSize: fontSize.sm, color: color.muted, lineHeight: 20, marginTop: space[4], marginBottom: space[4] },
 });

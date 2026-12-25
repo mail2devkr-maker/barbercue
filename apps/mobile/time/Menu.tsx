@@ -76,6 +76,7 @@ export default function Menu() {
         {user?.phone || user?.email ? <T color={look.mut} numberOfLines={1}>{user.phone ?? user.email}</T> : null}
         <View style={{ marginTop: 14 }}>
           <Line icon="user" title={say('Profile and settings', 'प्रोफ़ाइल और सेटिंग')} note={say('Name, phone, address, password', 'नाम, फ़ोन, पता, पासवर्ड')} onPress={() => go('/account/profile')} />
+          <Line icon="lock" title={say('Security', 'सुरक्षा')} onPress={() => go('/account/security')} />
           <Line icon="bell" title={say('Notifications', 'सूचनाएँ')} onPress={() => go('/account/notifications')} />
           <Line icon="chat" title={say('Messages', 'संदेश')} onPress={() => go('/account/messages')} />
           <Line icon="heart" title={say('Saved salons', 'सेव किए सैलून')} onPress={() => go('/account/favorites')} />

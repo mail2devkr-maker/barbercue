@@ -21,6 +21,8 @@ test('an owner can reach Security from the menu and from the Account tab', () =>
 test('a customer can reach Security from the Account tab', () => {
   expect(read('navigation/AccountStack.tsx')).toMatch(/name="Security" component=\{SecurityScreen\}/);
   expect(read('screens/AccountScreen.tsx')).toMatch(/navigate\('Security'\)/);
+  expect(read('navigation/SiteNavigator.tsx')).toMatch(/name="Security" component=\{SecurityScreen/);
+  expect(read('time/Menu.tsx')).toMatch(/go\('\/account\/security'\)/);
 });
 
 test('an owner signs out another device, never the one in hand', async () => {
