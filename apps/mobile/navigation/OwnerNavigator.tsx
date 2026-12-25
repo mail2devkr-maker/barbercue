@@ -124,6 +124,7 @@ function ownerMenuSections(hi: boolean, nav: () => TabNav | null, shopId: () => 
         { key: 'photos-videos', label: L('Photos & Videos', 'फ़ोटो और वीडियो'), onPress: shop('OwnerPhotosVideos') },
         { key: 'settings', label: L('Shop Settings', 'दुकान की सेटिंग'), onPress: shop('OwnerSettings') },
         { key: 'booking-voice', label: L('Booking voice & regional announcements', 'बुकिंग की आवाज़ और क्षेत्रीय घोषणाएँ'), onPress: tab('OwnerAccountTab', { screen: 'BookingVoice', initial: false }) },
+        { key: 'security', label: L('Security', 'सुरक्षा'), onPress: tab('OwnerAccountTab', { screen: 'Security', initial: false }) },
         { key: 'location', label: L('Shop Location', 'दुकान का स्थान'), onPress: shop('OwnerShop', { section: undefined, openLocation: true }) },
         { key: 'inventory', label: L('Inventory', 'इन्वेंटरी'), onPress: shop('OwnerInventory') },
         { key: 'hours', label: L('Working Hours', 'काम के घंटे'), onPress: section('hours') },

@@ -5,6 +5,7 @@ import TestRenderer from "react-test-renderer";
 import { Role, type AccountDeletionRequestDto } from "@barbercue/shared";
 import AccountScreen from "../AccountScreen";
 import DashboardAccountScreen from "../dashboard/DashboardAccountScreen";
+import SecurityScreen from "../SecurityScreen";
 import { apiFetch } from "../../lib/api";
 import { useAuth } from "../../lib/auth-context";
 
@@ -148,7 +149,7 @@ it("keeps the existing customer-only direct deletion affordance", async () => {
   });
 
   await act(async () => {
-    tree = TestRenderer.create(createElement(AccountScreen));
+    tree = TestRenderer.create(createElement(SecurityScreen));
   });
 
   expect(renderedText()).toContain("Delete account");
@@ -170,7 +171,7 @@ it("lets an owner submit a non-destructive deletion request and renders its pend
   });
 
   await act(async () => {
-    tree = TestRenderer.create(createElement(DashboardAccountScreen));
+    tree = TestRenderer.create(createElement(SecurityScreen));
   });
   expect(renderedText()).toContain("Request account deletion");
   expect(renderedText()).toContain("Review ownership of 2 linked shops");
@@ -218,7 +219,7 @@ it("lets an owner withdraw a pending request without logging out or implying del
   });
 
   await act(async () => {
-    tree = TestRenderer.create(createElement(DashboardAccountScreen));
+    tree = TestRenderer.create(createElement(SecurityScreen));
   });
   expect(renderedText()).toContain(
     "This release does not yet provide a reviewer or completion workflow.",
@@ -251,7 +252,7 @@ it("does not route a mixed customer-owner account through direct customer deleti
   });
 
   await act(async () => {
-    tree = TestRenderer.create(createElement(AccountScreen));
+    tree = TestRenderer.create(createElement(SecurityScreen));
   });
 
   expect(renderedText()).toContain("multiple role relationships");
@@ -278,7 +279,7 @@ it("shows the governance resolution and does not offer immediate deletion to an 
   });
 
   await act(async () => {
-    tree = TestRenderer.create(createElement(AccountScreen));
+    tree = TestRenderer.create(createElement(SecurityScreen));
   });
 
   expect(renderedText()).toContain(
@@ -286,6 +287,22 @@ it("shows the governance resolution and does not offer immediate deletion to an 
   );
   expect(renderedText()).toContain("Request received");
   expect(renderedText()).not.toContain("Permanently delete my account");
+});
+
+it.each([
+  ["customer", AccountScreen, [Role.CUSTOMER]],
+  ["owner", DashboardAccountScreen, [Role.SALON_OWNER]],
+  ["staff", DashboardAccountScreen, [Role.SALON_STAFF]],
+])("keeps deletion off the %s Account page, behind Security", async (_who, Page: any, roles) => {
+  userMock.mockReturnValue({ user: { roles }, logout: jest.fn(), refreshMe: jest.fn() });
+  setupApi({ request: null, resolution: "CUSTOMER_DIRECT_DELETE", relatedShopCount: 0 });
+
+  await act(async () => {
+    tree = TestRenderer.create(createElement(Page));
+  });
+
+  expect(renderedText()).toContain("Security");
+  expect(renderedText()).not.toMatch(/delet/i);
 });
 
 it("shows Log out at the top right and logs out of this device", async () => {
