@@ -1672,6 +1672,8 @@ export const NOTIFICATION_TYPES = [
   "shop.offer",
   // The shop asks a customer who has not come for a month to book again. Respects the PROMOTIONAL preference.
   "shop.win_back",
+  // A package the customer bought at a shop: sold, one service used, or closed early.
+  "shop.package",
   // The customer asked to be told when a time opens on a day: a booking of that day was cancelled or moved.
   "booking.time_open",
   "style.look.ready",
@@ -1750,6 +1752,7 @@ export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 const CUSTOMER_ACTIVITY_TYPES: ReadonlySet<NotificationType> = new Set<NotificationType>([
   "shop.offer",
   "shop.win_back",
+  "shop.package",
   "booking.time_open",
   "style.look.ready",
   "booking.confirmed",

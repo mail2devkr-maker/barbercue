@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import {
-  DISCOVERY_PATHS, SALON_BOOKING_INFO_PATHS, SALON_QUEUE_PATHS, addZonedCalendarDays, bestVisitOffer, visitOffersAt, zonedDateKey, zonedDateToDayOfWeek,
-  type AvailabilitySlotDto, type QueueStatusDto, type SalonProfileDto, type ServiceDto, type StaffOptionDto,
+  DISCOVERY_PATHS, MY_PACKAGES_PATH, SALON_BOOKING_INFO_PATHS, SALON_QUEUE_PATHS, addZonedCalendarDays, bestVisitOffer, visitOffersAt, zonedDateKey, zonedDateToDayOfWeek,
+  type AvailabilitySlotDto, type OwnerPackagesDto, type QueueStatusDto, type SalonProfileDto, type ServiceDto, type StaffOptionDto,
 } from '@barbercue/shared';
 import { ApiError, apiFetch } from '../lib/api';
 import type { SalonAddress } from '../lib/time-routes';
@@ -52,6 +52,19 @@ export function billOf(salon: SalonProfileDto, services: readonly ServiceDto[], 
   const full = services.reduce((n, s) => n + s.price, 0);
   const best = services.length ? bestVisitOffer(visitOffersAt(salon.visitOffers, when, salon.salonTimezone), services) : null;
   return { minutes: services.reduce((n, s) => n + s.durationMinutes, 0), full, total: full - (best?.saving ?? 0), offer: best ? { id: best.offer.id, title: best.offer.title, limit: best.offer.perCustomerLimit } : null };
+}
+
+/** The packages this shop sells at its counter. A failure only leaves them out. */
+export function usePackages(salonId: string | undefined): OwnerPackagesDto | null {
+  const [found, setFound] = useState<OwnerPackagesDto | null>(null);
+  useEffect(() => {
+    setFound(null);
+    if (!salonId) return undefined;
+    let gone = false;
+    apiFetch<OwnerPackagesDto>(`${MY_PACKAGES_PATH}/shop/${salonId}`).then((r) => { if (!gone) setFound(Array.isArray(r?.packages) ? r : null); }).catch(() => undefined);
+    return () => { gone = true; };
+  }, [salonId]);
+  return found;
 }
 
 /** Barbers who can do every chosen service. A failure only hides the choice. */

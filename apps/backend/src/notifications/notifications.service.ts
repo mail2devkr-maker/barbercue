@@ -21,6 +21,7 @@ const DEFAULT_PAGE_SIZE = 20;
 const TYPE_CATEGORY: Record<NotificationType, NotificationCategory> = {
   'shop.offer': NotificationCategory.PROMOTIONAL,
   'shop.win_back': NotificationCategory.PROMOTIONAL,
+  'shop.package': NotificationCategory.BOOKING_UPDATES,
   'booking.time_open': NotificationCategory.BOOKING_UPDATES,
   'style.look.ready': NotificationCategory.BOOKING_UPDATES,
   'booking.confirmed': NotificationCategory.BOOKING_UPDATES,
