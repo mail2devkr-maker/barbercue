@@ -2486,6 +2486,62 @@ maybe('Owner operations (e2e, disposable local database)', () => {
       expect(await messages()).toBe(1);
     });
 
+    it('sells a package at the counter, counts its services once each and works out the refund', async () => {
+      const uuid = () => randomUUID();
+      const service = await prisma.service.findUniqueOrThrow({ where: { id: ids.haircut } });
+      const full = Number(service.price);
+      const packages = `dashboard/salons/${ids.salon}/packages`;
+      const sold = `dashboard/salons/${ids.salon}/sold-packages`;
+      const offer = { name: 'Three visits', price: full * 2, items: [{ serviceId: ids.haircut, times: 3 }] };
+
+      await api('post', packages, tok.outsider).send(offer).expect(403);
+      await api('post', packages, tok.owner).send({ ...offer, price: full * 3 + 1 }).expect(422);
+      const made = (await api('post', packages, tok.owner).send(offer).expect(201)).body;
+      expect(made).toMatchObject({ price: full * 2, fullPrice: full * 3, active: true });
+
+      const number = `9${String(Date.now()).slice(-9)}`;
+      const buyer = await makeUser('package-buyer', Role.CUSTOMER, null, { phone: `+91${number}`, phoneVerifiedAt: new Date() });
+      const unproven = await makeUser('package-unproven', Role.CUSTOMER, null, { phone: `+918${String(Date.now()).slice(-9)}` });
+      const sale = { packageId: made.id, price: made.price, phone: number, name: 'Asha', paidBy: 'CASH', requestKey: uuid() };
+      await api('post', sold, tok.outsider).send(sale).expect(403);
+      await api('post', sold, tok.owner).send({ ...sale, price: 1 }).expect(409);
+      // A double tap sells once.
+      const [one, two] = await Promise.all([1, 2].map(() => api('post', sold, tok.owner).send(sale).expect(201)));
+      expect(two.body.id).toBe(one.body.id);
+      const id = one.body.id as string;
+      expect(await prisma.notification.count({ where: { userId: buyer.id, type: 'shop.package' } })).toBe(1);
+
+      // A later price change does not touch what was sold.
+      await prisma.service.update({ where: { id: ids.haircut }, data: { price: full + 500 } });
+      const use = (requestKey = uuid()) => api('post', `${sold}/${id}/uses`, tok.owner).send({ serviceId: ids.haircut, requestKey });
+      const key = uuid();
+      await use(key).expect(200);
+      expect((await use(key).expect(200)).body).toMatchObject({ refundNow: full, items: [{ used: 1, left: 2, fullPrice: full }] });
+      await api('post', `${sold}/${id}/uses`, tok.outsider).send({ serviceId: ids.haircut, requestKey: uuid() }).expect(403);
+
+      // Four taps at the same time on the two that are left.
+      const taps = await Promise.all([1, 2, 3, 4].map(() => use()));
+      expect(taps.map((r) => r.status).sort()).toEqual([200, 200, 409, 409]);
+      const last = (await api('get', `${sold}?q=${number}`, tok.owner).expect(200)).body.items[0];
+      expect(last).toMatchObject({ state: 'USED_UP', refundNow: null, customerName: 'Asha' });
+      await api('post', `${sold}/${id}/leave`, tok.owner).send({ refund: 0 }).expect(409);
+      for (const u of last.uses.slice(1)) await api('delete', `${sold}/${id}/uses/${u.id}`, tok.owner).expect(200);
+
+      // Only the person who proved the number sees it; the private link shows no name or number.
+      expect((await api('get', 'packages', tok['package-buyer']).expect(200)).body).toMatchObject([{ id, refundNow: full, uses: [{ canUndo: false }] }]);
+      expect((await api('get', 'packages', tok['package-unproven']).expect(200)).body).toEqual([]);
+      expect((await request(app.getHttpServer()).get(`/api/v1/packages/card/${id}`).expect(200)).body).toMatchObject({ id, customerName: null, customerPhone: null });
+      expect(unproven.phoneVerifiedAt).toBeNull();
+
+      await api('post', `${sold}/${id}/leave`, tok.owner).send({ refund: full * 2 }).expect(409);
+      expect((await api('post', `${sold}/${id}/leave`, tok.owner).send({ refund: full }).expect(200)).body).toMatchObject({ state: 'LEFT', refunded: full, refundNow: null });
+      await use().expect(409);
+
+      await api('patch', `${packages}/${made.id}`, tok.owner).send({ active: false }).expect(200);
+      await api('post', sold, tok.owner).send({ ...sale, requestKey: uuid() }).expect(404);
+      await prisma.service.update({ where: { id: ids.haircut }, data: { price: full } });
+    });
+
     it('advances signed customer-directory keysets across timestamp ties and null visits in PostgreSQL', async () => {
       const [{ timezone }] = await prisma.$queryRaw<Array<{ timezone: string }>>`
         SELECT current_setting('TimeZone') AS timezone

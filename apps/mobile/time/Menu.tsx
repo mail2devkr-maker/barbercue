@@ -15,7 +15,7 @@ import { Bar, Chip, Frame, Ghost, Logo, Quiet, Row, T, Tap, Title } from './part
 import { useSay } from './say';
 import { lastViewedLabel } from '../lib/customer-dashboard';
 
-const SHOP_MESSAGES: string[] = ['shop.offer', 'shop.win_back', 'booking.time_open'];
+const SHOP_MESSAGES: string[] = ['shop.offer', 'shop.win_back', 'shop.package', 'booking.time_open'];
 
 function Line({ title, note, icon, onPress }: { title: string; note?: string; icon?: IconName; onPress: () => void }) {
   const look = useLook();
@@ -83,6 +83,7 @@ export default function Menu() {
         <Title style={group}>{say('Your visits', 'आपकी विज़िट')}</Title>
         <Line title={say('Live turn', 'लाइव बारी')} onPress={() => go('/account/live-queue')} />
         <Line title={say('Bookings', 'बुकिंग')} onPress={() => go('/account/bookings')} />
+        <Line title={say('Packages', 'पैकेज')} onPress={() => go('/account/packages')} />
         <Line title={say('Invoices', 'बिल')} onPress={() => go('/account/invoices')} />
         <Line title={say('Reviews', 'रिव्यू')} onPress={() => go('/account/reviews')} />
         {isCreditsEnabled() ? <Line title={say('Rewards and gifts', 'रिवॉर्ड और गिफ़्ट')} onPress={() => go('/account/rewards')} /> : null}

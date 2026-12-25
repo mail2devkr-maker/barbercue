@@ -81,6 +81,7 @@ export const NAV_ITEMS: ReadonlyArray<NavItem> = [
   { id: "marketing", label: "Marketing", icon: "arrowUpRight", group: "BUSINESS", audience: "owner", path: "marketing", keywords: ["share", "whatsapp", "qr", "link", "poster", "promote"] },
   { id: "booking-sources", label: "Booking Sources", icon: "trend", group: "BUSINESS", audience: "owner", path: "booking-sources", keywords: ["campaign", "facebook", "instagram", "where bookings come from"] },
   { id: "offers", label: "Offers", icon: "tag", group: "BUSINESS", audience: "owner", path: "offers", requiresFeature: "offers", keywords: ["discount", "promotion", "daily deal", "festival", "coupon"] },
+  { id: "packages", label: "Packages", icon: "tag", group: "BUSINESS", audience: "owner", path: "packages", keywords: ["bundle", "prepaid", "membership", "sell visits"] },
   { id: "contacts-check", label: "Contact List Check", icon: "phone", group: "BUSINESS", audience: "owner", path: "contacts", keywords: ["import", "invite", "phone numbers", "consent"] },
   { id: "payments", label: "Payments", icon: "card", group: "BUSINESS", audience: "owner", path: "payments", keywords: ["received", "refunds"] },
   { id: "subscription", label: "Subscription", icon: "card", group: "BUSINESS", audience: "owner", path: "subscription", keywords: ["plan", "trial", "renew", "pack", "fastque fee"] },

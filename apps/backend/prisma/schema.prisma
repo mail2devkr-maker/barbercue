@@ -1536,6 +1536,8 @@ model Salon {
   contactConsents              ContactConsentRecord[]
   knownCustomers               SalonKnownCustomer[]
   customerInvites              SalonCustomerInvite[]
+  packages                     ShopPackage[]
+  soldPackages                 SoldPackage[]
   slotWaits                    SlotWait[]
   bookings                    Booking[]
   bookingAttributionCampaigns BookingAttributionCampaign[]
@@ -3939,6 +3941,64 @@ model SalonCustomerInvite {
 
   @@unique([salonId, kind, person])
   @@map("salon_customer_invites")
+}
+
+// A package on offer at one shop: several services for one price. items = [{ serviceId, times }].
+model ShopPackage {
+  id        String        @id @default(uuid())
+  salonId   String
+  salon     Salon         @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  name      String        @db.VarChar(80)
+  price     Decimal       @db.Decimal(10, 2)
+  items     Json
+  active    Boolean       @default(true)
+  createdAt DateTime      @default(now())
+  sold      SoldPackage[]
+
+  @@index([salonId])
+  @@map("shop_packages")
+}
+
+// A package a customer bought at the counter. Name, prices and services are kept as they were on the day of the sale:
+// items = [{ serviceId, name, times, fullPrice }]. The money went straight to the shop.
+model SoldPackage {
+  id            String           @id @default(uuid())
+  salonId       String
+  salon         Salon            @relation(fields: [salonId], references: [id], onDelete: Cascade)
+  packageId     String?
+  package       ShopPackage?     @relation(fields: [packageId], references: [id], onDelete: SetNull)
+  packageName   String           @db.VarChar(80)
+  items         Json
+  paid          Decimal          @db.Decimal(10, 2)
+  currency      String           @db.VarChar(3)
+  paidBy        String           @db.VarChar(8)
+  // E.164; null once the customer deleted the account with this number.
+  customerPhone String?          @db.VarChar(16)
+  customerName  String?          @db.VarChar(60)
+  requestKey    String
+  soldAt        DateTime
+  expiresAt     DateTime
+  // Set when the customer left early, with what the shop paid back.
+  leftAt        DateTime?
+  refunded      Decimal?         @db.Decimal(10, 2)
+  uses          SoldPackageUse[]
+
+  @@unique([salonId, requestKey])
+  @@index([salonId, soldAt])
+  @@index([customerPhone])
+  @@map("sold_packages")
+}
+
+model SoldPackageUse {
+  id            String      @id @default(uuid())
+  soldPackageId String
+  soldPackage   SoldPackage @relation(fields: [soldPackageId], references: [id], onDelete: Cascade)
+  serviceId     String
+  requestKey    String
+  usedAt        DateTime
+
+  @@unique([soldPackageId, requestKey])
+  @@map("sold_package_uses")
 }
 
 // "Tell me when a time opens": a customer who found no suitable time on this day at this shop. Told when a booking

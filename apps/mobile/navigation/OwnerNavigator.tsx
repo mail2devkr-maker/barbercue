@@ -107,6 +107,7 @@ function ownerMenuSections(hi: boolean, nav: () => TabNav | null, shopId: () => 
         { key: 'qr', label: L('Marketing: shop link & QR poster', 'मार्केटिंग: दुकान का लिंक और QR पोस्टर'), onPress: shop('OwnerQrPoster') },
         { key: 'sources', label: L('Booking Sources', 'बुकिंग कहाँ से आई'), onPress: panel('sources') },
         { key: 'offers', label: L('Offers', 'ऑफ़र'), onPress: panel('offers') },
+        { key: 'packages', label: L('Packages', 'पैकेज'), onPress: shop('OwnerPackages') },
         { key: 'contacts', label: L('Contact List Check', 'संपर्क सूची'), onPress: panel('contacts') },
         { key: 'payments', label: L('Payments', 'भुगतान'), onPress: panel('payments') },
         { key: 'subscription', label: L('Subscription', 'सब्सक्रिप्शन'), onPress: panel('subscription') },

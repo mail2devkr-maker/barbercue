@@ -25,6 +25,7 @@ export const TYPE_LABEL: Record<string, string> = {
   "owner.walk_in.joined": "New Live Queue customer",
   "shop.offer": "Offer from your shop",
   "shop.win_back": "Time for your next visit",
+  "shop.package": "Your package at the shop",
   "booking.time_open": "A time opened",
   "style.look.ready": "Your new look is ready",
   "queue.feedback_request": "How was your visit? Rate it",
@@ -230,7 +231,7 @@ export function NotificationBell({ onlyTypes }: { onlyTypes?: (type: string) => 
                   <div style={{ fontSize: 13, fontWeight: n.readAt ? 500 : 700, color: "var(--bc-ink)" }}>
                     {TYPE_LABEL[n.type] ?? n.type}
                   </div>
-                  {(n.type === "shop.offer" || n.type === "shop.win_back" || n.type === "booking.time_open") && typeof n.payload?.serviceName === "string" && (
+                  {(n.type === "shop.offer" || n.type === "shop.win_back" || n.type === "shop.package" || n.type === "booking.time_open") && typeof n.payload?.serviceName === "string" && (
                     <div style={{ fontSize: 12, color: "var(--bc-ink)" }}>{n.payload.serviceName}</div>
                   )}
                   <div style={{ fontSize: 11, color: "var(--bc-muted)", marginTop: 2 }}>{timeAgo(n.createdAt)}</div>

@@ -10,6 +10,7 @@ import { OperatingHoursTable } from "../../../../../components/discovery/Operati
 import { PhotoGallery } from "../../../../../components/discovery/PhotoGallery";
 import { ShopVideos } from "../../../../../components/discovery/ShopVideos";
 import { ReviewList } from "../../../../../components/discovery/ReviewList";
+import { ShopPackages } from "../../../../../components/packages/ShopPackages";
 import { TeamSection } from "../../../../../components/discovery/TeamSection";
 import { Breadcrumbs, breadcrumbJsonLd } from "../../../../../components/discovery/Breadcrumbs";
 import { buildSalonJsonLd, salonKindLabel } from "../../../../../lib/seo-salon";
@@ -245,6 +246,8 @@ export default async function SalonPage({
               onlineBookingDiscountPercent={salon.onlineBookingDiscountPercent ?? 0}
             />
           </section>
+
+          <ShopPackages salonId={salon.id} cardClass={styles.sectionCard} headingClass={styles.sectionHeading} eyebrowClass={styles.eyebrow} />
 
           {salon.team.length > 0 && (
             <section className={styles.sectionCard}>

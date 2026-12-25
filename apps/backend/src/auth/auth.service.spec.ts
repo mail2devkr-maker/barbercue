@@ -54,6 +54,7 @@ describe('AuthService', () => {
     };
     refreshToken: { updateMany: jest.Mock; deleteMany: jest.Mock };
     otpRequest: { deleteMany: jest.Mock };
+    soldPackage: { updateMany: jest.Mock };
     appleAuthNonce: { create: jest.Mock; deleteMany: jest.Mock };
     pushDevice: { deleteMany: jest.Mock };
     customerRecentSalonView: { deleteMany: jest.Mock };
@@ -143,6 +144,7 @@ describe('AuthService', () => {
         deleteMany: jest.fn(),
       },
       otpRequest: { deleteMany: jest.fn() },
+      soldPackage: { updateMany: jest.fn() },
       appleAuthNonce: { create: jest.fn(), deleteMany: jest.fn() },
       pushDevice: { deleteMany: jest.fn() },
       customerRecentSalonView: { deleteMany: jest.fn() },

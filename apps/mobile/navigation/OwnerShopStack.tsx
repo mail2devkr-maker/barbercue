@@ -6,6 +6,7 @@ import OwnerInventoryScreen from '../screens/owner/OwnerInventoryScreen';
 import OwnerBusinessScreen from '../screens/owner/OwnerBusinessScreen';
 import OwnerSettingsScreen from '../screens/owner/OwnerSettingsScreen';
 import OwnerQrPosterScreen from '../screens/owner/OwnerQrPosterScreen';
+import OwnerPackagesScreen from '../screens/owner/OwnerPackagesScreen';
 import OwnerPhotosVideosScreen from '../screens/owner/OwnerPhotosVideosScreen';
 import OwnerConnectScreen from '../screens/owner/OwnerConnectScreen';
 import OwnerConnectChatScreen from '../screens/owner/OwnerConnectChatScreen';
@@ -29,6 +30,7 @@ export type OwnerShopStackParamList = {
   OwnerSettings: undefined;
   OwnerQrPoster: undefined;
   OwnerPhotosVideos: undefined;
+  OwnerPackages: undefined;
   OwnerConnect: undefined;
   OwnerConnectChat: { conversationId: string; title?: string };
   OwnerHireStaff: undefined;
@@ -52,6 +54,7 @@ export default function OwnerShopStack() {
       <Stack.Screen name="OwnerSettings" component={OwnerSettingsScreen} options={{ headerShown: true, title: 'Shop settings' }} />
       <Stack.Screen name="OwnerQrPoster" component={OwnerQrPosterScreen} options={{ headerShown: true, title: 'Shop QR poster' }} />
       <Stack.Screen name="OwnerPhotosVideos" component={OwnerPhotosVideosScreen} options={{ headerShown: true, title: hi ? hiText('फ़ोटो और वीडियो') : 'Photos & Videos' }} />
+      <Stack.Screen name="OwnerPackages" component={OwnerPackagesScreen} options={{ headerShown: true, title: hi ? hiText('पैकेज') : 'Packages' }} />
       <Stack.Screen name="OwnerConnect" component={OwnerConnectScreen} options={{ headerShown: true, title: 'FastQue Connect' }} />
       <Stack.Screen name="OwnerConnectChat" component={OwnerConnectChatScreen} options={({ route }) => ({ headerShown: true, title: route.params.title ?? 'Chat' })} />
       <Stack.Screen name="OwnerHireStaff" component={OwnerHireStaffScreen} options={{ headerShown: true, title: hi ? hiText('स्टाफ़ भर्ती') : 'Hire Staff' }} />

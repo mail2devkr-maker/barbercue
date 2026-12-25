@@ -2089,6 +2089,11 @@ export class AuthService {
       await tx.passwordResetToken.deleteMany({ where: { userId } });
       if (deletedPhone) {
         await tx.otpRequest.deleteMany({ where: { phone: deletedPhone } });
+        // The shop keeps its record of the money; whose package it was goes with the account.
+        await tx.soldPackage.updateMany({
+          where: { customerPhone: deletedPhone },
+          data: { customerPhone: null, customerName: null },
+        });
       }
       await tx.authIdentity.deleteMany({ where: { userId } });
       await tx.pushDevice.deleteMany({ where: { userId } });

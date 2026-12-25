@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Linking, Share, View } from 'react-native';
 import { useRoute, type RouteProp } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { VERIFICATION_BADGE_CAPTION, formatDistance, formatZonedDateTime, salonOfferHeadline, searchSalonServices, zonedDateKey, type SalonProfileDto, type ServiceDto } from '@barbercue/shared';
+import { PACKAGE_VALID_MONTHS, VERIFICATION_BADGE_CAPTION, formatDistance, formatZonedDateTime, salonOfferHeadline, searchSalonServices, zonedDateKey, type SalonProfileDto, type ServiceDto } from '@barbercue/shared';
 import { PhotoGalleryViewer } from '../components/ui';
 import { useAuth } from '../lib/auth-context';
 import { openDirections } from '../lib/booking-actions';
@@ -15,7 +15,7 @@ import { Icon, type IconName } from './icons';
 import { BRAND, ON, SIDE, shade, useLook } from './look';
 import { clock, clockAt, dayName, whenOpens } from './moment';
 import { Bar, Chip, Field, Frame, Ghost, Go, Logo, Num, Photo, Quiet, Round, Row, Strip, T, Tap, Title } from './parts';
-import { billOf, chosenOf, liveMoment, todayOf, useLine, useNextFree, useSalon } from './salon-data';
+import { billOf, chosenOf, liveMoment, todayOf, useLine, useNextFree, usePackages, useSalon } from './salon-data';
 import { useSay } from './say';
 
 const HIGH = 430;
@@ -60,6 +60,7 @@ function Open({ salon, params, load }: { salon: SalonProfileDto; params: TimePar
   const [photo, setPhoto] = useState<number | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   useRecordSalonView(salon.id);
+  const packages = usePackages(salon.id);
   const free = useNextFree(salon, ids);
   const chosen = chosenOf(salon, ids);
   const bill = billOf(salon, chosen, new Date());
@@ -149,6 +150,22 @@ function Open({ salon, params, load }: { salon: SalonProfileDto; params: TimePar
         <Row style={{ gap: 10, marginTop: 24 }}>{actions.map(([icon, title, onPress]) => <Tap key={title} onPress={onPress} label={title} style={{ flex: 1, minHeight: 72, borderRadius: 18, backgroundColor: look.soft, alignItems: 'center', justifyContent: 'center', gap: 4 }}><Icon name={icon} color={look.ink} /><T size={15} weight={600}>{title}</T></Tap>)}</Row>
       </View>
 
+      {packages?.packages.length ? (
+        <View style={{ paddingHorizontal: SIDE }}>
+          <Title style={{ marginTop: 28 }}>{say('Packages', 'पैकेज')}</Title>
+          {packages.packages.map((p) => (
+            <View key={p.id} style={{ marginTop: 12, borderRadius: 18, padding: 16, backgroundColor: look.soft }}>
+              <T size={18} weight={700}>{p.name}</T>
+              <Row style={{ gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
+                <T size={20} weight={700}>{money(p.price, salon)}</T>
+                {p.fullPrice > p.price ? <T size={15} color={look.mut} style={{ textDecorationLine: 'line-through' }} accessibilityLabel={say(`Normal price ${money(p.fullPrice, salon)}`, `आम कीमत ${money(p.fullPrice, salon)}`)}>{money(p.fullPrice, salon)}</T> : null}
+              </Row>
+              {p.items.map((i) => <T key={i.serviceId} size={16}>{`${i.times} × ${i.name}`}</T>)}
+            </View>
+          ))}
+          <T size={15} color={look.mut} style={{ marginTop: 10 }}>{say(`Buy and pay at the shop. Valid for ${PACKAGE_VALID_MONTHS} months. If you leave early, the shop pays back what you paid minus the services you used at their full price.`, `दुकान पर पैसे देकर लें। ${PACKAGE_VALID_MONTHS} महीने तक चलेगा। बीच में छोड़ने पर ली हुई सर्विस की पूरी कीमत काटकर बाकी पैसे दुकान लौटाएगी।`)}</T>
+        </View>
+      ) : null}
       {salon.photos.length > 1 ? (
         <>
           <Title style={{ marginTop: 28, paddingHorizontal: SIDE }}>{say('Photos', 'फ़ोटो')}</Title>

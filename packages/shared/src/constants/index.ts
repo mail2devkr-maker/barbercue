@@ -564,6 +564,8 @@ export const DASHBOARD_PATHS = {
   customerDirectory: 'directory',
   knownCustomers: 'known-customers',
   winBack: 'win-back',
+  packages: 'packages',
+  soldPackages: 'sold-packages',
   morningReport: 'morning-report',
   invited: 'invited',
   customerServices: 'services',

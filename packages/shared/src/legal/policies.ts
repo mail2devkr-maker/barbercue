@@ -35,6 +35,18 @@ export const REFUND_POLICY: LegalDocument = {
       ],
     },
     {
+      id: 'packages',
+      title: ['Packages of several services', 'कई सर्विस वाले पैकेज'],
+      body: [
+        ['Some shops sell several services for one price. You buy the package at the shop and pay the shop. FastQue only keeps the count for both of you.', 'कुछ दुकानें कई सर्विस एक ही कीमत में बेचती हैं। पैकेज आप दुकान पर लेते हैं और पैसे दुकान को देते हैं। FastQue सिर्फ़ दोनों के लिए गिनती रखता है।'],
+        { list: [
+          ['A package is valid for 6 months from the day you buy it. Services not used by then end with it.', 'पैकेज ख़रीदने के दिन से 6 महीने तक चलता है। तब तक जो सर्विस न ली जाए, वह उसी के साथ ख़त्म हो जाती है।'],
+          ['You can leave earlier. The shop then returns what you paid minus the services you used, counted at their full price on the day you bought the package. If the used services cost as much as you paid or more, nothing is returned and you owe nothing.', 'आप पहले भी छोड़ सकते हैं। तब दुकान आपके दिए पैसों में से ली हुई सर्विस की पूरी कीमत (जो पैकेज ख़रीदने के दिन थी) काटकर बाकी लौटाती है। ली हुई सर्विस की कीमत दिए पैसों के बराबर या ज़्यादा हो, तो कुछ नहीं लौटता और आपको भी कुछ नहीं देना होता।'],
+          ['If the shop closes or cannot give you the services that are left, it must return the money for them.', 'दुकान बंद हो जाए या बची हुई सर्विस न दे पाए, तो उसे उनके पैसे लौटाने होंगे।'],
+        ] },
+      ],
+    },
+    {
       id: 'credits',
       title: ['FastQue Credits and offers', 'FastQue Credits और ऑफ़र'],
       body: [

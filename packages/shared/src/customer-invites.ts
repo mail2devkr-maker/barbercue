@@ -65,6 +65,16 @@ export function winBackWhatsAppText(language: Chosen, w: InviteWords): string {
   )}\n${w.url}`;
 }
 
+/** WhatsApp text with the private link to a sold package; it works without a FastQue account. */
+export function packageWhatsAppText(language: Chosen, w: InviteWords & { packageName: string }): string {
+  const name = first(w.customerName);
+  return `${inLanguage(
+    language,
+    `Hello${name ? ` ${name}` : ''}! Your package "${w.packageName}" at ${w.shopName}. See here what is left and until when it is valid:`,
+    `नमस्ते${name ? ` ${name}` : ''}! ${w.shopName} में आपका पैकेज "${w.packageName}"। कितना बचा है और कब तक चलेगा, यहाँ देखें:`,
+  )}\n${w.url}`;
+}
+
 /** WhatsApp text for a customer the shop already had: from now on they can book without waiting. */
 export function joinWhatsAppText(language: Chosen, w: InviteWords): string {
   const name = first(w.customerName);
