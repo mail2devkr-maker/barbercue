@@ -21,6 +21,7 @@ import { Nav } from './Nav';
 import { Frame, Go, Logo, Num, Photo, Quiet, Round, Row, Seats, Strip, T, Tap, Title } from './parts';
 import { Rate } from './Rate';
 import { useSay } from './say';
+import { Slides } from './Slides';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Links } from './Menu';
 
@@ -143,9 +144,11 @@ function GuestHome() {
             <Logo />
             <Tap role="link" onPress={() => go('/login')} label={say('Sign in', 'साइन इन')} style={{ minHeight: 44, justifyContent: 'center' }}><T weight={700} color={look.pink}>{say('Sign in', 'साइन इन')}</T></Tap>
           </Row>
+          <Slides style={{ marginTop: 12 }} />
           {ask.hero}
         </>
       )}
+      {inLine(ticket) ? <Slides style={{ marginTop: 24 }} /> : null}
       <WalkIn wish={ask.what} place={ask.place} ready={ask.known} />
       <TryStyle />
       <Links style={{ marginTop: 28, paddingHorizontal: SIDE }} />
@@ -223,9 +226,11 @@ function CustomerHome() {
         <>
           <Row style={{ justifyContent: 'space-between', paddingLeft: SIDE, paddingRight: SIDE - 11, minHeight: 48 }}><Logo />{bell}</Row>
           {greeting ? <T size={18} weight={600} numberOfLines={1} style={{ paddingHorizontal: SIDE, marginTop: 8 }}>{greeting}</T> : null}
+          <Slides style={{ marginTop: 12 }} />
           {ask.hero}
         </>
       )}
+      {busy ? <Slides style={{ marginTop: 24 }} /> : null}
       {pending ? <Rate entryId={pending} style={{ marginHorizontal: SIDE, marginTop: 24 }} /> : null}
       {past ? <Again booking={past} locale={locale} /> : null}
       <ForYou next={next} place={ask.place} ready={ask.known} locale={locale} />
