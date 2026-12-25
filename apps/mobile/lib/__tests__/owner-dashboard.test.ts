@@ -1,6 +1,6 @@
 import type { CapacitySummaryDto, OwnerInsightsDto, OwnerOverviewDto } from '@barbercue/shared';
 import {
-  attentionItems, capacityTone, chairSplit, changeLabel, elapsedSeries, hourSpan, liveCounts, niceMax, periodRange, pointLabel, rangeLabel, shopStatus, staffSplit, suggestionText, targetProgress, topPerformer, versusLabel,
+  attentionItems, capacityTone, chairSplit, changeLabel, elapsedSeries, hourSpan, liveCounts, niceMax, periodRange, pointLabel, rangeLabel, shopStatus, smoothLine, staffSplit, suggestionText, targetProgress, topPerformer, versusLabel,
 } from '../owner-dashboard';
 
 const say = (en: string) => en;
@@ -71,8 +71,8 @@ describe('periods', () => {
   });
   it('says what the change is measured against', () => {
     const day = { from: '2026-12-24', to: '2026-12-24', previousFrom: '2026-12-23', previousTo: '2026-12-23', previousCutAtSameTime: true };
-    expect(versusLabel(day, 'en-IN', say)).toBe('vs yesterday by this time');
-    expect(versusLabel({ ...day, from: '2026-12-18', previousFrom: '2026-12-11', previousTo: '2026-12-17' }, 'en-IN', say)).toBe('vs 11 Dec – 17 Dec');
+    expect(versusLabel(day, say)).toBe('vs yesterday by this time');
+    expect(versusLabel({ ...day, from: '2026-12-18' }, say)).toBe('vs prior period');
     expect([changeLabel(12), changeLabel(-4), changeLabel(0), changeLabel(null)]).toEqual(['+12%', '−4%', '0%', null]);
   });
 });
@@ -86,6 +86,18 @@ it('leaves the hours that have not come yet off today’s chart, but keeps a fin
 
 it('rounds the chart axis up to a plain number', () => {
   expect([0, 7, 120, 2300, 5000, 9100].map(niceMax)).toEqual([1, 10, 200, 2500, 5000, 10_000]);
+});
+
+it('draws a smooth line that passes through every real value and never beyond them', () => {
+  const values = [0, 0, 900, 200, 200, 1500];
+  const line = smoothLine(values, 6);
+  values.forEach((v, i) => expect(line[i * 6]).toEqual({ at: i, y: v }));
+  line.forEach(({ at, y }) => {
+    const [a, b] = [values[Math.floor(at)], values[Math.ceil(at)]];
+    expect(y).toBeGreaterThanOrEqual(Math.min(a, b) - 1e-9);
+    expect(y).toBeLessThanOrEqual(Math.max(a, b) + 1e-9);
+  });
+  expect(smoothLine([5, 7], 6)).toEqual([{ at: 0, y: 5 }, { at: 1, y: 7 }]);
 });
 
 describe('suggestions', () => {

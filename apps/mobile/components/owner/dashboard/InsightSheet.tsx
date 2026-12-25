@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import type { OwnerInsightsDto, OwnerOverviewDto, PeriodComparisonDto } from '@barbercue/shared';
-import { elapsedSeries, hourSpan, money, pointLabel, rangeLabel, topPerformer, versusLabel, weekdayName, type Suggestion } from '../../../lib/owner-dashboard';
+import { elapsedSeries, hourSpan, money, pointLabel, rangeLabel, topPerformer, weekdayName, type Suggestion } from '../../../lib/owner-dashboard';
 import { font, fontSize, lineHeightFor, space } from '../../../lib/theme';
 import { useThemedStyles, type ThemeTokens } from '../../../lib/theme-mode';
 import { PremiumButton, SafeImage } from '../../ui';
@@ -59,7 +59,7 @@ export function InsightSheet({ id, data, overview, suggestions, go, onClose }: {
           <DashCard>
             <CardTitle icon="rupee" title={say('Recorded payments', 'दर्ज भुगतान')} />
             <Text style={styles.muted}>{say('Money your shop recorded as received, after refunds.', 'दुकान ने जो पैसा मिलना दर्ज किया, रिफ़ंड घटाकर।')}</Text>
-            {line(dates, money(data.revenue.recorded.current, cur), { change: data.revenue.recorded, note: data.revenue.recorded.changePercent === null ? undefined : versusLabel(data, locale, say) })}
+            {line(dates, money(data.revenue.recorded.current, cur), { change: data.revenue.recorded, note: data.revenue.recorded.changePercent === null ? undefined : `${say('vs', 'तुलना:')} ${rangeLabel(data.previousFrom, data.previousTo, locale)}` })}
             {overview ? line(say('This week', 'इस हफ़्ते'), money(overview.revenue.thisWeek.current, cur), { change: overview.revenue.thisWeek, note: say('vs same days last week', 'पिछले हफ़्ते के इन्हीं दिनों से') }) : null}
             {overview ? line(say('This month', 'इस महीने'), money(overview.revenue.thisMonth.current, cur), { change: overview.revenue.thisMonth, note: say('vs same days last month', 'पिछले महीने के इन्हीं दिनों से') }) : null}
           </DashCard>
@@ -100,7 +100,7 @@ export function InsightSheet({ id, data, overview, suggestions, go, onClose }: {
             {line(say('From bookings', 'बुकिंग से'), data.services.bookings)}
           </DashCard>
           <DashCard>
-            <CardTitle icon="star" title={say('Most popular first', 'सबसे लोकप्रिय पहले')} />
+            <CardTitle icon="medal" title={say('Most popular first', 'सबसे लोकप्रिय पहले')} />
             {data.services.top.length === 0 ? <Text style={styles.muted}>{say('No completed services in this period.', 'इस अवधि में कोई पूरी सर्विस नहीं।')}</Text> : data.services.top.map((s) => line(s.name, s.completedCount, { note: `${s.sharePercent}%` }))}
           </DashCard>
         </>

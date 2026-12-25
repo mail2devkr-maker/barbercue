@@ -9,7 +9,8 @@ const LOCKUP_ASPECT_RATIO = 958 / 259;
 const LOGO_HEIGHT = 34;
 const BAR_HEIGHT = 40;
 // Room for 44 px buttons.
-const BAR_HEIGHT_WITH_ACTIONS = 48;
+const BAR_HEIGHT_WITH_ACTIONS = 56;
+const LOGO_HEIGHT_WITH_ACTIONS = 45;
 // Always the brand's dark surface: the lockup's cream "Fast" is unreadable on a light bar, so the
 // bar (and the status bar icons above it) stay dark/light in every theme.
 const BAR_COLOR = '#0d0d12';
@@ -56,7 +57,7 @@ export function BrandedShell({ children }: { children: ReactNode }) {
     <RealInsetsContext.Provider value={insets}>
       <View style={styles.root}>
         <View style={[styles.bar, actions ? styles.barWithActions : null, { paddingTop: insets.top, height: insets.top + (actions ? BAR_HEIGHT_WITH_ACTIONS : BAR_HEIGHT) }]} accessibilityRole="header" accessibilityLabel="FastQue">
-          <Image source={lockupAsset} style={styles.logo} resizeMode="contain" accessible={false} />
+          <Image source={lockupAsset} style={actions ? styles.logoWithActions : styles.logo} resizeMode="contain" accessible={false} />
           {actions ? <View style={styles.actions}>{actions}</View> : null}
         </View>
         <SafeAreaInsetsContext.Provider value={inner}>
@@ -75,5 +76,6 @@ const styles = StyleSheet.create({
     barWithActions: { flexDirection: 'row', justifyContent: 'space-between', paddingLeft: 8, paddingRight: 10 },
     actions: { flexDirection: 'row', alignItems: 'center', gap: 2 },
     logo: { height: LOGO_HEIGHT, width: LOGO_HEIGHT * LOCKUP_ASPECT_RATIO },
+    logoWithActions: { height: LOGO_HEIGHT_WITH_ACTIONS, width: LOGO_HEIGHT_WITH_ACTIONS * LOCKUP_ASPECT_RATIO },
     body: { flex: 1 },
   });

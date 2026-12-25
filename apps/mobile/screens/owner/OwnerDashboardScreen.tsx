@@ -16,7 +16,7 @@ import { useBrandBarActions } from '../../components/TopBrandBar';
 import { salonPath, useInsightsData, useOverviewData } from '../../components/owner/dashboard/data';
 import { InsightsTab, type PeriodChoice } from '../../components/owner/dashboard/InsightsTab';
 import { OverviewTab } from '../../components/owner/dashboard/OverviewTab';
-import { OwnerIcon, Segments, TextLink, useSay } from '../../components/owner/dashboard/parts';
+import { BrandIcon, goodFor, Segments, TextLink, useSay } from '../../components/owner/dashboard/parts';
 import { dashboardTargets, type DashboardTargets } from '../../components/owner/dashboard/targets';
 import type { OwnerTabParamList } from '../../navigation/OwnerNavigator';
 
@@ -123,7 +123,8 @@ export default function OwnerDashboardScreen() {
 /** Name, own cover photo when there is one, and whether the shop is open. Tapping it opens Manage Shop. */
 function ShopHeader({ salon, withinHours, go }: { salon: SalonWorkplaceDto; withinHours: boolean | null; go: DashboardTargets }) {
   const styles = useThemedStyles(makeStyles);
-  const { fastQue } = useThemeTokens();
+  const tokens = useThemeTokens();
+  const { fastQue } = tokens;
   const { say } = useSay();
   const [photo, setPhoto] = useState<PhotoDto | null>(null);
   useFocusEffect(
@@ -142,7 +143,7 @@ function ShopHeader({ salon, withinHours, go }: { salon: SalonWorkplaceDto; with
     closedToday: say('Closed for today', 'आज के लिए बंद'),
     closed: say('Closed', 'बंद है'),
   }[status];
-  const tint = status === 'open' ? fastQue.success : status === 'outsideHours' ? fastQue.warning : fastQue.error;
+  const tint = status === 'open' ? goodFor(tokens) : status === 'outsideHours' ? fastQue.warning : fastQue.error;
   return (
     <View style={styles.header}>
       {photo ? (
@@ -180,7 +181,7 @@ function useHeaderActions(go: DashboardTargets, salonId: string | null) {
       <>
         {assistant ? (
           <Pressable accessibilityRole="button" accessibilityLabel="Open FastQue Assistant" onPress={() => go.assistant(salonId)} style={({ pressed }) => [barStyles.button, pressed && barStyles.pressed]} testID="assistant-header-button">
-            <OwnerIcon name="sparkle" size={24} color="#f0bd55" />
+            <BrandIcon name="sparkle" size={30} />
           </Pressable>
         ) : null}
         <View style={barStyles.button}><NotificationBell tone="onBrandBar" unreadCount={unread} onPress={go.notifications} /></View>
@@ -211,9 +212,9 @@ const makeStyles = ({ fastQue, resolved }: ThemeTokens) => StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
   headerText: { flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center' },
   photo: { width: 56, height: 56, borderRadius: 14 },
-  name: { fontFamily: font.displaySemiBold, fontSize: 23, lineHeight: 33, color: fastQue.text },
+  name: { fontFamily: font.displaySemiBold, fontSize: 26, lineHeight: 36, color: fastQue.text },
   status: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  dot: { width: 8, height: 8, borderRadius: 4 },
+  dot: { width: 12, height: 12, borderRadius: 6 },
   statusText: { fontFamily: font.bodySemiBold, fontSize: fontSize.sm, lineHeight: lineHeightFor(fontSize.sm) },
   pressed: { opacity: 0.75 },
 });

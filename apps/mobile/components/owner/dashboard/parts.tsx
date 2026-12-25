@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ImageSourcePropType, type StyleProp, type ViewStyle } from 'react-native';
+import { Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ImageSourcePropType, type StyleProp, type ViewStyle, useWindowDimensions } from 'react-native';
 import { readsHindi, type PeriodComparisonDto } from '@barbercue/shared';
 import { hiDateLocale, hiText } from '../../../lib/hi-text';
 import { useLanguage } from '../../../lib/language-context';
@@ -20,6 +20,16 @@ const ICONS = {
   chair: require('../../../assets/owner/chair.png'),
   chart: require('../../../assets/owner/chart.png'),
   clock: require('../../../assets/owner/clock.png'),
+  group: require('../../../assets/owner/group.png'),
+  info: require('../../../assets/owner/info.png'),
+  layers: require('../../../assets/owner/layers.png'),
+  medal: require('../../../assets/owner/medal.png'),
+  missed: require('../../../assets/owner/missed.png'),
+  next: require('../../../assets/owner/next.png'),
+  open: require('../../../assets/owner/open.png'),
+  receipt: require('../../../assets/owner/receipt.png'),
+  returning: require('../../../assets/owner/returning.png'),
+  trophy: require('../../../assets/owner/trophy.png'),
   crown: require('../../../assets/owner/crown.png'),
   edit: require('../../../assets/owner/edit.png'),
   live: require('../../../assets/owner/live.png'),
@@ -28,11 +38,14 @@ const ICONS = {
   rupee: require('../../../assets/owner/rupee.png'),
   scissors: require('../../../assets/owner/scissors.png'),
   shop: require('../../../assets/owner/shop.png'),
-  sparkle: require('../../../assets/owner/sparkle.png'),
-  staff: require('../../../assets/owner/staff.png'),
-  star: require('../../../assets/owner/star.png'),
   walkin: require('../../../assets/owner/walkin.png'),
 } satisfies Record<string, ImageSourcePropType>;
+/** Two-colour icons, shown as drawn. */
+const BRAND_ICONS = { sparkle: require('../../../assets/owner/sparkle-brand.png'), chart: require('../../../assets/owner/chart-brand.png') } as const;
+export function BrandIcon({ name, size }: { name: keyof typeof BRAND_ICONS; size: number }) {
+  return <Image source={BRAND_ICONS[name]} accessible={false} fadeDuration={0} resizeMode="contain" style={{ width: size, height: size }} />;
+}
+
 export type OwnerIconName = keyof typeof ICONS;
 
 export function OwnerIcon({ name, size = 20, color }: { name: OwnerIconName; size?: number; color?: string }) {
@@ -41,10 +54,12 @@ export function OwnerIcon({ name, size = 20, color }: { name: OwnerIconName; siz
 }
 
 /** The gold accent, dark enough to read on the light theme's white cards. */
-export const goldFor = (tokens: Pick<ThemeTokens, 'resolved'>): string => (tokens.resolved === 'light' ? '#8a5f10' : '#f0bd55');
+export const goldFor = (tokens: Pick<ThemeTokens, 'resolved'>): string => (tokens.resolved === 'light' ? '#8a5f10' : '#fbd050');
 export const useGold = (): string => goldFor(useThemeTokens());
 
-export const toneColor = ({ fastQue }: Pick<ThemeTokens, 'fastQue'>, tone: Tone): string => (tone === 'good' ? fastQue.success : tone === 'warning' ? fastQue.warning : fastQue.error);
+/** The design's bright green on dark, the theme's darker one on white. */
+export const goodFor = ({ fastQue, resolved }: Pick<ThemeTokens, 'fastQue' | 'resolved'>): string => (resolved === 'light' ? fastQue.success : '#5cec6a');
+export const toneColor = (tokens: Pick<ThemeTokens, 'fastQue' | 'resolved'>, tone: Tone): string => { const { fastQue } = tokens; return tone === 'good' ? goodFor(tokens) : tone === 'warning' ? fastQue.warning : fastQue.error; };
 
 /** English / Hindi / Hinglish wording plus the locale for the dates beside it. */
 export function useSay(): { say: Say; locale: string } {
@@ -63,47 +78,58 @@ export function DashCard({ children, style, onPress, label }: { children: ReactN
   );
 }
 
-export function CardTitle({ icon, title, right }: { icon?: OwnerIconName; title: string; right?: ReactNode }) {
+export function CardTitle({ icon, title, right, gold = false, more }: { icon?: OwnerIconName; title: string; right?: ReactNode; gold?: boolean; /** Opens the full list; its label is read out and `text` stands before the arrow. */ more?: { label: string; text?: string; onPress: () => void } }) {
   const styles = useThemedStyles(makeStyles);
-  return (
-    <View style={styles.titleRow}>
-      {icon ? <OwnerIcon name={icon} size={20} /> : null}
-      <Text accessibilityRole="header" style={styles.title}>{title}</Text>
+  const tint = useGold();
+  const { fastQue } = useThemeTokens();
+  const body = (
+    <>
+      {icon ? <OwnerIcon name={icon} size={24} /> : null}
+      <Text accessibilityRole={more ? undefined : 'header'} style={[styles.title, gold && { color: tint }]}>{title}</Text>
       {right}
-    </View>
+      {more?.text ? <Text style={styles.linkNote}>{more.text}</Text> : null}
+      {more ? <OwnerIcon name="next" size={18} color={fastQue.text} /> : null}
+    </>
   );
+  if (!more) return <View style={styles.titleRow}>{body}</View>;
+  return <Pressable accessibilityRole="button" accessibilityLabel={more.label} hitSlop={8} onPress={more.onPress} style={({ pressed }) => [styles.titleRow, pressed && styles.pressed]}>{body}</Pressable>;
 }
 
 /** One number with its name. Pressable tiles open the page behind the number. */
-export function StatTile({ label, value, note, onPress, small = false, style }: { label: string; value: string; note?: string; onPress?: () => void; small?: boolean; style?: StyleProp<ViewStyle> }) {
+export function StatTile({ label, value, icon, onPress, small = false, style }: { label: string; value: string; icon?: OwnerIconName; onPress?: () => void; small?: boolean; style?: StyleProp<ViewStyle> }) {
   const styles = useThemedStyles(makeStyles);
+  const { width } = useWindowDimensions();
+  const tight = small && width < 380;
   const body = (
     <>
-      <Text style={[styles.tileValue, small && styles.tileValueSmall]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{value}</Text>
-      <Text style={styles.tileLabel}>{label}</Text>
-      {note ? <Text style={styles.tileNote}>{note}</Text> : null}
+      {icon ? <OwnerIcon name={icon} size={20} /> : null}
+      <View style={icon ? styles.flex : undefined}>
+        <Text style={[styles.tileLabel, small && styles.tileLabelSmall, tight && styles.tileLabelTight]}>{label}</Text>
+        <Text style={[styles.tileValue, small && styles.tileValueSmall]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{value}</Text>
+      </View>
     </>
   );
-  if (!onPress) return <View accessible accessibilityLabel={`${label}: ${value}`} style={[styles.tile, style]}>{body}</View>;
+  if (!onPress) return <View accessible accessibilityLabel={`${label}: ${value}`} style={[styles.tile, small && styles.tileSmall, tight && styles.tileTight, icon && styles.tileIcon, style]}>{body}</View>;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value}`} onPress={onPress} style={({ pressed }) => [styles.tile, style, pressed && styles.pressed]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={`${label}: ${value}`} onPress={onPress} style={({ pressed }) => [styles.tile, small && styles.tileSmall, tight && styles.tileTight, icon && styles.tileIcon, style, pressed && styles.pressed]}>
       {body}
     </Pressable>
   );
 }
 
 /** A row that opens something: icon, one or two lines, arrow. */
-export function LinkRow({ icon, title, note, value, onPress, last = false, iconColor }: { icon?: OwnerIconName; title: string; note?: string; value?: string; onPress: () => void; last?: boolean; iconColor?: string }) {
+export function LinkRow({ icon, lead, title, note, value, onPress, last = false, iconColor }: { icon?: OwnerIconName; /** Bold words before the title. */ lead?: string; title: string; note?: string; value?: string; onPress: () => void; last?: boolean; iconColor?: string }) {
   const styles = useThemedStyles(makeStyles);
+  const { fastQue } = useThemeTokens();
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={[title, value, note].filter(Boolean).join(', ')} onPress={onPress} style={({ pressed }) => [styles.linkRow, last && styles.linkRowLast, pressed && styles.pressed]}>
-      {icon ? <OwnerIcon name={icon} size={20} color={iconColor} /> : null}
+    <Pressable accessibilityRole="button" accessibilityLabel={[lead ? `${lead} ${title}` : title, value, note].filter(Boolean).join(', ')} onPress={onPress} style={({ pressed }) => [styles.linkRow, last && styles.linkRowLast, pressed && styles.pressed]}>
+      {icon ? <OwnerIcon name={icon} size={24} color={iconColor} /> : null}
       <View style={styles.flex}>
-        <Text style={styles.linkTitle}>{title}</Text>
+        <Text style={styles.linkTitle}>{lead ? <Text style={styles.linkLead}>{`${lead} `}</Text> : null}{title}</Text>
         {note ? <Text style={styles.linkNote}>{note}</Text> : null}
       </View>
       {value ? <Text style={styles.linkValue}>{value}</Text> : null}
-      <Text style={styles.chevron}>›</Text>
+      <OwnerIcon name="next" size={18} color={fastQue.text} />
     </Pressable>
   );
 }
@@ -117,15 +143,15 @@ export function TextLink({ title, onPress }: { title: string; onPress: () => voi
   );
 }
 
-/** Free places in green (amber when few), taken ones in amber (red when nothing is free). */
-export function SplitBar({ split, tone, label }: { split: Split; tone: Tone; label: string }) {
+/** Free places in green (amber when few). Taken ones are amber, or plain track with `showBusy` off. */
+export function SplitBar({ split, tone, label, showBusy }: { split: Split; tone: Tone; label: string; showBusy: boolean }) {
   const tokens = useThemeTokens();
   const styles = useThemedStyles(makeStyles);
   const share = (n: number) => `${(Math.max(0, n) / Math.max(1, split.total)) * 100}%` as const;
   return (
     <View accessible accessibilityRole="progressbar" accessibilityLabel={label} style={styles.track}>
       {split.available > 0 ? <View style={[styles.fill, { width: share(split.available), backgroundColor: toneColor(tokens, tone) }]} /> : null}
-      {split.busy > 0 ? <View style={[styles.fill, { width: share(split.busy), backgroundColor: toneColor(tokens, tone === 'critical' ? 'critical' : 'warning'), opacity: tone === 'warning' ? 0.45 : 0.85 }]} /> : null}
+      {showBusy && split.busy > 0 ? <View style={[styles.fill, { width: share(split.busy), backgroundColor: toneColor(tokens, tone === 'critical' ? 'critical' : 'warning'), opacity: tone === 'warning' ? 0.45 : 1 }]} /> : null}
     </View>
   );
 }
@@ -133,11 +159,12 @@ export function SplitBar({ split, tone, label }: { split: Split; tone: Tone; lab
 /** Change against the period before. `goodWhen` decides the colour; the sign and arrow say it without colour. */
 export function Change({ value, goodWhen = 'up' }: { value: PeriodComparisonDto; goodWhen?: 'up' | 'down' }) {
   const styles = useThemedStyles(makeStyles);
-  const { fastQue } = useThemeTokens();
+  const tokens = useThemeTokens();
+  const { fastQue } = tokens;
   const { say } = useSay();
   const trend = trendOf(value.changePercent);
   if (trend === 'none') return <Text style={styles.linkNote}>{say('Nothing earlier to compare', 'तुलना के लिए पहले का डेटा नहीं')}</Text>;
-  const tint = trend === 'same' ? fastQue.textMuted : trend === goodWhen ? fastQue.success : fastQue.error;
+  const tint = trend === 'same' ? fastQue.textMuted : trend === goodWhen ? goodFor(tokens) : fastQue.error;
   return <Text style={[styles.change, { color: tint }]}>{`${trend === 'up' ? '↑ ' : trend === 'down' ? '↓ ' : ''}${changeLabel(value.changePercent)}`}</Text>;
 }
 
@@ -161,11 +188,13 @@ export function Segments<T extends string>({ items, value, onChange }: { items: 
 }
 
 export function Chips<T extends string>({ items, value, onChange }: { items: { id: T; label: string }[]; value: T; onChange: (id: T) => void }) {
+  const { fastQue } = useThemeTokens();
   const styles = useThemedStyles(makeStyles);
   return (
     <View style={styles.chips}>
       {items.map((item) => (
         <Pressable key={item.id} accessibilityRole="button" accessibilityState={{ selected: item.id === value }} onPress={() => onChange(item.id)} style={[styles.chip, item.id === value && styles.chipOn]}>
+          {item.id === value ? <GradientView colors={[fastQue.gradientStart, fastQue.gradientMid, fastQue.gradientEnd]} stops={[0, 0.55, 1]} style={styles.chipFill} /> : null}
           <Text style={[styles.chipText, item.id === value && styles.chipTextOn]}>{item.label}</Text>
         </Pressable>
       ))}
@@ -197,38 +226,45 @@ export function DetailSheet({ visible, title, onClose, children }: { visible: bo
 
 const makeStyles = (tokens: ThemeTokens) => {
   const { fastQue } = tokens;
+  const light = tokens.resolved === 'light';
+  const line = light ? fastQue.border : 'rgba(255,255,255,0.20)';
   return StyleSheet.create({
     flex: { flex: 1, minWidth: 0 },
     pressed: { opacity: 0.75 },
-    card: { backgroundColor: fastQue.card, borderWidth: 1, borderColor: fastQue.border, borderRadius: 18, padding: 14 },
-    titleRow: { flexDirection: 'row', alignItems: 'center', gap: space[2], marginBottom: 10 },
+    card: { backgroundColor: light ? fastQue.card : '#100e12', borderWidth: 1, borderColor: line, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 12 },
+    titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
     title: { flex: 1, fontFamily: font.bodyBold, fontSize: fontSize.base, lineHeight: lineHeightFor(fontSize.base), color: fastQue.text },
-    tile: { flex: 1, minWidth: 0, minHeight: 64, justifyContent: 'center', paddingVertical: 10, paddingHorizontal: 8, borderRadius: radius.md, borderWidth: 1, borderColor: fastQue.border, backgroundColor: fastQue.backgroundRaised, alignItems: 'center' },
-    tileValue: { fontFamily: font.bodyBold, fontSize: 22, lineHeight: 30, color: fastQue.text, textAlign: 'center' },
-    tileValueSmall: { fontSize: 18, lineHeight: 26 },
-    tileLabel: { fontFamily: font.bodyMedium, fontSize: 12, lineHeight: 18, color: fastQue.textSecondary, textAlign: 'center' },
-    tileNote: { fontFamily: font.bodyRegular, fontSize: 11, lineHeight: 17, color: fastQue.textMuted, textAlign: 'center' },
-    linkRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 50, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: fastQue.border },
+    tile: { flex: 1, minWidth: 0, minHeight: 58, justifyContent: 'center', paddingVertical: 6, paddingLeft: 14, paddingRight: 6, borderRadius: 12, borderWidth: 1, borderColor: line, backgroundColor: light ? fastQue.backgroundRaised : '#09080b' },
+    tileSmall: { paddingLeft: 9, paddingRight: 4 },
+    tileTight: { paddingLeft: 7, paddingRight: 2 },
+    tileLabelTight: { fontSize: 10.5, lineHeight: 16 },
+    tileIcon: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 7 },
+    tileValue: { fontFamily: font.bodyBold, fontSize: 22, lineHeight: 29, color: fastQue.text },
+    tileValueSmall: { fontSize: 19, lineHeight: 26 },
+    tileLabel: { fontFamily: font.bodyMedium, fontSize: 13, lineHeight: 19, color: fastQue.text },
+    tileLabelSmall: { fontSize: 11.5, lineHeight: 17 },
+    linkRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: line },
     linkRowLast: { borderBottomWidth: 0 },
-    linkTitle: { fontFamily: font.bodySemiBold, fontSize: fontSize.sm, lineHeight: lineHeightFor(fontSize.sm), color: fastQue.text },
+    linkLead: { fontFamily: font.bodyBold },
+    linkTitle: { fontFamily: font.bodyMedium, fontSize: fontSize.sm, lineHeight: lineHeightFor(fontSize.sm), color: fastQue.text },
     linkNote: { fontFamily: font.bodyRegular, fontSize: 12, lineHeight: 18, color: fastQue.textMuted },
     linkValue: { fontFamily: font.bodyBold, fontSize: fontSize.sm, color: fastQue.text },
-    chevron: { fontFamily: font.bodyMedium, fontSize: 22, lineHeight: 26, color: fastQue.textMuted },
     change: { fontFamily: font.bodyBold, fontSize: fontSize.sm, lineHeight: lineHeightFor(fontSize.sm) },
     textLink: { alignSelf: 'center', minHeight: 40, justifyContent: 'center', paddingHorizontal: space[3], marginTop: 4 },
     textLinkText: { fontFamily: font.bodyBold, fontSize: fontSize.sm, lineHeight: lineHeightFor(fontSize.sm), color: fastQue.pink, textAlign: 'center' },
-    track: { flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', gap: 2, backgroundColor: fastQue.border },
-    fill: { height: '100%', borderRadius: 4, flexShrink: 1 },
-    segments: { flexDirection: 'row', padding: 4, borderRadius: radius.pill, borderWidth: 1, borderColor: fastQue.border, backgroundColor: fastQue.card },
+    track: { flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden', backgroundColor: light ? fastQue.border : '#474347' },
+    fill: { height: '100%' },
+    segments: { flexDirection: 'row', padding: 1, borderRadius: radius.pill, borderWidth: 1, borderColor: line, backgroundColor: light ? fastQue.card : '#0b0a0d' },
     segment: { flex: 1, borderRadius: radius.pill, overflow: 'hidden' },
     segmentFill: { minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill },
-    segmentText: { fontFamily: font.bodySemiBold, fontSize: fontSize.sm, lineHeight: lineHeightFor(fontSize.sm), color: fastQue.textSecondary },
+    segmentText: { fontFamily: font.bodySemiBold, fontSize: fontSize.sm, lineHeight: lineHeightFor(fontSize.sm), color: fastQue.text },
     segmentTextOn: { fontFamily: font.bodyBold, color: ON_ACCENT },
     chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-    chip: { flexGrow: 1, minHeight: 40, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, borderRadius: radius.pill, borderWidth: 1, borderColor: fastQue.border },
-    chipOn: { borderColor: fastQue.pink, backgroundColor: tokens.resolved === 'light' ? 'rgba(209,8,111,0.08)' : 'rgba(242,10,131,0.16)' },
-    chipText: { fontFamily: font.bodyMedium, fontSize: fontSize.xs, lineHeight: lineHeightFor(fontSize.xs), color: fastQue.textSecondary },
-    chipTextOn: { fontFamily: font.bodyBold, color: fastQue.text },
+    chip: { flexGrow: 1, minHeight: 38, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10, borderRadius: radius.pill, borderWidth: 1, borderColor: line, overflow: 'hidden' },
+    chipOn: { borderColor: 'transparent' },
+    chipFill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
+    chipText: { fontFamily: font.bodyMedium, fontSize: fontSize.xs, lineHeight: lineHeightFor(fontSize.xs), color: fastQue.text },
+    chipTextOn: { fontFamily: font.bodyBold, color: ON_ACCENT },
     sheet: { flex: 1, backgroundColor: fastQue.background },
     sheetHead: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingHorizontal: space[4], paddingBottom: space[2], borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: fastQue.border, backgroundColor: fastQue.backgroundRaised },
     sheetTitle: { flex: 1, fontFamily: font.displaySemiBold, fontSize: fontSize.lg, lineHeight: lineHeightFor(fontSize.lg), color: fastQue.text },

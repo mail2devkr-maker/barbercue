@@ -153,7 +153,7 @@ it('loads Insights only when opened and shows the real comparison and advice', a
   await fireEvent.press(view.getByText('Insights'));
   await view.findByText('₹1,000');
   expect(view.getByText(/\+25%/)).toBeTruthy();
-  expect(view.getByText('₹150 is still due on 1 invoice.')).toBeTruthy();
+  expect(view.getByText(/₹150 is still due on 1 invoice\./)).toBeTruthy();
   await fireEvent.press(view.getByText('Full business analytics'));
   expect(mockNavigate).toHaveBeenLastCalledWith('OwnerShopTab', { screen: 'OwnerBusiness', params: { initialPanel: 'analytics' } });
 });
@@ -183,4 +183,13 @@ it('puts the assistant and notifications in the header', async () => {
   const header = await render(<>{mockActions}</>);
   await fireEvent.press(header.getByTestId('assistant-header-button'));
   expect(mockNavigate).toHaveBeenLastCalledWith('OwnerAccountTab', { screen: 'Assistant', initial: false, params: { salonId: 'salon-1' } });
+});
+
+it('shares one tile for cancelled and no-show, with each count and its page one tap away', async () => {
+  current = overview({ bookingsToday: { total: 6, upcoming: 1, completed: 1, cancelled: 3, noShow: 1, inProgress: 0 } });
+  const view = await render(<OwnerDashboardScreen />);
+  await fireEvent.press(await view.findByLabelText('Cancelled / no-show: 4'));
+  expect(view.getByLabelText('Cancelled today, 3')).toBeTruthy();
+  await fireEvent.press(view.getByLabelText('No-show today, 1'));
+  expect(mockNavigate).toHaveBeenCalledWith('OwnerBookingsTab', expect.anything());
 });

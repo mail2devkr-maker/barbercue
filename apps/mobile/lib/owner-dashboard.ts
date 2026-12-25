@@ -31,7 +31,7 @@ export function compactMoney(value: number, currency: string | null | undefined)
 
 export function clockTime(iso: string, timeZone: string, locale: string): string {
   try {
-    return new Date(iso).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit', timeZone });
+    return new Date(iso).toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit', timeZone }).replace(/\b[ap]m\b/, (part) => part.toUpperCase());
   } catch {
     return '';
   }
@@ -107,11 +107,35 @@ export function changeLabel(change: number | null): string | null {
   return `${change > 0 ? '+' : change < 0 ? '−' : ''}${Math.abs(change)}%`;
 }
 
-export function versusLabel(data: Pick<OwnerInsightsDto, 'from' | 'to' | 'previousFrom' | 'previousTo' | 'previousCutAtSameTime'>, locale: string, say: Say): string {
-  if (data.from === data.to && data.previousCutAtSameTime) return say('vs yesterday by this time', 'कल इसी समय तक से');
-  return `${say('vs', 'तुलना:')} ${rangeLabel(data.previousFrom, data.previousTo, locale)}`;
+export function versusLabel(data: Pick<OwnerInsightsDto, 'from' | 'to' | 'previousCutAtSameTime'>, say: Say): string {
+  return data.from === data.to && data.previousCutAtSameTime ? say('vs yesterday by this time', 'कल इसी समय तक से') : say('vs prior period', 'पिछली अवधि से');
 }
 
+/** A colour between two `#rrggbb` ones. */
+export function mixColor(a: string, b: string, t: number): string {
+  const part = (hex: string, i: number) => parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
+  return `rgb(${[0, 1, 2].map((i) => Math.round(part(a, i) + (part(b, i) - part(a, i)) * t)).join(',')})`;
+}
+
+/**
+ * Points along a smooth line through the given heights (evenly spaced), `steps` per gap. Monotone cubic: the curve
+ * passes through every real value and never rises above or dips below its neighbours.
+ */
+export function smoothLine(ys: number[], steps: number): { at: number; y: number }[] {
+  const n = ys.length;
+  if (n < 3 || steps < 2) return ys.map((y, i) => ({ at: i, y }));
+  const d = ys.slice(1).map((y, i) => y - ys[i]);
+  const m = ys.map((_, i) => (i === 0 ? d[0] : i === n - 1 ? d[n - 2] : d[i - 1] * d[i] <= 0 ? 0 : (2 * d[i - 1] * d[i]) / (d[i - 1] + d[i])));
+  const out: { at: number; y: number }[] = [];
+  for (let i = 0; i < n - 1; i += 1) {
+    for (let k = 0; k < steps; k += 1) {
+      const t = k / steps; const t2 = t * t; const t3 = t2 * t;
+      out.push({ at: i + t, y: (2 * t3 - 3 * t2 + 1) * ys[i] + (t3 - 2 * t2 + t) * m[i] + (3 * t2 - 2 * t3) * ys[i + 1] + (t3 - t2) * m[i + 1] });
+    }
+  }
+  out.push({ at: n - 1, y: ys[n - 1] });
+  return out;
+}
 
 // ---------- Overview ----------
 
