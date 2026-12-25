@@ -30,7 +30,7 @@ const row = (id: string, more = {}) => ({
   serviceName: `Haircut ${id}`, guestName: null, phoneEnding: '1234', staffName: null, noShowEnabled: false, charge: null, currency: 'INR', ...more,
 });
 const sent = () => fetchMock.mock.calls.filter((call) => call[1]?.method === 'POST').map((call) => [call[0], JSON.parse(call[1].body)]);
-const show = async (rows: unknown[], language = Language.EN) => {
+const show = async (rows: unknown[], language: Language = Language.EN) => {
   fetchMock.mockResolvedValueOnce(rows);
   await render(<OwnerVisitChecks salonId="s1" language={language} />);
 };
