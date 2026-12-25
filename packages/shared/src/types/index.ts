@@ -954,6 +954,8 @@ export interface AvailabilitySlotDto {
   // Additive state for cinema-style clients. `available` remains for backwards compatibility;
   // selected is always a local client state and is never sent by the API.
   state: AvailabilitySlotState;
+  // Only with `staffAware=true` and a chosen staff member: that person is taken for this time.
+  staffBusy?: true;
 }
 
 /**

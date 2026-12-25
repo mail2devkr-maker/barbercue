@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   createInShopBookingSchema,
+  BookingErrorCode,
   DASHBOARD_PATHS,
   Language,
   MAX_SERVICES_PER_BOOKING,
@@ -66,6 +67,7 @@ export default function InShopAppointmentPanel({ salonId, onBack, onCreated }: {
   const zone = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
   const locale = hi ? hiDateLocale() : 'en-IN';
   const requestSeq = useRef(0);
+  const keepError = useRef(false);
   const base = BASE(salonId);
   const serviceKey = serviceIds.join(',');
   const selectedServices = useMemo(() => services.filter((item) => serviceIds.includes(item.id)), [services, serviceIds]);
@@ -108,8 +110,9 @@ export default function InShopAppointmentPanel({ salonId, onBack, onCreated }: {
     }
     setSlots('loading');
     setSlotStart('');
-    setError(null);
-    const params = new URLSearchParams({ serviceIds: serviceKey, date, ...(staffId ? { staffId } : {}) });
+    // After a refused save the times load again; the reason must stay on screen.
+    if (keepError.current) keepError.current = false; else setError(null);
+    const params = new URLSearchParams({ serviceIds: serviceKey, date, staffAware: 'true', ...(staffId ? { staffId } : {}) });
     const qualified = apiFetch<StaffOptionDto[]>(`salons/${salonId}/booking/staff?serviceIds=${serviceKey}`);
     const times = apiFetch<AvailabilitySlotDto[]>(`salons/${salonId}/booking/availability?${params.toString()}`);
     times.catch(() => undefined);
@@ -171,6 +174,12 @@ export default function InShopAppointmentPanel({ salonId, onBack, onCreated }: {
       // Keep the same key after an ambiguous network error. The first request may have committed
       // even if its response was lost; retrying the same key lets the server replay that result.
       setError(err instanceof ApiError ? err.message : (hi ? hiText('अपॉइंटमेंट नहीं बन सका। उसी अनुरोध को सुरक्षित रूप से फिर आज़माएँ।') : 'Could not create the appointment. Retry this same request safely.'));
+      // Someone took this time in the meantime: show the times as they are now.
+      if (err instanceof ApiError && (err.code === BookingErrorCode.SLOT_FULL || err.code === BookingErrorCode.STAFF_SLOT_UNAVAILABLE)) {
+        keepError.current = true;
+        setIdempotencyKey(newIdempotencyKey());
+        setAttempt((n) => n + 1);
+      }
     } finally { setBusy(false); }
   };
 
@@ -218,6 +227,7 @@ export default function InShopAppointmentPanel({ salonId, onBack, onCreated }: {
             value={slotStart}
             onChange={setSlotStart}
             timeZone={zone}
+            staffName={(staff ?? roster).find((item) => item.id === staffId)?.displayName ?? null}
           />
         </Card>
         <Card><Text style={styles.heading}>{hi ? hiText('आंतरिक नोट (वैकल्पिक)') : 'Internal note (optional)'}</Text><TextInput accessibilityLabel={hi ? hiText('आंतरिक नोट') : 'Internal note'} value={note} onChangeText={setNote} placeholder={hi ? hiText('ग्राहक को नहीं दिखेगा') : 'Not shown to the customer'} maxLength={500} multiline style={[styles.input, styles.multiline]} /></Card>

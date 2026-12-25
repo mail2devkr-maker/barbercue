@@ -780,6 +780,15 @@ export class BookingsService {
               HttpStatus.CONFLICT,
             );
           }
+        } else {
+          await this.availability.assertSomeStaffFree(
+            tx,
+            salonId,
+            input.serviceIds,
+            slotStart,
+            slotEnd,
+            bufferMinutes,
+          );
         }
 
         const created = await tx.booking.create({

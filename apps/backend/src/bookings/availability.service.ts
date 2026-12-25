@@ -465,6 +465,109 @@ export class AvailabilityService {
     }
   }
 
+  /** Qualified ACTIVE staff with their hours on one salon-local day; no saved hours = unrestricted. */
+  private async qualifiedStaffShifts(
+    db: Db,
+    salonId: string,
+    serviceIds: string[],
+    date: string,
+    timeZone: string,
+  ): Promise<{ id: string; worksDuring: (from: Date, to: Date) => boolean }[]> {
+    const staff = await db.salonStaff.findMany({
+      where: await this.qualifiedStaffWhereForServices(db, salonId, serviceIds),
+      select: { id: true },
+    });
+    const hours = await db.staffWorkingHours.findMany({
+      where: {
+        staffId: { in: staff.map((s) => s.id) },
+        dayOfWeek: zonedDateToDayOfWeek(date),
+      },
+    });
+    return staff.map(({ id }) => {
+      const own = hours.find((h) => h.staffId === id);
+      if (!own) return { id, worksDuring: () => true };
+      const from = zonedWallTimeToUtc(date, own.openTime, timeZone);
+      const to = zonedWallTimeToUtc(date, own.closeTime, timeZone);
+      return {
+        id,
+        worksDuring: (start: Date, end: Date) =>
+          !own.isClosed && !!from && !!to && start >= from && end <= to,
+      };
+    });
+  }
+
+  /**
+   * The staffAware "any staff" rule of getAvailability, checked again when an in-shop appointment is
+   * saved: a qualified person must be working and free, beyond those needed by overlapping bookings
+   * that name nobody. Call it under the per-salon lock.
+   */
+  async assertSomeStaffFree(
+    db: Db,
+    salonId: string,
+    serviceIds: string[],
+    slotStart: Date,
+    slotEnd: Date,
+    bufferMinutes: number,
+  ): Promise<void> {
+    const timeZone = await this.resolveTimeZoneOrThrow(salonId);
+    const shifts = await this.qualifiedStaffShifts(
+      db,
+      salonId,
+      serviceIds,
+      utcToZonedDateStr(slotStart, timeZone),
+      timeZone,
+    );
+    let free = 0;
+    for (const shift of shifts) {
+      if (!shift.worksDuring(slotStart, slotEnd)) continue;
+      const check = await this.reservations.isStaffFreeForInterval(
+        db,
+        salonId,
+        shift.id,
+        slotStart,
+        slotEnd,
+        { bufferMinutes },
+      );
+      if (check.free) free += 1;
+    }
+    const padMs = bufferMs({ bufferMinutes });
+    const unnamed = await db.booking.findMany({
+      where: {
+        salonId,
+        ...this.reservations.reservingBookingWhere(),
+        preferredStaffId: null,
+        slotStart: { lt: new Date(slotEnd.getTime() + padMs) },
+        slotEnd: { gt: new Date(slotStart.getTime() - padMs) },
+      },
+      select: { id: true },
+    });
+    const seated = unnamed.length
+      ? await db.queueEntry.findMany({
+          where: {
+            bookingId: { in: unnamed.map((b) => b.id) },
+            OR: [
+              {
+                status: QueueEntryStatus.CALLED,
+                assignedStaffId: { not: null },
+              },
+              {
+                serviceSessions: {
+                  some: { status: ServiceSessionStatus.ACTIVE },
+                },
+              },
+            ],
+          },
+          select: { id: true },
+        })
+      : [];
+    if (free > unnamed.length - seated.length) return;
+    throw new AppException(
+      BookingErrorCode.SLOT_FULL,
+      'No staff member is free at this time. Please choose another time.',
+      HttpStatus.CONFLICT,
+    );
+  }
+
   /**
    * Candidate slots at a fixed 15-minute granularity across the day's OperatingHours window,
    * skipping isClosed days entirely and any slot whose end would cross closing time. `staffId` is
@@ -484,6 +587,7 @@ export class AvailabilityService {
     serviceIds: string[],
     date: string,
     staffId?: string,
+    staffAware = false,
   ): Promise<AvailabilitySlotDto[]> {
     const salon = await this.getSalonOrThrow(salonId);
     // Live-visit add-on mission: the shop's planning gap after every service (0 = none). Every other
@@ -565,7 +669,12 @@ export class AvailabilityService {
         slotStart: { lt: new Date(closeAt.getTime() + padMs) },
         slotEnd: { gt: new Date(openAt.getTime() - padMs) },
       },
-      select: { slotStart: true, slotEnd: true, preferredStaffId: true },
+      select: {
+        id: true,
+        slotStart: true,
+        slotEnd: true,
+        preferredStaffId: true,
+      },
     });
     // Part 3/4 — an ACTIVE ServiceSession (walk-in or appointment check-in) is a second, separate
     // reservation source layered on top of Booking rows: a barber (or the pool) currently serving
@@ -605,6 +714,7 @@ export class AvailabilityService {
       ...activeSessions.map((s) => ({
         staffId: s.staffId,
         isWalkIn: s.queueEntry.bookingId === null,
+        bookingId: s.queueEntry.bookingId,
         start: s.startedAt,
         end: this.reservations.projectedActiveSessionEnd(
           s.startedAt,
@@ -620,6 +730,7 @@ export class AvailabilityService {
         return {
           staffId: e.assignedStaffId as string,
           isWalkIn: e.bookingId === null,
+          bookingId: e.bookingId,
           start: from,
           end: this.reservations.projectedActiveSessionEnd(
             from,
@@ -641,6 +752,20 @@ export class AvailabilityService {
       new Date(closeAt.getTime() + padMs),
       serviceIds,
     );
+
+    // staffAware "any staff": who could take the appointment, and when each of them works that day.
+    const shifts =
+      staffAware && !staffId
+        ? await this.qualifiedStaffShifts(
+            this.prisma,
+            salonId,
+            serviceIds,
+            date,
+            timeZone,
+          )
+        : null;
+    // A booking whose customer is already with a staff member holds that person, not "someone".
+    const seatedBookingIds = new Set(projectedSessions.map((s) => s.bookingId));
 
     const slots: AvailabilitySlotDto[] = [];
     for (
@@ -675,30 +800,41 @@ export class AvailabilityService {
       // Pool capacity governs "Any Staff" bookability regardless of who holds each overlapping
       // slot. A specific requested staffId additionally needs that exact professional free — the
       // pool could have room while that one named barber is already taken, and vice versa.
-      const staffTaken =
-        !!staffId &&
-        (overlappingBookings.some((b) => b.preferredStaffId === staffId) ||
-          projectedSessions.some(
-            (s) =>
-              s.staffId === staffId &&
-              this.reservations.intervalsOverlap(
-                s.start,
-                s.end,
-                checkStart,
-                checkEnd,
-              ),
-          ) ||
-          homeAway.staffAway(staffId, checkStart, checkEnd));
+      const isTaken = (id: string) =>
+        overlappingBookings.some((b) => b.preferredStaffId === id) ||
+        projectedSessions.some(
+          (s) =>
+            s.staffId === id &&
+            this.reservations.intervalsOverlap(
+              s.start,
+              s.end,
+              checkStart,
+              checkEnd,
+            ),
+        ) ||
+        homeAway.staffAway(id, checkStart, checkEnd);
+      const staffTaken = !!staffId && isTaken(staffId);
+      // Each booking without a named person still needs one of the free staff.
+      const nobodyFree =
+        !!shifts &&
+        shifts.filter(
+          (s) => s.worksDuring(slotStart, slotEnd) && !isTaken(s.id),
+        ).length <=
+          overlappingBookings.filter(
+            (b) => !b.preferredStaffId && !seatedBookingIds.has(b.id),
+          ).length;
       const consumed =
         overlappingBookings.length +
         overlappingWalkInSessions.length +
         homeAway.poolUnits(checkStart, checkEnd);
-      const available = isSlotBookable(slotCapacity, consumed) && !staffTaken;
+      const available =
+        isSlotBookable(slotCapacity, consumed) && !staffTaken && !nobodyFree;
       slots.push({
         slotStart: slotStart.toISOString(),
         slotEnd: slotEnd.toISOString(),
         available,
         state: available ? 'AVAILABLE' : 'OCCUPIED',
+        ...(staffAware && staffTaken ? { staffBusy: true as const } : {}),
       });
     }
     return slots;

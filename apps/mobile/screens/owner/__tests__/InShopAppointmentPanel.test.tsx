@@ -117,10 +117,37 @@ describe('InShopAppointmentPanel', () => {
     expect(screen.getAllByRole('radio', { name: /day, \d+ \w+/ })).toHaveLength(31);
     expect(screen.getByText(/Choose at least one service to see free times/)).toBeTruthy();
     await act(async () => { fireEvent.press(screen.getByRole('checkbox', { name: 'Service Haircut' })); });
-    await screen.findByText(/No free time on this day/);
+    await screen.findByText(/No staff member is free on this day/);
     fetchMock.mockClear();
     await act(async () => { fireEvent.press(screen.getByText(/^Try /)); });
     const skipped = new Date(tomorrow.getTime() + 86_400_000).toISOString().slice(0, 10);
     expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining(`date=${skipped}`));
+  });
+
+  it('shows when the chosen person is busy, says so on tap, and never offers that time', async () => {
+    const base = fetchMock.getMockImplementation()!;
+    const slot = (h: number, extra: object) => ({ slotStart: `2026-11-10T0${h}:00:00.000Z`, slotEnd: `2026-11-10T0${h}:30:00.000Z`, state: 'OCCUPIED', available: false, ...extra });
+    fetchMock.mockImplementation((path: string, options?: { method?: string }) => {
+      if (path.includes('/booking/staff?')) return Promise.resolve([{ id: 'st-a', displayName: 'Adam' }]);
+      if (path.includes('/booking/availability?')) {
+        const named = path.includes('staffId=st-a');
+        return Promise.resolve([slot(7, { available: true, state: 'AVAILABLE' }), slot(8, named ? { staffBusy: true } : {}), slot(9, {})]);
+      }
+      return base(path, options);
+    });
+    await render(<InShopAppointmentPanel salonId="salon-1" onBack={jest.fn()} onCreated={jest.fn()} />);
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Service Haircut' })).toBeTruthy());
+    await act(async () => { fireEvent.press(screen.getByRole('checkbox', { name: 'Service Haircut' })); });
+    expect(await screen.findByRole('radio', { name: '12:30 PM' })).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('staffAware=true'));
+    expect(screen.queryByText('1:30 PM')).toBeNull();
+
+    await act(async () => { fireEvent.press(screen.getByRole('radio', { name: 'Adam' })); });
+    const busy = await screen.findByRole('button', { name: '1:30 PM, Adam is busy' });
+    expect(screen.queryByText('2:30 PM')).toBeNull();
+    await act(async () => { fireEvent.press(busy); });
+    expect(screen.getByText('Adam is busy between 1:30 PM and 2:00 PM. Choose another time or staff member.')).toBeTruthy();
+    await act(async () => { fireEvent.press(screen.getByRole('radio', { name: '12:30 PM' })); });
+    expect(screen.queryByText(/Adam is busy between/)).toBeNull();
   });
 });
