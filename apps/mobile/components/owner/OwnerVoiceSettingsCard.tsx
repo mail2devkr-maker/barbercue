@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as Speech from 'expo-speech';
 import {
   OWNER_VOICE_STYLES,
@@ -20,6 +20,8 @@ import { color, font, fontSize, lineHeightFor, radius, space } from '../../lib/t
 import { Button, Card } from '../ui';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
 
+const VOICES_SHOWN_FIRST = 5;
+
 function primarySubtag(locale: string | undefined): string {
   return locale?.split(/[-_]/)[0]?.toLowerCase() ?? '';
 }
@@ -30,6 +32,7 @@ export function OwnerVoiceSettingsCard() {
   const profile = useMobileOwnerVoiceProfile();
   const [voices, setVoices] = useState<Speech.Voice[]>([]);
   const [warning, setWarning] = useState<string | null>(null);
+  const [showAllVoices, setShowAllVoices] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -57,6 +60,11 @@ export function OwnerVoiceSettingsCard() {
       });
   }, [locale, voices]);
 
+  // The chosen voice always stays visible, even when it is further down the list.
+  const shownVoices = compatibleVoices.filter(
+    (voice, index) => showAllVoices || index < VOICES_SHOWN_FIRST || voice.identifier === profile.voiceIdentifier,
+  );
+
   function setStyle(style: OwnerVoiceStyle) {
     setWarning(null);
     void setMobileOwnerVoiceProfile({ ...profile, style, voiceIdentifier: null });
@@ -79,7 +87,11 @@ export function OwnerVoiceSettingsCard() {
       bookingId: 'voice-preview',
       language,
       onHindiVoiceMissing: () =>
-        setWarning('Hindi voice is not installed on this phone. Enable a Hindi TTS voice in Android text-to-speech settings, then try again.'),
+        setWarning(
+          Platform.OS === 'ios'
+            ? 'Hindi voice is not installed on this iPhone. Download a Hindi voice in Settings › Accessibility › Spoken Content (or Read & Speak) › Voices, then reopen FastQue.'
+            : 'Hindi voice is not installed on this phone. Enable a Hindi TTS voice in Android text-to-speech settings, then try again.',
+        ),
     });
   }
 
@@ -133,7 +145,7 @@ export function OwnerVoiceSettingsCard() {
         <Text style={styles.voiceName}>Automatic best match</Text>
         <Text style={styles.voiceMeta}>{locale}</Text>
       </Pressable>
-      {compatibleVoices.map((voice) => (
+      {shownVoices.map((voice) => (
         <Pressable
           key={voice.identifier}
           onPress={() => selectVoice(voice.identifier)}
@@ -143,6 +155,14 @@ export function OwnerVoiceSettingsCard() {
           <Text style={styles.voiceMeta}>{voice.language}</Text>
         </Pressable>
       ))}
+      {shownVoices.length < compatibleVoices.length && (
+        <Button
+          title={`Show all ${compatibleVoices.length} voices`}
+          variant="outline"
+          onPress={() => setShowAllVoices(true)}
+          style={styles.previewButton}
+        />
+      )}
       {compatibleVoices.length === 0 && (
         <Text style={styles.warning}>
           No matching installed voice was found for {locale}. FastQue will use the safest available
