@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ConnectBookingCardDto, ConnectConversationSummaryDto, ConnectMessageDto } from "@barbercue/shared";
 import { ApiError, apiFetch } from "./api";
-import { getRealtimeSocket, onReconnect } from "./realtime";
+import { getRealtimeSocket, onReconnect, setSocketBackupInterval } from "./realtime";
 
 /** FastQue Connect client. The server decides every permission, price and availability. */
 export { connectLinksEnabledFlag as connectLinksEnabled } from "./dashboard-flags";
@@ -196,7 +196,7 @@ export function useConversation(id: string | null) {
     const online = () => void flush();
     window.addEventListener("online", online);
     // A slow safety net for a missed pulse; the socket is the primary signal.
-    const poll = setInterval(() => void loadDetail(), 60_000);
+    const stopPoll = setSocketBackupInterval(loadDetail, 60_000);
     return () => {
       s.off("connect.message", onMsg);
       s.off("connect.updated", onUpd);
@@ -204,7 +204,7 @@ export function useConversation(id: string | null) {
       s.off("connect.typing", onTyping);
       offRe();
       window.removeEventListener("online", online);
-      clearInterval(poll);
+      stopPoll();
     };
   }, [id, refresh, flush, loadLatest, loadDetail]);
 

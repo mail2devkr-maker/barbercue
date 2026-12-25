@@ -2,7 +2,7 @@ import React, { act } from 'react';
 import TestRenderer from 'react-test-renderer';
 import { ArrivalAlertOverlay } from '../ArrivalAlertOverlay';
 import { apiFetch } from '../../../lib/api';
-import { getRealtimeSocket, joinSalonRoom, onReconnect } from '../../../lib/realtime';
+import { getRealtimeSocket, joinSalonRoom, onReconnect, setSocketBackupInterval } from '../../../lib/realtime';
 import { useAuth } from '../../../lib/auth-context';
 import { setVoiceEnabled } from '../../../lib/voice-preference';
 
@@ -12,6 +12,7 @@ jest.mock('../../../lib/realtime', () => ({
   getRealtimeSocket: jest.fn(),
   joinSalonRoom: jest.fn(),
   onReconnect: jest.fn(),
+  setSocketBackupInterval: jest.fn(),
 }));
 jest.mock('../../../lib/auth-context', () => ({ useAuth: jest.fn() }));
 
@@ -62,6 +63,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   getRealtimeSocket.mockReturnValue(fakeSocket);
   onReconnect.mockReturnValue(() => {});
+  setSocketBackupInterval.mockReturnValue(() => {});
   useAuth.mockReturnValue({ user: { preferredLanguage: 'EN' } });
 });
 

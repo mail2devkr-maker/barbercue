@@ -75,3 +75,31 @@ export function onReconnect(callback: () => void): () => void {
     s.io.off("reconnect", callback);
   };
 }
+
+/**
+ * A timed refetch behind the live events above, for the ones that get lost. A hidden tab asks
+ * nothing while its socket is connected: a dashboard left open overnight asked every minute, so the
+ * database never slept. A hidden tab without a socket keeps asking and connects again: after a
+ * server restart its sign-in has often expired, the server then closes the socket, and Socket.IO
+ * does not retry a socket closed by the server. The refetch renews the sign-in first.
+ * Showing the tab again refetches at once. Returns a cleanup function.
+ */
+export function setSocketBackupInterval(refetch: () => Promise<unknown>, ms: number): () => void {
+  const page = typeof document === "undefined" ? null : document;
+  let stopped = false;
+  const run = async () => {
+    if (page?.visibilityState === "hidden" && socket?.connected) return;
+    await refetch().catch(() => undefined);
+    if (!stopped && socket && !socket.active) socket.connect();
+  };
+  const onVisibility = () => {
+    if (page?.visibilityState === "visible") void run();
+  };
+  const id = setInterval(() => void run(), ms);
+  page?.addEventListener("visibilitychange", onVisibility);
+  return () => {
+    stopped = true;
+    clearInterval(id);
+    page?.removeEventListener("visibilitychange", onVisibility);
+  };
+}

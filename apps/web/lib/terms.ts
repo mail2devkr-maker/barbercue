@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { LEGAL_PATHS, LEGAL_VERSION, termsFor, type AcceptTermsInput, type TermsDocument, type TermsStatusDto } from "@barbercue/shared";
 import { apiFetch } from "./api";
 import { useAuth } from "./auth-context";
+import { setVisibleInterval } from "./visible-interval";
 
 /** An owner's dashboard stays covered while the answer is on its way, but never longer than this. */
 const WAIT_MS = 4000;
@@ -54,11 +55,11 @@ export function useTerms(): { document: TermsDocument | null; state: "none" | "c
     void check();
     const giveUp = setTimeout(() => !gone && setAnswer((a) => a ?? { who, ask: false }), WAIT_MS);
     // Accepted on another device (a shop's screen has no keyboard): let this one go on by itself.
-    const again = setInterval(() => void check(), AGAIN_MS);
+    const stopAgain = setVisibleInterval(() => void check(), AGAIN_MS);
     return () => {
       gone = true;
       clearTimeout(giveUp);
-      clearInterval(again);
+      stopAgain();
     };
   }, [who, version]);
 

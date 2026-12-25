@@ -7,7 +7,7 @@ import {
 } from "@barbercue/shared";
 import { apiFetch, ApiError } from "../../lib/api";
 import { newIdempotencyKey } from "../../lib/idempotency";
-import { getRealtimeSocket, joinSalonRoom, onReconnect } from "../../lib/realtime";
+import { getRealtimeSocket, joinSalonRoom, onReconnect, setSocketBackupInterval } from "../../lib/realtime";
 import { useAuth } from "../../lib/auth-context";
 import {
   getVoiceEnabled,
@@ -23,7 +23,7 @@ const VOICE_REPEAT_MS = 25_000;
 // Requirement 10's "remind you again... short interval such as 2 minutes" for NOT ARRIVED before grace.
 const SNOOZE_MS = 2 * 60_000;
 // A light safety net alongside realtime (requirement 19) — realtime already drives most refreshes;
-// this only covers a missed/dropped event between them.
+// this only covers a missed/dropped event between them. A hidden tab asks only without a socket.
 const SAFETY_REFETCH_MS = 30_000;
 // Best-effort cross-tab mutex (requirement 6: "prevent multiple browser tabs from creating
 // uncontrolled simultaneous speech where practical"). Not a hard guarantee — localStorage can be
@@ -88,7 +88,7 @@ export function ArrivalAlertOverlay({ salonId }: { salonId: string }) {
   }, [user?.preferredLanguage]);
 
   const refresh = useCallback(() => {
-    apiFetch<ArrivalAlertDto[]>(alertsPath(salonId))
+    return apiFetch<ArrivalAlertDto[]>(alertsPath(salonId))
       .then(setAlerts)
       .catch(() => {
         /* this tick's refresh just won't update — the next realtime event or safety-interval
@@ -112,7 +112,7 @@ export function ArrivalAlertOverlay({ salonId }: { salonId: string }) {
     socket.on("booking.no_show", onSalonEvent);
     socket.on("booking.cancelled", onSalonEvent);
     const unsubscribeReconnect = onReconnect(refresh);
-    const safetyInterval = setInterval(refresh, SAFETY_REFETCH_MS);
+    const stopSafetyRefetch = setSocketBackupInterval(refresh, SAFETY_REFETCH_MS);
     // Re-renders once a minute purely so a snooze that just expired (or a booking that just
     // crossed the grace boundary) is re-evaluated even with no new server event.
     const tickInterval = setInterval(() => setTick((t) => t + 1), 60_000);
@@ -122,7 +122,7 @@ export function ArrivalAlertOverlay({ salonId }: { salonId: string }) {
       socket.off("booking.no_show", onSalonEvent);
       socket.off("booking.cancelled", onSalonEvent);
       unsubscribeReconnect();
-      clearInterval(safetyInterval);
+      stopSafetyRefetch();
       clearInterval(tickInterval);
     };
   }, [salonId, refresh]);
