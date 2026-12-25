@@ -235,6 +235,9 @@ export function speakBooking(
 ): void {
   const { event, bookingId, language, onHindiVoiceMissing } = params;
 
+  // The Preview button must answer every tap: look for a newly installed voice and warn again if needed.
+  if (event === 'preview') lastHindiVoiceMissingAt = 0;
+
   void hydrateOwnerVoiceProfile().then((profile) => {
     const t = voiceAnnouncementsForStyle(profile.style, language);
     const text =

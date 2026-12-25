@@ -1,5 +1,11 @@
 import * as Speech from 'expo-speech';
-import { Language, readsHindi, SPEECH_LOCALE, voiceAnnouncementsFor } from '@barbercue/shared';
+import {
+  OWNER_VOICE_PITCH,
+  speechLocaleForVoiceStyle,
+  voiceAnnouncementsForStyle,
+  type Language,
+} from '@barbercue/shared';
+import { hydrateOwnerVoiceProfile } from './owner-voice-preference';
 
 /**
  * Android-specific speech implementation for Expo SDK 57.
@@ -127,14 +133,21 @@ function speakHindi(params: {
   event: string;
   bookingId: string;
   requestedLocale: string;
+  pitch: number;
+  /** The voice the owner picked; tried first when it is still installed. */
+  preferredVoiceIdentifier: string | null;
   onHindiVoiceMissing?: () => void;
 }): void {
-  const { text, event, bookingId, requestedLocale, onHindiVoiceMissing } = params;
+  const { text, event, bookingId, requestedLocale, pitch, preferredVoiceIdentifier, onHindiVoiceMissing } = params;
   const now = Date.now();
   maybeRefreshStaleNegativeCache(now);
 
   void getVoices().then((voices) => {
-    const candidates = rankedHindiVoiceCandidates(voices, requestedLocale);
+    const ranked = rankedHindiVoiceCandidates(voices, requestedLocale);
+    const candidates = [
+      ...ranked.filter((voice) => voice.identifier === preferredVoiceIdentifier),
+      ...ranked.filter((voice) => voice.identifier !== preferredVoiceIdentifier),
+    ];
     if (candidates.length === 0) {
       debugVoiceLog('[voice] Hindi requested but no installed Hindi-family voice found on Android', {
         event,
@@ -187,6 +200,7 @@ function speakHindi(params: {
         // the concrete installed Hindi voice while avoiding Locale("hi-IN") in Expo Android.
         language: engineLanguage,
         voice: candidate.identifier,
+        pitch,
         onStart: () => {
           observedCallback();
           debugVoiceLog('[voice] Android Hindi onStart', { event, bookingId, voiceIdentifier: candidate.identifier });
@@ -247,6 +261,12 @@ export function speakBooking(params: {
   onHindiVoiceMissing?: () => void;
 }): void;
 export function speakBooking(params: {
+  event: 'preview';
+  bookingId: string;
+  language: Language;
+  onHindiVoiceMissing?: () => void;
+}): void;
+export function speakBooking(params: {
   event: 'queue.joined';
   /** The queue entry id (dedupe/debug key only). */
   bookingId: string;
@@ -282,58 +302,74 @@ export function speakBooking(
         language: Language;
         onHindiVoiceMissing?: () => void;
       }
+    | { event: 'preview'; bookingId: string; language: Language; onHindiVoiceMissing?: () => void }
     | { event: 'queue.joined'; bookingId: string; language: Language; tokenNumber: number; serviceName: string | null; onHindiVoiceMissing?: () => void },
 ): void {
-  const t = voiceAnnouncementsFor(params.language);
-  const text =
-    params.event === 'booking.created'
-      ? t.newBookingReceived(params.serviceName, params.barberName, params.salonName, params.date, params.time)
-      : params.event === 'booking.rescheduled'
-        ? t.bookingRescheduled(params.date, params.time)
-        : params.event === 'queue.joined'
-          ? t.newCustomerJoined(params.tokenNumber, params.serviceName)
-          : t.bookingCancelled();
-  const requestedLocale = SPEECH_LOCALE[params.language] ?? SPEECH_LOCALE[Language.EN];
+  // The Preview button must answer every tap: look for a newly installed voice and warn again if needed.
+  if (params.event === 'preview') lastHindiVoiceMissingAt = 0;
+  void hydrateOwnerVoiceProfile().then((profile) => {
+    // Announcement language is independent of the app language: "Same as app language" resolves
+    // back to `params.language`, the explicit choices override speech only.
+    const t = voiceAnnouncementsForStyle(profile.style, params.language);
+    const text =
+      params.event === 'booking.created'
+        ? t.newBookingReceived(params.serviceName, params.barberName, params.salonName, params.date, params.time)
+        : params.event === 'booking.rescheduled'
+          ? t.bookingRescheduled(params.date, params.time)
+          : params.event === 'preview'
+            ? t.voiceAnnouncementsOn()
+            : params.event === 'queue.joined'
+              ? t.newCustomerJoined(params.tokenNumber, params.serviceName)
+              : t.bookingCancelled();
+    const requestedLocale = speechLocaleForVoiceStyle(profile.style, params.language);
+    const pitch = OWNER_VOICE_PITCH[profile.tone];
 
-  if (readsHindi(params.language)) {
-    speakHindi({
-      text,
-      event: params.event,
-      bookingId: params.bookingId,
-      requestedLocale,
-      onHindiVoiceMissing: params.onHindiVoiceMissing,
-    });
-    return;
-  }
-
-  // Preserve the previously physically-passing English behavior on Android.
-  void getVoices().then((voices) => {
-    const matchedVoice = findMatchingVoice(voices, requestedLocale);
-    const primarySubtag = primarySubtagOf(requestedLocale);
-    let retried = false;
-
-    function attempt(languageTag: string): void {
-      Speech.speak(text, {
-        language: languageTag,
-        ...(matchedVoice ? { voice: matchedVoice.identifier } : {}),
-        onStart: () => debugVoiceLog('[voice] Android English onStart', { event: params.event, bookingId: params.bookingId }),
-        onDone: () => debugVoiceLog('[voice] Android English onDone', { event: params.event, bookingId: params.bookingId }),
-        onStopped: () => debugVoiceLog('[voice] Android English onStopped', { event: params.event, bookingId: params.bookingId }),
-        onError: (error) => {
-          debugVoiceLog('[voice] Android English onError', {
-            event: params.event,
-            bookingId: params.bookingId,
-            languageTag,
-            error: String(error),
-          });
-          if (!retried && primarySubtag && primarySubtag !== languageTag) {
-            retried = true;
-            attempt(primarySubtag);
-          }
-        },
+    if (isHindiFamily(requestedLocale)) {
+      speakHindi({
+        text,
+        event: params.event,
+        bookingId: params.bookingId,
+        requestedLocale,
+        pitch,
+        preferredVoiceIdentifier: profile.voiceIdentifier,
+        onHindiVoiceMissing: params.onHindiVoiceMissing,
       });
+      return;
     }
 
-    attempt(requestedLocale);
+    // Preserve the previously physically-passing English behavior on Android.
+    void getVoices().then((voices) => {
+      const primarySubtag = primarySubtagOf(requestedLocale);
+      const selectedVoice = voices.find(
+        (voice) => voice.identifier === profile.voiceIdentifier && primarySubtagOf(voice.language ?? '') === primarySubtag,
+      );
+      const matchedVoice = selectedVoice ?? findMatchingVoice(voices, requestedLocale);
+      let retried = false;
+
+      function attempt(languageTag: string): void {
+        Speech.speak(text, {
+          language: languageTag,
+          ...(matchedVoice ? { voice: matchedVoice.identifier } : {}),
+          pitch,
+          onStart: () => debugVoiceLog('[voice] Android English onStart', { event: params.event, bookingId: params.bookingId }),
+          onDone: () => debugVoiceLog('[voice] Android English onDone', { event: params.event, bookingId: params.bookingId }),
+          onStopped: () => debugVoiceLog('[voice] Android English onStopped', { event: params.event, bookingId: params.bookingId }),
+          onError: (error) => {
+            debugVoiceLog('[voice] Android English onError', {
+              event: params.event,
+              bookingId: params.bookingId,
+              languageTag,
+              error: String(error),
+            });
+            if (!retried && primarySubtag && primarySubtag !== languageTag) {
+              retried = true;
+              attempt(primarySubtag);
+            }
+          },
+        });
+      }
+
+      attempt(requestedLocale);
+    });
   });
 }
