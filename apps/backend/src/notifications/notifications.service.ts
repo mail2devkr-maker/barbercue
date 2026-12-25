@@ -20,6 +20,7 @@ const DEFAULT_PAGE_SIZE = 20;
 // TYPE_CATEGORY is declared as Record<NotificationType, ...>).
 const TYPE_CATEGORY: Record<NotificationType, NotificationCategory> = {
   'shop.offer': NotificationCategory.PROMOTIONAL,
+  'shop.win_back': NotificationCategory.PROMOTIONAL,
   'style.look.ready': NotificationCategory.BOOKING_UPDATES,
   'booking.confirmed': NotificationCategory.BOOKING_UPDATES,
   'booking.cancelled': NotificationCategory.BOOKING_UPDATES,

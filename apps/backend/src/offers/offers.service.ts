@@ -160,7 +160,7 @@ export class OffersService {
       return targets;
     });
     // Phone notifications go out in the background; the in-app copy above is already saved.
-    void this.pushOffer(sent, shop, title, offerId);
+    void this.pushOffer(sent, shop, title, offerId, link);
     return { sent: sent.length, total: userIds.length };
   }
 
@@ -169,6 +169,7 @@ export class OffersService {
     shop: string,
     title: string,
     offerId: string,
+    path: string,
   ): Promise<void> {
     if (!this.push) return;
     const muted = await this.prisma.notificationPreference.findMany({
@@ -186,7 +187,7 @@ export class OffersService {
       await this.push.dispatchToUser(userId, {
         title: shop,
         body: title,
-        data: { type: 'shop.offer', offerId },
+        data: { type: 'shop.offer', offerId, path },
       });
     }
   }

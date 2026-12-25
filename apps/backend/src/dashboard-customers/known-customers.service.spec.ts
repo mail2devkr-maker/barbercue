@@ -12,8 +12,15 @@ function setup(onList: string[] = [], current = onList.length) {
         .mockImplementation(({ data }: { data: unknown[] }) =>
           Promise.resolve({ count: data.length }),
         ),
+      findFirst: jest.fn().mockResolvedValue({ phone: '+919876543210' }),
       deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
+    salonCustomerInvite: {
+      findMany: jest.fn().mockResolvedValue([]),
+      deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
+    },
+    $executeRaw: jest.fn().mockResolvedValue(1),
+    $transaction: jest.fn((ops: Promise<unknown>[]) => Promise.all(ops)),
   };
   const access = { assertOwnerAccess: jest.fn().mockResolvedValue('OWNER') };
   return {
@@ -84,5 +91,42 @@ describe('KnownCustomersService', () => {
     ).rejects.toThrow('denied');
     expect(prisma.salonKnownCustomer.deleteMany).not.toHaveBeenCalled();
     expect(prisma.salonKnownCustomer.findMany).not.toHaveBeenCalled();
+    await expect(service.markInvited('x', 'salon', 'row-1')).rejects.toThrow(
+      'denied',
+    );
+    expect(prisma.$executeRaw).not.toHaveBeenCalled();
+  });
+
+  it('shows when a person on the list was last invited, and forgets it with the person', async () => {
+    const { prisma, service } = setup();
+    prisma.salonKnownCustomer.findMany.mockResolvedValue([
+      { id: 'a', phone: '+919876543210', name: 'Asha' },
+      { id: 'b', phone: '+919123456789', name: null },
+    ]);
+    prisma.salonCustomerInvite.findMany.mockResolvedValue([
+      { person: '+919876543210', invitedAt: new Date('2026-12-20T05:00:00Z') },
+    ]);
+    const page = await service.list('owner', 'salon', { offset: 0, limit: 20 });
+    expect(page.items.map((i) => i.invitedAt)).toEqual([
+      '2026-12-20T05:00:00.000Z',
+      null,
+    ]);
+    await service.remove('owner', 'salon', 'a');
+    expect(prisma.salonCustomerInvite.deleteMany).toHaveBeenCalledWith({
+      where: { salonId: 'salon', kind: 'JOIN', person: '+919876543210' },
+    });
+  });
+
+  it('marks an invitation only for a person on this shop list', async () => {
+    const { prisma, service } = setup();
+    await expect(
+      service.markInvited('owner', 'salon', 'a'),
+    ).resolves.toMatchObject({ invitedAt: expect.any(String) as string });
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
+    prisma.salonKnownCustomer.findFirst.mockResolvedValue(null as never);
+    await expect(
+      service.markInvited('owner', 'salon', 'gone'),
+    ).rejects.toMatchObject({ status: 404 });
+    expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
   });
 });

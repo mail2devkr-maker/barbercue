@@ -2775,6 +2775,7 @@ const enNotificationTypeLabels: NotificationTypeLabels = {
   'owner.booking.expired': 'Booking expired',
   'owner.walk_in.joined': 'New walk-in',
   'shop.offer': 'Offer from your shop',
+  'shop.win_back': 'Time for your next visit',
   'style.look.ready': 'Your new look is ready',
   'queue.feedback_request': 'How was your visit? Rate it',
   'staff.assigned': 'You were assigned a customer',
@@ -2844,6 +2845,7 @@ const hiNotificationTypeLabels: NotificationTypeLabels = {
   'owner.booking.expired': 'बुकिंग समाप्त हो गई',
   'owner.walk_in.joined': 'नया वॉक-इन',
   'shop.offer': 'आपकी दुकान का ऑफ़र',
+  'shop.win_back': 'अगली विज़िट का समय',
   'style.look.ready': 'आपका नया लुक तैयार है',
   'queue.feedback_request': 'आपकी विज़िट कैसी रही? रेटिंग दें',
   'staff.assigned': 'आपको एक ग्राहक सौंपा गया',
@@ -2937,6 +2939,8 @@ export interface PushCopy {
   appointmentComing(input: { day: 'today' | 'tomorrow'; shopName: string; serviceName: string | null; timeText: string | null; answered: boolean }): { title: string; body: string };
   /** To the shop, after appointments nobody closed: did the customer come? */
   visitCheck(input: { count: number; serviceName: string | null; timeText: string | null }): { title: string; body: string };
+  /** To a customer who has not come for a month, when the shop asks them back. */
+  winBack(input: { shopName: string }): { title: string; body: string };
   /** Owner-operations mission — CUSTOMER-facing push when the shop cancels their appointment.
    * `whenText` is the already-formatted, salon-local date/time (or null when it cannot be
    * resolved — the copy then simply omits it rather than guessing a timezone). */
@@ -2986,6 +2990,10 @@ const enPush: PushCopy = {
       count > 1
         ? `${count} appointments are waiting for your answer: yes or no.`
         : `${[serviceName, timeText].filter(Boolean).join(', ') || 'An appointment'} is over. Tell FastQue yes or no.`,
+  }),
+  winBack: ({ shopName }) => ({
+    title: shopName,
+    body: 'It has been a while since your last visit. Tap to choose a time.',
   }),
   shopCancelledBooking: ({ shopName, serviceName, whenText }) => ({
     title: 'Appointment cancelled by the shop',
@@ -3038,6 +3046,10 @@ const hiPush: PushCopy = {
       count > 1
         ? `${count} अपॉइंटमेंट पर आपका जवाब बाकी है: हाँ या नहीं।`
         : `${[serviceName, timeText].filter(Boolean).join(', ') || 'एक अपॉइंटमेंट'} का समय पूरा हुआ। हाँ या नहीं बताएँ।`,
+  }),
+  winBack: ({ shopName }) => ({
+    title: shopName,
+    body: 'आपको आए काफ़ी दिन हो गए। समय चुनने के लिए टैप करें।',
   }),
   shopCancelledBooking: ({ shopName, serviceName, whenText }) => ({
     title: 'दुकान ने अपॉइंटमेंट रद्द की',

@@ -5,6 +5,8 @@ import { CustomerDirectory } from "../../../../../../components/dashboard/Custom
 import { GuestCustomersPanel } from "../../../../../../components/dashboard/GuestCustomersPanel";
 import { KnownCustomersPanel } from "../../../../../../components/dashboard/KnownCustomersPanel";
 import { LegacyCustomerList } from "../../../../../../components/dashboard/LegacyCustomerList";
+import { WinBackPanel } from "../../../../../../components/dashboard/WinBackPanel";
+import { useShopLink } from "../../../../../../components/dashboard/use-shop-link";
 import { OwnerOnly } from "../../../../../../components/owner/OwnerOnly";
 import styles from "../../../../../../components/dashboard/dashboard.module.css";
 
@@ -17,6 +19,7 @@ export default function DashboardCustomersPage({ params }: { params: Promise<{ s
   const { salonId } = use(params);
   const [legacy, setLegacy] = useState(false);
   const [listVersion, setListVersion] = useState(0);
+  const shop = useShopLink(salonId);
   return (
     <OwnerOnly>
     <main className={styles.page}>
@@ -26,7 +29,8 @@ export default function DashboardCustomersPage({ params }: { params: Promise<{ s
         FastQue has no verified customer name yet, so customers appear by their recorded phone or email. Recorded spend is only what
         your shop recorded in FastQue, after recorded refunds.
       </p>
-      <KnownCustomersPanel salonId={salonId} onChanged={() => setListVersion((v) => v + 1)} />
+      <WinBackPanel key={salonId} salonId={salonId} shop={shop} />
+      <KnownCustomersPanel salonId={salonId} shop={shop} onChanged={() => setListVersion((v) => v + 1)} />
       {legacy ? <LegacyCustomerList salonId={salonId} /> : <CustomerDirectory key={listVersion} salonId={salonId} onRouteMissing={() => setLegacy(true)} />}
       <GuestCustomersPanel salonId={salonId} />
     </main>

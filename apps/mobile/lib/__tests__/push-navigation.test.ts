@@ -1,4 +1,4 @@
-import { parseCustomerBookingPushData, parseCustomerChatPushData, parseOwnerBookingPushData, requestCustomerChatPushNavigation, subscribeToCustomerChatPushNavigation } from '../push-navigation';
+import { parseCustomerBookingPushData, parseCustomerChatPushData, parseOwnerBookingPushData, parseShopMessagePushData, requestCustomerChatPushNavigation, subscribeToCustomerChatPushNavigation } from '../push-navigation';
 
 describe('owner booking push payload parsing', () => {
   it.each(['booking.created', 'booking.rescheduled', 'booking.cancelled', 'booking.arrival_check', 'booking.visit_check'] as const)('accepts %s', (type) => {
@@ -43,5 +43,16 @@ describe('customer chat push', () => {
     const later = jest.fn(() => true);
     subscribeToCustomerChatPushNavigation(later)();
     expect([notReady.mock.calls.length, ready.mock.calls.length, later.mock.calls.length]).toEqual([1, 1, 0]);
+  });
+});
+
+describe('a message from a shop', () => {
+  it('opens that shop\'s booking page and nothing else', () => {
+    const path = 'book/studio-360-a56b04?country=in&city=hajipur&offer=1b2c-3d';
+    expect(parseShopMessagePushData({ type: 'shop.offer', path })).toEqual({ path: `/${path}` });
+    expect(parseShopMessagePushData({ type: 'shop.win_back', path: 'book/studio-360' })).toEqual({ path: '/book/studio-360' });
+    for (const bad of ['https://example.com', '//example.com', 'dashboard/admin', 'book/../admin', 'book/x#y', '', undefined])
+      expect(parseShopMessagePushData({ type: 'shop.win_back', path: bad })).toBeNull();
+    expect(parseShopMessagePushData({ type: 'booking.reminder', path })).toBeNull();
   });
 });

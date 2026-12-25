@@ -4,7 +4,8 @@ import { CONTACT_NAME_MAX_LENGTH } from './contact';
 /**
  * Issue DropBox #11: a shop's own list of the customers it already had before FastQue. It is used only to show that shop
  * which FastQue customers are existing ones and which are new. It is never matched across shops, never tells the owner
- * whether a number has a FastQue account, and nobody on it is contacted.
+ * whether a number has a FastQue account, and FastQue contacts nobody on it: the shop may send an invitation itself,
+ * from its own WhatsApp.
  */
 export const KNOWN_CUSTOMERS_MAX_PER_REQUEST = 250;
 export const KNOWN_CUSTOMERS_MAX_PER_SALON = 10_000;
@@ -54,6 +55,8 @@ export interface KnownCustomerDto {
   id: string;
   phone: string;
   name: string | null;
+  /** When the shop last opened a WhatsApp invitation for this person. */
+  invitedAt: string | null;
 }
 
 export interface KnownCustomersPageDto {
