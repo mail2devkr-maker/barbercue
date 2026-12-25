@@ -84,4 +84,22 @@ describe('InShopAppointmentPanel', () => {
     expect(screen.getByText(/Bela does not do the chosen service/)).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
   });
+
+  it('finds services by search and keeps a chosen one in view', async () => {
+    const base = fetchMock.getMockImplementation()!;
+    const service = (id: string, name: string, price: number) => ({ id, name, description: null, durationMinutes: 30, price, category: null, isActive: true, currency: 'INR' });
+    fetchMock.mockImplementation((path: string, options?: { method?: string }) => path.endsWith('/services')
+      ? Promise.resolve([service(serviceId, 'Haircut', 250), service('00000000-0000-4000-8000-000000000002', 'Pedicure', 450)])
+      : base(path, options));
+    await render(<InShopAppointmentPanel salonId="salon-1" onBack={jest.fn()} onCreated={jest.fn()} />);
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Service Haircut' })).toBeTruthy());
+    expect(screen.getByText(/₹450 · 30 min/)).toBeTruthy();
+    await act(async () => { fireEvent.press(screen.getByRole('checkbox', { name: 'Service Haircut' })); });
+    await act(async () => { fireEvent.changeText(screen.getByLabelText('Search services'), 'pedi'); });
+    expect(screen.getByRole('checkbox', { name: 'Service Haircut', checked: true })).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: 'Service Pedicure', checked: false })).toBeTruthy();
+    await act(async () => { fireEvent.changeText(screen.getByLabelText('Search services'), 'zzz'); });
+    expect(screen.queryByRole('checkbox', { name: 'Service Pedicure' })).toBeNull();
+    expect(screen.getByText(/No other service matches/)).toBeTruthy();
+  });
 });
