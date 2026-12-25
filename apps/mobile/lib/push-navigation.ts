@@ -88,7 +88,7 @@ export function parseOwnerBookingPushData(value: unknown): OwnerBookingPushData 
   return { type: data.type, salonId: data.salonId, bookingId: data.bookingId };
 }
 
-/** A shop's message to its customer (an offer, or "time for your next visit"): opens that shop's booking page. */
+/** An offer, "time for your next visit", or a time that opened: opens that shop's booking page. */
 export type ShopMessagePushData = { path: string };
 type ShopMessagePushListener = (payload: ShopMessagePushData) => boolean;
 let pendingShopMessagePush: ShopMessagePushData | null = null;
@@ -97,7 +97,7 @@ const shopMessagePushListeners = new Set<ShopMessagePushListener>();
 export function parseShopMessagePushData(value: unknown): ShopMessagePushData | null {
   if (!value || typeof value !== 'object') return null;
   const data = value as Record<string, unknown>;
-  if (data.type !== 'shop.win_back' && data.type !== 'shop.offer') return null;
+  if (data.type !== 'shop.win_back' && data.type !== 'shop.offer' && data.type !== 'booking.time_open') return null;
   // Only a booking page of this app, never another address.
   return typeof data.path === 'string' && /^book\/[\w-]+(\?[\w=&%-]*)?$/.test(data.path) ? { path: `/${data.path}` } : null;
 }

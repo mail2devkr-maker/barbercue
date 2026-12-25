@@ -55,6 +55,12 @@
   font-size: var(--bc-text-sm);
 }
 
+.waitText {
+  color: var(--bc-muted);
+  font-size: var(--bc-text-sm);
+  margin: 0 0 var(--bc-space-3);
+}
+
 /* ---------- Pill chips (staff / date / time) ---------- */
 
 .chipRow {

@@ -18,6 +18,8 @@ import { ServicePopularityService } from './service-popularity.service';
 import { BookingPaymentInfoService } from './booking-payment-info.service';
 import { ArrivalAlertsService } from './arrival-alerts.service';
 import { VisitChecksService } from './visit-checks.service';
+import { SlotWaitsController } from './slot-waits.controller';
+import { SlotWaitsService } from './slot-waits.service';
 
 @Module({
   // forwardRef: QueueModule already imports BookingsModule (for AvailabilityService/
@@ -31,7 +33,7 @@ import { VisitChecksService } from './visit-checks.service';
     OffersModule,
     forwardRef(() => QueueModule),
   ],
-  controllers: [BookingInfoController, BookingsController, CancellationChargesController],
+  controllers: [BookingInfoController, BookingsController, CancellationChargesController, SlotWaitsController],
   providers: [
     AvailabilityService,
     ReservationService,
@@ -43,6 +45,7 @@ import { VisitChecksService } from './visit-checks.service';
     ArrivalAlertsService,
     VisitChecksService,
     ServicePopularityService,
+    SlotWaitsService,
   ],
   // AvailabilityService is reused by Phase 3C's queue module (qualified-staff-pool logic for live
   // assignment) — exported so QueueModule can inject it without duplicating the StaffService rule.

@@ -53,6 +53,7 @@ import { offeredServiceIds, useBookingStage, type BookingStage } from "../../lib
 import { StaffStep } from "./StaffStep";
 import { DateStep } from "./DateStep";
 import { SlotStep } from "./SlotStep";
+import { SlotWait } from "./SlotWait";
 import { CancelBookingDialog } from "./CancelBookingDialog";
 import { RescheduleBookingDialog } from "./RescheduleBookingDialog";
 import { BookingActionsBar } from "./BookingActionsBar";
@@ -96,6 +97,7 @@ export function BookingFlow({
   onlineBookingDiscountPercent = 0,
   initialServiceIds,
   initialStaffId,
+  initialDate,
   campaignKey,
   offerId,
   offerCity,
@@ -128,6 +130,8 @@ export function BookingFlow({
   // service, not just the first — see apps/web/lib/booking-actions.ts's rebookUrl.
   initialServiceIds?: string[];
   initialStaffId?: string | null;
+  // The shop's calendar day (YYYY-MM-DD) to open at, from a "time opened" message.
+  initialDate?: string;
   // Identifies this shop for a campaign code remembered from a shared link (lib/campaign-token.ts). When a valid, unexpired
   // code exists for this shop it is sent as the optional `attributionToken`; the server alone decides whether it counts.
   campaignKey?: string;
@@ -193,7 +197,7 @@ export function BookingFlow({
     };
   }, [effectiveOfferId, offerId, offerCity, salonId]);
   const [selectedStaffId, setSelectedStaffId] = useState<string | null | undefined>(initialStaffId);
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const [selectedDate, setSelectedDate] = useState<string | null>(initialDate ?? null);
   const checkoutReported = useRef(false);
   const [googleSubmitting, setGoogleSubmitting] = useState(false);
 
@@ -692,6 +696,18 @@ export function BookingFlow({
           }}
           loading={slotsLoading}
           salonTimezone={salonTimezone}
+        />
+      )}
+
+      {/* Only a booked time can open again: a closed day has no times at all. */}
+      {selectedDate && !slotsLoading && !selectedSlot && slots.some((slot) => !slot.available) && (
+        <SlotWait
+          salonId={salonId}
+          date={selectedDate}
+          serviceIds={selectedServiceIds}
+          staffId={selectedStaffId ?? null}
+          full={slots.every((slot) => !slot.available)}
+          signedIn={isCustomerSession}
         />
       )}
 

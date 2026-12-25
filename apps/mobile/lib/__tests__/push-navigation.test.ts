@@ -58,6 +58,8 @@ describe('a message from a shop', () => {
     const path = 'book/studio-360-a56b04?country=in&city=hajipur&offer=1b2c-3d';
     expect(parseShopMessagePushData({ type: 'shop.offer', path })).toEqual({ path: `/${path}` });
     expect(parseShopMessagePushData({ type: 'shop.win_back', path: 'book/studio-360' })).toEqual({ path: '/book/studio-360' });
+    const opened = 'book/studio-360?country=in&city=hajipur&serviceId=a1%2Cb2&staffId=c3&date=2026-12-26';
+    expect(parseShopMessagePushData({ type: 'booking.time_open', path: opened })).toEqual({ path: `/${opened}` });
     for (const bad of ['https://example.com', '//example.com', 'dashboard/admin', 'book/../admin', 'book/x#y', '', undefined])
       expect(parseShopMessagePushData({ type: 'shop.win_back', path: bad })).toBeNull();
     expect(parseShopMessagePushData({ type: 'booking.reminder', path })).toBeNull();

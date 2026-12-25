@@ -2095,6 +2095,7 @@ export class AuthService {
       // Browsing history is personal data with no retention need once the account is gone.
       await tx.customerRecentSalonView.deleteMany({ where: { userId } });
       await tx.salonCustomerInvite.deleteMany({ where: { person: userId } });
+      await tx.slotWait.deleteMany({ where: { customerId: userId } });
       await tx.notificationPreference.deleteMany({ where: { userId } });
       await tx.notification.deleteMany({ where: { userId } });
       // A review owns optional customer-written content and the attached owner response. Neither
