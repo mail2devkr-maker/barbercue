@@ -6,6 +6,7 @@ import AssistantScreen from '../screens/AssistantScreen';
 import IssueDropBoxScreen from '../screens/IssueDropBoxScreen';
 import MyProfileScreen from '../screens/MyProfileScreen';
 import OwnerBookingVoiceScreen from '../screens/owner/OwnerBookingVoiceScreen';
+import SecurityScreen from '../screens/SecurityScreen';
 import { hiText } from '../lib/hi-text';
 import { useLanguage } from '../lib/language-context';
 import { useStackOptions } from './screenOptions';
@@ -17,6 +18,7 @@ export type DashboardAccountStackParamList = {
   IssueDropBox: undefined;
   MyProfile: undefined;
   BookingVoice: undefined;
+  Security: undefined;
 };
 
 const Stack = createNativeStackNavigator<DashboardAccountStackParamList>();
@@ -39,6 +41,7 @@ export default function DashboardAccountStack() {
       <Stack.Screen name="MyProfile" component={MyProfileScreen} options={{ title: 'My profile' }} />
       {/* Owners only: reached from the owner's menu and from the button an owner sees on the Account tab. */}
       <Stack.Screen name="BookingVoice" component={OwnerBookingVoiceScreen} options={{ title: readsHindi(language) ? hiText('बुकिंग की आवाज़') : 'Booking voice' }} />
+      <Stack.Screen name="Security" component={SecurityScreen} options={{ title: readsHindi(language) ? hiText('सुरक्षा') : 'Security' }} />
     </Stack.Navigator>
   );
 }

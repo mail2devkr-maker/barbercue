@@ -57,6 +57,7 @@ function holdsInside(children: ReactNode, test: (inner: Subject) => boolean): bo
 }
 /** Parts about installing the app, or that the stores do not allow in it (lib/site-routes.ts). */
 function leftOut({ t, p }: ElProps): boolean {
+  if ('data-not-in-app' in p) return true;
   if (t === 'a') return typeof p.href === 'string' && isLeftOut(p.href);
   if (t === 'section') return /^(rewards|gift)-title$/.test(String(p['aria-labelledby'] ?? '')) && isLeftOut('/account/rewards');
   if (t !== 'div') return false;

@@ -106,7 +106,8 @@ export function PrivacySettings() {
           <Link href="/contact-us">Request a copy of your data</Link>
           <span className={styles.meta}> — handled by our support team; there’s no self-serve export yet.</span>
         </li>
-        <li><Link href="/account-deletion">Request account deletion</Link></li>
+        {/* The app keeps deletion under You > Security, so it is not pressed by mistake. */}
+        <li data-not-in-app=""><Link href="/account-deletion">Request account deletion</Link></li>
       </ul>
       <p className={styles.meta} style={{ marginTop: 10 }}>
         Booking and queue messages are transactional and are always sent. Marketing messages need your opt-in in Notification

@@ -24,6 +24,12 @@ describe('website pages in the app', () => {
     expect(nativeScreenFor('/account', true)).toBeNull();
   });
 
+  it('keeps account deletion inside the app, for signed-in customers (the app stores require it)', () => {
+    expect(nativeScreenFor('/account/security', true)).toBe('Security');
+    expect(nativeScreenFor('/account-deletion', true)).toBe('Security');
+    expect(nativeScreenFor('/account-deletion', false)).toBeNull();
+  });
+
   it('leaves out what the app stores do not allow', () => {
     for (const href of ['/app', '/account/premium', 'https://fastque.com/app?x=1', 'https://play.google.com/store/apps/details?id=x']) expect(isLeftOut(href)).toBe(true);
     for (const href of ['/account', '/search', '/account/profile', 'https://maps.google.com/']) expect(isLeftOut(href)).toBe(false);

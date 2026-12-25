@@ -2,9 +2,13 @@ import { Component, useCallback, useEffect, useMemo, type ReactNode } from 'reac
 import { View } from 'react-native';
 import { StackActions, useIsFocused, useNavigation, useNavigationState, useRoute, type ParamListBase, type RouteProp } from '@react-navigation/native';
 import { createNativeStackNavigator, type NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { readsHindi } from '@barbercue/shared';
 import AssistantScreen from '../screens/AssistantScreen';
+import SecurityScreen from '../screens/SecurityScreen';
 import { AssistantFab } from '../components/assistant/AssistantFab';
 import { useAuth } from '../lib/auth-context';
+import { hiText } from '../lib/hi-text';
+import { useLanguage } from '../lib/language-context';
 import { takePendingCustomerDestination } from '../lib/customer-navigation-intent';
 import { subscribeToCustomerBookingPushNavigation, subscribeToCustomerChatPushNavigation, subscribeToShopMessagePushNavigation } from '../lib/push-navigation';
 import { subscribeQueueArrivalNavigation } from '../lib/queue-push-navigation';
@@ -44,7 +48,7 @@ const Stack = createNativeStackNavigator<SiteParams>();
 /** Names other parts of the app still use to open a page; each is turned into its website address. */
 const OLDER = ['HomeTab', 'SearchTab', 'BookingsTab', 'QueueTab', 'AccountTab', 'GuestBrowse', 'RoleSelect', 'CustomerLogin', 'OwnerStaffLogin', 'EmployeeLogin', 'OwnerRegister', 'PasswordRecovery',
   'CustomerDashboard', 'SalonSearch', 'SalonProfile', 'MyBookings', 'BookingDetail', 'QueueHome', 'Account', 'Notifications', 'StyleAdvisor', 'StyleGallery'] as const;
-const OWN: readonly string[] = ['Assistant'];
+const OWN: readonly string[] = ['Assistant', 'Security'];
 
 /** Pages far below the one on screen are taken down; they are built again on the way back. */
 const KEPT = 3;
@@ -115,6 +119,7 @@ const quiet = ({ route }: { route: { params?: object } }) => ({ animation: (rout
 export default function SiteNavigator() {
   const { status } = useAuth();
   const stackOptions = useStackOptions();
+  const { language } = useLanguage();
   const signedIn = status === 'authenticated';
   const own = { ...stackOptions, headerShown: true, headerRight: () => <View style={{ marginRight: 12 }}><Logo size={34} /></View> };
   return (
@@ -123,6 +128,7 @@ export default function SiteNavigator() {
         {TIME.map(([name, screen]) => <Stack.Screen key={name} name={name} component={screen as never} options={quiet} />)}
         <Stack.Screen name="Site" component={SiteScreen} options={quiet} />
         <Stack.Screen name="Assistant" component={AssistantScreen as never} options={{ ...own, title: 'FastQue Assistant' }} />
+        <Stack.Screen name="Security" component={SecurityScreen as never} options={{ ...own, title: readsHindi(language) ? hiText('सुरक्षा') : 'Security' }} />
         {OLDER.map((name) => <Stack.Screen key={name} name={name} component={OlderScreen} options={{ animation: 'none' }} />)}
       </Stack.Navigator>
       <Requests />

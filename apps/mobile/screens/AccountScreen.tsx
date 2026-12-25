@@ -3,7 +3,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { CompositeNavigationProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
-import { Alert, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   AUTH_PATHS,
   LANGUAGE_LABELS,
@@ -24,7 +24,6 @@ import { AppearanceCard } from '../components/AppearanceCard';
 import { AskFastQueOnWhatsApp } from '../components/whatsapp/AskOnWhatsApp';
 import { InlineError } from '../components/ui/ErrorState';
 import { OwnerVoiceSettingsCard } from '../components/owner/OwnerVoiceSettingsCard';
-import { AccountDeletionRequestCard } from '../components/account/AccountDeletionRequestCard';
 import { AssistantEntry } from '../components/assistant/AssistantEntry';
 import { isCreditsEnabled } from '../lib/feature-flags';
 import type { AccountStackParamList, TabParamList } from '../navigation/types';
@@ -64,9 +63,6 @@ export default function AccountScreen() {
 
   const [premium, setPremium] = useState<PremiumEntitlementDto | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [deletionConfirming, setDeletionConfirming] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [deletionError, setDeletionError] = useState<string | null>(null);
 
   const loadSessions = useCallback(async () => {
     setSessionsError(null);
@@ -113,26 +109,6 @@ export default function AccountScreen() {
     }
   }
 
-  async function deleteAccount() {
-    setDeleting(true);
-    setDeletionError(null);
-    try {
-      const result = await apiFetch<{ appleRevocation?: 'not_applicable' | 'completed' | 'manual_required' }>(`auth/${AUTH_PATHS.accountDeletion}`, {
-        method: 'DELETE',
-        body: JSON.stringify({ confirmation: 'DELETE' }),
-      });
-      // The server has already revoked every session and stripped credentials. logout() still
-      // clears this device's secure storage even when its best-effort server call is rejected.
-      await logout();
-      if (result.appleRevocation === 'manual_required') {
-        Alert.alert(t.appleRevocationReminderTitle, t.appleRevocationReminderMessage);
-      }
-    } catch (err) {
-      setDeletionError(err instanceof ApiError ? err.message : 'Could not delete your account. Please try again.');
-      setDeleting(false);
-    }
-  }
-
   async function openPrivacyPolicy() {
     await Linking.openURL('https://fastque.com/privacy-policy');
   }
@@ -140,7 +116,6 @@ export default function AccountScreen() {
   const otherSessionCount = sessions.filter((s) => !s.current).length;
   const isCustomerOnly = user?.roles.length === 1 && user.roles[0] === Role.CUSTOMER;
   const isSalonOwner = Boolean(user?.roles.includes(Role.SALON_OWNER));
-  const needsRoleAwareDeletionRequest = Boolean(user && !isCustomerOnly);
 
   return (
     <Screen refreshing={refreshing} onRefresh={() => void handleRefresh()}>
@@ -240,6 +215,10 @@ export default function AccountScreen() {
           <Icon3D glyph="👤" tone="blue" size={38} style={styles.shortcutIcon} />
           <Text style={styles.shortcutTitle}>{readsHindi(language) ? hiText('मेरी प्रोफ़ाइल') : 'My profile'}</Text>
         </Pressable>
+        <Pressable style={styles.shortcutCard} onPress={() => navigation.navigate('Security')} accessibilityRole="button">
+          <Icon3D glyph="🔒" tone="purple" size={38} style={styles.shortcutIcon} />
+          <Text style={styles.shortcutTitle}>{readsHindi(language) ? hiText('सुरक्षा') : 'Security'}</Text>
+        </Pressable>
         <Pressable style={styles.shortcutCard} onPress={() => navigation.navigate('IssueDropBox')} accessibilityRole="button">
           <Icon3D glyph="📮" tone="gold" size={38} style={styles.shortcutIcon} />
           <Text style={styles.shortcutTitle}>Issue DropBox</Text>
@@ -324,40 +303,6 @@ export default function AccountScreen() {
       {/* Google Play release gate: paid digital plans are only listed where they may be sold (lib/feature-flags.ts). */}
       {isCreditsEnabled() && <PremiumPlansCard language={language} />}
 
-      {isCustomerOnly && (
-        <Card style={styles.deleteCard}>
-          <Text style={styles.cardTitle}>Delete account</Text>
-          {!deletionConfirming ? (
-            <>
-              <Text style={styles.noteText}>
-                Permanently remove this account&apos;s sign-in details and revoke active sessions. Some de-identified booking,
-                credit, subscription, ledger and security records may be retained where required.
-              </Text>
-              <Button title="Delete my account" variant="outline" onPress={() => setDeletionConfirming(true)} style={styles.deleteButton} />
-            </>
-          ) : (
-            <>
-              <Text style={styles.deleteWarning}>
-                This cannot be undone. Your email or phone sign-in and linked Google sign-in will be removed, and active sessions will be revoked.
-              </Text>
-              {deletionError && <InlineError message={deletionError} />}
-              <Button
-                title={deleting ? 'Deleting account…' : 'Permanently delete my account'}
-                onPress={() => void deleteAccount()}
-                disabled={deleting}
-                style={styles.deleteButton}
-              />
-              <Pressable disabled={deleting} onPress={() => { setDeletionConfirming(false); setDeletionError(null); }}>
-                <Text style={styles.cancelDeletion}>Keep my account</Text>
-              </Pressable>
-            </>
-          )}
-        </Card>
-      )}
-
-      {needsRoleAwareDeletionRequest && (
-        <AccountDeletionRequestCard />
-      )}
       <AskFastQueOnWhatsApp />
     </Screen>
   );
@@ -448,10 +393,6 @@ const makeStyles = ({ color, surface, fastQue }: ThemeTokens) => StyleSheet.crea
   noteText: { fontFamily: font.bodyRegular, fontSize: fontSize.sm, color: color.muted },
   revokeAllButton: { marginTop: space[3] },
 
-  deleteCard: { marginTop: space[2], marginBottom: space[4] },
-  deleteButton: { marginTop: space[3] },
-  deleteWarning: { fontFamily: font.bodyMedium, fontSize: fontSize.sm, color: color.accent, lineHeight: lineHeightFor(fontSize.sm) },
-  cancelDeletion: { marginTop: space[3], textAlign: 'center', fontFamily: font.bodySemiBold, fontSize: fontSize.sm, color: color.ink },
 
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
   topBarBack: { marginBottom: 0 },

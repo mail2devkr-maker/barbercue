@@ -32,6 +32,7 @@ import { HomeHeaderButton } from './HomeHeaderButton';
 import { useLanguage } from '../lib/language-context';
 import { isCreditsEnabled } from '../lib/feature-flags';
 import type { AccountStackParamList } from './types';
+import SecurityScreen from '../screens/SecurityScreen';
 import { hiText } from '../lib/hi-text';
 
 const Stack = createNativeStackNavigator<AccountStackParamList>();
@@ -50,6 +51,7 @@ export default function AccountStack() {
     <Stack.Navigator screenOptions={stackOptions}>
       <Stack.Screen name="Account" component={AccountScreen} options={{ headerShown: false }} />
       <Stack.Screen name="Assistant" component={AssistantScreen} options={{ title: 'FastQue Assistant' }} />
+      <Stack.Screen name="Security" component={SecurityScreen} options={{ title: L('Security', 'सुरक्षा') }} />
       <Stack.Screen
         name="StyleAdvisor"
         component={StyleAdvisorScreen}

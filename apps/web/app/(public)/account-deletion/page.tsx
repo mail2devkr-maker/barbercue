@@ -33,7 +33,7 @@ export default function AccountDeletionPage() {
             <h2>Delete an active customer account in the app</h2>
             <ol>
               <li>Sign in to the FastQue mobile app with the customer account you want to delete.</li>
-              <li>Open Account.</li>
+              <li>Open You, then Security.</li>
               <li>Select Delete account and confirm the irreversible action.</li>
             </ol>
             <p>The flow is limited to the signed-in customer account and immediately revokes its active sessions.</p>

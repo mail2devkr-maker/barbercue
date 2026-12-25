@@ -5,7 +5,7 @@ import { isCreditsEnabled } from './feature-flags';
  * page stands for one of the app's older screens (push notifications, the assistant and saved selections
  * still name those), which few pages the app keeps a screen of its own for, and which it does not show.
  */
-export type NativeScreen = 'Assistant';
+export type NativeScreen = 'Assistant' | 'Security';
 type Params = Record<string, unknown> | undefined;
 
 const text = (v: unknown): string | null => (typeof v === 'string' && v ? v : typeof v === 'number' ? String(v) : null);
@@ -50,9 +50,11 @@ export function siteHrefFor(screen: string, params: Params, signedIn: boolean): 
   }
 }
 
-/** The talking assistant: the app's own screen does this better. */
+/** The talking assistant, and Security: signed-in devices and account deletion, which the website does not have. */
 export function nativeScreenFor(pathname: string, signedIn: boolean): NativeScreen | null {
-  return signedIn && pathname === '/assistant' ? 'Assistant' : null;
+  if (!signedIn) return null;
+  if (pathname === '/account/security' || pathname === '/account-deletion') return 'Security';
+  return pathname === '/assistant' ? 'Assistant' : null;
 }
 
 /**
