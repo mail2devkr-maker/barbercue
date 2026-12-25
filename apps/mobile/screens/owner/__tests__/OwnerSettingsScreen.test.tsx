@@ -28,6 +28,16 @@ jest.mock('../../../components/ui', () => {
   };
 });
 
+jest.mock('../../../navigation/navigation-ref', () => ({ navigationRef: { navigate: jest.fn() } }));
+jest.mock('../../../components/dashboard/ChairStatusCard', () => {
+  const { Text } = require('react-native');
+  return { OwnerChairStatus: ({ salonId }: { salonId: string }) => require('react').createElement(Text, null, `chairs:${salonId}`) };
+});
+jest.mock('../../../components/owner/OwnerSoundAlertsCard', () => {
+  const { Text } = require('react-native');
+  return { OwnerSoundAlertsCard: ({ onChooseVoice }: { onChooseVoice?: () => void }) => require('react').createElement(Text, { onPress: onChooseVoice }, 'Sound & alerts') };
+});
+
 const fetchMock = apiFetch as jest.Mock;
 const profilePath = 'dashboard/salons/salon-one/profile';
 const timezonePath = 'dashboard/salons/salon-one/timezone';
@@ -49,6 +59,9 @@ describe('OwnerSettingsScreen', () => {
   it('loads only the selected salon profile and time zone', async () => {
     await render(<OwnerSettingsScreen />);
     await waitFor(() => expect(screen.getByDisplayValue('Synthetic Shop')).toBeTruthy());
+    expect(screen.getByText('chairs:salon-one')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Sound & alerts'));
+    expect(jest.requireMock('../../../navigation/navigation-ref').navigationRef.navigate).toHaveBeenCalledWith('OwnerAccountTab', { screen: 'BookingVoice', initial: false });
     expect(fetchMock).toHaveBeenCalledWith(profilePath);
     expect(fetchMock).toHaveBeenCalledWith(timezonePath);
     expect(screen.getByDisplayValue('Asia/Kolkata')).toBeTruthy();

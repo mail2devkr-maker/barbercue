@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { LiveQueuePanel } from '../LiveQueuePanel';
 import { apiFetch } from '../../../lib/api';
 
+jest.mock('../../../navigation/navigation-ref', () => ({ navigationRef: { navigate: jest.fn() } }));
 jest.mock('../../../lib/api', () => ({ apiFetch: jest.fn(), ApiError: class ApiError extends Error {} }));
 jest.mock('../../../lib/idempotency', () => ({ newIdempotencyKey: () => 'idem-key' }));
 jest.mock('../../../lib/language-context', () => ({
@@ -69,6 +70,16 @@ it('lets the owner turn automatic assignment on through the queue settings endpo
   const toggle = await screen.findByLabelText('Automatic assignment');
   await fireEvent(toggle, 'valueChange', true);
   await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('dashboard/salons/s1/queue/settings', { method: 'PATCH', body: JSON.stringify({ autoAssignEnabled: true }) }));
+});
+
+it('chair status: moved out of the owner queue, still there for staff', async () => {
+  const owner = await render(<LiveQueuePanel salonId="s1" ownerTools />);
+  await screen.findByText('Completed today (2)');
+  expect(screen.queryByText('Chair status')).toBeNull();
+  expect(screen.getByText('Set chairs online / offline')).toBeTruthy();
+  await owner.unmount();
+  await render(<LiveQueuePanel salonId="s1" />);
+  expect(await screen.findByText('Chair status')).toBeTruthy();
 });
 
 it('never shows owner-only tools (auto-assign, invoices) on the staff screen', async () => {

@@ -188,6 +188,18 @@ describe('voice-announce.android — Expo SDK 57 Locale(String) workaround', () 
     expect(speakMock.mock.calls[1][1]).toEqual(expect.objectContaining({ voice: 'en-a' }));
   });
 
+  it('switched off: bookings and queue joins stay silent, Preview still speaks', async () => {
+    profileMock.mockResolvedValue({ enabled: false, style: 'ACCOUNT', tone: 'NATURAL', voiceIdentifier: null });
+    getVoicesMock.mockResolvedValue([{ identifier: 'en', name: 'English', language: 'en-IN', quality: 'Default' }]);
+    speakBooking({ event: 'queue.joined', bookingId: 'q1', language: Language.EN, tokenNumber: 5, serviceName: null });
+    speakBooking({ event: 'booking.cancelled', bookingId: 'b1', language: Language.EN });
+    await flush();
+    expect(speakMock).not.toHaveBeenCalled();
+    speakBooking({ event: 'preview', bookingId: 'p', language: Language.EN });
+    await flush();
+    expect(speakMock.mock.calls.map(([text]) => text)).toEqual(['Voice announcements on.']);
+  });
+
   it('previews with the voice test sentence, never a booking announcement', async () => {
     getVoicesMock.mockResolvedValue([
       { identifier: 'hi-a', name: 'Hindi A', language: 'hi-IN', quality: 'Default' },
