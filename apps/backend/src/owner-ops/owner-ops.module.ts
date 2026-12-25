@@ -12,6 +12,7 @@ import { SalonCapabilitiesService } from './capabilities.service';
 import { DemoWorkspaceController } from './demo-workspace.controller';
 import { DemoWorkspaceService } from './demo-workspace.service';
 import { InvoicesService } from './invoices.service';
+import { OwnerInsightsService } from './owner-insights.service';
 import { OwnerOverviewService } from './owner-overview.service';
 import { RevenueReportService } from './revenue-report.service';
 import {
@@ -58,6 +59,7 @@ import { OwnerAssistantService } from './owner-assistant.service';
     DemoWorkspaceService,
     InvoicesService,
     OwnerOverviewService,
+    OwnerInsightsService,
     RevenueReportService,
     OwnerSearchService,
     QueueAutoAssignService,

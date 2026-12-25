@@ -10,7 +10,9 @@ import {
   StaffMemberStatus,
   decimalStringToPaise,
   paiseToRupees,
+  type OwnerBookingsTodayDto,
   type OwnerBranchSummaryDto,
+  type OwnerNextAppointmentDto,
   type OwnerOverviewDto,
   type OwnerQueueSummaryDto,
   type OwnerRevenueDto,
@@ -21,6 +23,7 @@ import {
   type RevenuePointDto,
 } from '@barbercue/shared';
 import { PrismaService } from '../prisma/prisma.service';
+import { isOpenAt } from '../common/timezone/timezone';
 import { AppException } from '../common/exceptions/app.exception';
 import { SalonAccessService } from '../common/salon-access/salon-access.service';
 import { ReservationService } from '../bookings/reservation.service';
@@ -40,6 +43,7 @@ import {
   percentChange,
   todayLocal,
 } from './local-time';
+import { bookingsTodayFrom } from './owner-insights.calc';
 
 const DAILY_POINTS = 14;
 const WEEKLY_POINTS = 8;
@@ -99,6 +103,10 @@ export class OwnerOverviewService {
       todaysSchedule,
       cancellationSummary,
       branches,
+      bookingsToday,
+      nextAppointment,
+      lowStockCount,
+      openingHours,
     ] = await Promise.all([
       this.loadSettings(salonId),
       this.prisma.booking.count({
@@ -144,6 +152,13 @@ export class OwnerOverviewService {
       this.schedule(salonId, dayWindow),
       this.cancellations.summary(salonId, salon.timeZone, 30),
       this.branchSummaries(userId, salonId),
+      this.bookingsToday(salonId, dayWindow, generatedAt),
+      this.nextAppointment(salonId, generatedAt),
+      this.lowStockCount(salonId),
+      this.prisma.operatingHours.findMany({
+        where: { salonId },
+        select: { dayOfWeek: true, isClosed: true, openTime: true, closeTime: true },
+      }),
     ]);
 
     // Split today's completed services by how the customer came in: a booking (the queue entry
@@ -230,7 +245,12 @@ export class OwnerOverviewService {
       queueSummary,
       cancellationSummary,
       branches,
-      settings,
+      settings: settings.settings,
+      dailyRevenueTarget: settings.dailyRevenueTarget,
+      bookingsToday,
+      nextAppointment,
+      lowStockCount,
+      withinOpeningHours: isOpenAt(openingHours, salon.timeZone),
     };
   }
 
@@ -291,23 +311,102 @@ export class OwnerOverviewService {
     return value;
   }
 
-  private async loadSettings(
+  /** Appointments by slot date, each in exactly one group (bookingsTodayFrom). */
+  private async bookingsToday(
     salonId: string,
-  ): Promise<OwnerOverviewDto['settings']> {
+    day: { start: Date; end: Date },
+    now: Date,
+  ): Promise<OwnerBookingsTodayDto> {
+    const rows = await this.prisma.booking.findMany({
+      where: { salonId, slotStart: { gte: day.start, lt: day.end } },
+      select: {
+        status: true,
+        slotStart: true,
+        queueEntries: { take: 1, select: { id: true } },
+      },
+    });
+    return bookingsTodayFrom(
+      rows.map((row) => ({
+        status: row.status,
+        slotStart: row.slotStart,
+        checkedIn: row.queueEntries.length > 0,
+      })),
+      now,
+    );
+  }
+
+  /** The next open appointment whose customer has not checked in yet, today or later. */
+  private async nextAppointment(
+    salonId: string,
+    now: Date,
+  ): Promise<OwnerNextAppointmentDto | null> {
+    const next = await this.prisma.booking.findFirst({
+      where: {
+        salonId,
+        slotStart: { gte: now },
+        status: {
+          in: [BookingStatus.CONFIRMED, BookingStatus.PENDING_PAYMENT],
+        },
+        queueEntries: { none: {} },
+      },
+      orderBy: [{ slotStart: 'asc' }, { id: 'asc' }],
+      select: {
+        id: true,
+        slotStart: true,
+        slotEnd: true,
+        guestName: true,
+        serviceId: true,
+        service: { select: { name: true, durationMinutes: true, price: true } },
+        services: { orderBy: { sortOrder: 'asc' } },
+        preferredStaff: { select: { displayName: true } },
+      },
+    });
+    if (!next) return null;
+    return {
+      bookingId: next.id,
+      slotStart: next.slotStart.toISOString(),
+      slotEnd: next.slotEnd.toISOString(),
+      serviceNames: resolveEffectiveBookingServices(next).map(
+        (s) => s.serviceName,
+      ),
+      customerName: next.guestName,
+      staffName: next.preferredStaff?.displayName ?? null,
+    };
+  }
+
+  /** Active products at or below their threshold: the Inventory page's own rule. */
+  async lowStockCount(salonId: string): Promise<number> {
+    const rows = await this.prisma.$queryRaw<{ count: number }[]>`
+      SELECT COUNT(*)::int AS count FROM "inventory_products"
+       WHERE "salonId" = ${salonId} AND "isActive" = true AND "stockOnHand" <= "reorderThreshold"`;
+    return rows[0]?.count ?? 0;
+  }
+
+  private async loadSettings(salonId: string): Promise<{
+    settings: OwnerOverviewDto['settings'];
+    dailyRevenueTarget: number | null;
+  }> {
     const salon = await this.prisma.salon.findUniqueOrThrow({
       where: { id: salonId },
       select: {
         queueAutoAssignEnabled: true,
         showPhoneToCustomers: true,
+        dailyRevenueTarget: true,
         paymentPolicy: { select: { paymentQrImageUrl: true } },
         billingProfile: { select: { legalName: true } },
       },
     });
     return {
-      autoAssignEnabled: salon.queueAutoAssignEnabled,
-      showPhoneToCustomers: salon.showPhoneToCustomers,
-      hasPaymentQr: Boolean(salon.paymentPolicy?.paymentQrImageUrl),
-      hasBillingProfile: Boolean(salon.billingProfile?.legalName),
+      settings: {
+        autoAssignEnabled: salon.queueAutoAssignEnabled,
+        showPhoneToCustomers: salon.showPhoneToCustomers,
+        hasPaymentQr: Boolean(salon.paymentPolicy?.paymentQrImageUrl),
+        hasBillingProfile: Boolean(salon.billingProfile?.legalName),
+      },
+      dailyRevenueTarget:
+        salon.dailyRevenueTarget === null
+          ? null
+          : Number(salon.dailyRevenueTarget),
     };
   }
 

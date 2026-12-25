@@ -36,6 +36,7 @@ import {
 import { StaffWorkingHoursEditor } from '../../components/owner/StaffWorkingHoursEditor';
 import { canPermanentlyDelete, StaffManageActions } from '../../components/owner/StaffAdmin';
 import { ChairBulkRemoval, ChairDeleteAction } from '../../components/owner/ChairTools';
+import { ShopOpenControl } from '../../components/owner/ShopOpenControl';
 import { ShopLocationPanel } from '../../components/owner/ShopLocationPanel';
 import { ServiceCategoryManager } from '../../components/owner/ServiceCategoryManager';
 import { useAuth } from '../../lib/auth-context';
@@ -52,7 +53,7 @@ export default function OwnerShopScreen() {
   const sectionStyles = useSectionStyles();
   const styles = useThemedStyles(makeStyles);
   const navigation = useNavigation<NativeStackNavigationProp<OwnerShopStackParamList>>();
-  const { selectedSalonId, selectedSalon } = useSalon();
+  const { selectedSalonId, selectedSalon, reload: reloadSalons } = useSalon();
   const { t, language } = useLanguage();
   const [services, setServices] = useState<ServiceDto[]>([]);
   const [serviceCategories, setServiceCategories] = useState<SalonServiceCategoryDto[]>([]);
@@ -140,6 +141,7 @@ export default function OwnerShopScreen() {
   if (error) {
     return (
       <Screen scroll={false}>
+        {selectedSalon && <ShopOpenControl salon={selectedSalon} onChanged={reloadSalons} />}
         <InlineError message={error} />
       </Screen>
     );
@@ -154,6 +156,7 @@ export default function OwnerShopScreen() {
       {section && <Button title={readsHindi(language) ? hiText('पूरी दुकान देखें') : 'Show the full shop page'} variant="outline" onPress={() => navigation.setParams({ section: undefined })} style={sectionStyles.addButton} />}
 
       {!section && (<>
+      {selectedSalon && <ShopOpenControl salon={selectedSalon} onChanged={reloadSalons} />}
       <Button
         title="Business reports and tools"
         variant="secondary"

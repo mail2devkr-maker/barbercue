@@ -482,6 +482,15 @@ export class BookingsService {
             HttpStatus.CONFLICT,
           );
         }
+      } else {
+        await this.availability.assertSomeStaffFree(
+          tx,
+          input.salonId,
+          input.serviceIds,
+          slotStart,
+          slotEnd,
+          bufferMinutes,
+        );
       }
 
       let lockedOfferApplication: LockedOfferApplication | null = null;
@@ -799,6 +808,15 @@ export class BookingsService {
               HttpStatus.CONFLICT,
             );
           }
+        } else {
+          await this.availability.assertSomeStaffFree(
+            tx,
+            salonId,
+            input.serviceIds,
+            slotStart,
+            slotEnd,
+            bufferMinutes,
+          );
         }
 
         const created = await tx.booking.create({
@@ -1556,6 +1574,16 @@ export class BookingsService {
             HttpStatus.CONFLICT,
           );
         }
+      } else {
+        await this.availability.assertSomeStaffFree(
+          tx,
+          booking.salonId,
+          effectiveServices.map((s) => s.serviceId),
+          newSlotStart,
+          newSlotEnd,
+          bufferMinutes,
+          bookingId,
+        );
       }
 
       const result = await tx.booking.update({

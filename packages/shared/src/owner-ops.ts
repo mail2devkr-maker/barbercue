@@ -334,16 +334,17 @@ export const createQueueCustomerSchema = z
   .object({
     name: nameField,
     phone: phoneField.optional(),
+    email: z.string().trim().email('Enter a valid email address').max(160).optional(),
     contactConsent: z.boolean().default(false),
     serviceId: z.string().uuid().optional(),
     preferredStaffId: z.string().uuid().optional(),
   })
   .superRefine((value, ctx) => {
-    if (value.phone && !value.contactConsent) {
+    if ((value.phone || value.email) && !value.contactConsent) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['contactConsent'],
-        message: 'Confirm the customer agreed to be contacted before saving their number.',
+        message: 'Confirm the customer agreed to be contacted before saving their number or email.',
       });
     }
   });
@@ -1009,6 +1010,15 @@ export interface OwnerOverviewDto {
     hasPaymentQr: boolean;
     hasBillingProfile: boolean;
   };
+  // Mobile dashboard redesign: all optional, so an app on an older server simply hides them.
+  /** What the owner wants to record per day, or null when no target is set. */
+  dailyRevenueTarget?: number | null;
+  bookingsToday?: OwnerBookingsTodayDto;
+  nextAppointment?: OwnerNextAppointmentDto | null;
+  /** Active products at or below their low-stock threshold. */
+  lowStockCount?: number;
+  /** Whether the opening hours cover this moment; null when no hours are set for today. */
+  withinOpeningHours?: boolean | null;
 }
 
 export interface CancellationBucketDto {
@@ -1275,3 +1285,194 @@ export const completeServiceSchema = z
     message: 'Enter the discount in money or in percent, not both.',
   });
 export type CompleteServiceInput = z.infer<typeof completeServiceSchema>;
+
+// ---------- Owner mobile dashboard (Overview additions + Insights tab) ----------
+
+/** PATCH dashboard/salons/:salonId/revenue-target. `null` removes the target. */
+export const dailyRevenueTargetSchema = z.object({
+  dailyRevenueTarget: z
+    .number()
+    .min(1, 'Enter a target of at least 1.')
+    .max(10_000_000, 'Enter a smaller target.')
+    .refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 1e-6, 'Use at most 2 decimal places.')
+    .nullable(),
+});
+export type DailyRevenueTargetInput = z.infer<typeof dailyRevenueTargetSchema>;
+
+/** GET dashboard/salons/:salonId/insights. Dates are the shop's own calendar days; `to` is inclusive. */
+export const ownerInsightsQuerySchema = z
+  .object({ from: salonLocalDateSchema, to: salonLocalDateSchema })
+  .superRefine((value, ctx) => {
+    if (value.from > value.to) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['to'],
+        message: 'The end date must be on or after the start date.',
+      });
+      return;
+    }
+    const from = Date.parse(`${value.from}T00:00:00.000Z`);
+    const to = Date.parse(`${value.to}T00:00:00.000Z`);
+    if ((to - from) / 86_400_000 > 365) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['to'],
+        message: 'Choose at most 366 days.',
+      });
+    }
+  });
+export type OwnerInsightsQuery = z.infer<typeof ownerInsightsQuerySchema>;
+
+/** Appointments whose slot is today. total = upcoming + inProgress + completed + cancelled + noShow. */
+export interface OwnerBookingsTodayDto {
+  total: number;
+  /** Slot still ahead and the customer has not checked in. */
+  upcoming: number;
+  /** Checked in, or the slot has started and nobody has closed the booking yet. */
+  inProgress: number;
+  completed: number;
+  cancelled: number;
+  noShow: number;
+}
+
+export interface OwnerNextAppointmentDto {
+  bookingId: string;
+  slotStart: string;
+  slotEnd: string;
+  serviceNames: string[];
+  /** The name the shop typed in, or null for a FastQue account (names of account holders are not shared). */
+  customerName: string | null;
+  staffName: string | null;
+}
+
+export type OwnerInsightsUnit = 'hour' | 'day' | 'week' | 'month';
+
+export interface OwnerInsightsPointDto {
+  /** Shop-local bucket start: YYYY-MM-DDTHH for hours, else YYYY-MM-DD. */
+  key: string;
+  recordedRevenue: number;
+  customersServed: number;
+  cancelled: number;
+  noShow: number;
+}
+
+export interface OwnerInsightsServiceDto {
+  serviceId: string | null;
+  name: string;
+  completedCount: number;
+  /** Share of all services completed in the period, 0-100. */
+  sharePercent: number;
+}
+
+export interface OwnerInsightsStaffDto {
+  /** null = money or visits that no staff member could be linked to. */
+  staffId: string | null;
+  displayName: string | null;
+  photoUrl: string | null;
+  /** False when this person no longer works at the shop. */
+  current: boolean;
+  servicesToday: number;
+  servicesInPeriod: number;
+  customersInPeriod: number;
+  servicesAllTime: number;
+  /** Shop-recorded payments minus refunds in the period, on bills of visits this person completed. */
+  recordedRevenue: number;
+}
+
+export const OWNER_INSIGHT_CODES = [
+  'UNBILLED_VISITS',
+  'OUTSTANDING_PAYMENTS',
+  'LOW_STOCK',
+  'NO_SHOWS',
+  'CANCELLATIONS',
+  'REVENUE_DOWN',
+  'PEAK_HOUR',
+  'QUIET_WEEKDAY',
+  'FEW_RETURNING',
+] as const;
+export type OwnerInsightCode = (typeof OWNER_INSIGHT_CODES)[number];
+export type OwnerInsightAction =
+  | 'INVOICES'
+  | 'INVENTORY'
+  | 'BOOKINGS'
+  | 'CANCELLATIONS'
+  | 'ANALYTICS'
+  | 'TEAM'
+  | 'OFFERS';
+
+/**
+ * A suggestion worked out by fixed rules from this shop's own rows (no AI model is involved).
+ * `facts` holds the numbers that triggered it, so every client can show the reason.
+ */
+export interface OwnerRecommendationDto {
+  code: OwnerInsightCode;
+  action: OwnerInsightAction;
+  facts: Record<string, number>;
+}
+
+export interface OwnerInsightsDto {
+  salonId: string;
+  currency: string | null;
+  timeZone: string;
+  from: string;
+  to: string;
+  generatedAt: string;
+  /** The same number of days just before `from`. */
+  previousFrom: string;
+  previousTo: string;
+  /** True when the period includes today: the previous period is then cut at the same time of day. */
+  previousCutAtSameTime: boolean;
+  unit: OwnerInsightsUnit;
+  series: OwnerInsightsPointDto[];
+  revenue: {
+    hasRecordedPayments: boolean;
+    /** Shop-recorded payments minus refunds, by the time they were recorded. */
+    recorded: PeriodComparisonDto;
+    /** Mean total of the bills issued for services in the period; null without bills. */
+    averageBill: number | null;
+    previousAverageBill: number | null;
+    averageBillChangePercent: number | null;
+    billCount: number;
+    invoicedAmount: number;
+    /** All unpaid issued bills right now, whatever their date. */
+    outstandingCount: number;
+    outstandingAmount: number;
+    /** Listed prices of the completed services. An estimate, never revenue. */
+    estimatedServiceValue: number;
+  };
+  customers: {
+    /** Completed visits: one person served once counts once, whatever number of services. */
+    served: PeriodComparisonDto;
+    /** FastQue accounts whose first ever completed visit here is in the period. */
+    newCustomers: number;
+    /** FastQue accounts with a completed visit here before the period. */
+    returningCustomers: number;
+    returningPercent: number | null;
+    /** Visits without a FastQue account: they cannot be called new or returning. */
+    guestVisits: number;
+    /** New customers whose first visit came from a FastQue booking or from joining the queue in FastQue. */
+    acquiredThroughFastQue: number;
+  };
+  services: {
+    completed: PeriodComparisonDto;
+    liveQueue: number;
+    bookings: number;
+    top: OwnerInsightsServiceDto[];
+  };
+  staff: OwnerInsightsStaffDto[];
+  cancellations: {
+    cancelled: PeriodComparisonDto;
+    noShow: PeriodComparisonDto;
+    /** Cancelled in the period / bookings made in the period. */
+    cancellationRatePercent: number | null;
+    /** No-shows / (completed + no-show) appointments of the period. */
+    noShowRatePercent: number | null;
+    byActor: Record<CancellationActorOrUnknown, number>;
+    liveQueue: { cancelled: number; expired: number; noShow: number };
+  };
+  /** Completed visits by the shop-local hour (0-23) of the slot or of joining the queue; only hours with visits. */
+  byHour: { hour: number; visits: number }[];
+  /** 0 = Sunday; only days with visits. */
+  byWeekday: { dayOfWeek: number; visits: number }[];
+  recommendations: OwnerRecommendationDto[];
+}
