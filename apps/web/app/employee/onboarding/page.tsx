@@ -12,7 +12,10 @@ export default function EmployeeOnboardingListPage() {
       sub="Drafts, submissions and approvals. A salon goes live only after admin approval."
       actions={<Link href="/employee/onboarding/new" className={`${s.btn} ${s.btnPrimary}`}>+ Onboard a salon</Link>}
     >
-      <EmployeeOnboardingTab />
+      {/* The portal is dark in every theme, so its text keeps the colours made for a dark page. */}
+      <div data-keep-colors="">
+        <EmployeeOnboardingTab />
+      </div>
     </CrmShell>
   );
 }
