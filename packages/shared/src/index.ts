@@ -57,6 +57,8 @@ export * from './talent-instant';
 export * from './visitor-intelligence';
 
 export * from './growth-ai';
+export * from './lead-intel-keywords';
+export * from './lead-intel';
 export * from './connect';
 
 export * from './india-cities';

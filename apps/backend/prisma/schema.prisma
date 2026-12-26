@@ -11171,3 +11171,353 @@ model AiStudioCreditGrant {
   @@index([salonId])
   @@map("ai_studio_credit_grants")
 }
+
+// ---------- Lead Intelligence (docs/lead-intelligence/) ----------
+// Salon businesses FastQue could onboard, with where every fact came from. Public business details
+// only. Sales work happens on EmployeeCrmLead; a prospect links to it once someone assigns it.
+
+model LiConfig {
+  id              Int       @id
+  settings        Json
+  paused          Boolean   @default(false)
+  pausedReason    String?   @db.VarChar(200)
+  updatedByUserId String?
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(6)
+
+  @@map("li_config")
+}
+
+model LiArea {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String    @unique @db.VarChar(120)
+  city        String    @db.VarChar(80)
+  state       String    @db.VarChar(80)
+  country     String    @default("IN") @db.VarChar(2)
+  district    String?   @db.VarChar(80)
+  pinCodes    String[]  @default([])
+  lat         Float
+  lng         Float
+  radiusKm    Float
+  enabled     Boolean   @default(false)
+  priority    Int       @default(50)
+  frequency   String    @default("DAILY") @db.VarChar(10)
+  hourIst     Int       @default(6)
+  nextRunAt   DateTime? @db.Timestamptz(6)
+  // Per source: which release or moment this area was last read at, so nothing is fetched twice.
+  sourceState Json      @default("{}")
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(6)
+
+  prospects LiProspect[]
+  tasks     LiRunTask[]
+
+  @@index([enabled, nextRunAt])
+  @@map("li_areas")
+}
+
+model LiProspect {
+  id               String    @id @default(uuid()) @db.Uuid
+  areaId           String?   @db.Uuid
+  area             LiArea?   @relation(fields: [areaId], references: [id], onDelete: SetNull)
+  name             String    @db.VarChar(200)
+  nameKey          String    @db.VarChar(200)
+  brandKey         String    @db.VarChar(200)
+  category         String    @db.VarChar(20)
+  ownerName        String?   @db.VarChar(120)
+  ownerDesignation String?   @db.VarChar(80)
+  ownerStatus      String    @default("UNKNOWN") @db.VarChar(24)
+  ownerProof       String?   @db.VarChar(300)
+  phone            String?   @db.VarChar(20)
+  otherPhones      String[]  @default([])
+  email            String?   @db.VarChar(254)
+  website          String?   @db.VarChar(500)
+  domain           String?   @db.VarChar(200)
+  socials          String[]  @default([])
+  addressLine      String?   @db.VarChar(400)
+  locality         String?   @db.VarChar(120)
+  city             String?   @db.VarChar(80)
+  state            String?   @db.VarChar(80)
+  postalCode       String?   @db.VarChar(12)
+  lat              Float?
+  lng              Float?
+  distanceKm       Float?
+  branches         Int?
+  operatingStatus  String    @default("UNKNOWN") @db.VarChar(16)
+  openedOn         DateTime? @db.Date
+  rating           Float?
+  reviewCount      Int?
+  onlineBooking    Boolean?
+  existingSoftware String?   @db.VarChar(120)
+  notes            String?   @db.VarChar(2000)
+  // Fields a person corrected: the agent never overwrites them.
+  lockedFields     String[]  @default([])
+  confidence       Json      @default("{}")
+  dataConfidence   Int       @default(0)
+  score            Int       @default(0)
+  possibleMax      Int       @default(0)
+  band             String    @default("LOW") @db.VarChar(10)
+  fit              Int       @default(0)
+  scoreParts       Json      @default("[]")
+  scoreVersion     Int       @default(1)
+  needs            String[]  @default([])
+  intentLevel      String    @default("GENERAL") @db.VarChar(12)
+  intentCategory   String?   @db.VarChar(20)
+  lastSignalAt     DateTime? @db.Timestamptz(6)
+  sources          String[]  @default([])
+  status           String    @default("NEW") @db.VarChar(16)
+  rejectReason     String?   @db.VarChar(300)
+  mergedIntoId     String?   @db.Uuid
+  mergedInto       LiProspect?  @relation("LiMerged", fields: [mergedIntoId], references: [id], onDelete: SetNull)
+  mergedFrom       LiProspect[] @relation("LiMerged")
+  matchedSalonId   String?
+  crmLeadId        String?   @unique
+  websiteCheckedAt DateTime? @db.Timestamptz(6)
+  firstSeenAt      DateTime  @default(now()) @db.Timestamptz(6)
+  lastSeenAt       DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime  @updatedAt @db.Timestamptz(6)
+
+  evidence   LiEvidence[]
+  signals    LiSignal[]
+  feedback   LiFeedback[]
+  inbound    LiInbound[]
+  duplicateA LiDuplicate[] @relation("LiDupA")
+  duplicateB LiDuplicate[] @relation("LiDupB")
+
+  @@index([status, score, fit])
+  @@index([status, fit])
+  @@index([areaId, status])
+  @@index([phone])
+  @@index([domain])
+  @@index([lat, lng])
+  @@index([city, status])
+  @@index([firstSeenAt])
+  @@index([matchedSalonId])
+  @@index([mergedIntoId])
+  @@map("li_prospects")
+}
+
+// One row per record in an outside source: the link, the licence and exactly what it said.
+model LiEvidence {
+  id          String    @id @default(uuid()) @db.Uuid
+  prospectId  String    @db.Uuid
+  prospect    LiProspect @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  source      String    @db.VarChar(20)
+  externalId  String    @db.VarChar(300)
+  url         String?   @db.VarChar(500)
+  license     String?   @db.VarChar(120)
+  data        Json
+  confidence  Float?
+  collectedAt DateTime  @default(now()) @db.Timestamptz(6)
+  expiresAt   DateTime? @db.Timestamptz(6)
+
+  @@unique([source, externalId])
+  @@index([prospectId])
+  @@index([expiresAt])
+  @@map("li_evidence")
+}
+
+// A public text (or a form a person sent us) and what it says about the business need.
+model LiSignal {
+  id             String    @id @default(uuid()) @db.Uuid
+  prospectId     String?   @db.Uuid
+  prospect       LiProspect? @relation(fields: [prospectId], references: [id], onDelete: SetNull)
+  source         String    @db.VarChar(20)
+  externalId     String    @db.VarChar(300)
+  url            String?   @db.VarChar(500)
+  text           String    @db.VarChar(4000)
+  businessName   String?   @db.VarChar(160)
+  city           String?   @db.VarChar(80)
+  role           String    @db.VarChar(20)
+  roleConfidence Float
+  level          String    @db.VarChar(12)
+  category       String?   @db.VarChar(20)
+  needs          String[]  @default([])
+  competitor     String?   @db.VarChar(40)
+  strength       Float
+  reasons        String[]  @default([])
+  keywordIds     String[]  @default([])
+  classifier     String    @db.VarChar(80)
+  needsReview    Boolean   @default(false)
+  status         String    @default("OPEN") @db.VarChar(12)
+  postedAt       DateTime? @db.Timestamptz(6)
+  collectedAt    DateTime  @default(now()) @db.Timestamptz(6)
+  expiresAt      DateTime  @db.Timestamptz(6)
+
+  @@unique([source, externalId])
+  @@index([prospectId])
+  @@index([status, collectedAt])
+  @@index([expiresAt])
+  @@map("li_signals")
+}
+
+model LiKeyword {
+  id              String   @id @default(uuid()) @db.Uuid
+  phrase          String   @db.VarChar(120)
+  phraseKey       String   @unique @db.VarChar(160)
+  category        String   @db.VarChar(20)
+  language        String   @db.VarChar(10)
+  status          String   @default("ACTIVE") @db.VarChar(12)
+  origin          String   @default("SEED") @db.VarChar(12)
+  reason          String?  @db.VarChar(200)
+  lastSearchedAt  DateTime? @db.Timestamptz(6)
+  updatedByUserId String?
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(6)
+
+  @@index([status, category])
+  @@map("li_keywords")
+}
+
+// Two prospects that may be one business. A person decides; "keep both" is remembered.
+model LiDuplicate {
+  id              String     @id @default(uuid()) @db.Uuid
+  aId             String     @db.Uuid
+  a               LiProspect @relation("LiDupA", fields: [aId], references: [id], onDelete: Cascade)
+  bId             String     @db.Uuid
+  b               LiProspect @relation("LiDupB", fields: [bId], references: [id], onDelete: Cascade)
+  reason          String     @db.VarChar(200)
+  status          String     @default("OPEN") @db.VarChar(12)
+  decidedByUserId String?
+  decidedAt       DateTime?  @db.Timestamptz(6)
+  createdAt       DateTime   @default(now()) @db.Timestamptz(6)
+
+  @@unique([aId, bId])
+  @@index([status, createdAt])
+  @@index([bId])
+  @@map("li_duplicates")
+}
+
+model LiRun {
+  id              String    @id @default(uuid()) @db.Uuid
+  trigger         String    @db.VarChar(12)
+  // "area:time" of a scheduled start; unique, so two servers cannot start it twice.
+  slotKey         String?   @unique @db.VarChar(200)
+  status          String    @default("RUNNING") @db.VarChar(16)
+  cancelRequested Boolean   @default(false)
+  startedByUserId String?
+  startedAt       DateTime  @default(now()) @db.Timestamptz(6)
+  finishedAt      DateTime? @db.Timestamptz(6)
+
+  tasks LiRunTask[]
+
+  @@index([status, startedAt])
+  @@index([startedAt])
+  @@map("li_runs")
+}
+
+model LiRunTask {
+  id            String    @id @default(uuid()) @db.Uuid
+  runId         String    @db.Uuid
+  run           LiRun     @relation(fields: [runId], references: [id], onDelete: Cascade)
+  areaId        String?   @db.Uuid
+  area          LiArea?   @relation(fields: [areaId], references: [id], onDelete: Cascade)
+  source        String    @db.VarChar(20)
+  position      Int
+  status        String    @default("PENDING") @db.VarChar(12)
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now()) @db.Timestamptz(6)
+  leaseUntil    DateTime? @db.Timestamptz(6)
+  checkpoint    Json?
+  counts        Json      @default("{}")
+  note          String?   @db.VarChar(500)
+  startedAt     DateTime? @db.Timestamptz(6)
+  finishedAt    DateTime? @db.Timestamptz(6)
+
+  @@index([status, nextAttemptAt])
+  @@index([runId, position])
+  @@index([areaId])
+  @@map("li_run_tasks")
+}
+
+model LiUsage {
+  id           String   @id @default(uuid()) @db.Uuid
+  source       String   @db.VarChar(20)
+  runId        String?  @db.Uuid
+  requests     Int      @default(1)
+  bytes        BigInt   @default(0)
+  costMicroUsd BigInt   @default(0)
+  ok           Boolean  @default(true)
+  rateLimited  Boolean  @default(false)
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([source, createdAt])
+  @@index([createdAt])
+  @@map("li_usage")
+}
+
+model LiFeedback {
+  id           String     @id @default(uuid()) @db.Uuid
+  prospectId   String     @db.Uuid
+  prospect     LiProspect @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  outcome      String     @db.VarChar(20)
+  note         String?    @db.VarChar(500)
+  origin       String     @default("ADMIN") @db.VarChar(8)
+  // What the agent believed at that moment, to measure it fairly later.
+  score        Int
+  scoreVersion Int
+  ownerStatus  String     @db.VarChar(24)
+  actorUserId  String?
+  createdAt    DateTime   @default(now()) @db.Timestamptz(6)
+
+  @@index([prospectId, createdAt])
+  @@index([createdAt])
+  @@map("li_feedback")
+}
+
+model LiScoreModel {
+  version         Int       @id
+  weights         Json
+  note            String    @db.VarChar(200)
+  status          String    @default("CANDIDATE") @db.VarChar(12)
+  evaluation      Json?
+  createdByUserId String?
+  createdAt       DateTime  @default(now()) @db.Timestamptz(6)
+  activatedAt     DateTime? @db.Timestamptz(6)
+
+  @@map("li_score_models")
+}
+
+// A salon owner who asked to be contacted, with the exact consent they gave.
+model LiInbound {
+  id             String     @id @default(uuid()) @db.Uuid
+  prospectId     String?    @db.Uuid
+  prospect       LiProspect? @relation(fields: [prospectId], references: [id], onDelete: SetNull)
+  source         String     @db.VarChar(20)
+  externalId     String     @db.VarChar(200)
+  campaign       String?    @db.VarChar(160)
+  fields         Json
+  consentText    String     @db.VarChar(1000)
+  consentVersion String     @db.VarChar(40)
+  consentAt      DateTime   @db.Timestamptz(6)
+  createdAt      DateTime   @default(now()) @db.Timestamptz(6)
+
+  @@unique([source, externalId])
+  @@index([createdAt])
+  @@index([prospectId])
+  @@map("li_inbound")
+}
+
+// People and businesses that asked to be forgotten: only a keyed hash, so they are not found again.
+model LiSuppression {
+  keyHash         String   @id @db.VarChar(64)
+  kind            String   @db.VarChar(10)
+  createdByUserId String?
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("li_suppressions")
+}
+
+// Append-only history: who or what changed a prospect, a setting or a keyword.
+model LiEvent {
+  id          String   @id @default(uuid()) @db.Uuid
+  prospectId  String?  @db.Uuid
+  type        String   @db.VarChar(30)
+  summary     String   @db.VarChar(500)
+  data        Json?
+  actorUserId String?
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([prospectId, createdAt])
+  @@index([type, createdAt])
+  @@map("li_events")
+}
