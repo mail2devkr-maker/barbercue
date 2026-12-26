@@ -29,6 +29,7 @@ import { PartnerAgentSyncService } from './partner-agent-sync.service';
     CrmSchedulerService,
   ],
   // Visitor Intelligence creates market-opportunity tasks through the CRM's own access rules.
-  exports: [CrmAccessService, CrmActivityService],
+  // Lead Intelligence hands leads to sales through CrmLeadsService, with its duplicate check.
+  exports: [CrmAccessService, CrmActivityService, CrmLeadsService],
 })
 export class CrmModule {}

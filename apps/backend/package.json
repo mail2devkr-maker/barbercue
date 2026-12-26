@@ -54,6 +54,7 @@
     "fflate": "0.8.2",
     "geo-tz": "^8.1.8",
     "google-auth-library": "^11.0.2",
+    "hyparquet": "1.35.3",
     "jsqr": "1.4.0",
     "otplib": "^13.4.1",
     "passport": "^0.7.0",

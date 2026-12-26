@@ -11,5 +11,7 @@ import { ModelRouter } from './model-router';
 @Module({
   controllers: [GrowthAdminController],
   providers: [GrowthService, GrowthMatchingService, ModelRouter],
+  // Lead Intelligence uses the same model router, usage log and daily cap.
+  exports: [ModelRouter],
 })
 export class GrowthModule {}

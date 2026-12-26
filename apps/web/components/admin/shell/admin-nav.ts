@@ -2,7 +2,7 @@ import { Role } from "@barbercue/shared";
 import type { IconName } from "../../owner/icons";
 import { canOpenAdminPath } from "../../../lib/admin-route-access";
 import { payLinksEnabled } from "../../../lib/dashboard-flags";
-import { connectLinksEnabledFlag, directCommerceLinksEnabled, growthAiLinksEnabled, homeServicesLinksEnabled, visitorIntelEnabled, workMarketplaceLinksEnabled } from "../../../lib/dashboard-flags";
+import { connectLinksEnabledFlag, directCommerceLinksEnabled, growthAiLinksEnabled, homeServicesLinksEnabled, leadIntelLinksEnabled, visitorIntelEnabled, workMarketplaceLinksEnabled } from "../../../lib/dashboard-flags";
 import { ADMIN_HOME_TABS } from "../../home/admin-home-tabs";
 import { fieldTrackingEnabled, talentLinksEnabled } from "../../../lib/dashboard-flags";
 
@@ -98,6 +98,7 @@ export const VISITOR_INTEL_TABS: ReadonlyArray<readonly [string, string]> = [
 
 const COMMERCE = "/dashboard/admin/commerce";
 const GROWTH = "/dashboard/admin/growth";
+const LEADS = "/dashboard/admin/lead-intelligence";
 const COMMERCE_TABS: ReadonlyArray<readonly [string, string]> = [
   ["overview", "Overview"],
   ["products", "Products & Pricing"],
@@ -207,6 +208,15 @@ export const ADMIN_NAV_ITEMS: ReadonlyArray<AdminNavItem> = [
         { id: "growth-research", label: "Keyword Research", group: "GROWTH_AI" as const, href: GROWTH, query: "tab=research", status: "live" as const },
         { id: "growth-proposals", label: "Campaign Proposals", group: "GROWTH_AI" as const, href: GROWTH, query: "tab=proposals", status: "live" as const },
         { id: "growth-settings", label: "Settings & Cost", group: "GROWTH_AI" as const, href: GROWTH, query: "tab=settings", status: "live" as const },
+      ]
+    : []),
+
+  // Lead Intelligence sits with sales, and appears only once it is switched on for this website build.
+  ...(leadIntelLinksEnabled()
+    ? [
+        { id: "lead-intelligence", label: "Lead Intelligence", group: "SALES" as const, href: LEADS, status: "live" as const },
+        { id: "lead-intelligence-leads", label: "New Salon Leads", group: "SALES" as const, href: LEADS, query: "tab=leads", status: "live" as const },
+        { id: "lead-intelligence-control", label: "Lead Agent Control", group: "SALES" as const, href: LEADS, query: "tab=control", status: "live" as const },
       ]
     : []),
 
