@@ -172,7 +172,7 @@ export class PayReconciliationService implements OnModuleInit, OnModuleDestroy {
 
       // 4. Route transfers.
       const needTransfer = await this.prisma.payIntent.findMany({
-        where: { status: PayIntentStatus.PAID, fulfilment: PayFulfilment.FULFILLED, payeeType: { not: 'PLATFORM' }, transfers: { none: {} } },
+        where: { status: PayIntentStatus.PAID, fulfilment: PayFulfilment.FULFILLED, payeeType: { notIn: ['PLATFORM', 'SALON_STAFF'] }, transfers: { none: {} } },
         select: { id: true },
         take: 100,
       });

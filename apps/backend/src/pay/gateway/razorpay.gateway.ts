@@ -96,6 +96,10 @@ export function mapRazorpayTransfer(e: RzpRecord): GatewayTransfer & { errorReas
     amountPaise: amount,
     status: (known.includes(status) ? status : 'pending') as GatewayTransfer['status'],
     errorReason: (str(error.reason) ?? str(error.description))?.slice(0, 200) ?? null,
+    settlementStatus: (['pending', 'on_hold', 'settled'] as const).find((x) => x === e.settlement_status) ?? null,
+    // Present only when the lookup asks for the recipient's settlement (expand[]).
+    utr: str(((e.recipient_settlement ?? {}) as RzpRecord).utr),
+    reversedPaise: int(e.amount_reversed) ?? 0,
   };
 }
 
@@ -336,6 +340,16 @@ export class RazorpayGateway implements PayGateway {
       amount: amountPaise,
     });
     return { id: str(r.id) ?? '', amountPaise: int(r.amount) ?? amountPaise };
+  }
+
+  async fetchTransfer(transferId: string): Promise<GatewayTransfer & { errorReason: string | null }> {
+    return mapRazorpayTransfer(await this.call<RzpRecord>('GET', `/v1/transfers/${encodeURIComponent(transferId)}?expand[]=recipient_settlement`));
+  }
+
+  async findTransfer(paymentId: string, noteKey: string, noteValue: string): Promise<GatewayTransfer | null> {
+    const r = await this.call<{ items?: RzpRecord[] }>('GET', `/v1/payments/${encodeURIComponent(paymentId)}/transfers`);
+    const hit = (r.items ?? []).filter((t) => ((t.notes ?? {}) as RzpRecord)[noteKey] === noteValue).map(mapRazorpayTransfer);
+    return hit.find((t) => t.status !== 'failed' && t.status !== 'reversed') ?? null;
   }
 
   async fetchSettlementRecon(input: { year: number; month: number; day?: number }): Promise<GatewaySettlementLine[]> {

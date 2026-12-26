@@ -35,9 +35,10 @@ import {
   payNotFound,
   payPurposeEnabled,
 } from './pay-config';
+import { TipEventsHook } from '../tips/tip-events.hook';
 import { PayRefundsService, toRefundDto } from './pay-refunds.service';
 import { PayRouteService } from './pay-route.service';
-import { PAYABLE_RESOLVERS, type PayableResolver, type Tx } from './payables/payable';
+import { PAYABLE_RESOLVERS, paysIntent, type PayableResolver, type Tx } from './payables/payable';
 
 const LIVE: PayIntentStatus[] = [PayIntentStatus.CREATED, PayIntentStatus.ATTEMPTED];
 const SETTLED: PayIntentStatus[] = [PayIntentStatus.PAID, PayIntentStatus.PARTIALLY_REFUNDED, PayIntentStatus.REFUNDED];
@@ -66,6 +67,7 @@ export class PayIntentsService {
     private readonly route: PayRouteService,
     @Inject(PAY_GATEWAY) readonly gateway: PayGateway,
     @Inject(PAYABLE_RESOLVERS) resolvers: PayableResolver[],
+    private readonly tipEvents: TipEventsHook,
   ) {
     this.resolvers = new Map(resolvers.map((r) => [r.purpose, r]));
   }
@@ -100,16 +102,17 @@ export class PayIntentsService {
       throw payError(PayErrorCode.NOTHING_DUE, 'The amount is below the online payment minimum of ₹1. Please pay at the venue.', HttpStatus.CONFLICT);
 
     if (live && LIVE.includes(live.status)) {
-      const fresh = live.expiresAt > new Date() && live.customerUserId === actor.id && live.grossPaise === quote.grossPaise && !input.couponCode === !live.couponId;
+      const fresh = live.expiresAt > new Date() && paysIntent(live, actor.id) && live.grossPaise === quote.grossPaise && !input.couponCode === !live.couponId;
       if (fresh) return this.toCheckout(live);
       await this.expireIntent(live.id, 'Replaced by a newer payment attempt.');
     }
 
+    if (input.couponCode && input.purpose === 'STAFF_TIP') throw payError(PayErrorCode.COUPON_INVALID, 'Coupons cannot be used on tips.');
     const coupon = input.couponCode ? await this.validateCoupon(input.couponCode, input.purpose, actor.id, quote.grossPaise) : null;
     const discount = coupon ? computeCouponDiscountPaise(quote.grossPaise, coupon) : 0;
     const amount = quote.grossPaise - discount;
     const rule = await this.route.commissionRuleFor(input.purpose, quote.payeeType, quote.payeeId);
-    const commission = quote.payeeType === 'PLATFORM' ? 0 : computeCommissionPaise(amount, rule);
+    const commission = quote.commissionPaise ?? (quote.payeeType === 'PLATFORM' ? 0 : computeCommissionPaise(amount, rule));
 
     const intentId = randomUUID();
     const receipt = payReceipt(input.purpose, intentId);
@@ -169,7 +172,7 @@ export class PayIntentsService {
           (await this.prisma.payIntent.findFirst({
             where: { purpose: input.purpose, referenceId: input.referenceId, kind: input.kind, status: { in: LIVE } },
           }));
-        if (winner && winner.customerUserId === actor.id) return this.toCheckout(winner);
+        if (winner && paysIntent(winner, actor.id)) return this.toCheckout(winner);
         throw payInvalidState('A payment for this is already in progress.');
       }
       throw e;
@@ -216,7 +219,7 @@ export class PayIntentsService {
 
   async verifyCheckout(actor: AuthenticatedUser, intentId: string, input: PayVerifyCheckoutInput): Promise<PayIntentDto> {
     const intent = await this.prisma.payIntent.findUnique({ where: { id: intentId } });
-    if (!intent || intent.customerUserId !== actor.id) throw payNotFound();
+    if (!intent || !paysIntent(intent, actor.id)) throw payNotFound();
     // Use OUR stored order id, never the one the browser sent back (Razorpay docs).
     if (input.razorpay_order_id !== intent.providerOrderId || !this.gateway.verifyCheckoutSignature(intent.providerOrderId, input.razorpay_payment_id, input.razorpay_signature)) {
       await this.audit.log(null, { actorUserId: actor.id, action: 'CHECKOUT_SIGNATURE_REJECTED', entityType: 'PayIntent', entityId: intent.id });
@@ -231,7 +234,7 @@ export class PayIntentsService {
   /** Informational: the browser reported a checkout failure. Never changes money state. */
   async recordClientFailure(actor: AuthenticatedUser, intentId: string, input: PayClientFailureInput): Promise<void> {
     const intent = await this.prisma.payIntent.findUnique({ where: { id: intentId } });
-    if (!intent || intent.customerUserId !== actor.id) throw payNotFound();
+    if (!intent || !paysIntent(intent, actor.id)) throw payNotFound();
     await this.audit.log(null, {
       actorUserId: actor.id,
       action: 'CHECKOUT_FAILED_CLIENT',
@@ -319,11 +322,15 @@ export class PayIntentsService {
           entityId: intentId,
           metadata: { source, providerPaymentId: gp.id, errorCode: gp.errorCode, errorReason: gp.errorReason },
         });
+      const intent = await tx.payIntent.findUniqueOrThrow({ where: { id: intentId } });
+      if (!existing && LIVE.includes(intent.status))
+        await this.resolvers.get(intent.purpose)?.onAttempt?.(tx, intent, { failed: status === PayPaymentStatus.FAILED, reason: gp.errorReason });
     });
   }
 
   private async settleCaptured(intentId: string, gp: GatewayPayment, source: string): Promise<SettleOutcome> {
     const followUps: { refundIds: string[]; transfer: boolean } = { refundIds: [], transfer: false };
+    let reference: PayIntent | null = null as PayIntent | null;
     const outcome = await this.prisma.$transaction(
       async (tx): Promise<SettleOutcome> => {
         await tx.$queryRaw`SELECT id FROM pay_intents WHERE id = ${intentId} FOR UPDATE`;
@@ -356,6 +363,7 @@ export class PayIntentsService {
           },
         });
         if (prior && prior.id === payment.id) return 'already_paid';
+        reference = intent;
         if (prior || SETTLED.includes(intent.status)) {
           // A second captured payment on one order (or after settlement): give it back in full.
           const r = await this.refunds.createRefund(
@@ -417,21 +425,30 @@ export class PayIntentsService {
     );
     // Provider side effects after commit; reconciliation retries anything that fails here.
     for (const id of followUps.refundIds) await this.refunds.execute(id).catch((e) => this.logger.warn(`Refund ${id}: ${(e as Error).message}`));
-    if (followUps.transfer) await this.route.transferForIntent(intentId).catch((e) => this.logger.warn(`Transfer ${intentId}: ${(e as Error).message}`));
+    if (followUps.transfer && reference && this.resolvers.get(reference.purpose)?.ownTransfers) await this.afterCommit(reference, { type: 'paid' });
+    else if (followUps.transfer) await this.route.transferForIntent(intentId).catch((e) => this.logger.warn(`Transfer ${intentId}: ${(e as Error).message}`));
     return outcome;
   }
 
+  private async afterCommit(intent: PayIntent, event: { type: 'paid' | 'expired' }): Promise<void> {
+    await this.resolvers.get(intent.purpose)?.afterCommit?.(intent, event).catch((e: unknown) => this.logger.warn(`Follow-up of ${intent.id}: ${(e as Error).message}`));
+  }
+
   async expireIntent(intentId: string, reason: string): Promise<boolean> {
-    return this.prisma.$transaction(async (tx) => {
+    const expired = await this.prisma.$transaction(async (tx) => {
       const claimed = await tx.payIntent.updateMany({
         where: { id: intentId, status: { in: LIVE } },
         data: { status: PayIntentStatus.EXPIRED, failureReason: reason.slice(0, 200) },
       });
-      if (claimed.count === 0) return false;
+      if (claimed.count === 0) return null;
       await tx.payCouponRedemption.updateMany({ where: { intentId }, data: { released: true } });
       await this.audit.log(tx, { actorUserId: null, action: 'INTENT_EXPIRED', entityType: 'PayIntent', entityId: intentId, metadata: { reason } });
-      return true;
+      const intent = await tx.payIntent.findUniqueOrThrow({ where: { id: intentId } });
+      await this.resolvers.get(intent.purpose)?.onExpired?.(tx, intent);
+      return intent;
     });
+    if (expired) await this.afterCommit(expired, { type: 'expired' });
+    return !!expired;
   }
 
   // ---------------------------------------------------------------- webhooks
@@ -508,6 +525,8 @@ export class PayIntentsService {
     }
     if (event.type.startsWith('transfer.') && event.transfer) {
       await this.prisma.$transaction((tx) => this.route.applyProviderTransfer(tx, event.transfer!));
+      // A transfer of a tip lives in the tips tables; the hook ignores transfers it does not know.
+      await this.tipEvents.notify({ type: 'transfer', transfer: event.transfer });
     }
   }
 
@@ -515,7 +534,7 @@ export class PayIntentsService {
 
   async getIntent(actor: AuthenticatedUser, intentId: string): Promise<PayIntentDto> {
     const intent = await this.prisma.payIntent.findUnique({ where: { id: intentId }, include: { payments: true, refunds: true } });
-    if (!intent || intent.customerUserId !== actor.id) throw payNotFound();
+    if (!intent || !paysIntent(intent, actor.id)) throw payNotFound();
     return this.toDto(intent);
   }
 
@@ -531,7 +550,7 @@ export class PayIntentsService {
 
   async receipt(actor: AuthenticatedUser, intentId: string): Promise<PayReceiptDto> {
     const intent = await this.prisma.payIntent.findUnique({ where: { id: intentId }, include: { payments: true, refunds: true } });
-    if (!intent || intent.customerUserId !== actor.id) throw payNotFound();
+    if (!intent || !paysIntent(intent, actor.id)) throw payNotFound();
     if (!SETTLED.includes(intent.status)) throw payInvalidState('A receipt is available once the payment is complete.');
     const captured = intent.payments.find((p) => p.status === PayPaymentStatus.CAPTURED) ?? null;
     return {

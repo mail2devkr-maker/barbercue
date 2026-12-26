@@ -64,6 +64,7 @@ export * from './connect';
 export * from './india-cities';
 export * from './connect-recruitment';
 export * from './pay';
+export * from './tips';
 export * from './company-documents';
 export * from './problem-reports';
 export * from './video-studio';
