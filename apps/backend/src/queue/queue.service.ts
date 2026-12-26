@@ -53,6 +53,7 @@ import {
 import { SalonAccessService } from '../common/salon-access/salon-access.service';
 import { AvailabilityService } from '../bookings/availability.service';
 import { ReservationService } from '../bookings/reservation.service';
+import { FORGOTTEN_SERVICE_HOURS } from '../bookings/visit-checks.service';
 import { resolveEffectiveBookingServices } from '../bookings/effective-booking-services';
 import {
   utcToZonedDateStr,
@@ -2749,7 +2750,10 @@ export class QueueService {
   ): Promise<QueueEntryDetailDto> {
     const session = await this.prisma.serviceSession.findUnique({
       where: { id: sessionId },
-      include: { queueEntry: true },
+      include: {
+        queueEntry: true,
+        service: { select: { durationMinutes: true } },
+      },
     });
     if (!session) {
       throw new AppException(
@@ -2798,6 +2802,25 @@ export class QueueService {
         ? await this.walkInOffers(session)
         : [];
 
+    // Closed hours or days late because nobody tapped "done": the visit ended when it was due to end,
+    // so the shop's reports show it on its own day and not as a service that lasted a week.
+    const now = new Date();
+    const startedAt = session.queueEntry.serviceStartedAt;
+    const plannedEnd = startedAt
+      ? new Date(
+          startedAt.getTime() +
+            this.reservations.occupiedMinutes(
+              session.service?.durationMinutes,
+              session.queueEntry.addOnMinutes,
+            ) *
+              60_000,
+        )
+      : now;
+    const endedAt =
+      now.getTime() - plannedEnd.getTime() > FORGOTTEN_SERVICE_HOURS * 3_600_000
+        ? plannedEnd
+        : now;
+
     const finish = (candidates: typeof offers) =>
       this.prisma.$transaction(async (tx) => {
         const applied = await this.claimWalkInOffer(
@@ -2810,7 +2833,7 @@ export class QueueService {
           where: { id: sessionId, status: ServiceSessionStatus.ACTIVE },
           data: {
             status: ServiceSessionStatus.COMPLETED,
-            endedAt: new Date(),
+            endedAt,
             ...(discountAmount > 0
               ? { discountAmount, discountByUserId: userId }
               : {}),
@@ -2829,7 +2852,7 @@ export class QueueService {
           where: { id: session.queueEntryId },
           data: {
             status: QueueEntryStatus.COMPLETED,
-            serviceCompletedAt: new Date(),
+            serviceCompletedAt: endedAt,
           },
         });
 
