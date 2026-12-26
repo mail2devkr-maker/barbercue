@@ -128,9 +128,33 @@ it('switches between grid and list', async () => {
   expect(tree.root.findByProps({ 'data-layout': 'list' })).toBeDefined();
 });
 
-it('never uses stock pictures beside one salon’s services, only in the cross-salon catalogue', async () => {
+const artwork = (node) => node.findAll((n) => n.props['data-artwork'] !== undefined).map((n) => n.props['data-artwork']);
+const cardOf = (name) => cards().find((c) => textOf(c.find(has('name'))) === name);
+
+it('shows a picture of each kind of service on cards, Quick Picks and the cart, and says it is illustrative', async () => {
+  await render({ popularIds: ['bt'], initial: ['fa'] });
+  expect(artwork(cardOf("Men's Haircut"))).toEqual(['service-classic-haircut']);
+  expect(artwork(cardOf("Women's Haircut"))).toEqual(['service-womens-haircut']);
+  expect(artwork(tree.root.find(has('quickCard')))).toEqual(['beard-flagship']);
+  expect(artwork(cart())).toEqual(['process-facial']);
+  expect(JSON.stringify(tree.toJSON())).toContain('not this salon’s own work');
+  await act(async () => tree.root.findByProps({ type: 'radio', value: 'list' }).props.onChange());
+  expect(artwork(cardOf('Beard Trim'))).toEqual(['beard-flagship']);
+});
+
+it('keeps the icon, with no description, where no picture fits', async () => {
   await render();
-  expect(tree.root.findAll((n) => n.props['data-artwork'] !== undefined)).toHaveLength(0);
+  for (const name of ['Full Arms Waxing', 'Kids Haircut']) {
+    expect(artwork(cardOf(name))).toEqual([]);
+    expect(cardOf(name).props['aria-describedby']).toBeUndefined();
+  }
+  const card = cardOf('Beard Trim');
+  expect(card.find(has('thumb')).props.id).toBe(card.props['aria-describedby']);
+});
+
+it('does not mention photos when a menu has none', async () => {
+  await render({ services: [menu[4]] });
+  expect(JSON.stringify(tree.toJSON())).not.toContain('illustrative');
 });
 
 it('labels cross-salon amounts as "From", since no salon is chosen yet', async () => {

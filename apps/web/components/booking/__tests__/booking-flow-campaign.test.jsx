@@ -10,6 +10,7 @@ import { rememberCampaign, recallCampaign, CAMPAIGN_TTL_MS } from '../../../lib/
 const TOKEN = 'oLeUkicJNsEw6HKmYc_xP3uXRdJ-oxESwdPlmlErmuM';
 const KEY = 'in/patna/fade-house';
 
+jest.mock('../../editorial/EditorialImage', () => ({ EditorialImage: () => null }));
 jest.mock('../../../lib/api', () => ({ apiFetch: jest.fn(), ApiError: class ApiError extends Error {} }));
 jest.mock('../../../lib/auth-context', () => ({
   useAuth: () => ({ status: 'authenticated', user: { audience: 'CUSTOMER' }, googleLogin: jest.fn() }),

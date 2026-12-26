@@ -125,6 +125,10 @@ by the real photography above: `hero/hero-editorial-band.svg`, `services/barber/
    a photograph of any specific listed business. On the booking page banner in particular, the
    photograph and the real salon's name/address are kept visually and structurally separate for this
    reason.
+4. Service menus (owner's request, 2026-12-25): on the "Select Services" step of booking and the Live
+   Queue, each service may show a picture of that KIND of service (`lib/service-artwork.ts`). The
+   screen must say that the photos are illustrative and not the salon's own work, and a service
+   without a picture that fits its treatment and audience keeps its category icon.
 
 ## Remaining backlog (explicitly not complete)
 

@@ -11,7 +11,8 @@ import { getEditorialAsset } from "../../lib/editorial/manifest";
  * reserved aspect ratio from the manifest's own width/height so nothing shifts while it loads.
  *
  * This component must never be pointed at a real salon's context (a listing card, a profile
- * gallery) — see ASSET_PROVENANCE.md's truth boundary. It exists for the editorial/marketing
+ * gallery) — see ASSET_PROVENANCE.md's truth boundary, and its one labelled exception, the service
+ * menu. It exists for the editorial/marketing
  * surfaces named in the launch mission: landing hero, service discovery, category education, the
  * owner "For Shops" section.
  */

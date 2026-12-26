@@ -639,7 +639,7 @@ export function BookingFlow({
   // Both steps stay mounted and only one is shown, so going back keeps the search and filters, and
   // changing a service still clears a stale barber/date/time exactly as before.
   return (
-    <div className={flow.flow} ref={topRef} tabIndex={-1}>
+    <div className={flow.flow} data-service-stage={stage} ref={topRef} tabIndex={-1}>
       <BookingSteps labels={STEPS} current={stage === "services" ? 0 : selectedSlot ? 2 : 1} />
 
       <div hidden={stage !== "services"}>
