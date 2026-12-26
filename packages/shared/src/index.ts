@@ -57,6 +57,8 @@ export * from './talent-instant';
 export * from './visitor-intelligence';
 
 export * from './growth-ai';
+export * from './lead-intel-keywords';
+export * from './lead-intel';
 export * from './connect';
 
 export * from './india-cities';
@@ -65,6 +67,7 @@ export * from './pay';
 export * from './company-documents';
 export * from './problem-reports';
 export * from './video-studio';
+export * from './ai-studio';
 export * from './recommended-shops';
 export * from './known-customers';
 export * from './customer-invites';

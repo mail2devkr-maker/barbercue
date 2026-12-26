@@ -51,11 +51,13 @@ import { LegalModule } from './legal/legal.module';
 import { ShopModule } from './shop/shop.module';
 import { CommerceModule } from './commerce/commerce.module';
 import { GrowthModule } from './growth/growth.module';
+import { LeadIntelModule } from './lead-intel/lead-intel.module';
 import { OnboardingModule } from './onboarding/onboarding.module';
 import { CrmModule } from './crm/crm.module';
 import { FieldTrackingModule } from './field-tracking/field-tracking.module';
 import { VisitorIntelModule } from './visitor-intel/visitor-intel.module';
 import { VideoStudioModule } from './video-studio/video-studio.module';
+import { AiStudioModule } from './ai-studio/ai-studio.module';
 import { WorkModule } from './work/work.module';
 import { TalentModule } from './talent/talent.module';
 import { HomeModule } from './home/home.module';
@@ -105,6 +107,7 @@ import { ProfessionalCommitmentsModule } from './common/professional-commitments
     // FastQue Direct Commerce (off unless FASTQUE_DIRECT_COMMERCE_ENABLED=true).
     CommerceModule,
     GrowthModule,
+    LeadIntelModule,
     SalonsModule,
     RealtimeModule,
     PremiumModule,
@@ -119,6 +122,7 @@ import { ProfessionalCommitmentsModule } from './common/professional-commitments
     FieldTrackingModule,
     VisitorIntelModule,
     VideoStudioModule,
+    AiStudioModule,
     AdminModule,
     DashboardBookingsModule,
     DashboardCustomersModule,

@@ -28,6 +28,7 @@ import { subscribeQueueArrivalNavigation } from '../lib/queue-push-navigation';
 import { OwnerArrivalPromptCoordinator } from '../components/owner/OwnerArrivalPromptCoordinator';
 import { statusBarStyleFor, useThemedStyles, useThemeTokens, type ThemeTokens } from '../lib/theme-mode';
 import { hiText } from '../lib/hi-text';
+import { useStudioEnabled } from '../lib/ai-studio';
 
 export type OwnerTabParamList = {
   OwnerDashboardTab: undefined;
@@ -55,7 +56,7 @@ type BusinessPanel = NonNullable<NonNullable<OwnerShopStackParamList['OwnerBusin
 
 // Same groups, order and wording as the website's sidebar (apps/web/components/owner/owner-nav.ts).
 // The few sections the app has no page for open on the website.
-function ownerMenuSections(hi: boolean, nav: () => TabNav | null, shopId: () => string | null): AppMenuSection[] {
+function ownerMenuSections(hi: boolean, nav: () => TabNav | null, shopId: () => string | null, studio: boolean): AppMenuSection[] {
   const L = (en: string, hin: string) => (hi ? hiText(hin) : en);
   const tab = (name: string, params?: object) => () => nav()?.navigate(name, params);
   const shop = (screen: string, params?: object) => () => nav()?.navigate('OwnerShopTab', { screen, params, initial: false });
@@ -104,6 +105,7 @@ function ownerMenuSections(hi: boolean, nav: () => TabNav | null, shopId: () => 
         { key: 'analytics', label: L('Analytics', 'एनालिटिक्स'), onPress: panel('analytics') },
         { key: 'report', label: L('Revenue', 'आय'), onPress: panel('report') },
         { key: 'insights', label: L('Quick Insights', 'क्विक इनसाइट्स'), onPress: panel('insights') },
+        ...(studio ? [{ key: 'ai-studio', label: L('AI Marketing Studio', 'AI मार्केटिंग स्टूडियो'), onPress: shop('OwnerStudio') }] : []),
         { key: 'qr', label: L('Marketing: shop link & QR poster', 'मार्केटिंग: दुकान का लिंक और QR पोस्टर'), onPress: shop('OwnerQrPoster') },
         { key: 'sources', label: L('Booking Sources', 'बुकिंग कहाँ से आई'), onPress: panel('sources') },
         { key: 'offers', label: L('Offers', 'ऑफ़र'), onPress: panel('offers') },
@@ -211,6 +213,7 @@ function OwnerTabs() {
   const unreadCount = useUnreadNotificationCount();
   const { t, language } = useLanguage();
   const { selectedSalonId } = useSalon();
+  const studio = useStudioEnabled(selectedSalonId);
   const [menuOpen, setMenuOpen] = useState(false);
   const tabNav = useRef<TabNav | null>(null);
   // Owner report (16 Nov): on phones with Android's back/home bar the 5 tabs sat underneath it. The
@@ -287,7 +290,7 @@ function OwnerTabs() {
       visible={menuOpen}
       onClose={() => setMenuOpen(false)}
       title={readsHindi(language) ? hiText('मेन्यू') : 'Menu'}
-      sections={ownerMenuSections(readsHindi(language), () => tabNav.current, () => selectedSalonId)}
+      sections={ownerMenuSections(readsHindi(language), () => tabNav.current, () => selectedSalonId, studio)}
     />
     <ThemeFab tabBarHeight={60 + insets.bottom} includeBottomInset />
     <AssistantFab tabBarHeight={60 + insets.bottom} includeBottomInset onOpen={() => navigationRef.navigate('OwnerAccountTab', { screen: 'Assistant', initial: false, params: { salonId: selectedSalonId ?? undefined } })} />

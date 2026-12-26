@@ -1,0 +1,11 @@
+.form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 14px; max-width: 720px; }
+.form label { display: grid; gap: 4px; font-size: 0.9rem; font-weight: 600; }
+.form input:not([type="checkbox"]), .form textarea { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--bc-border); border-radius: 10px; background: transparent; color: inherit; font: inherit; }
+.form fieldset { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 6px; border: 1px solid var(--bc-border); border-radius: 12px; padding: 12px; }
+.form .check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; min-height: 32px; }
+.form .check input { width: 18px; height: 18px; flex: none; margin-top: 2px; }
+.wide { grid-column: 1 / -1; }
+.form .trap { position: absolute; left: -9999px; }
+.form button { grid-column: 1 / -1; justify-self: start; min-height: 48px; padding: 0 24px; border: 0; border-radius: 999px; background: var(--bc-brand-gradient, #f2295c); color: #fff; font: inherit; font-weight: 800; cursor: pointer; }
+.form button:disabled { opacity: 0.6; }
+.sent { padding: 16px; border-radius: 12px; background: #dcf1e3; color: #1d5c34; font-weight: 700; max-width: 720px; }

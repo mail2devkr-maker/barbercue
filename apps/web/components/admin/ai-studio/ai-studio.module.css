@@ -1,0 +1,29 @@
+/* AI Marketing Studio. Colours come only from the admin shell's --os-* tokens (light and dark). */
+.page { max-width: var(--fq-page-max-width, 880px); margin: 0 auto; padding: 24px 16px 64px; display: grid; gap: 16px; color: var(--os-ink); }
+.title { margin: 0; font-size: 1.7rem; }
+.subtitle { margin: 0; font-size: 1.2rem; }
+.lead { margin: 6px 0 0; color: var(--os-muted); }
+.muted { color: var(--os-muted); font-size: 0.85rem; margin: 0; }
+.card { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--os-border); border-radius: 14px; background: var(--os-surface); color: var(--os-ink); min-width: 0; }
+.notice { padding: 12px 16px; border-radius: 12px; border: 1px solid #f2c94c; background: var(--os-surface); line-height: 1.5; }
+.numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.numbers > div { display: grid; align-content: start; gap: 2px; padding: 12px 14px; border: 1px solid var(--os-border); border-radius: 12px; background: var(--os-surface); min-width: 0; overflow-wrap: anywhere; }
+.fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; min-width: 0; }
+.label { font-weight: 600; }
+.chips, .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.chip { display: inline-flex; align-items: center; min-height: 40px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--os-border-strong); cursor: pointer; font-weight: 600; }
+.chip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.chip:focus-within { box-shadow: var(--os-focus); }
+.chipOn { border-color: var(--os-brand); background: var(--os-brand-soft); color: var(--os-brand-soft-ink); }
+.input { width: 100%; padding: 10px 12px; border: 1px solid var(--os-border-strong); border-radius: 10px; font: inherit; background: var(--os-surface-2); color: var(--os-ink); box-sizing: border-box; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; align-items: end; }
+.field { display: grid; gap: 6px; min-width: 0; }
+.check { display: flex; gap: 10px; align-items: center; min-height: 40px; }
+.check input { width: 20px; height: 20px; accent-color: var(--os-brand); }
+.btn, .btnGhost { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 18px; border-radius: 999px; font: inherit; font-weight: 700; cursor: pointer; width: fit-content; }
+.btn { border: 0; background: var(--bc-brand-gradient, linear-gradient(100deg, #f2295c, #ff7a3d)); color: #fff; }
+.btnGhost { border: 1px solid var(--os-border-strong); background: transparent; color: inherit; }
+.btn:disabled, .btnGhost:disabled { opacity: 0.55; cursor: not-allowed; }
+.error, .ok { margin: 0; padding: 10px 14px; border-radius: 10px; font-weight: 600; }
+.error { background: var(--os-bad-bg); color: var(--os-bad-ink); }
+.ok { background: var(--os-info-bg); color: var(--os-info-ink); }

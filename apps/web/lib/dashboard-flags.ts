@@ -66,6 +66,18 @@ export function growthAiLinksEnabled(env: string | undefined = process.env.NEXT_
   return env === "true";
 }
 
+/** Lead Intelligence (finding salons to onboard) in the admin sidebar. Keep OFF until the backend runs
+ *  with LEAD_INTEL_ENABLED=true (the API answers 404 until then). */
+export function leadIntelLinksEnabled(env: string | undefined = process.env.NEXT_PUBLIC_LEAD_INTEL_ENABLED): boolean {
+  return env === "true";
+}
+
+/** The public "ask FastQue to call me" page for salon owners. Keep OFF until the backend runs with
+ *  LEAD_INTEL_ENQUIRY_ENABLED=true (the page answers 404 while this is off). */
+export function salonEnquiryEnabled(env: string | undefined = process.env.NEXT_PUBLIC_SALON_ENQUIRY_ENABLED): boolean {
+  return env === "true";
+}
+
 /** Map tiles. Defaults to OpenStreetMap's public tiles (fine for development; set a commercial
  *  provider for production traffic — OSM's tile policy forbids heavy use). */
 export const MAP_TILE_URL = process.env.NEXT_PUBLIC_MAP_TILE_URL ?? "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";

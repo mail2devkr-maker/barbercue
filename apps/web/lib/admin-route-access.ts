@@ -1,4 +1,4 @@
-import { Role, canManageCompanyDocuments, canManageProblemReports, canUseVideoStudio, hasAdminPermission } from "@barbercue/shared";
+import { Role, canUseAiStudioAdmin, canManageCompanyDocuments, canManageProblemReports, canUseVideoStudio, hasAdminPermission } from "@barbercue/shared";
 
 const INTERNAL_ADMIN_ROLES: ReadonlySet<Role> = new Set([
   Role.PLATFORM_ADMIN,
@@ -46,6 +46,8 @@ export function canOpenAdminPath(roles: Role[], pathname: string, delegated: rea
   if (pathname.startsWith("/dashboard/admin/commerce")) return true;
   // Growth AI: every internal admin may open it; the server answers 403 unless they hold a Growth role.
   if (pathname.startsWith("/dashboard/admin/growth")) return true;
+  // Lead Intelligence: mirrors GET admin/lead-intelligence/* (PLATFORM_ADMIN, CO_FOUNDER, SALES_ADMIN, PLATFORM_VIEWER).
+  if (pathname.startsWith("/dashboard/admin/lead-intelligence")) return superAdmin || coFounder || sales || roles.includes(Role.PLATFORM_VIEWER);
   if (pathname.startsWith("/dashboard/admin/inventory")) {
     return superAdmin || coFounder || roles.includes(Role.PLATFORM_VIEWER);
   }
@@ -75,6 +77,8 @@ export function canOpenAdminPath(roles: Role[], pathname: string, delegated: rea
   if (pathname.startsWith("/dashboard/admin/company-documents")) return canManageCompanyDocuments(roles);
   // FastQue Issue DropBox inbox: mirrors admin/problem-reports/* (PROBLEM_REPORT_ADMIN_ROLES).
   if (pathname.startsWith("/dashboard/admin/issue-dropbox")) return canManageProblemReports(roles);
+  // The owners' AI Marketing Studio: mirrors admin/ai-studio (AI_STUDIO_ADMIN_ROLES).
+  if (pathname.startsWith("/dashboard/admin/ai-studio")) return canUseAiStudioAdmin(roles);
   // Every generation is paid, so only the roles the backend allows (platform admin, co-founder).
   if (pathname.startsWith("/dashboard/admin/video-studio")) return canUseVideoStudio(roles);
   // Salon onboarding review queue: mirrors GET admin/onboarding-applications (decisions stay PLATFORM_ADMIN / CO_FOUNDER server-side).
