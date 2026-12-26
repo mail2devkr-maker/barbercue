@@ -214,7 +214,7 @@ export function WalkInJoinFlow({ salonId, services, currency = null, countryCode
   }
 
   return (
-    <div className={flow.flow} ref={topRef} tabIndex={-1}>
+    <div className={flow.flow} data-service-stage={stage} ref={topRef} tabIndex={-1}>
       {pendingFeedbackId && <QueueFeedbackCard entryId={pendingFeedbackId} />}
       <BookingSteps labels={STEPS} current={stage === "services" ? 0 : resolveContactInput(contactName, contactPhone).ok ? 2 : 1} />
       <div hidden={stage !== "services"}>

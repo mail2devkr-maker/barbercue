@@ -8,6 +8,7 @@ import { apiFetch } from "../../lib/api";
 import { talentLinksEnabled } from "../../lib/dashboard-flags";
 import { useAuth } from "../../lib/auth-context";
 import { useCrmMe } from "../../lib/crm";
+import { EmployeeLogo, EmployeePortalBar } from "./EmployeePortalBar";
 import s from "./crm.module.css";
 
 const CrmMeContext = createContext<CrmMeDto | null>(null);
@@ -71,12 +72,9 @@ export function CrmShell({ title, eyebrow = "FastQue / Employee workspace", sub,
     <CrmMeContext.Provider value={me}>
       <div className={s.frame}>
         <aside className={`${s.side} ${open ? s.sideOpen : ""}`} aria-label="CRM navigation">
-          <Link href="/employee" className={s.brand} onClick={() => setOpen(false)}>
-            <strong translate="no">
-              ◆ Fast<em>Que</em>
-            </strong>
-            <span>FIELD OPERATIONS</span>
-          </Link>
+          <EmployeeLogo className={s.brand} onClick={() => setOpen(false)}>
+            <span className={s.brandTag}>FIELD OPERATIONS</span>
+          </EmployeeLogo>
           {NAV.map((item, i) => {
             const header = item.group && item.group !== NAV[i - 1]?.group ? item.group : null;
             return (
@@ -100,9 +98,12 @@ export function CrmShell({ title, eyebrow = "FastQue / Employee workspace", sub,
         </aside>
         {open && <div className={s.overlay} style={{ zIndex: 1140, background: "rgba(5,3,10,0.5)" }} onClick={() => setOpen(false)} aria-hidden="true" />}
         <main className={s.main}>
-          <div className={s.head}>
+          <EmployeePortalBar
+            inShell
+            menu={<button type="button" className={`${s.btn} ${s.btnSm} ${s.menuBtn}`} onClick={() => setOpen(true)} aria-label="Open menu" aria-expanded={open}>☰</button>}
+          />
+          <div className={`${s.head} ${s.headWithControls}`}>
             <div>
-              <button type="button" className={`${s.btn} ${s.btnSm} ${s.menuBtn}`} onClick={() => setOpen(true)} aria-label="Open menu">☰ Menu</button>
               <div className={s.eyebrow}>{eyebrow}</div>
               <h1 className={s.title}>{title}</h1>
               {sub && <p className={s.sub}>{sub}</p>}

@@ -1,0 +1,20 @@
+/* Employee portal logo and controls. Always dark, like the portal sidebar, so the cream logo lettering stays readable.
+   No backdrop-filter here: it would trap the notification panel, which is position: fixed on phones. */
+.logo { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; text-decoration: none; }
+/* The light theme puts the logo on a dark tile; the portal surfaces are already dark, so no tile here. */
+.logo img { background: none !important; padding: 0 !important; }
+.logo:focus-visible { outline: 2px solid #ff7a3d; outline-offset: 3px; border-radius: 8px; }
+.bar { display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px clamp(14px, 4vw, 52px); background: #0f0c14; color: #f5f0fb; border-bottom: 1px solid rgba(255, 255, 255, 0.09); position: relative; z-index: 40; }
+.controls { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+/* The notification panel is a light (or themed) surface: do not inherit the bar's cream text. */
+.controls [role="menu"] { color: var(--bc-ink); }
+
+/* Inside CrmShell on wide screens: only the controls, level with the page heading. */
+@media (min-width: 861px) {
+  .inShell { position: absolute; top: 26px; right: 28px; min-height: 40px; padding: 0; border: 0; background: none; }
+  .inShell .barLogo { display: none; }
+}
+@media (max-width: 860px) {
+  .inShell { position: sticky; top: 0; margin: -16px -16px 16px; padding: 8px 16px; }
+}
+@media print { .bar { display: none; } }

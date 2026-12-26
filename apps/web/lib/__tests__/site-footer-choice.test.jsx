@@ -20,4 +20,8 @@ it("picks the footer by page", () => {
   expect(shown("/work")).toBe("short");
   expect(shown("/account/bookings")).toBeNull();
   expect(shown("/dashboard/salons/s1")).toBeNull();
+  expect(shown("/employee")).toBeNull();
+  expect(shown("/employee/onboarding/new")).toBeNull();
+  expect(shown("/employee/login")).toBe("short");
+  expect(shown("/employees")).toBe("short");
 });

@@ -131,6 +131,7 @@ export function ServiceDashboard({
 
   const money = (amount: number) => formatMoney(amount, currency, countryCode);
   const entries = useMemo(() => toDashboardEntries(services, salonType), [services, salonType]);
+  const hasPhotos = useMemo(() => entries.some((e) => serviceArtworkId(e) !== null), [entries]);
   const byId = useMemo(() => new Map(entries.map((e) => [e.service.id, e])), [entries]);
   const popular = useMemo(() => popularIds.filter((serviceId) => byId.has(serviceId)), [popularIds, byId]);
   const popularSet = useMemo(() => new Set(popular), [popular]);
@@ -188,7 +189,7 @@ export function ServiceDashboard({
           return (
             <li key={serviceId}>
               <button type="button" className={styles.quickCard} aria-pressed={isSelected} disabled={disabled || (atLimit && !isSelected)} onClick={() => onToggle(serviceId)}>
-                <Thumb entry={entry} photos={catalogue} />
+                <Thumb entry={entry} sizes="160px" />
                 <span className={styles.quickName}>{entry.name}</span>
                 <span className={styles.quickPrice}>{cardPrice(entry)}</span>
                 <span className={styles.round} aria-hidden="true">{isSelected ? "✓" : "+"}</span>
@@ -293,8 +294,8 @@ export function ServiceDashboard({
                 {[{ id: "all" as const, label: "All Services", count: view.total }, ...view.parents].map((c) => {
                   const active = c.id === "all" ? filters.parent === null : filters.parent === c.id;
                   return (
-                    <button key={c.id} type="button" data-category-chip="" className={styles.tile} aria-pressed={active} onClick={() => change({ parent: c.id === "all" ? null : c.id, subcategory: null })}>
-                      <ServiceCategoryIcon id={c.id} size={26} />
+                    <button key={c.id} type="button" data-category-chip="" className={styles.tile} data-parent={c.id} aria-pressed={active} onClick={() => change({ parent: c.id === "all" ? null : c.id, subcategory: null })}>
+                      <ServiceCategoryIcon id={c.id} size={22} />
                       <span>{c.label}</span>
                       <small>({c.count})</small>
                     </button>
@@ -309,12 +310,12 @@ export function ServiceDashboard({
           <div className={styles.browse} data-sidebar={view.parents.length > 1 || undefined}>
             {view.parents.length > 1 && (
               <nav className={styles.sidebar} aria-label="Service categories">
-                <button type="button" className={styles.sideLink} aria-current={filters.parent === null ? "true" : undefined} onClick={() => change({ parent: null, subcategory: null })}>
+                <button type="button" className={styles.sideLink} data-parent="all" aria-current={filters.parent === null ? "true" : undefined} onClick={() => change({ parent: null, subcategory: null })}>
                   <ServiceCategoryIcon id="all" size={20} /><span>All Services</span><small>{view.total}</small>
                 </button>
                 {view.parents.map((c) => (
                   <div key={c.id}>
-                    <button type="button" className={styles.sideLink} aria-current={filters.parent === c.id ? "true" : undefined} onClick={() => change({ parent: c.id, subcategory: null })}>
+                    <button type="button" className={styles.sideLink} data-parent={c.id} aria-current={filters.parent === c.id ? "true" : undefined} onClick={() => change({ parent: c.id, subcategory: null })}>
                       <ServiceCategoryIcon id={c.id} size={20} /><span>{c.label}</span><small>{c.count}</small>
                     </button>
                     {filters.parent === c.id && view.subcategories.length > 1 && (
@@ -354,9 +355,12 @@ export function ServiceDashboard({
               {filters.parent && view.subcategories.length > 1 && (
                 <SubcategoryButtons className={styles.subChips} options={view.subcategories} value={filters.subcategory} onPick={(subcategory) => change({ subcategory })} />
               )}
-              <p id={`${id}-count`} className={styles.count} aria-live="polite">
-                {filtered ? `${shown.length} of ${services.length} services` : `${services.length} services`}
-              </p>
+              <div className={styles.countRow}>
+                <p id={`${id}-count`} className={styles.count} aria-live="polite">
+                  {filtered ? `${shown.length} of ${services.length} services` : `${services.length} services`}
+                </p>
+                {hasPhotos && <p className={styles.photoNote}>{catalogue ? "Photos are illustrative." : "Photos are illustrative, not this salon’s own work."}</p>}
+              </div>
               {services.length === 0 && <p className={styles.empty}>No services available.</p>}
               {services.length > 0 && shown.length === 0 && (
                 <p className={styles.empty}>
@@ -370,8 +374,8 @@ export function ServiceDashboard({
                   const { service } = entry;
                   const isSelected = selectedIds.has(service.id);
                   return (
-                    <button key={service.id} type="button" className={styles.card} aria-pressed={isSelected} disabled={disabled || (atLimit && !isSelected)} onClick={() => onToggle(service.id)}>
-                      <Thumb entry={entry} photos={catalogue} />
+                    <button key={service.id} type="button" className={styles.card} data-parent={entry.parent} aria-pressed={isSelected} aria-describedby={serviceArtworkId(entry) ? `${id}-photo-${service.id}` : undefined} disabled={disabled || (atLimit && !isSelected)} onClick={() => onToggle(service.id)}>
+                      <Thumb entry={entry} id={`${id}-photo-${service.id}`} sizes={layout === "list" ? "72px" : "(max-width: 620px) 100px, 340px"} />
                       <span className={styles.name}>{service.name}</span>
                       <span className={styles.tags}>
                         {popularSet.has(service.id) && <span className={styles.popular}>Popular</span>}
@@ -412,7 +416,7 @@ export function ServiceDashboard({
               <ul id={`${id}-cart`} className={styles.cartItems}>
                 {selected.map((entry) => (
                   <li key={entry.service.id}>
-                    <Thumb entry={entry} photos={catalogue} />
+                    <Thumb entry={entry} sizes="48px" />
                     <span className={styles.cartName}>
                       {entry.service.name}
                       <small>{minutesText(entry.service.durationMinutes, entry.service.durationMax)}</small>
@@ -449,11 +453,15 @@ export function ServiceDashboard({
   );
 }
 
-function Thumb({ entry, photos }: { entry: DashboardEntry; photos: boolean }) {
-  const artwork = photos ? serviceArtworkId(entry) : null;
+/**
+ * A picture of this kind of service, else its category icon. Hidden from the reading order, because
+ * the name beside it says the same; cards point to it with aria-describedby, which reads its alt text.
+ */
+function Thumb({ entry, id, sizes }: { entry: DashboardEntry; id?: string; sizes: string }) {
+  const artwork = serviceArtworkId(entry);
   return (
-    <span className={styles.thumb} data-parent={entry.parent} aria-hidden="true">
-      {artwork ? <EditorialImage id={artwork} fill sizes="120px" /> : <ServiceCategoryIcon id={entry.parent} size={30} />}
+    <span id={id} className={styles.thumb} data-parent={entry.parent} data-photo={artwork ? "" : undefined} aria-hidden="true">
+      {artwork ? <EditorialImage id={artwork} fill sizes={sizes} /> : <ServiceCategoryIcon id={entry.parent} size={30} />}
     </span>
   );
 }

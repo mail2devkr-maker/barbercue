@@ -12,10 +12,13 @@ export const OWNER_SHELL_PATH = /^\/dashboard\/(salons\/[^/]+|admin)(\/.*)?$/;
 // sidebar, top bar (brand, search, city, notifications, theme) and bottom nav, so the marketing
 // header/footer step aside there too (Issue DropBox #6: a fresh screen for customers).
 export const CUSTOMER_SHELL_PATH = /^\/account(\/.*)?$/;
+// Field employee portal (/employee/...): its own sidebar, logo and controls (components/crm/CrmShell,
+// components/crm/EmployeePortalBar). The sign-in page keeps the public header and footer.
+export const EMPLOYEE_SHELL_PATH = /^\/employee(?!\/login(?:\/|$))(\/.*)?$/;
 
 /** `children` is the homepage footer; every other page gets `compact`; app shells get neither. */
 export function HideOnOwnerShell({ children, compact }: { children: ReactNode; compact?: ReactNode }) {
   const pathname = usePathname();
-  if (pathname === "/style-advisor" || OWNER_SHELL_PATH.test(pathname) || CUSTOMER_SHELL_PATH.test(pathname)) return null;
+  if (pathname === "/style-advisor" || OWNER_SHELL_PATH.test(pathname) || CUSTOMER_SHELL_PATH.test(pathname) || EMPLOYEE_SHELL_PATH.test(pathname)) return null;
   return <>{pathname === "/" ? children : (compact ?? children)}</>;
 }
