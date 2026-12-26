@@ -13,7 +13,7 @@ import b from "./employee-portal-bar.module.css";
 /** FastQue logo inside the employee portal. It always leads to the employee dashboard, never the public site. */
 export function EmployeeLogo({ className = "", onClick, children }: { className?: string; onClick?: () => void; children?: ReactNode }) {
   return (
-    <Link href="/employee" className={`${b.logo} ${className}`} aria-label="FastQue employee dashboard" onClick={onClick} data-keep-colors>
+    <Link href="/employee" className={`${b.logo} ${className}`} aria-label="FastQue employee dashboard" onClick={onClick}>
       <BrandLockup compact canonicalArtwork />
       {children}
     </Link>

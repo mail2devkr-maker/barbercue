@@ -22,8 +22,10 @@
 }
 .embedded { display: block; min-height: 0; background: transparent; border-radius: 18px; padding: 4px; }
 .frame a { color: inherit; }
+/* globals.css hides body overflow, which stops position: sticky; clip keeps the sidebar and phone bar pinned (portal only). */
+body:has(.side) { overflow-x: clip; overflow-y: visible; }
 .side { position: sticky; top: 0; height: 100vh; height: 100dvh; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.18) transparent; display: flex; flex-direction: column; gap: 4px; padding: 20px 14px; border-right: 1px solid var(--c-line); background: rgba(15, 12, 20, 0.9); }
-.brand { display: grid; gap: 2px; padding: 4px 10px 18px; text-decoration: none; }
+.brand { padding: 4px 10px 18px; text-decoration: none; }
 .brandTag { font-size: 0.62rem; letter-spacing: 0.2em; color: var(--c-muted); font-weight: 800; }
 .navGroup { margin: 14px 10px 4px; font-size: 0.62rem; letter-spacing: 0.16em; color: var(--c-faint); font-weight: 900; text-transform: uppercase; }
 .navItem { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 42px; padding: 0 12px; border-radius: 12px; text-decoration: none; font-weight: 700; font-size: 0.9rem; color: var(--c-muted); border: 1px solid transparent; }
