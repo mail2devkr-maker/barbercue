@@ -18,6 +18,7 @@ import {
 import { ApiError, NativeUploadError, apiFetch, apiUploadImage, getApiBaseUrl } from '../api';
 import { isFieldTrackingEnabled } from '../feature-flags';
 import { hasExpoNativeModule } from '../native-availability';
+import { fieldText } from './field-hindi';
 import { EMPTY_TRAIL, considerFix, type RawFix } from './field-rules';
 import * as store from './field-store';
 
@@ -243,10 +244,10 @@ async function remindNextDay(nextStartAt: string | null): Promise<void> {
   await Notifications.cancelScheduledNotificationAsync(REMINDER_ID).catch(() => undefined);
   if (!nextStartAt || Date.parse(nextStartAt) <= Date.now()) return;
   if (Platform.OS === 'android')
-    await Notifications.setNotificationChannelAsync(CHANNEL_ID, { name: 'Working day reminders', importance: Notifications.AndroidImportance.DEFAULT });
+    await Notifications.setNotificationChannelAsync(CHANNEL_ID, { name: fieldText('Working day reminders'), importance: Notifications.AndroidImportance.DEFAULT });
   await Notifications.scheduleNotificationAsync({
     identifier: REMINDER_ID,
-    content: { title: 'Your FastQue working day starts now', body: 'Open the app so your visits can be recorded.' },
+    content: { title: fieldText('Your FastQue working day starts now'), body: fieldText('Open the app so your visits can be recorded.') },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(nextStartAt), channelId: CHANNEL_ID },
   }).catch(() => undefined);
 }
@@ -261,8 +262,8 @@ async function startUpdates(s: store.StoredSession): Promise<void> {
     pausesUpdatesAutomatically: false,
     showsBackgroundLocationIndicator: true,
     foregroundService: {
-      notificationTitle: 'FastQue location is on',
-      notificationBody: `Recording your work location until ${clock(s.endsAt)}. Sign out to stop.`,
+      notificationTitle: fieldText('FastQue location is on'),
+      notificationBody: fieldText('Recording your work location until {0}. Sign out to stop.', clock(s.endsAt)),
       notificationColor: '#f20a83',
       killServiceOnDestroy: false,
     },

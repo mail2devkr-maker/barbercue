@@ -7,9 +7,11 @@ import { useNavigation } from '@react-navigation/native';
 import { PremiumButton, PremiumScreen } from '../../components/ui';
 import { ApiError } from '../../lib/api';
 import { useAuth } from '../../lib/auth-context';
+import { fieldText as ft } from '../../lib/field/field-hindi';
 import { choosePictureSize } from '../../lib/field/field-rules';
 import type { StoredVisit } from '../../lib/field/field-store';
 import { submitVisit, type VisitOutcome } from '../../lib/field/field-tracking';
+import { useLanguage } from '../../lib/language-context';
 import { font, fontSize, radius, space } from '../../lib/theme';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
 
@@ -20,6 +22,7 @@ interface Shot { uri: string; visit: StoredVisit }
 /** Live camera only: there is deliberately no way to pick a picture from the gallery. */
 export default function CaptureVisitScreen() {
   const styles = useThemedStyles(makeStyles);
+  useLanguage(); // draws the page again when the language changes
   const navigation = useNavigation();
   const { user } = useAuth();
   const camera = useRef<CameraView>(null);
@@ -116,15 +119,15 @@ export default function CaptureVisitScreen() {
     const r = outcome.status === 'sent' ? outcome.result : null;
     return (
       <PremiumScreen>
-        <Text accessibilityRole="header" style={styles.title}>{r ? 'Visit recorded' : 'Visit saved on this phone'}</Text>
+        <Text accessibilityRole="header" style={styles.title}>{ft(r ? 'Visit recorded' : 'Visit saved on this phone')}</Text>
         <Text style={styles.text}>
           {!r
-            ? 'There is no internet right now. It will be sent by itself when you are back online and the app is open.'
+            ? ft('There is no internet right now. It will be sent by itself when you are back online and the app is open.')
             : r.matched === 'NONE'
-              ? 'No registered salon was found at this place. The visit is saved as a new storefront.'
-              : `${r.shopName}${r.distanceMeters === null ? '' : `, ${Math.round(r.distanceMeters)} m away`}`}
+              ? ft('No registered salon was found at this place. The visit is saved as a new storefront.')
+              : r.distanceMeters === null ? r.shopName : ft('{0}, {1} m away', r.shopName, Math.round(r.distanceMeters))}
         </Text>
-        <PremiumButton title="Done" onPress={() => navigation.goBack()} style={styles.gap} />
+        <PremiumButton title={ft('Done')} onPress={() => navigation.goBack()} style={styles.gap} />
       </PremiumScreen>
     );
   }
@@ -134,10 +137,10 @@ export default function CaptureVisitScreen() {
     const camOff = !cameraPermission.granted;
     return (
       <PremiumScreen>
-        <Text accessibilityRole="header" style={styles.title}>{camOff ? 'Allow the camera' : 'Allow location'}</Text>
-        <Text style={styles.text}>{camOff ? 'A visit needs a live photo of the shop front with its name visible.' : 'A visit needs your location, so it can be matched to the salon.'}</Text>
+        <Text accessibilityRole="header" style={styles.title}>{ft(camOff ? 'Allow the camera' : 'Allow location')}</Text>
+        <Text style={styles.text}>{ft(camOff ? 'A visit needs a live photo of the shop front with its name visible.' : 'A visit needs your location, so it can be matched to the salon.')}</Text>
         <PremiumButton
-          title={camOff && cameraPermission.canAskAgain ? 'Allow camera' : 'Open phone settings'}
+          title={ft(camOff && cameraPermission.canAskAgain ? 'Allow camera' : 'Open phone settings')}
           onPress={() => void (camOff && cameraPermission.canAskAgain ? requestCamera() : Linking.openSettings())}
           style={styles.gap}
         />
@@ -148,7 +151,7 @@ export default function CaptureVisitScreen() {
   return (
     <View style={styles.wrap}>
       {shot ? (
-        <Image source={{ uri: shot.uri }} style={styles.camera} resizeMode="contain" accessibilityLabel="Your photo of the shop front" />
+        <Image source={{ uri: shot.uri }} style={styles.camera} resizeMode="contain" accessibilityLabel={ft('Your photo of the shop front')} />
       ) : (
         <CameraView
           ref={camera}
@@ -163,17 +166,19 @@ export default function CaptureVisitScreen() {
       )}
       <Text style={styles.hint}>
         {shot
-          ? 'Can you read the salon name? If not, take it again.'
-          : `Stand in front of the shop with its name board in the picture.${accuracy === null ? ' Finding your location…' : ` Location within ${Math.round(accuracy)} m.`}`}
+          ? ft('Can you read the salon name? If not, take it again.')
+          : accuracy === null
+            ? ft('Stand in front of the shop with its name board in the picture. Finding your location…')
+            : ft('Stand in front of the shop with its name board in the picture. Location within {0} m.', Math.round(accuracy))}
       </Text>
-      {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+      {error ? <Text accessibilityRole="alert" style={styles.error}>{ft(error)}</Text> : null}
       {shot ? (
         <View style={styles.buttons}>
-          <PremiumButton title="Take again" variant="secondary" disabled={busy} onPress={() => { setShot(null); setReady(false); setError(null); }} style={styles.flex} />
-          <PremiumButton title="Submit visit" loading={busy} onPress={() => void send()} style={styles.flex} />
+          <PremiumButton title={ft('Take again')} variant="secondary" disabled={busy} onPress={() => { setShot(null); setReady(false); setError(null); }} style={styles.flex} />
+          <PremiumButton title={ft('Submit visit')} loading={busy} onPress={() => void send()} style={styles.flex} />
         </View>
       ) : (
-        <PremiumButton title="Take photo" loading={busy} disabled={!ready} onPress={() => void take()} />
+        <PremiumButton title={ft('Take photo')} loading={busy} disabled={!ready} onPress={() => void take()} />
       )}
     </View>
   );

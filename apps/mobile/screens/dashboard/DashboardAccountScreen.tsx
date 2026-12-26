@@ -42,8 +42,9 @@ export default function DashboardAccountScreen() {
   return (
     <Screen>
       <TabBackButton />
-      <View style={styles.headerRow}>
-        <SectionHeader eyebrow={t.tabAccount} title={t.yourAccount} />
+      <SectionHeader eyebrow={t.tabAccount} title={t.yourAccount} />
+      {/* Its own row: beside the title the third language ran off the edge of the phone. */}
+      <View style={styles.languages}>
         <LanguageSwitcher />
       </View>
 
@@ -54,7 +55,7 @@ export default function DashboardAccountScreen() {
           <Button title={readsHindi(language) ? hiText('बुकिंग की आवाज़ और क्षेत्रीय घोषणाएँ') : 'Booking voice & regional announcements'} variant="outline" onPress={() => navigation.navigate('BookingVoice')} />
         )}
         <Button title={readsHindi(language) ? hiText('सुरक्षा') : 'Security'} variant="outline" onPress={() => navigation.navigate('Security')} />
-        <Button title="Issue DropBox — report a problem" variant="outline" onPress={() => navigation.navigate('IssueDropBox')} />
+        <Button title={readsHindi(language) ? hiText('Issue DropBox — समस्या बताएँ') : 'Issue DropBox — report a problem'} variant="outline" onPress={() => navigation.navigate('IssueDropBox')} />
       </View>
 
       <AppearanceCard />
@@ -80,7 +81,7 @@ export default function DashboardAccountScreen() {
 }
 
 const makeStyles = ({ color }: ThemeTokens) => StyleSheet.create({
-  headerRow: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: space[2] },
+  languages: { flexDirection: 'row', marginBottom: space[4] },
   links: { gap: space[2], marginBottom: space[4] },
   card: { marginBottom: space[4] },
   fieldRow: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: space[3], borderBottomWidth: 1, borderBottomColor: color.border },

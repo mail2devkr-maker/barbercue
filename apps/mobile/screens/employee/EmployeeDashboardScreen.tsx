@@ -7,6 +7,7 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { AssistantEntry } from '../../components/assistant/AssistantEntry';
 import { FieldStatusCard } from '../../components/employee/FieldStatusCard';
+import { fieldText } from '../../lib/field/field-hindi';
 import { isFieldTrackingEnabled } from '../../lib/feature-flags';
 import type { EmployeeStackParamList } from '../../navigation/EmployeeNavigator';
 import { useLanguage } from '../../lib/language-context';
@@ -92,7 +93,7 @@ export default function EmployeeDashboardScreen() {
 
       <AssistantEntry onPress={() => navigation.navigate('Assistant')} />
 
-      <PremiumButton title="Salon Onboarding" onPress={() => navigation.navigate('EmployeeOnboardingList')} style={styles.onboarding} />
+      <PremiumButton title={fieldText('Salon Onboarding')} onPress={() => navigation.navigate('EmployeeOnboardingList')} style={styles.onboarding} />
 
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
 
