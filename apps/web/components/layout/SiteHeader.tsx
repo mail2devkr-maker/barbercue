@@ -17,6 +17,7 @@ import {
 } from "../../lib/workspace-route";
 import { isCustomerActivityType } from "@barbercue/shared";
 import { BrandLockup } from "../ui/BrandLockup";
+import { EMPLOYEE_SHELL_PATH } from "./HideOnOwnerShell";
 import { NotificationBell } from "./NotificationBell";
 import { LanguageSwitcher } from "../language/LanguageSwitcher";
 import { ThemeSwitcher } from "../theme/ThemeSwitcher";
@@ -73,6 +74,9 @@ export function SiteHeader() {
   const pathname = usePathname();
   const router = useRouter();
   const isHome = pathname === "/";
+  // Owner/staff, admin, customer and employee areas render their own header.
+  const insideAppShell =
+    OWNER_SHELL_PATH.test(pathname) || CUSTOMER_SHELL_PATH.test(pathname) || EMPLOYEE_SHELL_PATH.test(pathname);
   const links: typeof PRIMARY_LINKS = isHome ? HOME_LINKS : PRIMARY_LINKS;
   const { user, status } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -108,7 +112,9 @@ export function SiteHeader() {
       ro.disconnect();
       root.style.removeProperty("--site-header-h");
     };
-  }, [isHome]);
+    // insideAppShell: the header unmounts there, so measure the new element when it comes back
+    // (e.g. signing out of the employee portal), or the spacer would stay at 0px under it.
+  }, [isHome, insideAppShell]);
 
   useEffect(() => {
     if (!currentSalonId) {
@@ -142,8 +148,8 @@ export function SiteHeader() {
     : "Sign In";
   const showListShop = !workspaceUser;
 
-  // Inside the owner/staff dashboard the shell renders its own header (after all hooks above ran).
-  if (OWNER_SHELL_PATH.test(pathname) || CUSTOMER_SHELL_PATH.test(pathname)) return null;
+  // Inside an app shell the shell renders its own header (after all hooks above ran).
+  if (insideAppShell) return null;
 
   const closeMobileMenu = () => setMobileOpen(false);
 

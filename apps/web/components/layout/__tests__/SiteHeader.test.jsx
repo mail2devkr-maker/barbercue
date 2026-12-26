@@ -174,3 +174,48 @@ it('shows a signed-in user only their customer notifications on public pages', (
   expect(uses.length).toBeGreaterThan(0);
   expect(src.match(/authenticatedUser && <NotificationBell onlyTypes=\{isCustomerActivityType\} \/>/g) ?? []).toHaveLength(uses.length);
 });
+
+describe('SiteHeader in the employee portal', () => {
+  beforeEach(() => useAuth.mockReturnValue({ user: { id: 'u1', roles: ['FIELD_EXECUTIVE'] }, status: 'authenticated' }));
+
+  it.each(['/employee', '/employee/leads', '/employee/field', '/employee/onboarding/new', '/employee/voice-onboarding/l1'])(
+    'is hidden on %s',
+    (path) => expect(render(path).toJSON()).toBeNull(),
+  );
+
+  it.each(['/employee/login', '/', '/search'])('still shows on %s', (path) => {
+    expect(render(path).root.findAllByType('header')).toHaveLength(1);
+  });
+
+  // REGRESSION: the header unmounts inside the portal; after signing out the height was never measured
+  // again, so --site-header-h stayed at 0px and the fixed header covered the sign-in page.
+  it('measures the header again when leaving the portal', () => {
+    const before = { ro: global.ResizeObserver, doc: global.document };
+    const setProperty = jest.fn();
+    const removeProperty = jest.fn();
+    const observe = jest.fn();
+    global.ResizeObserver = class { observe(el) { observe(el); } disconnect() {} };
+    global.document = { documentElement: { style: { setProperty, removeProperty } } };
+    try {
+      usePathname.mockReturnValue('/employee/login');
+      let tree;
+      act(() => {
+        tree = TestRenderer.create(<SiteHeader />, {
+          createNodeMock: (el) => (el.type === 'header' ? { getBoundingClientRect: () => ({ height: 122 }) } : null),
+        });
+      });
+      expect(observe).toHaveBeenCalledTimes(1);
+      usePathname.mockReturnValue('/employee');
+      act(() => tree.update(<SiteHeader />));
+      expect(removeProperty).toHaveBeenCalledWith('--site-header-h');
+      usePathname.mockReturnValue('/employee/login');
+      act(() => tree.update(<SiteHeader />));
+      expect(observe).toHaveBeenCalledTimes(2);
+      expect(setProperty).toHaveBeenLastCalledWith('--site-header-h', '122px');
+      act(() => tree.unmount());
+    } finally {
+      global.ResizeObserver = before.ro;
+      global.document = before.doc;
+    }
+  });
+});
