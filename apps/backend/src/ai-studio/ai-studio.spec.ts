@@ -1,5 +1,7 @@
 import { aiStudioSettingsSchema, AI_STUDIO_DURATIONS, AI_STUDIO_LANGUAGES, AI_STUDIO_STYLES, type AiStudioSettings } from '@barbercue/shared';
 import { contentIdeas, writeCaption } from './captions';
+import sharp from 'sharp';
+import { focusOf } from './engine/analysis';
 import { drawText, inkOn, printable, titleLayers } from './engine/overlays';
 import { composeTrack, STUDIO_TRACKS } from './engine/music';
 import { STUDIO_TEMPLATES } from './engine/templates';
@@ -187,5 +189,22 @@ describe('AI Studio file links', () => {
     expect(byteRange('bytes=0-999', 100)).toEqual({ start: 0, end: 99 });
     expect(byteRange('bytes=100-', 100)).toBe('INVALID');
     expect(byteRange(undefined, 100)).toBeNull();
+  });
+});
+
+describe('where a wide photo is cropped', () => {
+  const block = async (width: number, height: number, background: string) => sharp({ create: { width, height, channels: 3, background } }).png().toBuffer();
+  it('aims at the person, not at a bright cream chair', async () => {
+    const photo = await sharp({ create: { width: 900, height: 600, channels: 3, background: '#4a4f58' } }).composite([
+      { input: await block(150, 200, '#b07a5c'), left: 250, top: 150 }, { input: await block(200, 300, '#f3dcc4'), left: 640, top: 250 },
+    ]).jpeg().toBuffer();
+    const at = await focusOf(photo);
+    expect(at.x).toBeGreaterThan(0.28); expect(at.x).toBeLessThan(0.45);
+  });
+  it('stays in the middle of a plain picture of any shape', async () => {
+    for (const [w, h] of [[900, 300], [300, 900], [500, 500]]) {
+      const at = await focusOf(await block(w, h, '#777777'));
+      expect(at).toEqual({ x: 0.5, y: 0.5 });
+    }
   });
 });

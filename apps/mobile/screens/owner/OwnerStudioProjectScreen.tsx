@@ -177,7 +177,7 @@ function Project({ salonId, params, navigation }: { salonId: string; params: Pro
 
   if (params?.projectId && !project) return <Screen edges={['bottom']} contentStyle={base.page}><TopNote text={say?.text} tone={say?.tone} />{!say && <Loading />}</Screen>;
   return (
-    <Screen scroll edges={['bottom']} contentStyle={base.page}>
+    <Screen scroll topKey={making?.id} edges={['bottom']} contentStyle={base.page}>
       <TopNote text={say?.text} tone={say?.tone} />
       {making && (
         <Box>

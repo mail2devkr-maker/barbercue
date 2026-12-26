@@ -12,7 +12,7 @@ import {
 import { ApiError, apiFetch } from "../../../lib/api";
 import { SearchCombobox } from "../filters/SearchCombobox";
 import { salonText } from "../filters/scope";
-import s from "../video-studio/video-studio.module.css";
+import s from "./ai-studio.module.css";
 
 const ROLLOUT: Record<AiStudioRollout, string> = { OFF: "Off for everyone", PILOT: "Only chosen shops", ALL: "On for all shops" };
 const NUMBERS = [
@@ -120,7 +120,7 @@ export function AdminAiStudio() {
               <ul>{data.problems.map((p) => <li key={p}>{p}</li>)}</ul>
             </section>
           )}
-          <section className={s.budget} aria-label="Numbers">
+          <section className={s.numbers} aria-label="Numbers">
             {(
               [
                 ["Made today", st.videosToday],
@@ -212,7 +212,7 @@ export function AdminAiStudio() {
               {data.templates.map((t) => {
                 const on = !settings.disabledTemplateIds.includes(t.id);
                 return (
-                  <label key={t.id} className={s.confirm}>
+                  <label key={t.id} className={s.check}>
                     <input
                       type="checkbox"
                       checked={on}
@@ -227,7 +227,7 @@ export function AdminAiStudio() {
           </section>
 
           {(st.byTemplate.length > 0 || st.byCity.length > 0) && (
-            <section className={s.budget} aria-label="This month">
+            <section className={s.numbers} aria-label="This month">
               <div>
                 <span className={s.label}>Most used templates this month</span>
                 {st.byTemplate.map((x) => <span key={x.templateId}>{templateName(x.templateId)}: {x.count}</span>)}

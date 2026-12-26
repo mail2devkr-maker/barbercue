@@ -60,7 +60,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "FastQue needs access to your photos so you can try the AI Style Advisor."
+          "photosPermission": "FastQue opens the photos and videos you choose, to try a style, show your shop or make a video of your work."
         }
       ],
       [
@@ -86,15 +86,15 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "FastQue uses the camera only to read product barcodes when you add stock. No photo is saved or uploaded.",
-          "microphonePermission": "FastQue uses the microphone only when you tap a voice button to talk to the FastQue Assistant. Audio is not recorded or kept.",
+          "cameraPermission": "FastQue uses the camera to read product barcodes and, when you choose to, to take photos and videos of your shop's work. Barcode pictures are not kept.",
+          "microphonePermission": "FastQue uses the microphone when you tap a voice button to talk to the FastQue Assistant, which keeps no recording, and for the sound of videos you choose to record.",
           "recordAudioAndroid": false
         }
       ],
       [
         "expo-speech-recognition",
         {
-          "microphonePermission": "FastQue uses the microphone only when you tap a voice button to talk to the FastQue Assistant. Audio is not recorded or kept.",
+          "microphonePermission": "FastQue uses the microphone when you tap a voice button to talk to the FastQue Assistant, which keeps no recording, and for the sound of videos you choose to record.",
           "speechRecognitionPermission": "FastQue turns what you say to the FastQue Assistant into text using your phone's speech service. Nothing is stored."
         }
       ]

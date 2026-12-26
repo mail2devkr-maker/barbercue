@@ -7,7 +7,12 @@ const PREFIX = 'ai-studio/';
 function sign(body: string): Buffer {
   const secret = process.env.JWT_ACCESS_SECRET;
   if (!secret) throw new Error('JWT_ACCESS_SECRET is not set.');
-  return createHmac('sha256', createHmac('sha256', secret).update('ai-studio-files').digest()).update(body).digest();
+  return createHmac(
+    'sha256',
+    createHmac('sha256', secret).update('ai-studio-files').digest(),
+  )
+    .update(body)
+    .digest();
 }
 
 /**
@@ -15,25 +20,48 @@ function sign(body: string): Buffer {
  * image views cannot send a sign-in header, so the link itself carries the permission. The end time
  * is rounded, so asking again within the hour gives the same link and the phone's cache is used.
  */
-export function fileToken(key: string, downloadName?: string, now = Date.now()): string {
-  const body = Buffer.from(JSON.stringify({ k: key, e: (Math.floor(now / HOUR) + 2) * HOUR, ...(downloadName ? { n: downloadName } : {}) })).toString('base64url');
+export function fileToken(
+  key: string,
+  downloadName?: string,
+  now = Date.now(),
+): string {
+  const body = Buffer.from(
+    JSON.stringify({
+      k: key,
+      e: (Math.floor(now / HOUR) + 2) * HOUR,
+      ...(downloadName ? { n: downloadName } : {}),
+    }),
+  ).toString('base64url');
   return `${body}.${sign(body).toString('base64url')}`;
 }
 
-export function readFileToken(token: string, now = Date.now()): { key: string; downloadName: string | null } | null {
+export function readFileToken(
+  token: string,
+  now = Date.now(),
+): { key: string; downloadName: string | null } | null {
   const [body, mark, extra] = token.split('.');
   if (!body || !mark || extra !== undefined) return null;
   const given = Buffer.from(mark, 'base64url');
   const expected = sign(body);
-  if (given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
+  if (given.length !== expected.length || !timingSafeEqual(given, expected))
+    return null;
   try {
-    const { k, e, n } = JSON.parse(Buffer.from(body, 'base64url').toString()) as { k: string; e: number; n?: string };
-    return typeof k === 'string' && k.startsWith(PREFIX) && e > now ? { key: k, downloadName: n ?? null } : null;
-  } catch { return null; }
+    const { k, e, n } = JSON.parse(
+      Buffer.from(body, 'base64url').toString(),
+    ) as { k: string; e: number; n?: string };
+    return typeof k === 'string' && k.startsWith(PREFIX) && e > now
+      ? { key: k, downloadName: n ?? null }
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 /** The bytes a "Range" header asks for. iPhones play a video only from a server that answers these. */
-export function byteRange(header: string | undefined, size: number): { start: number; end: number } | 'INVALID' | null {
+export function byteRange(
+  header: string | undefined,
+  size: number,
+): { start: number; end: number } | 'INVALID' | null {
   const m = header && /^bytes=(\d*)-(\d*)$/.exec(header.trim());
   if (!m || (!m[1] && !m[2])) return null;
   const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));

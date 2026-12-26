@@ -102,7 +102,7 @@ function Create({ data, L, hi, open, start }: { data: AiStudioOverviewDto; L: L;
     <>
       {!data.ready && <TopNote tone="info" text={L('Videos cannot be made right now. You can still add photos and prepare your project.', 'अभी वीडियो नहीं बन सकते। आप फ़ोटो जोड़कर तैयारी कर सकते हैं।')} />}
       <Box>
-        <Txt kind="h1">{L('Turn your work into a reel', 'अपने काम का रील बनाएँ')}</Txt>
+        <Txt kind="h1">{L('Turn your work into a reel', 'अपने काम की रील बनाएँ')}</Txt>
         <Txt>{L('Add photos or clips. FastQue picks the best parts, adds music and your salon’s name, and gives you a video to share.', 'फ़ोटो या वीडियो जोड़ें। FastQue सबसे अच्छे हिस्से चुनकर, संगीत और आपके सैलून का नाम लगाकर वीडियो तैयार करता है।')}</Txt>
         <Btn kind="primary" label={L('✨ Create AI Reel', '✨ AI रील बनाएँ')} onPress={() => open()} />
         <Txt kind="muted">{L(`${credits.totalLeft} credits left. ${credits.freeMonthly} free every month. One finished video or post uses one.`, `${credits.totalLeft} क्रेडिट बचे हैं। हर महीने ${credits.freeMonthly} मुफ़्त। एक तैयार वीडियो या पोस्ट पर एक क्रेडिट लगता है।`)}</Txt>

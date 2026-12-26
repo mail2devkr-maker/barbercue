@@ -47,7 +47,9 @@ export function BrandKit({ salonId, brand, onChange }: { salonId: string; brand:
       <TopNote text={note?.text} tone={note?.tone} />
       <Box>
         <Txt kind="h2">{L('Used on every video', 'हर वीडियो में दिखेगा')}</Txt>
-        <Facts rows={[[L('Salon', 'सैलून'), brand.salonName], [L('Phone', 'फ़ोन'), brand.phone ?? L('Hidden', 'छिपा हुआ')], [L('Address', 'पता'), brand.address], [L('Booking link', 'बुकिंग लिंक'), brand.bookingUrl]]} />
+        <Facts rows={[[L('Salon', 'सैलून'), brand.salonName], [L('Phone', 'फ़ोन'), brand.phone ?? L('Hidden', 'छिपा हुआ')], [L('Address', 'पता'), brand.address]]} />
+        {/* The link has no spaces, so beside its label it would run out of the card. */}
+        <Txt kind="muted">{L('Booking link', 'बुकिंग लिंक')}: {brand.bookingUrl}</Txt>
         <Txt kind="muted">{L('These come from your shop page. Your phone number is shown only if customers may see it there.', 'ये आपकी दुकान के पेज से आते हैं। फ़ोन नंबर तभी दिखता है जब वह ग्राहकों को दिखाया जाता है।')}</Txt>
       </Box>
       <Box>
