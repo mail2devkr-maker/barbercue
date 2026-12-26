@@ -15,6 +15,10 @@
  * `SalonImage.tsx`'s owner-uploaded-photo-or-honest-empty-state contract is for, and this manifest
  * must never be wired into that component's fallback path.
  *
+ * One use sits next to a real salon: the service-selection screen (ServiceDashboard) shows what KIND
+ * of service each menu line is, through lib/service-artwork.ts, always with the visible line "Photos
+ * are illustrative, not this salon's own work."
+ *
  * `source` is the honest label for what kind of artwork this actually is:
  *   - "abstract-placeholder": a hand-authored BarberCue vector mark — no longer used for any
  *     launch-facing flagship slot, kept only as historical/fallback inventory.

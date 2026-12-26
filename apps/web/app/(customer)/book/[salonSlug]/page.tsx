@@ -11,6 +11,7 @@ import { salonKey } from "../../../../lib/campaign-token";
 import { isOfferId } from "../../../../lib/public-offers";
 import { PublicSalonStatus } from "../../../../components/discovery/PublicSalonStatus";
 import { AskOnWhatsApp } from "../../../../components/whatsapp/AskOnWhatsApp";
+import flow from "../../../../components/services/booking-steps.module.css";
 import styles from "./book.module.css";
 
 interface BookPageParams {
@@ -56,7 +57,7 @@ export default async function BookPage({
   ).catch(() => null);
 
   return (
-    <main className={styles.page}>
+    <main className={`${styles.page} ${flow.servicePage}`}>
       <MetaSalonView key={salon.id} />
       <div className={styles.header}>
         <p className={styles.eyebrow}>Booking</p>

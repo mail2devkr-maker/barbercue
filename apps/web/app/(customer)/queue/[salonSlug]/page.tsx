@@ -6,6 +6,7 @@ import { fetchDiscoveryOrNull } from "../../../../lib/discovery-api";
 import { queueClosedMessage } from "../../../../lib/queue-closure";
 import { WalkInJoinFlow } from "../../../../components/queue/WalkInJoinFlow";
 import styles from "../../../../components/queue/queue.module.css";
+import flow from "../../../../components/services/booking-steps.module.css";
 
 interface QueuePageParams {
   salonSlug: string;
@@ -35,7 +36,7 @@ export default async function QueuePage({
   if (!salon) notFound();
 
   return (
-    <main className={`${styles.page} ${styles.pageWide}`}>
+    <main className={`${styles.page} ${styles.pageWide} ${flow.servicePage}`}>
       <h1 className={styles.pageTitle}>Join the queue at {salon.name}</h1>
       <p className={styles.pageSubtitle}>{salon.addressLine}</p>
       <WalkInJoinFlow

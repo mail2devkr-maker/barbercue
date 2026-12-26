@@ -18,3 +18,25 @@
   /* Only the current step is spelled out on a phone; the others stay readable to screen readers. */
   .step:not([data-state="current"]) .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
+
+/* The /queue and /book pages. While services are being chosen the page uses the whole screen; the
+   form steps, the ticket and the confirmation keep the reading width set by the page itself. */
+.servicePage { position: relative; isolation: isolate; min-height: 100vh; }
+.servicePage:has(:global([data-service-stage="services"])) { width: 100%; max-width: 2560px; padding-inline: clamp(16px, 2.2vw, 56px); }
+/* Brand glow behind the page: pink, purple and gold at low strength, so text on it stays readable. */
+.servicePage::before {
+  content: ""; position: absolute; inset: 0 calc(50% - 50vw); z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(900px 520px at 6% -4%, color-mix(in srgb, var(--bc-brand-pink) 13%, transparent), transparent 70%),
+    radial-gradient(1000px 620px at 96% 0%, color-mix(in srgb, var(--bc-brand-orange) 15%, transparent), transparent 70%),
+    radial-gradient(1100px 900px at 60% 780px, rgba(107, 63, 184, 0.07), transparent 70%),
+    var(--bc-surface);
+}
+:global(html[data-theme="dark"]) .servicePage .step[data-state="done"] .dot { background: #6b3fb8; }
+:global(html[data-theme="dark"]) .servicePage::before {
+  background:
+    radial-gradient(900px 560px at 6% -4%, color-mix(in srgb, var(--bc-brand-pink) 22%, transparent), transparent 70%),
+    radial-gradient(1000px 640px at 96% 0%, color-mix(in srgb, var(--bc-brand-orange) 17%, transparent), transparent 70%),
+    radial-gradient(1200px 1000px at 55% 820px, rgba(107, 63, 184, 0.2), transparent 70%),
+    #09090c;
+}
