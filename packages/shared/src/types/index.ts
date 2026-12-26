@@ -1692,6 +1692,7 @@ export const NOTIFICATION_TYPES = [
   // (low, predicted to run out, or out) and stock expiring or expired.
   "owner.inventory.reorder",
   "owner.inventory.expiring",
+  "owner.studio.ready",
   // Salon onboarding (onboarding.ts). In-app only; email/SMS stay unavailable until configured.
   "onboarding.submitted",
   "onboarding.changes_requested",

@@ -65,6 +65,7 @@ export * from './pay';
 export * from './company-documents';
 export * from './problem-reports';
 export * from './video-studio';
+export * from './ai-studio';
 export * from './recommended-shops';
 export * from './known-customers';
 export * from './customer-invites';

@@ -8,13 +8,16 @@ import OwnerSettingsScreen from '../screens/owner/OwnerSettingsScreen';
 import OwnerQrPosterScreen from '../screens/owner/OwnerQrPosterScreen';
 import OwnerPackagesScreen from '../screens/owner/OwnerPackagesScreen';
 import OwnerPhotosVideosScreen from '../screens/owner/OwnerPhotosVideosScreen';
+import OwnerStudioScreen from '../screens/owner/OwnerStudioScreen';
+import OwnerStudioProjectScreen from '../screens/owner/OwnerStudioProjectScreen';
 import OwnerConnectScreen from '../screens/owner/OwnerConnectScreen';
 import OwnerConnectChatScreen from '../screens/owner/OwnerConnectChatScreen';
 import OwnerHireStaffScreen from '../screens/owner/OwnerHireStaffScreen';
 import { useLanguage } from '../lib/language-context';
 import { useThemeTokens } from '../lib/theme-mode';
 import { hiText } from '../lib/hi-text';
-import { readsHindi } from '@barbercue/shared';
+import { readsHindi, type AiStudioSettings } from '@barbercue/shared';
+import type { PickedFile } from '../lib/ai-studio';
 
 export type OwnerShopSection = 'services' | 'chairs' | 'staff' | 'hours' | 'payment-qr';
 
@@ -31,6 +34,9 @@ export type OwnerShopStackParamList = {
   OwnerQrPoster: undefined;
   OwnerPhotosVideos: undefined;
   OwnerPackages: undefined;
+  OwnerStudio: undefined;
+  /** Without projectId a new one starts, with these files and choices. */
+  OwnerStudioProject: { projectId?: string; settings?: Partial<AiStudioSettings>; files?: PickedFile[]; plannedFor?: string } | undefined;
   OwnerConnect: undefined;
   OwnerConnectChat: { conversationId: string; title?: string };
   OwnerHireStaff: undefined;
@@ -55,6 +61,8 @@ export default function OwnerShopStack() {
       <Stack.Screen name="OwnerQrPoster" component={OwnerQrPosterScreen} options={{ headerShown: true, title: 'Shop QR poster' }} />
       <Stack.Screen name="OwnerPhotosVideos" component={OwnerPhotosVideosScreen} options={{ headerShown: true, title: hi ? hiText('फ़ोटो और वीडियो') : 'Photos & Videos' }} />
       <Stack.Screen name="OwnerPackages" component={OwnerPackagesScreen} options={{ headerShown: true, title: hi ? hiText('पैकेज') : 'Packages' }} />
+      <Stack.Screen name="OwnerStudio" component={OwnerStudioScreen} options={{ headerShown: true, title: hi ? hiText('AI मार्केटिंग स्टूडियो') : 'AI Marketing Studio' }} />
+      <Stack.Screen name="OwnerStudioProject" component={OwnerStudioProjectScreen} options={{ headerShown: true, title: hi ? hiText('बनाएँ और बदलें') : 'Create & edit' }} />
       <Stack.Screen name="OwnerConnect" component={OwnerConnectScreen} options={{ headerShown: true, title: 'FastQue Connect' }} />
       <Stack.Screen name="OwnerConnectChat" component={OwnerConnectChatScreen} options={({ route }) => ({ headerShown: true, title: route.params.title ?? 'Chat' })} />
       <Stack.Screen name="OwnerHireStaff" component={OwnerHireStaffScreen} options={{ headerShown: true, title: hi ? hiText('स्टाफ़ भर्ती') : 'Hire Staff' }} />

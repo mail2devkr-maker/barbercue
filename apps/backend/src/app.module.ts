@@ -56,6 +56,7 @@ import { CrmModule } from './crm/crm.module';
 import { FieldTrackingModule } from './field-tracking/field-tracking.module';
 import { VisitorIntelModule } from './visitor-intel/visitor-intel.module';
 import { VideoStudioModule } from './video-studio/video-studio.module';
+import { AiStudioModule } from './ai-studio/ai-studio.module';
 import { WorkModule } from './work/work.module';
 import { TalentModule } from './talent/talent.module';
 import { HomeModule } from './home/home.module';
@@ -119,6 +120,7 @@ import { ProfessionalCommitmentsModule } from './common/professional-commitments
     FieldTrackingModule,
     VisitorIntelModule,
     VideoStudioModule,
+    AiStudioModule,
     AdminModule,
     DashboardBookingsModule,
     DashboardCustomersModule,
