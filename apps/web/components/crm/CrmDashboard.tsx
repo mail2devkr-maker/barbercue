@@ -36,7 +36,7 @@ const KPI_CARDS: Array<[CrmKpiKey, string, string?]> = [
 ];
 
 /** CRM dashboard: real KPIs (formulas in CRM_KPI_DEFINITIONS), quick actions and today's work. */
-/** `embedded` (manager/admin view): no quick-action links into the employee portal. */
+/** `embedded` (manager/admin view): no quick-action links into the employee portal, plus the recent lead activity feed. */
 export function CrmDashboard({ base = "/employee", embedded = false }: { base?: string; embedded?: boolean }) {
   const me = useMe();
   const [preset, setPreset] = useState<(typeof PRESETS)[number][0]>("today");
@@ -114,12 +114,14 @@ export function CrmDashboard({ base = "/employee", embedded = false }: { base?: 
           )}
         </section>
       </div>
+      {embedded && (
       <section className={s.card} style={{ marginTop: 16 }} aria-label="Recent activity">
         <h2 className={s.cardTitle} style={{ marginBottom: 10 }}>Recent lead activity</h2>
         {!data ? <div className={s.skel} /> : data.recentActivity.length === 0 ? <p className={s.faint}>No activity yet.</p> : (
           <ul className={s.timeline}>{data.recentActivity.map((r) => <li key={r.id}><span><strong>{r.lead.shopName}</strong> — {r.summary}<div className={s.faint}>{when(r.createdAt)}{r.actor ? ` · ${r.actor}` : ""}</div></span></li>)}</ul>
         )}
       </section>
+      )}
       <p className={s.faint} style={{ marginTop: 14 }}>All figures come from your CRM records. Hover a number to see how it is counted. Targets are not configured yet.</p>
     </>
   );
