@@ -1,5 +1,6 @@
 "use client";
 
+import { ConciergePreferences } from "../../../../components/concierge/ConciergePreferences";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
@@ -281,6 +282,7 @@ export default function ProfilePage() {
           )}
         </Card>
       </section>
+      <ConciergePreferences />
       <LocationSettings />
       <PrivacySettings />
     </div>

@@ -14,6 +14,8 @@ import OwnerStudioScreen from '../screens/owner/OwnerStudioScreen';
 import OwnerStudioProjectScreen from '../screens/owner/OwnerStudioProjectScreen';
 import OwnerConnectScreen from '../screens/owner/OwnerConnectScreen';
 import OwnerConnectChatScreen from '../screens/owner/OwnerConnectChatScreen';
+import OwnerConciergeScreen from '../screens/owner/OwnerConciergeScreen';
+import OwnerConciergeChatScreen from '../screens/owner/OwnerConciergeChatScreen';
 import OwnerHireStaffScreen from '../screens/owner/OwnerHireStaffScreen';
 import OwnerTipsScreen from '../screens/tips/OwnerTipsScreen';
 import { isTipsEnabled } from '../lib/feature-flags';
@@ -43,6 +45,8 @@ export type OwnerShopStackParamList = {
   OwnerStudio: undefined;
   /** Without projectId a new one starts, with these files and choices. */
   OwnerStudioProject: { projectId?: string; settings?: Partial<AiStudioSettings>; files?: PickedFile[]; plannedFor?: string } | undefined;
+  OwnerConcierge: undefined;
+  OwnerConciergeChat: { conversationId: string; title?: string };
   OwnerConnect: undefined;
   OwnerConnectChat: { conversationId: string; title?: string };
   OwnerHireStaff: undefined;
@@ -71,6 +75,8 @@ export default function OwnerShopStack() {
       <Stack.Screen name="OwnerPackages" component={OwnerPackagesScreen} options={{ headerShown: true, title: hi ? hiText('पैकेज') : 'Packages' }} />
       <Stack.Screen name="OwnerStudio" component={OwnerStudioScreen} options={{ headerShown: true, title: hi ? hiText('AI मार्केटिंग स्टूडियो') : 'AI Marketing Studio' }} />
       <Stack.Screen name="OwnerStudioProject" component={OwnerStudioProjectScreen} options={{ headerShown: true, title: hi ? hiText('बनाएँ और बदलें') : 'Create & edit' }} />
+      <Stack.Screen name="OwnerConcierge" component={OwnerConciergeScreen} options={{ headerShown: true, title: hi ? hiText('AI कंसीयज') : 'AI Concierge' }} />
+      <Stack.Screen name="OwnerConciergeChat" component={OwnerConciergeChatScreen} options={({ route }) => ({ headerShown: true, title: route.params.title ?? 'Chat' })} />
       <Stack.Screen name="OwnerConnect" component={OwnerConnectScreen} options={{ headerShown: true, title: 'FastQue Connect' }} />
       <Stack.Screen name="OwnerConnectChat" component={OwnerConnectChatScreen} options={({ route }) => ({ headerShown: true, title: route.params.title ?? 'Chat' })} />
       <Stack.Screen name="OwnerHireStaff" component={OwnerHireStaffScreen} options={{ headerShown: true, title: hi ? hiText('स्टाफ़ भर्ती') : 'Hire Staff' }} />

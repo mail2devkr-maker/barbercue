@@ -89,6 +89,8 @@ export interface SafeFetchOptions {
   timeoutMs?: number;
   maxRedirects?: number;
   resolver?: Resolver;
+  /** Also accept an RSS or Atom feed. */
+  feed?: boolean;
 }
 export const LEAD_USER_AGENT =
   'FastQueLeadBot/1.0 (reads public salon websites; respects robots.txt)';
@@ -135,10 +137,10 @@ function once(
           res.destroy();
           return resolve({ status, location, body: '', bytes: 0 });
         }
+        const type = res.headers['content-type'] ?? 'text/html';
         if (
-          !/^text\/(html|plain)|^application\/xhtml/i.test(
-            res.headers['content-type'] ?? 'text/html',
-          )
+          !/^text\/(html|plain)|^application\/xhtml/i.test(type) &&
+          !(o.feed && /^(text|application)\/([\w.-]+\+)?xml/i.test(type))
         ) {
           res.destroy();
           return resolve({ status: 415, location: null, body: '', bytes: 0 });
@@ -184,6 +186,7 @@ export async function safeFetch(
     timeoutMs: 8000,
     maxRedirects: 3,
     resolver: systemResolver,
+    feed: false,
     ...options,
   };
   let u = assertSafeUrl(raw);

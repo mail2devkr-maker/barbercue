@@ -16,5 +16,6 @@ import { ShopPackagesService } from './shop-packages.service';
     CustomerPackagesController,
   ],
   providers: [ShopPackagesService],
+  exports: [ShopPackagesService],
 })
 export class ShopPackagesModule {}

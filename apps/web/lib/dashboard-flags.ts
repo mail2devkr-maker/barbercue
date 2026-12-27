@@ -72,6 +72,18 @@ export function leadIntelLinksEnabled(env: string | undefined = process.env.NEXT
   return env === "true";
 }
 
+/** FastQue AI Sales Agent: admin section, employee "AI visits" and the owner's personal joining page
+ *  (docs/sales-agent/). Keep OFF until the backend runs with SALES_AGENT_ENABLED=true. */
+export function salesAgentEnabled(env: string | undefined = process.env.NEXT_PUBLIC_SALES_AGENT_ENABLED): boolean {
+  return env === "true";
+}
+
+/** FastQue AI Marketing Agent (docs/marketing-agent/): admin section, /go/<code> links and /salon-stories.
+ *  Keep OFF until the backend runs with MARKETING_AGENT_ENABLED=true. */
+export function marketingAgentEnabled(env: string | undefined = process.env.NEXT_PUBLIC_MARKETING_AGENT_ENABLED): boolean {
+  return env === "true";
+}
+
 /** The public "ask FastQue to call me" page for salon owners. Keep OFF until the backend runs with
  *  LEAD_INTEL_ENQUIRY_ENABLED=true (the page answers 404 while this is off). */
 export function salonEnquiryEnabled(env: string | undefined = process.env.NEXT_PUBLIC_SALON_ENQUIRY_ENABLED): boolean {
@@ -93,5 +105,10 @@ export function tipsLinksEnabled(env: string | undefined = process.env.NEXT_PUBL
 /** FastQue Pay (online payments) entry points: customer Payments, booking "Pay advance", owner online
  *  payments panel, admin Online Payments. Keep OFF until the backend runs with PAY_ENABLED=true. */
 export function payLinksEnabled(env: string | undefined = process.env.NEXT_PUBLIC_PAY_ENABLED): boolean {
+  return env === "true";
+}
+
+/** FastQue AI Concierge: website chat, owner section and admin section (docs/concierge/). Keep OFF until the backend runs with CONCIERGE_ENABLED=true. */
+export function conciergeEnabled(env: string | undefined = process.env.NEXT_PUBLIC_CONCIERGE_ENABLED): boolean {
   return env === "true";
 }

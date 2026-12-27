@@ -1,66 +1,30 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { LEAD_BANDS, LEAD_NEEDS, LEAD_SOURCES, type LeadBand, type LeadNeed, type LeadSource } from "@barbercue/shared";
-import { apiFetch, ApiError } from "../../../lib/api";
+import { apiFetch } from "../../../lib/api";
+import { errText, useApi, useRun, when } from "../../../lib/use-api";
 import ui from "../../owner/owner.module.css";
 import c from "../commerce/admin-commerce.module.css";
 
+export { errText, useApi, when };
 export const API = "admin/lead-intelligence";
-export const errText = (e: unknown) => (e instanceof ApiError ? e.message : "Something went wrong. Try again.");
-export const when = (v: string | null | undefined) => (v ? new Date(v).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Kolkata" }) : "—");
 export const day = (v: string | null | undefined) => (v ? new Date(v).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" }) : "—");
 export const usd = (n: number | null | undefined) => (n == null ? "—" : `US$${n.toFixed(n > 0 && n < 1 ? 3 : 2)}`);
 export const num = (n: number) => n.toLocaleString("en-IN");
 export const sourceLabel = (s: string) => LEAD_SOURCES[s as LeadSource]?.label ?? (s === "UPKEEP" ? "Clean-up and learning" : s);
 export const needList = (needs: LeadNeed[]) => needs.map((n) => LEAD_NEEDS[n].problem).join(", ") || "None known";
-export const words = (s: string) => s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, " ");
+const NAMES: Record<string, string> = { WHATSAPP: "WhatsApp", SMS: "SMS" };
+export const words = (s: string) => NAMES[s] ?? s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, " ");
 
 export const call = <T,>(path: string, body: unknown = {}, method: "POST" | "PUT" = "POST") => apiFetch<T>(`${API}/${path}`, { method, body: JSON.stringify(body) });
 
-/** Loads a path again whenever it changes; an older, slower answer never replaces a newer one. */
-export function useLead<T>(path: string | null) {
-  const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const latest = useRef(0);
-  const load = useCallback((): Promise<void> => {
-    if (!path) return Promise.resolve();
-    const mine = ++latest.current;
-    return apiFetch<T>(`${API}/${path}`)
-      .then((d) => {
-        if (mine !== latest.current) return;
-        setData(d);
-        setError(null);
-      })
-      .catch((e) => {
-        if (mine === latest.current) setError(errText(e));
-      });
-  }, [path]);
-  useEffect(() => {
-    void load();
-  }, [load]);
-  return { data, error, load };
-}
-
+export const useLead = <T,>(path: string | null) => useApi<T>(path === null ? null : `${API}/${path}`);
 /** Runs one action at a time and shows what came of it. */
 export function useAction() {
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const run = async (f: () => Promise<string | void>) => {
-    if (busy) return;
-    setBusy(true);
-    setMessage(null);
-    try {
-      const text = await f();
-      if (text) setMessage({ ok: true, text });
-    } catch (e) {
-      setMessage({ ok: false, text: errText(e) });
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { message, ...rest } = useRun();
   const view = message ? <p className={message.ok ? ui.hint : c.error} role={message.ok ? "status" : "alert"}>{message.text}</p> : null;
-  return { busy, run, view, setMessage };
+  return { ...rest, view };
 }
 
 export function Card({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
