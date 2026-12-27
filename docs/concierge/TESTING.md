@@ -22,7 +22,7 @@ and answer by the owner, all owner tabs, admin pages, account page; light and da
 ## Not tested
 
 - A real WhatsApp number, Meta's sign-up window, real templates or real charges.
-- A real AI model: wording, quality and true cost. A stand-in was used.
+- A real AI model at scale: only the small sample below. Automatic tests use a stand-in.
 - Real voice notes with the private speech service.
 - The app on a real phone; its screens were tested by program only.
 - Many people at once (load), and an outside security test.
