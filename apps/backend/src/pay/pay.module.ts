@@ -22,6 +22,8 @@ import { CommerceOrderPayable, HomeBookingPayable, ShopOrderPayable } from './pa
 import { PAYABLE_RESOLVERS, type PayableResolver } from './payables/payable';
 import { CustomerMembershipPayable, SalonSubscriptionPayable } from './payables/plans.payables';
 import { SalonBookingPayable, SalonInvoicePayable } from './payables/salon.payables';
+import { StaffTipPayable } from './payables/tip.payable';
+import { TipEventsHook } from '../tips/tip-events.hook';
 
 export function createPayGateway(): PayGateway {
   const logger = new Logger('PayModule');
@@ -72,6 +74,8 @@ export function createPayGateway(): PayGateway {
     CommerceOrderPayable,
     SalonSubscriptionPayable,
     CustomerMembershipPayable,
+    TipEventsHook,
+    StaffTipPayable,
     { provide: PAY_GATEWAY, useFactory: createPayGateway },
     {
       provide: PAYABLE_RESOLVERS,
@@ -84,9 +88,11 @@ export function createPayGateway(): PayGateway {
         CommerceOrderPayable,
         SalonSubscriptionPayable,
         CustomerMembershipPayable,
+        StaffTipPayable,
       ],
     },
   ],
-  exports: [PayAdminService],
+  // The rest is for TipsModule, which builds on this payment layer.
+  exports: [PayAdminService, PayIntentsService, PayRefundsService, PayRouteService, PayReconciliationService, TipEventsHook, PAY_GATEWAY],
 })
 export class PayModule {}

@@ -56,6 +56,8 @@ export function canOpenAdminPath(roles: Role[], pathname: string, delegated: rea
   if (pathname.startsWith("/dashboard/admin/finance")) return true;
   // FastQue Pay: mirrors GET admin/pay/* (PLATFORM_ADMIN, CO_FOUNDER, PLATFORM_VIEWER; writes PLATFORM_ADMIN).
   if (pathname.startsWith("/dashboard/admin/payments")) return superAdmin || coFounder || roles.includes(Role.PLATFORM_VIEWER);
+  // Digital Tips: mirrors GET admin/tips/* (PLATFORM_ADMIN, CO_FOUNDER, PLATFORM_VIEWER).
+  if (pathname.startsWith("/dashboard/admin/tips")) return superAdmin || coFounder || roles.includes(Role.PLATFORM_VIEWER);
   // Live queue monitoring is counts-only: every internal admin role, like shop activity (GET admin/live-queue).
   if (pathname.startsWith("/dashboard/admin/live-queue")) return true;
   // All Bookings: mirrors GET admin/bookings (PLATFORM_ADMIN, CO_FOUNDER, PLATFORM_VIEWER).

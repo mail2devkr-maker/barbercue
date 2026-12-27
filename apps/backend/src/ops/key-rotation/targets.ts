@@ -15,4 +15,12 @@ export const TOTP_SECRETS_TARGET: RotationTarget = {
   columns: ['totpSecret'],
 };
 
-export const ROTATION_TARGETS: RotationTarget[] = [TOTP_SECRETS_TARGET];
+/** Digital tips: the UPI ID a staff member's tips go to (every version, also old ones). */
+export const TIP_DESTINATIONS_TARGET: RotationTarget = {
+  name: 'tip_destinations.vpaEncrypted',
+  table: 'tip_destinations',
+  idColumn: 'id',
+  columns: ['vpaEncrypted'],
+};
+
+export const ROTATION_TARGETS: RotationTarget[] = [TOTP_SECRETS_TARGET, TIP_DESTINATIONS_TARGET];

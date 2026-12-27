@@ -1584,6 +1584,8 @@ model Salon {
   onboardingApplication       SalonOnboardingApplication?
   talentEmployer              TalentEmployer?
   homeProvider                HomeProvider?
+  tipSetting TipSalonSetting?
+  tipVisits  TipVisit[]
 
   @@unique([cityId, slug])
   connectConversations        ConnectConversation[]
@@ -1737,6 +1739,11 @@ model SalonStaff {
   verification         VerificationRequest?
   serviceUsages        ServiceUsage[]
   homeProfessional     HomeProfessional?
+  tipProfile           TipStaffProfile?
+  tipDestinations      TipDestination[]
+  tipCredits           TipVisitCredit[]
+  tipAllocations       TipAllocation[]
+  tipCashRecords       TipCashRecord[]
 
   @@index([salonId, status])
   @@index([userId])
@@ -9273,6 +9280,7 @@ enum PayPurpose {
   COMMERCE_ORDER
   SALON_SUBSCRIPTION
   CUSTOMER_MEMBERSHIP
+  STAFF_TIP
 }
 
 enum PayIntentKind {
@@ -9337,6 +9345,7 @@ enum PayPayeeType {
   SALON
   HOME_PROVIDER
   COMMERCE_SELLER
+  SALON_STAFF
 }
 
 enum PayLinkedAccountStatus {
@@ -11520,4 +11529,445 @@ model LiEvent {
   @@index([prospectId, createdAt])
   @@index([type, createdAt])
   @@map("li_events")
+}
+
+// ---------- FastQue Digital Tips (docs/tips/) ----------
+// Off by default (TIPS_ENABLED). A tip belongs to the person who did the work and is never salon
+// revenue. Amounts are integer paise. Payments, webhooks and refunds stay in the pay_* tables.
+
+enum TipPaymentStatus {
+  CREATED
+  INITIATED
+  PENDING
+  CONFIRMED
+  FAILED
+  CANCELLED
+  EXPIRED
+  UNVERIFIED
+  PARTIALLY_REFUNDED
+  REFUNDED
+  REVERSED
+}
+
+enum TipSettlementStatus {
+  NOT_APPLICABLE
+  PENDING
+  PROCESSING
+  SETTLED
+  FAILED
+  REVERSED
+}
+
+enum TipChannel {
+  CHECKOUT
+  INVOICE_QR
+  DASHBOARD
+}
+
+enum TipMethod {
+  PROVIDER
+  DIRECT_UPI
+}
+
+enum TipDestinationStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+  DISABLED
+  VERIFICATION_REQUIRED
+}
+
+enum TipLedgerKind {
+  TIP
+  REFUND
+  CHARGEBACK
+  CORRECTION
+}
+
+// One row ("default"): the platform's switches and limits.
+model TipPlatformConfig {
+  id                      String    @id @default("default") @db.VarChar(20)
+  enabled                 Boolean   @default(false)
+  providerEnabled         Boolean   @default(false)
+  directUpiEnabled        Boolean   @default(false)
+  combinedCheckoutEnabled Boolean   @default(false)
+  minPaise                Int       @default(1000)
+  maxPaise                Int       @default(500000)
+  suggestedPaise          Int[]     @default([2000, 5000, 10000, 20000])
+  tipWindowDays           Int       @default(60)
+  lastReconciledAt        DateTime? @db.Timestamptz(6)
+  lastReconcileProblems   Int       @default(0)
+  updatedById             String?
+  updatedAt               DateTime  @updatedAt @db.Timestamptz(6)
+
+  @@map("tip_platform_config")
+}
+
+model TipSalonSetting {
+  salonId          String   @id
+  salon            Salon    @relation(fields: [salonId], references: [id], onDelete: Restrict)
+  // Set by FastQue (pilot control); `enabled` is the owner's own switch.
+  allowed          Boolean  @default(false)
+  enabled          Boolean  @default(false)
+  // Empty = the platform's amounts.
+  suggestedPaise   Int[]    @default([])
+  invoiceQrEnabled Boolean  @default(true)
+  remindersEnabled Boolean  @default(false)
+  updatedById      String?
+  updatedAt        DateTime @updatedAt @db.Timestamptz(6)
+
+  @@map("tip_salon_settings")
+}
+
+model TipStaffProfile {
+  staffId   String     @id
+  staff     SalonStaff @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  enabled   Boolean    @default(false)
+  showPhoto Boolean    @default(true)
+  consentAt DateTime?  @db.Timestamptz(6)
+  updatedAt DateTime   @updatedAt @db.Timestamptz(6)
+
+  @@map("tip_staff_profiles")
+}
+
+// Each row is one version of where a person's tips go. The account details never change after
+// insert (trigger); a change is a new version. At most one VERIFIED version per person (partial
+// unique index in migration.sql).
+model TipDestination {
+  id                String               @id @default(uuid())
+  staffId           String
+  staff             SalonStaff           @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  version           Int
+  status            TipDestinationStatus @default(PENDING)
+  holderName        String               @db.VarChar(100)
+  // CryptoService format; listed in ops/key-rotation/targets.ts.
+  vpaEncrypted      String               @db.VarChar(600)
+  vpaMasked         String               @db.VarChar(120)
+  // Keyed hash, only to notice one account used by several people.
+  vpaHash           String               @db.VarChar(64)
+  providerAccountId String?              @db.VarChar(60)
+  submittedById     String
+  submittedBy       String               @db.VarChar(10)
+  // Null = entered by the salon and not confirmed by the staff member yet.
+  staffConfirmedAt  DateTime?            @db.Timestamptz(6)
+  reviewedById      String?
+  reviewedAt        DateTime?            @db.Timestamptz(6)
+  reviewNote        String?              @db.VarChar(300)
+  activatedAt       DateTime?            @db.Timestamptz(6)
+  createdAt         DateTime             @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime             @updatedAt @db.Timestamptz(6)
+
+  allocations TipAllocation[]
+  settlements TipSettlement[]
+
+  @@unique([staffId, version])
+  @@index([status, createdAt])
+  @@index([vpaHash])
+  @@map("tip_destinations")
+}
+
+// A completed visit that can be tipped: a Live Queue visit, an appointment, or both linked.
+model TipVisit {
+  id           String   @id @default(uuid())
+  salonId      String
+  salon        Salon    @relation(fields: [salonId], references: [id], onDelete: Restrict)
+  bookingId    String?  @unique
+  queueEntryId String?  @unique
+  customerId   String?
+  completedAt  DateTime @db.Timestamptz(6)
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+
+  credits TipVisitCredit[]
+  links   TipLink[]
+  orders  TipOrder[]
+
+  @@index([salonId, completedAt])
+  @@index([customerId])
+  @@map("tip_visits")
+}
+
+// Who did which service, as it was at completion. A correction supersedes a row, never edits it.
+model TipVisitCredit {
+  id           String      @id @default(uuid())
+  visitId      String
+  visit        TipVisit    @relation(fields: [visitId], references: [id], onDelete: Restrict)
+  lineNo       Int
+  serviceId    String?
+  serviceName  String      @db.VarChar(200)
+  pricePaise   Int
+  // Null = nobody recorded; never guessed.
+  staffId      String?
+  staff        SalonStaff? @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  staffName    String?     @db.VarChar(120)
+  // SESSION (completed service session) or SHOP (named by the shop).
+  source       String?     @db.VarChar(10)
+  setById      String?
+  reason       String?     @db.VarChar(200)
+  supersededAt DateTime?   @db.Timestamptz(6)
+  createdAt    DateTime    @default(now()) @db.Timestamptz(6)
+
+  @@index([visitId])
+  @@index([staffId])
+  @@map("tip_visit_credits")
+}
+
+// The invoice QR. The token is random and names nobody.
+model TipLink {
+  id           String    @id @default(uuid())
+  token        String    @unique @db.VarChar(40)
+  visitId      String
+  visit        TipVisit  @relation(fields: [visitId], references: [id], onDelete: Restrict)
+  expiresAt    DateTime  @db.Timestamptz(6)
+  revokedAt    DateTime? @db.Timestamptz(6)
+  revokedById  String?
+  openCount    Int       @default(0)
+  lastOpenedAt DateTime? @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([visitId])
+  @@map("tip_links")
+}
+
+model TipOrder {
+  id                String           @id @default(uuid())
+  reference         String           @unique @db.VarChar(20)
+  visitId           String
+  visit             TipVisit         @relation(fields: [visitId], references: [id], onDelete: Restrict)
+  salonId           String
+  customerId        String?
+  channel           TipChannel
+  method            TipMethod
+  status            TipPaymentStatus @default(CREATED)
+  splitMode         String           @db.VarChar(20)
+  totalPaise        Int
+  // The visit's bill, when it is paid in the same payment. Never part of the tip.
+  billPaise         Int              @default(0)
+  billInvoiceId     String?
+  // How much of billPaise the bill still needed when the payment arrived.
+  billAppliedPaise  Int?
+  currency          String           @default("INR") @db.VarChar(3)
+  feePolicy         String           @default("PLATFORM_ABSORBS") @db.VarChar(30)
+  // The provider's fee and tax on the whole payment, as reported. Never taken from the tip.
+  providerFeePaise  Int?
+  message           String?          @db.VarChar(200)
+  anonymous         Boolean          @default(false)
+  displayName       String?          @db.VarChar(60)
+  payIntentId       String?          @unique
+  providerPaymentId String?          @db.VarChar(80)
+  failureReason     String?          @db.VarChar(200)
+  // Direct UPI only: what the customer told us. A hint, not proof.
+  reportedAt        DateTime?        @db.Timestamptz(6)
+  reportedUtr       String?          @db.VarChar(30)
+  idempotencyKey    String           @unique @db.VarChar(160)
+  confirmedAt       DateTime?        @db.Timestamptz(6)
+  // Transfers queued, bill part settled and notices sent after the payment.
+  followedUpAt      DateTime?        @db.Timestamptz(6)
+  createdAt         DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime         @updatedAt @db.Timestamptz(6)
+
+  allocations TipAllocation[]
+
+  @@index([visitId])
+  @@index([salonId, createdAt])
+  @@index([customerId, createdAt])
+  @@index([status, createdAt])
+  @@map("tip_orders")
+}
+
+model TipAllocation {
+  id                  String              @id @default(uuid())
+  orderId             String
+  order               TipOrder            @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  salonId             String
+  staffId             String
+  staff               SalonStaff          @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  destinationId       String
+  destination         TipDestination      @relation(fields: [destinationId], references: [id], onDelete: Restrict)
+  // Snapshots.
+  staffName           String              @db.VarChar(120)
+  services            String[]
+  amountPaise         Int
+  refundedPaise       Int                 @default(0)
+  adjustedPaise       Int                 @default(0)
+  paymentStatus       TipPaymentStatus    @default(CREATED)
+  settlementStatus    TipSettlementStatus @default(NOT_APPLICABLE)
+  // Direct UPI: did the staff member find it in their account? Still not verified by FastQue.
+  staffAcknowledged   Boolean?
+  staffAcknowledgedAt DateTime?           @db.Timestamptz(6)
+  confirmedAt         DateTime?           @db.Timestamptz(6)
+  settledAt           DateTime?           @db.Timestamptz(6)
+  createdAt           DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime            @updatedAt @db.Timestamptz(6)
+
+  settlement  TipSettlement?
+  ledger      TipLedgerEntry[]
+  refunds     TipRefund[]
+  adjustments TipAdjustment[]
+  disputes    TipDispute[]
+
+  @@unique([orderId, staffId])
+  @@index([staffId, createdAt])
+  @@index([staffId, confirmedAt])
+  @@index([salonId, confirmedAt])
+  @@index([settlementStatus])
+  @@map("tip_allocations")
+}
+
+// One provider transfer per allocation, always to that person's own verified account.
+model TipSettlement {
+  id                 String              @id @default(uuid())
+  allocationId       String              @unique
+  allocation         TipAllocation       @relation(fields: [allocationId], references: [id], onDelete: Restrict)
+  destinationId      String
+  destination        TipDestination      @relation(fields: [destinationId], references: [id], onDelete: Restrict)
+  amountPaise        Int
+  reversedPaise      Int                 @default(0)
+  status             TipSettlementStatus @default(PENDING)
+  providerTransferId String?             @unique @db.VarChar(80)
+  utr                String?             @db.VarChar(60)
+  attempts           Int                 @default(0)
+  // Set while one worker talks to the provider, so two never send the same transfer.
+  lockedUntil        DateTime?           @db.Timestamptz(6)
+  nextAttemptAt      DateTime?           @db.Timestamptz(6)
+  lastError          String?             @db.VarChar(300)
+  processedAt        DateTime?           @db.Timestamptz(6)
+  settledAt          DateTime?           @db.Timestamptz(6)
+  createdAt          DateTime            @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime            @updatedAt @db.Timestamptz(6)
+
+  @@index([status, nextAttemptAt])
+  @@map("tip_settlements")
+}
+
+// What a FastQue Pay refund gives back: one person's tip, or (allocationId null) the bill part.
+model TipRefund {
+  id            String         @id @default(uuid())
+  orderId       String
+  // TIP, BILL (a paid bill given back) or BILL_UNUSED (the bill was settled at the counter meanwhile).
+  kind          String         @db.VarChar(12)
+  allocationId  String?
+  allocation    TipAllocation? @relation(fields: [allocationId], references: [id], onDelete: Restrict)
+  payRefundId   String         @unique
+  amountPaise   Int
+  // How much still has to come back from the person's provider account.
+  reversalPaise Int            @default(0)
+  processedAt   DateTime?      @db.Timestamptz(6)
+  createdAt     DateTime       @default(now()) @db.Timestamptz(6)
+
+  @@index([orderId])
+  @@map("tip_refunds")
+}
+
+// Append-only (trigger). Confirmed earnings are the sum of these rows.
+model TipLedgerEntry {
+  id           String        @id @default(uuid())
+  // One row per event, however often the event arrives.
+  key          String        @unique @db.VarChar(100)
+  allocationId String
+  allocation   TipAllocation @relation(fields: [allocationId], references: [id], onDelete: Restrict)
+  salonId      String
+  staffId      String
+  kind         TipLedgerKind
+  amountPaise  Int
+  note         String?       @db.VarChar(300)
+  createdAt    DateTime      @default(now()) @db.Timestamptz(6)
+
+  @@index([staffId, createdAt])
+  @@index([salonId, createdAt])
+  @@index([createdAt])
+  @@map("tip_ledger_entries")
+}
+
+// A correction asked for by one admin and approved by another.
+model TipAdjustment {
+  id            String        @id @default(uuid())
+  allocationId  String
+  allocation    TipAllocation @relation(fields: [allocationId], references: [id], onDelete: Restrict)
+  kind          TipLedgerKind
+  amountPaise   Int
+  reason        String        @db.VarChar(300)
+  // REQUESTED, APPROVED, REJECTED
+  status        String        @default("REQUESTED") @db.VarChar(12)
+  requestedById String
+  decidedById   String?
+  decidedAt     DateTime?     @db.Timestamptz(6)
+  decisionNote  String?       @db.VarChar(300)
+  createdAt     DateTime      @default(now()) @db.Timestamptz(6)
+
+  @@index([status, createdAt])
+  @@map("tip_adjustments")
+}
+
+model TipDispute {
+  id           String        @id @default(uuid())
+  allocationId String
+  allocation   TipAllocation @relation(fields: [allocationId], references: [id], onDelete: Restrict)
+  raisedById   String
+  // STAFF or CUSTOMER
+  raisedBy     String        @db.VarChar(10)
+  reason       String        @db.VarChar(20)
+  details      String?       @db.VarChar(500)
+  // OPEN, IN_REVIEW, RESOLVED, REJECTED
+  status       String        @default("OPEN") @db.VarChar(12)
+  decidedById  String?
+  decisionNote String?       @db.VarChar(500)
+  decidedAt    DateTime?     @db.Timestamptz(6)
+  createdAt    DateTime      @default(now()) @db.Timestamptz(6)
+
+  @@index([status, createdAt])
+  @@index([raisedById])
+  @@map("tip_disputes")
+}
+
+// Something a person at FastQue should look at: fraud signs, failed settlements, mismatches.
+model TipAlert {
+  id           String    @id @default(uuid())
+  key          String    @unique @db.VarChar(140)
+  kind         String    @db.VarChar(40)
+  salonId      String?
+  staffId      String?
+  orderId      String?
+  allocationId String?
+  detail       String    @db.VarChar(300)
+  resolvedAt   DateTime? @db.Timestamptz(6)
+  resolvedById String?
+  note         String?   @db.VarChar(300)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([resolvedAt, createdAt])
+  @@index([salonId])
+  @@map("tip_alerts")
+}
+
+// A staff member's own note of a cash tip. Never counted as a digital tip.
+model TipCashRecord {
+  id          String     @id @default(uuid())
+  staffId     String
+  staff       SalonStaff @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  amountPaise Int
+  receivedOn  DateTime   @db.Date
+  bookingId   String?
+  note        String?    @db.VarChar(200)
+  removedAt   DateTime?  @db.Timestamptz(6)
+  createdAt   DateTime   @default(now()) @db.Timestamptz(6)
+
+  @@index([staffId, receivedOn])
+  @@map("tip_cash_records")
+}
+
+// Append-only (trigger): settings, account changes, performer corrections, decisions.
+model TipAuditEvent {
+  id          String   @id @default(uuid())
+  actorUserId String?
+  action      String   @db.VarChar(60)
+  salonId     String?
+  staffId     String?
+  entityId    String?  @db.VarChar(80)
+  metadata    Json?
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([staffId, createdAt])
+  @@index([salonId, createdAt])
+  @@index([createdAt])
+  @@map("tip_audit_events")
 }

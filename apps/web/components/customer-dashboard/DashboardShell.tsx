@@ -4,7 +4,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCustomerPrefs } from "../../lib/customer-preferences";
-import { connectLinksEnabledFlag, giftCardsEnabled, homeServicesLinksEnabled, marketplacePublicLinksEnabled } from "../../lib/dashboard-flags";
+import { connectLinksEnabledFlag, giftCardsEnabled, homeServicesLinksEnabled, marketplacePublicLinksEnabled, tipsLinksEnabled } from "../../lib/dashboard-flags";
 import { DashIcon, type IconName } from "./icons";
 import { payLinksEnabled } from "../../lib/pay";
 import { BrandLockup } from "../ui/BrandLockup";
@@ -37,6 +37,7 @@ export const PRIMARY_NAV: NavItem[] = [
   { href: "/account/packages", label: "My Packages", icon: "gift" },
   { href: "/account/invoices", label: "My Invoices", icon: "invoice" },
   ...(payLinksEnabled() ? [{ href: "/account/payments", label: "Payments", icon: "invoice" } satisfies NavItem] : []),
+  ...(tipsLinksEnabled() ? [{ href: "/account/tips", label: "My Tips Given", icon: "heart" } satisfies NavItem] : []),
   { href: "/account/profile", label: "Settings", icon: "settings" },
 ];
 
@@ -66,6 +67,7 @@ const MORE_NAV: NavItem[] = [
   { href: "/account/packages", label: "My Packages", icon: "gift" },
   { href: "/account/invoices", label: "My Invoices", icon: "invoice" },
   ...(payLinksEnabled() ? [{ href: "/account/payments", label: "Payments", icon: "invoice" } satisfies NavItem] : []),
+  ...(tipsLinksEnabled() ? [{ href: "/account/tips", label: "My Tips Given", icon: "heart" } satisfies NavItem] : []),
   { href: "/account/profile", label: "Settings", icon: "settings" },
   ...SECONDARY_NAV,
 ];

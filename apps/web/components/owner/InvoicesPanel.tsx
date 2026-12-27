@@ -16,6 +16,7 @@ import type {
 import { apiFetch, apiFetchBlob, ApiError } from "../../lib/api";
 import { newIdempotencyKey } from "../../lib/idempotency";
 import { formatMoney, formatShopDate, formatShopTime, triggerBlobDownload } from "./format";
+import { ReceiptButton } from "../tips/ShopTips";
 import { Badge, Banner, Btn, Card, Dialog, EmptyState, Field, PageHead, Skeleton, Tabs, type BadgeTone } from "./parts";
 import ui from "./owner.module.css";
 
@@ -270,9 +271,12 @@ function InvoiceDrawer({ salonId, timeZone, invoiceId, onClose, onChanged }: { s
         <div className={ui.stackSm}>
           <div className={ui.spaceBetween}>
             <Badge tone={STATUS_BADGE[inv.paymentStatus].tone}>{STATUS_BADGE[inv.paymentStatus].text}</Badge>
-            <Btn small icon="download" disabled={busy} onClick={() => void download()}>
-              Download PDF
-            </Btn>
+            <div className={ui.rowWrap}>
+              {inv.status === "ISSUED" && <ReceiptButton salonId={salonId} invoice={inv} timeZone={timeZone} />}
+              <Btn small icon="download" disabled={busy} onClick={() => void download()}>
+                Download PDF
+              </Btn>
+            </div>
           </div>
           <dl className={ui.kv}>
             <dt>Customer</dt>

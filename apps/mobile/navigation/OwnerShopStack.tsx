@@ -13,6 +13,8 @@ import OwnerStudioProjectScreen from '../screens/owner/OwnerStudioProjectScreen'
 import OwnerConnectScreen from '../screens/owner/OwnerConnectScreen';
 import OwnerConnectChatScreen from '../screens/owner/OwnerConnectChatScreen';
 import OwnerHireStaffScreen from '../screens/owner/OwnerHireStaffScreen';
+import OwnerTipsScreen from '../screens/tips/OwnerTipsScreen';
+import { isTipsEnabled } from '../lib/feature-flags';
 import { useLanguage } from '../lib/language-context';
 import { useThemeTokens } from '../lib/theme-mode';
 import { hiText } from '../lib/hi-text';
@@ -40,6 +42,7 @@ export type OwnerShopStackParamList = {
   OwnerConnect: undefined;
   OwnerConnectChat: { conversationId: string; title?: string };
   OwnerHireStaff: undefined;
+  OwnerTips: undefined;
 };
 
 const Stack = createNativeStackNavigator<OwnerShopStackParamList>();
@@ -66,6 +69,7 @@ export default function OwnerShopStack() {
       <Stack.Screen name="OwnerConnect" component={OwnerConnectScreen} options={{ headerShown: true, title: 'FastQue Connect' }} />
       <Stack.Screen name="OwnerConnectChat" component={OwnerConnectChatScreen} options={({ route }) => ({ headerShown: true, title: route.params.title ?? 'Chat' })} />
       <Stack.Screen name="OwnerHireStaff" component={OwnerHireStaffScreen} options={{ headerShown: true, title: hi ? hiText('स्टाफ़ भर्ती') : 'Hire Staff' }} />
+      {isTipsEnabled() && <Stack.Screen name="OwnerTips" component={OwnerTipsScreen} options={{ headerShown: true, title: hi ? hiText('डिजिटल टिप') : 'Digital Tips' }} />}
       <Stack.Screen name="OwnerCustomers" component={OwnerCustomersScreen} options={{ headerShown: true, title: t.customersLabel }} />
       <Stack.Screen
         name="OwnerCustomerDetail"

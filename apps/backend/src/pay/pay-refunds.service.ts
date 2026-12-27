@@ -79,6 +79,8 @@ export class PayRefundsService {
     const intent = await this.prisma.payIntent.findUnique({ where: { id: intentId } });
     if (!intent) throw payNotFound();
     await this.assertCanRequest(actor, intent);
+    // A tip payment may belong to several people: the tips module decides whose part goes back.
+    if (intent.purpose === 'STAFF_TIP') throw payInvalidState('Refund a tip from the tips screen.');
     const refund = await this.createRefund(intentId, {
       amountPaise: input.amountPaise,
       reason: input.reason,
@@ -221,7 +223,7 @@ export class PayRefundsService {
   /** Provider says a refund is processed/failed (webhook or reconciliation lookup). Idempotent. */
   async applyProviderRefund(gr: GatewayRefund, db?: Tx): Promise<void> {
     if (gr.status === 'pending') return;
-    let processed: { intentId: string; amountPaise: number; paidPaise: number } | null = null;
+    let processed: { intentId: string; amountPaise: number; paidPaise: number; purpose: string; referenceId: string; refundId: string } | null = null;
     const run = async (tx: Tx) => {
       const r = await tx.payRefund.findUnique({ where: { providerRefundId: gr.id } });
       if (!r) return;
@@ -266,12 +268,14 @@ export class PayRefundsService {
       // Domain effects only for items that were actually delivered (not paid-but-unfulfilled).
       if (intent.fulfilment === 'FULFILLED')
         await this.resolvers.get(intent.purpose)?.onRefunded?.(tx, intent, { id: fresh.id, amountPaise: fresh.amountPaise }, refundedOnIntent);
-      processed = { intentId: intent.id, amountPaise: fresh.amountPaise, paidPaise: intent.amountPaise };
+      processed = { intentId: intent.id, amountPaise: fresh.amountPaise, paidPaise: intent.amountPaise, purpose: intent.purpose, referenceId: intent.referenceId, refundId: fresh.id };
     };
     if (db) await run(db);
     else await this.prisma.$transaction(run);
-    const p = processed as { intentId: string; amountPaise: number; paidPaise: number } | null;
-    if (p) await this.route.reverseForRefund(p.intentId, p.amountPaise, p.paidPaise);
+    const p = processed as { intentId: string; amountPaise: number; paidPaise: number; purpose: string; referenceId: string; refundId: string } | null;
+    const own = p ? this.resolvers.get(p.purpose) : undefined;
+    if (p && own?.ownTransfers) await own.afterCommit?.(p, { type: 'refunded', refundId: p.refundId }).catch((e: unknown) => this.logger.warn(`Follow-up of refund ${p.refundId}: ${(e as Error).message}`));
+    else if (p) await this.route.reverseForRefund(p.intentId, p.amountPaise, p.paidPaise);
   }
 
   async listForIntent(intentId: string): Promise<PayRefundDto[]> {

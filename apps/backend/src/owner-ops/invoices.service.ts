@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable, OnModuleInit } from '@nestjs/common';
+import { HttpStatus, Injectable, OnModuleInit, Optional } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import {
   BookingStatus,
@@ -37,6 +37,8 @@ import {
 } from '../common/timezone/timezone';
 import { todayLocal } from './local-time';
 import { resolveEffectiveBookingServices } from '../bookings/effective-booking-services';
+import { TipVisitsService } from '../tips/tip-visits.service';
+import { tipsEnabled } from '../tips/tips-config';
 import { renderInvoicePdf } from './invoice-pdf';
 import {
   ServiceCompletedHook,
@@ -88,6 +90,7 @@ export class InvoicesService implements OnModuleInit {
     private readonly prisma: PrismaService,
     private readonly salonAccess: SalonAccessService,
     private readonly serviceCompleted: ServiceCompletedHook,
+    @Optional() private readonly tipLinks?: TipVisitsService,
   ) {}
 
   // ---------- Billing profile ----------
@@ -827,19 +830,30 @@ export class InvoicesService implements OnModuleInit {
     return this.toDetail(await this.loadWithSalon(salonId, invoiceId));
   }
 
-  private renderPdf(invoice: InvoiceWithAll): {
+  private async renderPdf(invoice: InvoiceWithAll): Promise<{
     buffer: Buffer;
     filename: string;
-  } {
+  }> {
     const detail = this.toDetail(invoice);
     const timeZone = resolveSalonTimeZone({
       timezone: invoice.salon.timezone,
       countryCode: invoice.salon.city.countryCode,
     });
     return {
-      buffer: renderInvoicePdf(detail, { timeZone }),
+      buffer: renderInvoicePdf(detail, {
+        timeZone,
+        tip: await this.tipOf(invoice),
+      }),
       filename: `${invoice.number}.pdf`,
     };
+  }
+
+  /** The invoice's tipping QR. Null while digital tips are off; never stops an invoice. */
+  private async tipOf(
+    invoice: InvoiceWithAll,
+  ): Promise<{ url: string; names: string[] } | null> {
+    if (!this.tipLinks || !tipsEnabled()) return null;
+    return this.tipLinks.linkFor(invoice).catch(() => null);
   }
 
   private findIssuedForSource(

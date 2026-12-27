@@ -42,6 +42,11 @@ export interface GatewayTransfer {
   recipient: string;
   amountPaise: number;
   status: 'created' | 'pending' | 'processed' | 'failed' | 'reversed' | 'partially_reversed';
+  /** Paid out to the payee's bank? Null when the provider did not say. "processed" alone does not mean this. */
+  settlementStatus?: 'pending' | 'on_hold' | 'settled' | null;
+  /** The bank's reference of that payout. */
+  utr?: string | null;
+  reversedPaise?: number;
 }
 
 /** A verified, parsed webhook. `entity` carries only what FastQue acts on. */
@@ -108,6 +113,9 @@ export interface PayGateway {
     notes: Record<string, string>;
   }): Promise<GatewayTransfer>;
   reverseTransfer(transferId: string, amountPaise: number): Promise<{ id: string; amountPaise: number }>;
+  fetchTransfer(transferId: string): Promise<GatewayTransfer & { errorReason: string | null }>;
+  /** A live transfer of this payment carrying this note, to recognise one whose answer was lost. */
+  findTransfer(paymentId: string, noteKey: string, noteValue: string): Promise<GatewayTransfer | null>;
   fetchSettlementRecon(input: { year: number; month: number; day?: number }): Promise<GatewaySettlementLine[]>;
 }
 
@@ -155,6 +163,12 @@ export class UnconfiguredPayGateway implements PayGateway {
     return Promise.reject(notConfigured());
   }
   reverseTransfer(): Promise<{ id: string; amountPaise: number }> {
+    return Promise.reject(notConfigured());
+  }
+  fetchTransfer(): Promise<GatewayTransfer & { errorReason: string | null }> {
+    return Promise.reject(notConfigured());
+  }
+  findTransfer(): Promise<GatewayTransfer | null> {
     return Promise.reject(notConfigured());
   }
   fetchSettlementRecon(): Promise<GatewaySettlementLine[]> {

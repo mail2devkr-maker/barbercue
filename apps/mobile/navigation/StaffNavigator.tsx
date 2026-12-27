@@ -12,6 +12,7 @@ import { useLanguage } from '../lib/language-context';
 import { fastQue, font } from '../lib/theme';
 import { TabIcon, type TabIconName } from '../components/ui/TabIcon';
 import { useThemeTokens } from '../lib/theme-mode';
+import { TipOfferHost } from '../components/tips/TipQr';
 
 export type StaffTabParamList = {
   StaffTodayTab: undefined;
@@ -56,6 +57,7 @@ export default function StaffNavigator() {
           }}
         />
       </Tab.Navigator>
+      <TipOfferHost />
       <ThemeFab tabBarHeight={60 + insets.bottom} includeBottomInset />
       <AssistantFab tabBarHeight={60 + insets.bottom} includeBottomInset onOpen={() => navigationRef.navigate('StaffAccountTab', { screen: 'Assistant', initial: false })} />
     </SalonProvider>

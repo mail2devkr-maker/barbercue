@@ -5,6 +5,7 @@ import { QUEUE_ENTRIES_HISTORY_PATH, QUEUE_ENTRIES_PATH, formatZonedDateTime } f
 import type { CustomerQueueHistoryItemDto } from "@barbercue/shared";
 import { apiFetch, ApiError } from "../../lib/api";
 import { QueueFeedbackCard } from "./QueueFeedbackCard";
+import { QueueTipAction } from "../tips/TipActions";
 
 const STATUS_LABEL: Record<string, string> = {
   WAITING: "Waiting",
@@ -86,6 +87,7 @@ export function QueueHistorySection({ className, titleClassName, rowClassName, m
             })}
           </p>
         {visit.status === "COMPLETED" ? <RateVisit entryId={visit.id} /> : null}
+        {visit.status === "COMPLETED" ? <QueueTipAction queueEntryId={visit.id} /> : null}
         </article>
       ))}
     </section>

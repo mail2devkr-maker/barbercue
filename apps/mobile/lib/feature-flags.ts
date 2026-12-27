@@ -20,3 +20,8 @@ export function isCreditsEnabled(): boolean {
 export function isFieldTrackingEnabled(): boolean {
   return process.env.EXPO_PUBLIC_FIELD_TRACKING_ENABLED === 'true';
 }
+
+/** Digital tips for staff (docs/tips/). Off unless exactly "true"; the server's own switch is needed as well. */
+export function isTipsEnabled(): boolean {
+  return process.env.EXPO_PUBLIC_TIPS_ENABLED === 'true';
+}

@@ -12,6 +12,8 @@ export interface PayableQuote {
   salonId: string | null;
   /** The paying customer (null for B2B purposes paid by an owner on behalf of the salon). */
   customerUserId: string | null;
+  /** Set when the resolver works out the commission itself (tips: none, only on a bill part). */
+  commissionPaise?: number;
 }
 
 export interface PayableIntent {
@@ -48,6 +50,20 @@ export interface PayableResolver {
   voided?(intent: PayableIntent): Promise<null | { auto: boolean; reason: string }>;
   /** After a refund is processed. `totalRefundedPaise` includes this refund. */
   onRefunded?(tx: Tx, intent: PayableIntent, refund: { id: string; amountPaise: number }, totalRefundedPaise: number): Promise<void>;
+  /** A payment attempt was recorded (failed, or still on its way). Not called once it is paid. */
+  onAttempt?(tx: Tx, intent: { referenceId: string }, attempt: { failed: boolean; reason: string | null }): Promise<void>;
+  /** The unpaid order was closed. */
+  onExpired?(tx: Tx, intent: { referenceId: string }): Promise<void>;
+  /** After the change is committed: follow-up work outside the transaction. Errors never reach the payment. */
+  afterCommit?(intent: { referenceId: string }, event: { type: 'paid' | 'expired' } | { type: 'refunded'; refundId: string }): Promise<void>;
+  /** True when the resolver sends and takes back its own transfers. */
+  readonly ownTransfers?: boolean;
+}
+
+/** The payer of an intent. A tip can be paid without an account; its actor is `guest:<tip order id>`, never a user id. */
+export function paysIntent(intent: { customerUserId: string | null; purpose: PayPurpose; referenceId: string }, actorId: string): boolean {
+  if (intent.customerUserId !== null) return intent.customerUserId === actorId;
+  return intent.purpose === 'STAFF_TIP' && actorId === `guest:${intent.referenceId}`;
 }
 
 export const PAYABLE_RESOLVERS = Symbol('PAYABLE_RESOLVERS');

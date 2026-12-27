@@ -59,6 +59,9 @@ export class SimulatorPayGateway implements PayGateway {
   private readonly payments = new Map<string, Entity>();
   private readonly refunds = new Map<string, Entity>();
   private readonly refundKeys = new Map<string, string>();
+  private readonly transfers = new Map<string, GatewayTransfer & { errorReason: string | null; paymentId: string; notes: Record<string, string> }>();
+  /** Test hook: the next transfer is made, but its answer is lost on the way back. */
+  loseNextTransferAnswer = false;
   /** Test hook: make the next provider call fail like a network outage. */
   failNextCalls = 0;
 
@@ -254,16 +257,57 @@ export class SimulatorPayGateway implements PayGateway {
     return Promise.resolve(mapRazorpayRefund(r));
   }
 
-  createTransfer(input: { paymentId: string; account: string; amountPaise: number }): Promise<GatewayTransfer> {
+  createTransfer(input: { paymentId: string; account: string; amountPaise: number; notes?: Record<string, string> }): Promise<GatewayTransfer> {
     this.outage();
     const p = this.payments.get(input.paymentId);
-    if (!p || p.status !== 'captured' || input.amountPaise > Number(p.amount))
+    // Like Razorpay: all transfers of a payment together never exceed the payment.
+    const sent = [...this.transfers.values()].filter((t) => t.paymentId === input.paymentId && t.status !== 'failed').reduce((s, t) => s + t.amountPaise - (t.reversedPaise ?? 0), 0);
+    if (!p || p.status !== 'captured' || sent + input.amountPaise > Number(p.amount))
       return Promise.reject(payError(PayErrorCode.PROVIDER_ERROR, 'Transfer refused by provider.', HttpStatus.BAD_GATEWAY));
-    return Promise.resolve({ id: rid('trf_'), recipient: input.account, amountPaise: input.amountPaise, status: 'processed' });
+    const t = { id: rid('trf_'), recipient: input.account, amountPaise: input.amountPaise, status: 'processed' as const, settlementStatus: 'pending' as const, utr: null, reversedPaise: 0, errorReason: null };
+    this.transfers.set(t.id, { ...t, paymentId: input.paymentId, notes: input.notes ?? {} });
+    if (this.loseNextTransferAnswer) {
+      this.loseNextTransferAnswer = false;
+      this.failNextCalls = 1;
+      this.outage();
+    }
+    return Promise.resolve(t);
   }
 
-  reverseTransfer(_transferId: string, amountPaise: number): Promise<{ id: string; amountPaise: number }> {
+  fetchTransfer(transferId: string): Promise<GatewayTransfer & { errorReason: string | null }> {
     this.outage();
+    const t = this.transfers.get(transferId);
+    if (!t) return Promise.reject(payError(PayErrorCode.NOT_FOUND, 'Transfer not found at provider.', HttpStatus.BAD_GATEWAY));
+    return Promise.resolve({ ...t });
+  }
+
+  findTransfer(paymentId: string, noteKey: string, noteValue: string): Promise<GatewayTransfer | null> {
+    this.outage();
+    return Promise.resolve([...this.transfers.values()].find((t) => t.paymentId === paymentId && t.notes[noteKey] === noteValue && t.status !== 'failed' && t.status !== 'reversed') ?? null);
+  }
+
+  /** The bank payout of a transfer happened (or the transfer failed), as the provider would report later. */
+  settleTransfer(transferId: string, outcome: 'settled' | 'failed' = 'settled'): SimulatedWebhook {
+    const t = this.transfers.get(transferId);
+    if (!t) throw payError(PayErrorCode.NOT_FOUND, 'Unknown simulator transfer.', HttpStatus.NOT_FOUND);
+    if (outcome === 'settled') Object.assign(t, { settlementStatus: 'settled', utr: `SIMUTR${t.id.slice(-10)}` });
+    else Object.assign(t, { status: 'failed', errorReason: 'account_closed' });
+    return this.webhook(outcome === 'settled' ? 'transfer.processed' : 'transfer.failed', {
+      transfer: { id: t.id, entity: 'transfer', amount: t.amountPaise, recipient: t.recipient, status: t.status, settlement_status: t.settlementStatus, error: { reason: t.errorReason } },
+    });
+  }
+
+  transfersOf(paymentId: string): Array<{ id: string; recipient: string; amountPaise: number; reversedPaise: number }> {
+    return [...this.transfers.values()].filter((t) => t.paymentId === paymentId).map((t) => ({ id: t.id, recipient: t.recipient, amountPaise: t.amountPaise, reversedPaise: t.reversedPaise ?? 0 }));
+  }
+
+  reverseTransfer(transferId: string, amountPaise: number): Promise<{ id: string; amountPaise: number }> {
+    this.outage();
+    const t = this.transfers.get(transferId);
+    if (t) {
+      t.reversedPaise = (t.reversedPaise ?? 0) + amountPaise;
+      t.status = t.reversedPaise >= t.amountPaise ? 'reversed' : 'partially_reversed';
+    }
     return Promise.resolve({ id: rid('rvrsl_'), amountPaise });
   }
 

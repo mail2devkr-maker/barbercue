@@ -1,6 +1,6 @@
 import type { CapabilityMap, FeatureKey } from "../../lib/capabilities";
 import { isUsable } from "../../lib/capabilities";
-import { connectLinksEnabledFlag, homeServicesLinksEnabled, marketplacePublicLinksEnabled } from "../../lib/dashboard-flags";
+import { connectLinksEnabledFlag, homeServicesLinksEnabled, marketplacePublicLinksEnabled, tipsLinksEnabled } from "../../lib/dashboard-flags";
 import type { IconName } from "./icons";
 import { talentLinksEnabled } from "../../lib/dashboard-flags";
 
@@ -70,6 +70,14 @@ export const NAV_ITEMS: ReadonlyArray<NavItem> = [
   { id: "staff", label: "Staff / Barbers", icon: "team", group: "TEAM", audience: "owner", path: "staff", keywords: ["barbers", "invite", "access"] },
   { id: "staff-schedule", label: "Staff Schedule", icon: "clock", group: "TEAM", audience: "owner", path: "team", query: "tab=schedule", keywords: ["working hours", "shifts"] },
   { id: "staff-performance", label: "Staff Performance", icon: "trend", group: "TEAM", audience: "owner", path: "team", query: "tab=performance", keywords: ["productivity"] },
+
+  // Digital tips: the staff member's own tips, and the salon's totals and switches (docs/tips/).
+  ...(tipsLinksEnabled()
+    ? [
+        { id: "my-tips", label: "My Tips", icon: "rupee", group: "TEAM", audience: "staff", path: "my-tips", keywords: ["tips", "earnings", "upi", "statement"] } satisfies NavItem,
+        { id: "tips", label: "Digital Tips", icon: "rupee", group: "TEAM", audience: "owner", path: "tips", keywords: ["tip", "staff tips", "qr"] } satisfies NavItem,
+      ]
+    : []),
 
   ...(talentLinksEnabled()
     ? [{ id: "hire-staff", label: "Hire Staff", icon: "users" as const, group: "HIRE" as const, audience: "owner" as const, path: "hire-staff", keywords: ["recruit", "jobs", "vacancy", "talent", "candidates"] }]
@@ -153,6 +161,8 @@ const UNLISTED_PAGE_GROUPS: Readonly<Record<string, NavGroupId>> = {
   hiring: "OPERATIONS",
   "home-services": "OPERATIONS",
   "hire-staff": "TEAM",
+  "my-tips": "TEAM",
+  tips: "TEAM",
 };
 
 /** The section a URL belongs to: what the icon rail highlights and the only section the sidebar lists. */

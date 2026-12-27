@@ -63,6 +63,7 @@ import { TalentModule } from './talent/talent.module';
 import { HomeModule } from './home/home.module';
 import { ConnectModule } from './connect/connect.module';
 import { PayModule } from './pay/pay.module';
+import { TipsModule } from './tips/tips.module';
 import { ProfessionalCommitmentsModule } from './common/professional-commitments/professional-commitments.module';
 
 @Module({
@@ -146,6 +147,8 @@ import { ProfessionalCommitmentsModule } from './common/professional-commitments
     ConnectModule,
     // FastQue Pay: central payments (Razorpay test mode only), off unless PAY_ENABLED=true.
     PayModule,
+    // FastQue Digital Tips, off unless TIPS_ENABLED=true (docs/tips/).
+    TipsModule,
     // Feature modules (staff/chair roster CRUD, payments, admin) are added in later phases per
     // PROJECT_STRUCTURE.md.
   ],
