@@ -423,7 +423,7 @@ export function renderInvoicePdf(
   return assemblePdf(f, [page]);
 }
 
-export function assemblePdf(f: TtfFont, pages: PageBuilder[]): Buffer {
+export function assemblePdf(f: TtfFont, pages: PageBuilder[], title = 'Invoice'): Buffer {
   const objects: (Buffer | string)[] = [];
   const add = (body: Buffer | string): number => {
     objects.push(body);
@@ -526,7 +526,7 @@ export function assemblePdf(f: TtfFont, pages: PageBuilder[]): Buffer {
   let xref = `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
   for (const off of offsets)
     xref += `${String(off).padStart(10, '0')} 00000 n \n`;
-  xref += `trailer\n<< /Size ${objects.length + 1} /Root ${CATALOG} 0 R /Info << /Producer ${pdfString('FastQue')} /Title ${pdfString('Invoice')} >> >>\nstartxref\n${xrefStart}\n%%EOF\n`;
+  xref += `trailer\n<< /Size ${objects.length + 1} /Root ${CATALOG} 0 R /Info << /Producer ${pdfString('FastQue')} /Title ${pdfString(title)} >> >>\nstartxref\n${xrefStart}\n%%EOF\n`;
   chunks.push(Buffer.from(xref, 'latin1'));
   return Buffer.concat(chunks);
 }
