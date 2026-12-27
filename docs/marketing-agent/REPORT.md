@@ -1,7 +1,7 @@
 # Report, 27 December 2026
 
 The agent is built and runs on a local computer. It makes finished films in Hindi, Hinglish and English without
-any paid service. **It has not published anything, is not deployed and is not committed.** It is ready for draft
+any paid service. **It has not published anything, is not deployed.** It is ready for draft
 mode; it is not proven for live publishing.
 
 ## What it does
