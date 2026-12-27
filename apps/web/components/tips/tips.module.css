@@ -1,0 +1,35 @@
+/* Customer tipping screens. FastQue tokens only, so light and dark both follow the site theme. */
+.flow { display: grid; gap: 16px; min-width: 0; max-width: 560px; width: 100%; }
+.head { display: grid; gap: 4px; }
+.title { margin: 0; font-family: var(--font-display, inherit); font-size: clamp(1.4rem, 5vw, 1.9rem); letter-spacing: -0.02em; color: var(--bc-navy-text); }
+.muted { margin: 0; font-size: 0.86rem; color: var(--bc-muted); }
+.person { display: grid; gap: 12px; }
+.personHead { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.personHead > div { min-width: 0; }
+.name { margin: 0; font-size: 1.02rem; font-weight: 800; color: var(--bc-navy-text); overflow-wrap: anywhere; }
+.photo { width: 52px; height: 52px; flex: none; border-radius: 50%; object-fit: cover; display: grid; place-items: center; background: var(--bc-surface-tint); color: var(--bc-navy-text); font-weight: 800; }
+.amounts { display: flex; flex-wrap: wrap; gap: 8px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.amount { min-height: 46px; min-width: 68px; padding: 0 14px; border: 1px solid var(--bc-border); border-radius: 12px; background: var(--tv-bg-ffffff, #fff); color: var(--bc-ink); font: inherit; font-weight: 700; cursor: pointer; }
+.amount[aria-pressed="true"] { border-color: var(--bc-brand-coral); box-shadow: inset 0 0 0 1px var(--bc-brand-coral); background: color-mix(in srgb, var(--bc-brand-coral) 10%, var(--tv-bg-ffffff, #fff)); }
+.amount:focus-visible { outline: 2px solid var(--bc-brand-coral); outline-offset: 2px; }
+.input { width: 100%; min-height: 46px; padding: 10px 12px; border: 1px solid var(--bc-border); border-radius: 12px; background: var(--tv-bg-ffffff, #fff); color: var(--bc-ink); font: inherit; }
+.input:focus { outline: 2px solid var(--bc-brand-coral); outline-offset: 1px; }
+.label { display: grid; gap: 6px; font-size: 0.86rem; font-weight: 600; color: var(--bc-ink); }
+.check { display: flex; gap: 10px; align-items: center; min-height: 44px; font-size: 0.92rem; color: var(--bc-ink); }
+.check input { width: 20px; height: 20px; flex: none; accent-color: var(--bc-brand-coral); }
+.sum { display: grid; gap: 6px; margin: 0; }
+.sum > div { display: flex; justify-content: space-between; gap: 12px; }
+.sum dt, .sum dd { margin: 0; }
+.sum .grand { padding-top: 8px; border-top: 1px solid var(--bc-border); font-weight: 800; font-size: 1.08rem; color: var(--bc-navy-text); }
+.stack { display: grid; gap: 10px; }
+.block { width: 100%; min-height: 50px; font-size: 1rem; }
+.error { margin: 0; font-size: 0.88rem; font-weight: 600; color: var(--bc-accent); }
+.warn { margin: 0; padding: 10px 12px; border-radius: 12px; font-size: 0.88rem; background: color-mix(in srgb, var(--bc-warn) 14%, var(--tv-bg-ffffff, #fff)); color: var(--bc-ink); }
+.done { display: grid; gap: 12px; justify-items: center; text-align: center; }
+.tick { width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; font-size: 1.7rem; font-weight: 800; background: color-mix(in srgb, var(--bc-success) 16%, var(--tv-bg-ffffff, #fff)); color: var(--bc-success); }
+/* QR codes stay dark on white in every theme, or cameras cannot read them. */
+.qr { justify-self: center; padding: 14px; border-radius: 16px; background: #ffffff; line-height: 0; max-width: 100%; }
+.qr svg { max-width: 100%; height: auto; }
+.page { min-height: 100dvh; display: grid; align-content: start; justify-items: center; gap: 18px; padding: 24px 16px 48px; background: var(--bc-surface-tint); }
+
+.receiptPreview { overflow-x: auto; padding: 12px; border-radius: 12px; background: var(--bc-surface-tint); }

@@ -7,6 +7,8 @@ import IssueDropBoxScreen from '../screens/IssueDropBoxScreen';
 import MyProfileScreen from '../screens/MyProfileScreen';
 import OwnerBookingVoiceScreen from '../screens/owner/OwnerBookingVoiceScreen';
 import SecurityScreen from '../screens/SecurityScreen';
+import StaffTipsScreen from '../screens/tips/StaffTipsScreen';
+import { isTipsEnabled } from '../lib/feature-flags';
 import { hiText } from '../lib/hi-text';
 import { useLanguage } from '../lib/language-context';
 import { useStackOptions } from './screenOptions';
@@ -19,6 +21,7 @@ export type DashboardAccountStackParamList = {
   MyProfile: undefined;
   BookingVoice: undefined;
   Security: undefined;
+  MyTips: undefined;
 };
 
 const Stack = createNativeStackNavigator<DashboardAccountStackParamList>();
@@ -42,6 +45,7 @@ export default function DashboardAccountStack() {
       {/* Owners only: reached from the owner's menu and from the button an owner sees on the Account tab. */}
       <Stack.Screen name="BookingVoice" component={OwnerBookingVoiceScreen} options={{ title: readsHindi(language) ? hiText('बुकिंग की आवाज़') : 'Booking voice' }} />
       <Stack.Screen name="Security" component={SecurityScreen} options={{ title: readsHindi(language) ? hiText('सुरक्षा') : 'Security' }} />
+    {isTipsEnabled() && <Stack.Screen name="MyTips" component={StaffTipsScreen} options={{ title: readsHindi(language) ? hiText('मेरी टिप') : 'My Tips' }} />}
     </Stack.Navigator>
   );
 }

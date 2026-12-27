@@ -42,6 +42,8 @@ export const PayPurpose = {
   SALON_SUBSCRIPTION: "SALON_SUBSCRIPTION",
   /** A customer's FastQue Premium membership (B2C). */
   CUSTOMER_MEMBERSHIP: "CUSTOMER_MEMBERSHIP",
+  /** A tip for the staff who served a visit (docs/tips/). Never a commission or a coupon. */
+  STAFF_TIP: "STAFF_TIP",
 } as const;
 export type PayPurpose = (typeof PayPurpose)[keyof typeof PayPurpose];
 export const PAY_PURPOSES = values(PayPurpose);
@@ -108,6 +110,7 @@ export const PayPayeeType = {
   SALON: "SALON",
   HOME_PROVIDER: "HOME_PROVIDER",
   COMMERCE_SELLER: "COMMERCE_SELLER",
+  SALON_STAFF: "SALON_STAFF",
 } as const;
 export type PayPayeeType = (typeof PayPayeeType)[keyof typeof PayPayeeType];
 
@@ -241,6 +244,8 @@ export const formatPayPaise = (paise: number): string =>
 // ---------------------------------------------------------------- schemas
 
 const uuid = z.string().uuid();
+/** Tips take no commission and no coupon, so neither can be set up for them. */
+const revenuePurpose = z.enum(values(PayPurpose)).refine((p) => p !== "STAFF_TIP", "Tips take no commission or coupon.");
 
 export const payCreateIntentSchema = z.object({
   purpose: z.enum(values(PayPurpose)),
@@ -289,7 +294,7 @@ export const payRefundDecisionSchema = z.object({
 export type PayRefundDecisionInput = z.infer<typeof payRefundDecisionSchema>;
 
 export const payCommissionRuleSchema = z.object({
-  purpose: z.enum(values(PayPurpose)),
+  purpose: revenuePurpose,
   payeeType: z.enum(values(PayPayeeType)).optional(),
   payeeId: z.string().min(1).max(60).optional(),
   bps: z.number().int().min(0).max(5000),
@@ -319,7 +324,7 @@ export const payCouponSchema = z
     value: z.number().int().min(1),
     maxDiscountPaise: z.number().int().min(1).nullable().default(null),
     minAmountPaise: z.number().int().min(0).default(0),
-    purposes: z.array(z.enum(values(PayPurpose))).min(1),
+    purposes: z.array(revenuePurpose).min(1),
     usageLimit: z.number().int().min(1).nullable().default(null),
     perCustomer: z.number().int().min(1).max(100).default(1),
     startsAt: z.string().datetime().nullable().default(null),

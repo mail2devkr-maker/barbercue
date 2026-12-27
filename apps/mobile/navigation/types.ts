@@ -139,6 +139,9 @@ export type AccountStackParamList = {
   CustomerDashboard: undefined;
   RecentlyViewed: undefined;
   MyReviews: undefined;
+  /** Digital tips: one finished visit, and everything given so far. */
+  Tip: { bookingId?: string; queueEntryId?: string; invoiceId?: string };
+  TipsGiven: undefined;
   MyProfile: undefined;
   Security: undefined;
   // Mobile Shop Owner Onboarding mission — reachable directly from Account ("List your shop") and

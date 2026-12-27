@@ -94,6 +94,16 @@ const TYPE_CATEGORY: Record<NotificationType, NotificationCategory> = {
   'connect.message': NotificationCategory.BOOKING_UPDATES,
   'connect.update': NotificationCategory.BOOKING_UPDATES,
   'connect.urgent': NotificationCategory.BOOKING_UPDATES,
+  'tip.received': NotificationCategory.BOOKING_UPDATES,
+  'tip.settled': NotificationCategory.BOOKING_UPDATES,
+  'tip.settlement_failed': NotificationCategory.BOOKING_UPDATES,
+  'tip.reported': NotificationCategory.BOOKING_UPDATES,
+  'tip.account': NotificationCategory.BOOKING_UPDATES,
+  'tip.paid': NotificationCategory.BOOKING_UPDATES,
+  'tip.failed': NotificationCategory.BOOKING_UPDATES,
+  'tip.refunded': NotificationCategory.BOOKING_UPDATES,
+  'tip.reminder': NotificationCategory.PROMOTIONAL,
+  'tip.dispute': NotificationCategory.BOOKING_UPDATES,
 };
 
 // ---------- Auto-expiry (live-visit add-on mission, 17 Nov 2026) ----------

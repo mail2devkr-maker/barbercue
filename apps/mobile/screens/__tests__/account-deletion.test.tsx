@@ -25,7 +25,7 @@ jest.mock("../../lib/language-context", () => ({
   },
 }));
 jest.mock("../../lib/date-locale", () => ({ dateLocaleFor: () => "en-IN" }));
-jest.mock("../../lib/feature-flags", () => ({ isCreditsEnabled: () => false }));
+jest.mock("../../lib/feature-flags", () => ({ isCreditsEnabled: () => false, isTipsEnabled: () => false }));
 jest.mock("../../components/owner/OwnerVoiceSettingsCard", () => ({
   OwnerVoiceSettingsCard: () => null,
 }));

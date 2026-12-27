@@ -43,6 +43,7 @@ import { FavoriteButton } from "../../../../components/discovery/FavoriteButton"
 import { DashIcon } from "../../../../components/customer-dashboard/icons";
 import { PayButton } from "../../../../components/pay/PayButton";
 import { payLinksEnabled } from "../../../../lib/pay";
+import { TipVisitAction, useTipEligibility } from "../../../../components/tips/TipActions";
 import styles from "../../../../components/customer-dashboard/dash.module.css";
 
 type Tab = "upcoming" | "queue" | "completed" | "cancelled" | "all";
@@ -112,6 +113,7 @@ function Appointments() {
   const [error, setError] = useState<string | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const [queue, setQueue] = useState<QueueEntryDetailDto | null | undefined>(undefined);
+  const tipsByBooking = useTipEligibility(items);
   const [invoicesByBooking, setInvoicesByBooking] = useState<Map<string, InvoiceSummaryDto>>(new Map());
   const [summary, setSummary] = useState<{ upcoming: string; completed: string } | null>(null);
   const [cancelTarget, setCancelTarget] = useState<BookingDetailDto | null>(null);
@@ -469,6 +471,8 @@ function Appointments() {
                     )}
                   </p>
                 )}
+
+                {booking.status === "COMPLETED" && <TipVisitAction visit={tipsByBooking.get(booking.id)} />}
 
                 {payLinksEnabled() && (booking.status === "PENDING_PAYMENT" || paidNow.has(booking.id)) && (
                   <div style={{ marginTop: 10 }}>

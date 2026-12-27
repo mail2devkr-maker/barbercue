@@ -29,6 +29,7 @@ import { useLanguage } from '../lib/language-context';
 import { QueueStatusPanel } from '../components/QueueStatusPanel';
 import { RescheduleSheet } from '../components/RescheduleSheet';
 import { ReviewPanel } from '../components/ReviewPanel';
+import { TipEntry } from '../components/tips/TipEntry';
 import { ChatWithSalonButton } from '../components/connect/ChatWithSalonButton';
 import { color, font, fontSize, radius, space } from '../lib/theme';
 import { Screen, SectionHeader, Card, Button, Skeleton, ErrorState, InlineError, ActionPill } from '../components/ui';
@@ -403,6 +404,7 @@ export default function BookingDetailScreen({ route }: Props) {
         )
       )}
 
+      {booking.status === 'COMPLETED' && <TipEntry source={{ bookingId: booking.id }} />}
       <ReviewPanel
         booking={booking}
         onReviewed={(bookingId) =>

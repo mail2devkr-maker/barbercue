@@ -4,6 +4,7 @@ import { NotificationDeliveryModule } from '../notifications/notification-delive
 import { PushNotificationsModule } from '../push-notifications/push-notifications.module';
 import { QueueModule } from '../queue/queue.module';
 import { RealtimeModule } from '../realtime/realtime.module';
+import { TipsModule } from '../tips/tips.module';
 import { CancellationAnalyticsService } from './cancellation-analytics.service';
 import { BookingAttributionController } from './booking-attribution.controller';
 import { BookingAttributionService } from './booking-attribution.service';
@@ -44,6 +45,8 @@ import { OwnerAssistantService } from './owner-assistant.service';
     RealtimeModule,
     NotificationDeliveryModule,
     PushNotificationsModule,
+    // The tipping QR on invoice PDFs.
+    TipsModule,
   ],
   controllers: [
     OwnerOpsController,

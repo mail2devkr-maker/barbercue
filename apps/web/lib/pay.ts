@@ -103,6 +103,7 @@ export const PAY_PURPOSE_LABEL: Record<string, string> = {
   COMMERCE_ORDER: "FastQue order",
   SALON_SUBSCRIPTION: "Salon plan",
   CUSTOMER_MEMBERSHIP: "Membership",
+  STAFF_TIP: "Tip for staff",
 };
 
 export const PAY_STATUS_LABEL: Record<string, string> = {

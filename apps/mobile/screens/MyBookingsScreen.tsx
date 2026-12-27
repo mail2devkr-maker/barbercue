@@ -19,6 +19,7 @@ import type { UiStrings } from '@barbercue/shared';
 import type { BookingsStackParamList } from '../navigation/types';
 import { useThemedStyles, useThemeTokens, type ThemeTokens, type LightTokens } from '../lib/theme-mode';
 import { hiText } from '../lib/hi-text';
+import { TipEntry } from '../components/tips/TipEntry';
 
 type Props = NativeStackScreenProps<BookingsStackParamList, 'MyBookings'>;
 
@@ -100,6 +101,7 @@ function QueueVisitCard({ visit }: { visit: CustomerQueueHistoryItemDto }) {
             <Text style={styles.rateVisitText}>{rating ? (hi ? hiText('बंद करें') : 'Close') : hi ? hiText('⭐ अपनी विज़िट को रेट करें') : '⭐ Rate your visit'}</Text>
           </Pressable>
           {rating ? <QueueFeedbackCard entryId={visit.id} /> : null}
+          <TipEntry source={{ queueEntryId: visit.id }} />
         </>
       ) : null}
     </View>

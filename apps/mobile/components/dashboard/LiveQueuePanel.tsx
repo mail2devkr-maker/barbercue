@@ -20,6 +20,7 @@ import { queueTurnWhatsAppText, whatsappLink, whatsappNumber } from '../../lib/w
 import { getRealtimeSocket, joinSalonRoom, onReconnect } from '../../lib/realtime';
 import { friendlyQueueActionError, liveQueuePaths, type LiveQueueAction } from '../../lib/live-queue-actions';
 import { useLanguage } from '../../lib/language-context';
+import { offerTip } from '../../lib/tips';
 import { color, font, fontSize, lineHeightFor, radius, space } from '../../lib/theme';
 import { Card, Button, EmptyState, Skeleton, InlineError } from '../ui';
 import { VisitFeedback } from '../owner/VisitFeedback';
@@ -162,6 +163,9 @@ function EntryRow({
       apiFetch(liveQueuePaths.complete(sessionId), {
         method: 'POST',
         ...(discount.discountAmount || discount.discountPercent ? { body: JSON.stringify(discount) } : {}),
+      }).then((done) => {
+        offerTip(entry.salonId, entry.id);
+        return done;
       }),
     );
   }

@@ -1743,6 +1743,17 @@ export const NOTIFICATION_TYPES = [
   "connect.message",
   "connect.update",
   "connect.urgent",
+  // FastQue Digital Tips (docs/tips/). Never carry a UPI ID, nor the name of an anonymous customer.
+  "tip.received",
+  "tip.settled",
+  "tip.settlement_failed",
+  "tip.reported",
+  "tip.account",
+  "tip.paid",
+  "tip.failed",
+  "tip.refunded",
+  "tip.reminder",
+  "tip.dispute",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -1774,6 +1785,10 @@ const CUSTOMER_ACTIVITY_TYPES: ReadonlySet<NotificationType> = new Set<Notificat
   "shop.order.updated",
   "connect.message",
   "connect.update",
+  "tip.paid",
+  "tip.failed",
+  "tip.refunded",
+  "tip.reminder",
 ]);
 
 export function isCustomerActivityType(type: string): boolean {

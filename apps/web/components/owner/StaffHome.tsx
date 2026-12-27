@@ -10,6 +10,7 @@ import { formatShopTime } from "./format";
 import { NewQueueCustomerDialog } from "./NewQueueCustomerDialog";
 import { ServiceUsageDialog } from "./inventory/ServiceUsageDialog";
 import { CompletePaymentDialog } from "./CompletePaymentDialog";
+import { TipAfterService } from "../tips/ShopTips";
 import { Badge, Banner, Btn, BtnLink, Card, Dialog, EmptyState, Field, Kpi, PageHead, Skeleton } from "./parts";
 import ui from "./owner.module.css";
 import { useShopTimeZone } from "./OwnerShell";
@@ -42,6 +43,7 @@ export function StaffHome({ salonId }: { salonId: string }) {
   const [confirmComplete, setConfirmComplete] = useState(false);
   // Inventory Phase 2: products used, chosen by photo, before the service is completed.
   const [usageFor, setUsageFor] = useState<{ queueEntryId: string; sessionId: string; discount: CompleteServiceInput } | null>(null);
+  const [tipFor, setTipFor] = useState<string | null>(null);
   const [cancelFor, setCancelFor] = useState<StaffAppointmentDto | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const timer = useRef<number | null>(null);
@@ -345,9 +347,11 @@ export function StaffHome({ salonId }: { salonId: string }) {
           queueEntryId={usageFor.queueEntryId}
           mode="complete"
           onClose={() => setUsageFor(null)}
-          onComplete={() => act("complete", () => apiFetch(`${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.serviceSessions}/${usageFor.sessionId}/${DASHBOARD_PATHS.complete}`, { method: "POST", body: JSON.stringify(usageFor.discount) }), "Service completed.")}
+          onComplete={() => act("complete", () => apiFetch(`${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.serviceSessions}/${usageFor.sessionId}/${DASHBOARD_PATHS.complete}`, { method: "POST", body: JSON.stringify(usageFor.discount) }).then(() => setTipFor(usageFor.queueEntryId)), "Service completed.")}
         />
       )}
+
+      {tipFor && <TipAfterService key={tipFor} salonId={salonId} queueEntryId={tipFor} onClose={() => setTipFor(null)} />}
 
       {cancelFor && (
         <CancelAppointmentDialog

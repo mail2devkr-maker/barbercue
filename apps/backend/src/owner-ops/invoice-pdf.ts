@@ -1,4 +1,5 @@
 import { deflateSync } from 'zlib';
+import { create as createQr } from 'qrcode';
 import { discountPercentLabel } from '@barbercue/shared';
 import type { InvoiceDetailDto } from '@barbercue/shared';
 import { GEIST_REGULAR_TTF_BASE64 } from './invoice-font';
@@ -13,22 +14,22 @@ import { TtfFont } from './ttf-font';
  * and no value is invented (no GSTIN, no tax line, no customer detail unless the invoice carries it).
  */
 
-const PAGE_W = 595.28;
-const PAGE_H = 841.89;
-const MARGIN = 42;
+export const PAGE_W = 595.28;
+export const PAGE_H = 841.89;
+export const MARGIN = 42;
 
-type Rgb = readonly [number, number, number];
+export type Rgb = readonly [number, number, number];
 const INK: Rgb = [0.11, 0.1, 0.09];
-const MUTED: Rgb = [0.42, 0.39, 0.34];
-const BRAND: Rgb = [0.949, 0.161, 0.361];
-const RULE: Rgb = [0.906, 0.878, 0.827];
+export const MUTED: Rgb = [0.42, 0.39, 0.34];
+export const BRAND: Rgb = [0.949, 0.161, 0.361];
+export const RULE: Rgb = [0.906, 0.878, 0.827];
 const PAPER_TINT: Rgb = [0.973, 0.945, 0.902];
 const GREEN: Rgb = [0.18, 0.49, 0.2];
 const AMBER: Rgb = [0.7, 0.42, 0];
 const RED: Rgb = [0.69, 0.25, 0.24];
 
 let cachedFont: TtfFont | null = null;
-function font(): TtfFont {
+export function font(): TtfFont {
   if (!cachedFont)
     cachedFont = new TtfFont(Buffer.from(GEIST_REGULAR_TTF_BASE64, 'base64'));
   return cachedFont;
@@ -42,7 +43,7 @@ export function formatInvoiceMoney(amount: number, currency: string): string {
   return currency === 'INR' ? `₹${grouped}` : `${currency} ${grouped}`;
 }
 
-class PageBuilder {
+export class PageBuilder {
   private readonly ops: string[] = [];
   readonly usedGlyphs = new Map<number, number>(); // gid -> code point (first seen)
 
@@ -56,6 +57,21 @@ class PageBuilder {
     this.ops.push(
       `q ${this.color(c)} ${x.toFixed(2)} ${(PAGE_H - top - h).toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re f Q`,
     );
+  }
+
+  /** A QR code as black squares on white, with the quiet margin scanners need. */
+  qr(content: string, x: number, top: number, size: number): void {
+    const { modules } = createQr(content, { errorCorrectionLevel: 'M' });
+    const cell = size / (modules.size + 8);
+    this.fillRect(x, top, size, size, [1, 1, 1]);
+    for (let row = 0; row < modules.size; row++)
+      for (let col = 0; col < modules.size; col++) {
+        let run = 0;
+        while (col + run < modules.size && modules.get(row, col + run)) run++;
+        // One rectangle per run of dark cells: smaller file, no hairlines between cells.
+        if (run) this.fillRect(x + (col + 4) * cell, top + (row + 4) * cell, run * cell, cell, [0, 0, 0]);
+        col += run;
+      }
   }
 
   hLine(x1: number, x2: number, top: number, c: Rgb, width = 0.6): void {
@@ -167,7 +183,11 @@ const METHOD_LABEL: Record<string, string> = {
 
 export function renderInvoicePdf(
   inv: InvoiceDetailDto,
-  options: { timeZone?: string | null } = {},
+  options: {
+    timeZone?: string | null;
+    /** The tipping QR, when this visit can be tipped (docs/tips/). */
+    tip?: { url: string; names: string[] } | null;
+  } = {},
 ): Buffer {
   const f = font();
   const page = new PageBuilder(f);
@@ -360,8 +380,30 @@ export function renderInvoicePdf(
     y += 14;
   }
 
-  // ---- Footer
+  // ---- Tip the staff (only when this visit can be tipped, and only where it fits)
   const footerTop = PAGE_H - 62;
+  if (options.tip && inv.status !== 'VOID' && y + 92 < footerTop) {
+    const top = footerTop - 88;
+    page.qr(options.tip.url, MARGIN, top, 80);
+    page.text('Happy with your service?', MARGIN + 92, top + 14, 11, {
+      bold: true,
+    });
+    page.text(
+      `Scan to tip ${options.tip.names.join(' and ')}. It is your choice.`,
+      MARGIN + 92,
+      top + 32,
+      9,
+    );
+    page.text(
+      'A tip goes to the staff member. It is not part of this invoice.',
+      MARGIN + 92,
+      top + 48,
+      8,
+      { color: MUTED },
+    );
+  }
+
+  // ---- Footer
   page.hLine(MARGIN, right, footerTop, RULE);
   page.text(
     'Payment status reflects payments recorded by the shop. This invoice was generated with FastQue.',
@@ -378,10 +420,10 @@ export function renderInvoicePdf(
     { align: 'right', color: MUTED },
   );
 
-  return assemblePdf(f, page);
+  return assemblePdf(f, [page]);
 }
 
-function assemblePdf(f: TtfFont, page: PageBuilder): Buffer {
+export function assemblePdf(f: TtfFont, pages: PageBuilder[], title = 'Invoice'): Buffer {
   const objects: (Buffer | string)[] = [];
   const add = (body: Buffer | string): number => {
     objects.push(body);
@@ -404,7 +446,10 @@ function assemblePdf(f: TtfFont, page: PageBuilder): Buffer {
     DESC = 7,
     FILE = 8,
     TOUNI = 9;
-  const used = [...page.usedGlyphs.entries()].sort((a, b) => a[0] - b[0]);
+  // Pages after the first one follow the shared objects, two objects each.
+  const extra = pages.slice(1).map((_, i) => 10 + i * 2);
+  const glyphs = new Map(pages.flatMap((p) => [...p.usedGlyphs.entries()]));
+  const used = [...glyphs.entries()].sort((a, b) => a[0] - b[0]);
 
   const scale = (units: number) => Math.round((units * 1000) / f.unitsPerEm);
   const widths = used
@@ -428,14 +473,14 @@ function assemblePdf(f: TtfFont, page: PageBuilder): Buffer {
     'endcmap\nCMapName currentdict /CMap defineresource pop\nend\nend';
 
   add(`<< /Type /Catalog /Pages ${PAGES} 0 R >>`); // 1
-  add(`<< /Type /Pages /Kids [${PAGE} 0 R] /Count 1 >>`); // 2
+  add(`<< /Type /Pages /Kids [${[PAGE, ...extra].map((n) => `${n} 0 R`).join(' ')}] /Count ${pages.length} >>`); // 2
   add(
     `<< /Type /Page /Parent ${PAGES} 0 R /MediaBox [0 0 ${PAGE_W} ${PAGE_H}] /Resources << /Font << /F1 ${FONT} 0 R >> >> /Contents ${CONTENT} 0 R >>`,
   ); // 3
   add(
     stream(
       '/Filter /FlateDecode',
-      deflateSync(Buffer.from(page.content(), 'latin1')),
+      deflateSync(Buffer.from(pages[0].content(), 'latin1')),
     ),
   ); // 4
   add(
@@ -454,6 +499,17 @@ function assemblePdf(f: TtfFont, page: PageBuilder): Buffer {
     ),
   ); // 8
   add(stream('', Buffer.from(toUnicode, 'latin1'))); // 9
+  pages.slice(1).forEach((p, i) => {
+    add(
+      `<< /Type /Page /Parent ${PAGES} 0 R /MediaBox [0 0 ${PAGE_W} ${PAGE_H}] /Resources << /Font << /F1 ${FONT} 0 R >> >> /Contents ${extra[i] + 1} 0 R >>`,
+    );
+    add(
+      stream(
+        '/Filter /FlateDecode',
+        deflateSync(Buffer.from(p.content(), 'latin1')),
+      ),
+    );
+  });
 
   const chunks: Buffer[] = [Buffer.from('%PDF-1.4\n%âãÏÓ\n', 'latin1')];
   const offsets: number[] = [];
@@ -470,7 +526,7 @@ function assemblePdf(f: TtfFont, page: PageBuilder): Buffer {
   let xref = `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
   for (const off of offsets)
     xref += `${String(off).padStart(10, '0')} 00000 n \n`;
-  xref += `trailer\n<< /Size ${objects.length + 1} /Root ${CATALOG} 0 R /Info << /Producer ${pdfString('FastQue')} /Title ${pdfString('Invoice')} >> >>\nstartxref\n${xrefStart}\n%%EOF\n`;
+  xref += `trailer\n<< /Size ${objects.length + 1} /Root ${CATALOG} 0 R /Info << /Producer ${pdfString('FastQue')} /Title ${pdfString(title)} >> >>\nstartxref\n${xrefStart}\n%%EOF\n`;
   chunks.push(Buffer.from(xref, 'latin1'));
   return Buffer.concat(chunks);
 }
