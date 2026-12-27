@@ -470,6 +470,15 @@ maybe('FastQue AI Concierge (real AppModule, disposable PostgreSQL)', () => {
       expect((await tell(c, { text: 'where can i keep my scooter meanwhile' })).text).toMatch(/^I do not know/);
       expect(JSON.stringify(m.doGenerateCalls[1].prompt)).toContain('was_refused_because');
     });
+    it('does not go silent because its answer was refused, only when the customer wants a person', async () => {
+      const c = await open(ids.Main);
+      script({ text: 'We have free parking for you.' }, { tool: 'handover', input: { reason: 'asked' } });
+      const r = await tell(c, { text: 'where can i keep my scooter meanwhile' });
+      expect(r.state).toBe('AI');
+      expect(r.text).toMatch(/will not guess/);
+      script({ tool: 'handover', input: { reason: 'asked' } });
+      expect((await tell(c, { text: 'is there somebody else who could reply to me' })).state).toBe('HUMAN');
+    });
     it('dry hair that is "kharab" is not a complaint, money back is', async () => {
       const c = await open(ids.Main);
       script({ tool: 'list_services', input: {} }, { text: 'Haircut ₹250 mein ho sakta hai.' });

@@ -63,6 +63,9 @@ const IN_ENGLISH: Record<string, string> = {
   कैश: 'cash',
   'wi-fi': 'wifi',
 };
+// What FastQue itself charges is written nowhere the assistant can read.
+const FASTQUE_FEE =
+  /fastque\b.*\b(?:charges?|fees?|free|costs?|commission|paid|muft)\b|\b(?:charges?|fees?|free|costs?|commission|muft)\b.*\bfastque/iu;
 /** The reply says it does not know; the customer then gets a button for a person. */
 export const UNSURE =
   /\b(?:(?:do not|don't|cannot|can't) (?:know|confirm|say)|(?:do not|don't) have\b.{0,40}\b(?:information|info|details|listed|record)|not (?:sure|listed)|no information|nahi(?:n)? (?:pata|diya|likha|jaa?nta)|pata nahi|jaankari nahi)\b|नहीं पता|पता नहीं|जानकारी नहीं|नहीं दिया/iu;
@@ -143,6 +146,8 @@ export const REFUSED: Record<string, string> = {
     'it said who the salon serves, which the record does not say. Say you do not know.',
   unverified_facility:
     'it stated a facility, payment way or policy that salon_answers does not contain. Say you do not know and offer a person.',
+  unverified_fastque_fee:
+    'it said what FastQue charges or that it is free. That is not recorded: say you do not know and offer a person.',
   wrong_price:
     'a price stood beside the wrong service. Read list_services again and pair each service with its own price.',
   staff_claim:
@@ -200,6 +205,8 @@ export function checkReply(
   for (const part of parts) {
     // What is not known must be called unknown: "we have no parking" is a claim like any other.
     if (!UNSURE.test(part)) {
+      if (FASTQUE_FEE.test(part))
+        return { ok: false, reason: 'unverified_fastque_fee' };
       if ((part.match(FACILITY) ?? []).some((w) => !isKnown(w.toLowerCase())))
         return { ok: false, reason: 'unverified_facility' };
       for (const [claim, record, name] of FACTS)

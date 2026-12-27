@@ -2681,6 +2681,7 @@ export class ConciergeAgentService {
     const used: string[] = [];
     const results: string[] = [];
     let next: (() => Promise<Reply>) | null = null;
+    let refused: string | null = null;
     const read =
       <T>(name: string, run: () => Promise<T>, ids?: (v: T) => string[]) =>
       async () => {
@@ -2703,13 +2704,19 @@ export class ConciergeAgentService {
           })
           .strict(),
         execute: (i: { reason: string }) => {
-          next = () => Promise.resolve(this.passOn(a, i.reason));
+          // After a refused answer this is its way out, not the customer's wish: the chat goes on.
+          next = () =>
+            Promise.resolve(
+              refused && i.reason === 'asked'
+                ? this.lost(a, st)
+                : this.passOn(a, i.reason),
+            );
           return Promise.resolve('ok');
         },
       },
       open_screen: {
         description:
-          "Show FastQue's own live step. Use it whenever the customer wants to see, cancel or move THEIR booking (also: cannot come, forgot the time, running late and wants another time), join the queue, or see the full price list. directions is only for where this salon is. You cannot see their bookings yourself. Not for a question about rules or policy.",
+          "Show FastQue's own live step. Use it whenever the customer wants to see, cancel or move THEIR booking (also: cannot come, forgot the time, running late and wants another time), join the queue, or see the full price list. directions is only for where this salon is. call_salon is only for its phone number or how to ring it; never write the number yourself. You cannot see their bookings yourself. Not for a question about rules or policy.",
         inputSchema: z
           .object({
             screen: z.enum(
@@ -2977,7 +2984,6 @@ export class ConciergeAgentService {
     try {
       // A refused answer goes back once with the reason; a second refusal gives the fixed answer.
       let text = '';
-      let refused: string | null = null;
       for (let attempt = 0; attempt < 2; attempt++) {
         text = await this.llm.run({
           tier: 'FAST',
@@ -3029,6 +3035,13 @@ export class ConciergeAgentService {
       if (refused?.startsWith(REFUSED.wrong_price))
         return this.prices(a, [], null);
       if (refused) return null;
+      // A number it wrote is of more use as a button.
+      if (salonId && used.includes('salon_info')) {
+        const { phone } = await this.tools.salon(salonId);
+        const digits = (x: string) => x.replace(/\D/g, '');
+        if (phone && digits(text).includes(digits(phone)))
+          return this.callSalon(a);
+      }
       // A service it names gets its own card, with the price from FastQue and a Book button.
       const said = ` ${normalizeText(text)} `;
       const cards =

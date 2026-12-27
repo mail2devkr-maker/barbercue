@@ -88,7 +88,12 @@ describe('reply guard', () => {
     expect(intent('chehre par jalan ho rahi hai')).toBe('HEALTH');
     expect(intent('i was charged twice')).toBe('COMPLAINT');
     expect(intent('manager ko bulao')).toBe('HUMAN');
+    expect(intent('left my umbrella at your shop')).toBe('HUMAN');
     expect(intent('are you a real person')).toBe('WHO');
+  });
+  it('answers a short Hinglish request in Hinglish', () => {
+    expect(detectLanguage('aapka number do')).toBe('hinglish');
+    expect(detectLanguage('what do you do here')).toBe('en');
   });
   it("knows when the salon's number is wanted, and when it is not", () => {
     const intent = (t: string) => understand(t, 2026).intent;

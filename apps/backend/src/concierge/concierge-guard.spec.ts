@@ -49,9 +49,12 @@ describe('what the AI may say', () => {
     expect(why('Prices are the same every day of the week.')).toBe(
       'unverified_facility',
     );
-    expect(why('FastQue is completely free to use.')).toBe(
-      'unverified_facility',
-    );
+    for (const claim of [
+      'FastQue is completely free to use.',
+      "FastQue's charges are handled by the salon's policies.",
+    ])
+      expect(why(claim)).toBe('unverified_fastque_fee');
+    expect(why('I do not know if FastQue charges any fees.')).toBeNull();
     expect(why('We do not have parking.')).toBe('unverified_facility');
     expect(why('No problem, we have parking.')).toBe('unverified_facility');
     expect(

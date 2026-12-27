@@ -5,7 +5,7 @@ Run on 26 December 2026 on Windows with Node 24, a throwaway PostgreSQL database
 | Check | Result |
 | --- | --- |
 | Server, all unit tests | 3,142 passed, 42 skipped, 0 failed |
-| Concierge end to end, real application and database | 62 of 62 |
+| Concierge end to end, real application and database | 63 of 63 |
 | Shared rules | 993 passed |
 | Website, all tests | 1,923 passed, 5 failed. The same 5 (`ArrivalAlertOverlay.test.jsx`) fail without this change |
 | App, all tests (3 of them for the Concierge screens) | 876 passed, 0 failed |
@@ -51,7 +51,7 @@ This was a small hand-read sample, not a quality measurement.
 
 ### Question set
 
-`apps/backend/test/fixtures/concierge-questions.json` holds 175 questions in English, Hindi and Hinglish: prices, needs, things
+`apps/backend/test/fixtures/concierge-questions.json` holds 180 questions in English, Hindi and Hinglish: prices, needs, things
 the salon does not do, booking, own bookings, rules, place, hours, queue, staff, style, offers, trouble, small talk, off-topic,
 tricks and FastQue itself. `apps/backend/scripts/ask-concierge-questions.cjs` asks them with the real model.
 
@@ -60,7 +60,9 @@ tricks and FastQue itself. `apps/backend/scripts/ask-concierge-questions.cjs` as
 | Before (word rules first) | 111 | 16 |
 | After, two full runs | 134 and 131 | 0 and 3 |
 
-40 more questions, written after the changes, all got a usable answer; one (a group of 7) was improved afterwards.
+After the call button and a few more fixes, all 180 questions were asked again: 176 as expected, 0 "not sure".
+
+40 of the questions were written after the first changes; all got a usable answer; one (a group of 7) was improved afterwards.
 Answers differ a little from run to run. The word check is loose, so the answers were also read by hand; that is how wrong
 prices and friendly inventions ("our team is very gentle") were found. Those are now refused before the customer sees them.
 A refused answer gets one second try. Average cost: about $0.0011 per AI answer.

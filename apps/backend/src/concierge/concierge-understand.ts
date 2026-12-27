@@ -48,7 +48,7 @@ export interface Understood {
 const W = (words: string) => new RegExp(`(?:^|\\s)(?:${words})(?=\\s|$)`, 'u');
 
 const HINGLISH = W(
-  'hai|hain|kya|kitna|kitne|kitni|karna|karni|karo|kar|chahiye|chahie|mujhe|mera|meri|mere|aap|aaj|kal|parso|baje|nahi|nahin|haan|ka|ki|ke|ko|se|batao|dikhao|bhai|kaise|kab|kahan|sakta|sakte|sakti|hoga|wala|wali|abhi|liye|kiya|tumne|aapne|bahut|raha|rahi|rahe|milega|milta|karte|karwana|chalega|koi|sirf|paise|yahan|bataiye',
+  'hai|hain|kya|kitna|kitne|kitni|karna|karni|karo|kar|chahiye|chahie|mujhe|mera|meri|mere|aap|aaj|kal|parso|baje|nahi|nahin|haan|ka|ki|ke|ko|se|batao|dikhao|bhai|kaise|kab|kahan|sakta|sakte|sakti|hoga|wala|wali|abhi|liye|kiya|tumne|aapne|bahut|raha|rahi|rahe|milega|milta|karte|karwana|chalega|koi|sirf|paise|yahan|bataiye|aapka|aapki|aapke|apka|apki|dijiye|bhejo|dukaan|dukan|(?:number|address|rate) do',
 );
 
 /** Null when the words do not settle it (a number, "ok", a button): keep the language already in use. */
@@ -80,7 +80,7 @@ const RULES: Array<[Intent, RegExp]> = [
   [
     'HUMAN',
     W(
-      'connect (?:me |us )?(?:to|with)|(?:contact|call|message|reach|meet) (?:the |your )?(?:owner|manager|salon|shop)|(?:want|need) (?:the |a |to talk to )?(?:owner|manager|person)|(?:talk|speak|chat) (?:to|with) (?:the |a |your )?(?:owner|manager|person|staff|salon|someone)|human|real person|agent|representative|call me|callback|call back|talk to (?:a |the )?(?:person|owner|someone|staff|manager)|speak to (?:a |the )?(?:person|owner|someone|staff|manager)|(?:owner|manager|malik) ko (?:bulao|bulaiye|bulado)|owner se baat|kisi se baat|insaan|insan|baat karni hai|baat karna hai|baat karao|baat karwao|मालिक से बात|किसी से बात|बात करनी है|बात कराओ|इंसान',
+      'connect (?:me |us )?(?:to|with)|(?:contact|call|message|reach|meet) (?:the |your )?(?:owner|manager|salon|shop)|(?:want|need) (?:the |a |to talk to )?(?:owner|manager|person)|(?:talk|speak|chat) (?:to|with) (?:the |a |your )?(?:owner|manager|person|staff|salon|someone)|human|real person|agent|representative|call me|callback|call back|talk to (?:a |the )?(?:person|owner|someone|staff|manager)|speak to (?:a |the )?(?:person|owner|someone|staff|manager)|(?:owner|manager|malik) ko (?:bulao|bulaiye|bulado)|owner se baat|left my|reh gay[ai]|रह गया|रह गई|kisi se baat|insaan|insan|baat karni hai|baat karna hai|baat karao|baat karwao|मालिक से बात|किसी से बात|बात करनी है|बात कराओ|इंसान',
     ),
   ],
   [
