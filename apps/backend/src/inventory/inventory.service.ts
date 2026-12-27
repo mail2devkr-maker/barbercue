@@ -1,10 +1,14 @@
 import { createHash, createHmac, timingSafeEqual } from 'crypto';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import {
+  COUNTED_INVENTORY_UNITS,
   INVENTORY_LOSS_KINDS,
   InventoryMovementKind as MovementKind,
   InventoryErrorCode,
+  InventorySuiteErrorCode,
+  SENSITIVE_STOCK_KINDS,
   normalizeBarcode,
+  unitCostText,
 } from '@barbercue/shared';
 import { Prisma, type InventoryMovementKind } from '@prisma/client';
 import {
@@ -28,7 +32,10 @@ import { AppException } from '../common/exceptions/app.exception';
 import { SalonAccessService } from '../common/salon-access/salon-access.service';
 import { PrismaService } from '../prisma/prisma.service';
 
-const productRelations = {
+/** Same text as before for whole paise, so a retried older request still matches its first try. */
+const unitCostKey = (cost: number) => cost.toFixed(4).replace(/00$/, '');
+
+export const productRelations = {
   category: { select: { id: true, name: true } },
   supplier: { select: { id: true, name: true } },
   // Inventory Phase 1: the linked Global Product Master entry's barcode, first photo and brand.
@@ -52,7 +59,7 @@ type ProductRecord = Prisma.InventoryProductGetPayload<{
   include: typeof productRelations;
 }>;
 
-const movementRelations = {
+export const movementRelations = {
   product: { select: { id: true, name: true, sku: true } },
   supplier: { select: { id: true, name: true } },
 } satisfies Prisma.InventoryMovementInclude;
@@ -72,7 +79,9 @@ export class InventoryService {
     salonId: string,
     query: InventoryLookupListQuery,
   ): Promise<InventoryPageDto<InventoryCategoryDto>> {
-    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId);
+    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId, {
+      managers: true,
+    });
     const filterHash = this.cursorFilterHash({
       resource: 'categories',
       salonId,
@@ -107,7 +116,9 @@ export class InventoryService {
     salonId: string,
     input: CreateInventoryCategoryInput,
   ): Promise<InventoryCategoryDto> {
-    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId);
+    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId, {
+      managers: true,
+    });
     const trimmed = input.name.trim();
     try {
       const row = await this.prisma.$transaction(async (tx) => {
@@ -151,7 +162,9 @@ export class InventoryService {
     salonId: string,
     query: InventoryLookupListQuery,
   ): Promise<InventoryPageDto<InventorySupplierDto>> {
-    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId);
+    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId, {
+      managers: true,
+    });
     const filterHash = this.cursorFilterHash({
       resource: 'suppliers',
       salonId,
@@ -183,7 +196,9 @@ export class InventoryService {
     salonId: string,
     input: CreateInventorySupplierInput,
   ): Promise<InventorySupplierDto> {
-    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId);
+    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId, {
+      managers: true,
+    });
     const trimmed = input.name.trim();
     try {
       const row = await this.prisma.$transaction(async (tx) => {
@@ -227,7 +242,9 @@ export class InventoryService {
     salonId: string,
     query: InventoryProductListQuery,
   ): Promise<InventoryPageDto<InventoryProductDto>> {
-    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId);
+    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId, {
+      managers: true,
+    });
     const filterHash = this.cursorFilterHash({
       resource: 'products',
       salonId,
@@ -318,7 +335,9 @@ export class InventoryService {
     salonId: string,
     input: CreateInventoryProductInput,
   ): Promise<InventoryProductDto> {
-    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId);
+    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId, {
+      managers: true,
+    });
     await this.assertReferences(salonId, input.categoryId, input.supplierId);
     const trimmed = input.name.trim();
     try {
@@ -371,7 +390,9 @@ export class InventoryService {
     productId: string,
     input: UpdateInventoryProductInput,
   ): Promise<InventoryProductDto> {
-    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId);
+    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId, {
+      managers: true,
+    });
     const existing = await this.prisma.inventoryProduct.findFirst({
       where: { id: productId, salonId },
     });
@@ -465,7 +486,18 @@ export class InventoryService {
     idempotencyKey: string | undefined,
     input: CreateInventoryMovementInput,
   ): Promise<{ movement: InventoryMovementDto; created: boolean }> {
-    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId);
+    const actor = await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId, {
+      managers: true,
+    });
+    if (
+      actor === 'MANAGER' &&
+      (SENSITIVE_STOCK_KINDS as readonly string[]).includes(input.kind)
+    )
+      throw new AppException(
+        InventorySuiteErrorCode.APPROVAL_REQUIRED,
+        'The shop owner has to approve this. Send it from Stock out.',
+        HttpStatus.FORBIDDEN,
+      );
     const key = this.validateIdempotencyKey(idempotencyKey);
     if (input.supplierId)
       await this.assertReferences(salonId, undefined, input.supplierId);
@@ -486,7 +518,7 @@ export class InventoryService {
           productId,
           kind: input.kind,
           quantityDelta: quantityDelta.toFixed(3),
-          unitCost: input.unitCost?.toFixed(2) ?? null,
+          unitCost: input.unitCost === undefined ? null : unitCostKey(input.unitCost),
           supplierId: input.supplierId ?? null,
           reason: input.reason?.trim() ?? null,
           reference: input.reference?.trim() ?? null,
@@ -562,7 +594,7 @@ export class InventoryService {
               unitCost:
                 input.unitCost === undefined
                   ? null
-                  : new Prisma.Decimal(input.unitCost.toFixed(2)),
+                  : new Prisma.Decimal(input.unitCost.toFixed(4)),
               reason: input.reason?.trim() || null,
               reference: input.reference?.trim() || null,
               batchNumber: input.batchNumber?.trim() || null,
@@ -617,6 +649,15 @@ export class InventoryService {
           'This idempotency key was already used for a different inventory movement.',
         );
       }
+      // The rest of the stock is past its use-by date (checked by the batch trigger).
+      if (
+        error instanceof Error &&
+        error.message.includes('not enough usable stock')
+      )
+        throw this.conflict(
+          InventorySuiteErrorCode.EXPIRED_STOCK,
+          'The remaining stock is past its expiry date and cannot be used. Record it as expired.',
+        );
       throw error;
     }
   }
@@ -643,7 +684,9 @@ export class InventoryService {
     salonId: string,
     query: InventoryMovementListQuery,
   ): Promise<InventoryPageDto<InventoryMovementDto>> {
-    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId);
+    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId, {
+      managers: true,
+    });
     const filterHash = this.cursorFilterHash({
       resource: 'movements',
       salonId,
@@ -696,7 +739,9 @@ export class InventoryService {
   }
 
   async report(userId: string, salonId: string): Promise<InventoryReportDto> {
-    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId);
+    await this.salonAccess.assertOwnerOrAdminAccess(userId, salonId, {
+      managers: true,
+    });
     const [summary, movementGroups, lowStockIds, salon] = await Promise.all([
       this.prisma.$queryRaw<
         Array<{
@@ -747,6 +792,9 @@ export class InventoryService {
       WASTAGE: 0,
       TRANSFER_OUT: 0,
       TRANSFER_IN: 0,
+      SALE: 0,
+      CUSTOMER_RETURN: 0,
+      LOST: 0,
     };
     for (const group of movementGroups)
       movementCounts[group.kind] = group._count._all;
@@ -920,7 +968,7 @@ export class InventoryService {
     };
   }
 
-  private toProductDto(row: ProductRecord): InventoryProductDto {
+  toProductDto(row: ProductRecord): InventoryProductDto {
     return {
       id: row.id,
       salonId: row.salonId,
@@ -928,7 +976,7 @@ export class InventoryService {
       sku: row.sku,
       unit: row.unit,
       stockOnHand: row.stockOnHand.toFixed(3),
-      averageUnitCost: row.averageUnitCost.toFixed(2),
+      averageUnitCost: unitCostText(row.averageUnitCost.toString()),
       reorderThreshold: row.reorderThreshold.toFixed(3),
       isLowStock:
         row.isActive && row.stockOnHand.lessThanOrEqualTo(row.reorderThreshold),
@@ -943,19 +991,29 @@ export class InventoryService {
       globalProductId: row.globalProductId,
       usage: row.usage,
       barcode: row.globalProduct?.barcodes[0]?.display ?? null,
-      imageUrl: row.globalProduct?.images[0]?.url ?? null,
-      brand: row.globalProduct?.brand ?? null,
+      imageUrl: row.imageUrl ?? row.globalProduct?.images[0]?.url ?? null,
+      brand: row.brand ?? row.globalProduct?.brand ?? null,
       sellingPrice: row.sellingPrice?.toFixed(2) ?? null,
       storageLocation: row.storageLocation,
       minimumOrderQuantity: row.minimumOrderQuantity?.toFixed(3) ?? null,
       contentSize: row.contentSize?.toFixed(3) ?? null,
       contentUnit: row.contentUnit,
+      customUnitName: row.customUnitName ?? null,
+      purchaseUnitName: row.purchaseUnitName ?? null,
+      unitsPerPurchaseUnit: row.unitsPerPurchaseUnit?.toFixed(3) ?? null,
+      reorderQuantity: row.reorderQuantity?.toFixed(3) ?? null,
+      shelfLifeAfterOpeningDays: row.shelfLifeAfterOpeningDays ?? null,
+      mrp: row.mrp?.toFixed(2) ?? null,
+      hsnCode: row.hsnCode ?? null,
+      gstRatePercent: row.gstRatePercent?.toFixed(2) ?? null,
+      discountPercent: row.discountPercent?.toFixed(2) ?? null,
+      costUnknown: row.costUnknown ?? false,
     };
   }
 
   /**
    * "One piece contains 195 ml": size and unit are set or cleared together, and only make sense
-   * for stock counted in pieces, packs or boxes.
+   * for stock counted one by one.
    */
   private contentFields(input: {
     unit?: InventoryUnit;
@@ -975,17 +1033,17 @@ export class InventoryService {
     if (
       size !== null &&
       input.unit !== undefined &&
-      !['EACH', 'PACK', 'BOX'].includes(input.unit)
+      !COUNTED_INVENTORY_UNITS.includes(input.unit)
     )
       throw new AppException(
         InventoryErrorCode.INVALID_MOVEMENT,
-        'Contents per piece only apply to products counted in pieces, packs or boxes.',
+        'Contents per piece only apply to products counted one by one (pieces, packs, bottles...).',
         HttpStatus.BAD_REQUEST,
       );
     return { contentSize: size?.toFixed(3) ?? null, contentUnit: unit };
   }
 
-  private toMovementDto(row: MovementRecord): InventoryMovementDto {
+  toMovementDto(row: MovementRecord): InventoryMovementDto {
     return {
       id: row.id,
       salonId: row.salonId,
@@ -994,9 +1052,9 @@ export class InventoryService {
       sku: row.product.sku,
       kind: row.kind,
       quantityDelta: row.quantityDelta.toFixed(3),
-      unitCost: row.unitCost?.toFixed(2) ?? null,
+      unitCost: row.unitCost ? unitCostText(row.unitCost.toString()) : null,
       stockAfter: row.stockAfter.toFixed(3),
-      averageUnitCostAfter: row.averageUnitCostAfter.toFixed(2),
+      averageUnitCostAfter: unitCostText(row.averageUnitCostAfter.toString()),
       supplier: row.supplier
         ? { id: row.supplier.id, name: row.supplier.name }
         : null,
