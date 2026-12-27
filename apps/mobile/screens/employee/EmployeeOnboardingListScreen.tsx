@@ -13,6 +13,8 @@ import {
 } from '@barbercue/shared';
 import { ApiError, apiFetch } from '../../lib/api';
 import { EMPLOYEE_ONBOARDING } from '../../lib/onboarding';
+import { onboardingText as ot } from '../../lib/onboarding-hindi';
+import { useLanguage } from '../../lib/language-context';
 import { PremiumButton, PremiumCard, PremiumScreen, PremiumSectionHeader, PremiumTextField } from '../../components/ui';
 import { font, fontSize, radius, space } from '../../lib/theme';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
@@ -23,6 +25,7 @@ const BUCKETS = Object.keys(ONBOARDING_BUCKET_LABELS) as OnboardingBucket[];
 /** Website parity: apps/web/components/onboarding/EmployeeOnboardingTab.tsx + onboarding/new. */
 export default function EmployeeOnboardingListScreen() {
   const styles = useThemedStyles(makeStyles);
+  useLanguage(); // the texts below follow the language chosen on the phone
   const navigation = useNavigation<NativeStackNavigationProp<EmployeeStackParamList>>();
   const [bucket, setBucket] = useState<OnboardingBucket>('drafts');
   const [counts, setCounts] = useState<OnboardingCountsDto | null>(null);
@@ -46,7 +49,7 @@ export default function EmployeeOnboardingListScreen() {
       setItems(nextItems);
       setError(null);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not load onboarding applications.');
+      setError(err instanceof ApiError ? err.message : ot('Could not load onboarding applications.'));
       setItems([]);
     } finally {
       setRefreshing(false);
@@ -78,7 +81,7 @@ export default function EmployeeOnboardingListScreen() {
       setOwnerPhone('');
       navigation.navigate('EmployeeOnboardingWizard', { applicationId: created.id });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not start the application.');
+      setError(err instanceof ApiError ? err.message : ot('Could not start the application.'));
     } finally {
       setBusy(false);
     }
@@ -86,41 +89,41 @@ export default function EmployeeOnboardingListScreen() {
 
   return (
     <PremiumScreen refreshing={refreshing} onRefresh={() => void load(true)} contentStyle={styles.content}>
-      <PremiumSectionHeader title="Salon Onboarding" subtitle="Fill in a salon's details in steps and submit them for review." />
+      <PremiumSectionHeader title={ot('Salon Onboarding')} subtitle={ot("Fill in a salon's details in steps and submit them for review.")} />
       {creating ? (
         <PremiumCard>
-          <Text style={styles.cardTitle}>New salon onboarding</Text>
-          <Text style={styles.hint}>Starts a draft you can finish in steps. A CRM lead is created for you.</Text>
-          <Text style={styles.label}>Salon name *</Text>
-          <PremiumTextField value={salonName} onChangeText={setSalonName} maxLength={160} accessibilityLabel="Salon name" />
-          <Text style={styles.label}>Owner&apos;s name</Text>
-          <PremiumTextField value={ownerName} onChangeText={setOwnerName} accessibilityLabel="Owner's name" />
-          <Text style={styles.label}>Owner&apos;s mobile</Text>
-          <PremiumTextField value={ownerPhone} onChangeText={setOwnerPhone} keyboardType="phone-pad" placeholder="10-digit mobile" accessibilityLabel="Owner's mobile" />
+          <Text style={styles.cardTitle}>{ot('New salon onboarding')}</Text>
+          <Text style={styles.hint}>{ot('Starts a draft you can finish in steps. A CRM lead is created for you.')}</Text>
+          <Text style={styles.label}>{ot('Salon name')} *</Text>
+          <PremiumTextField value={salonName} onChangeText={setSalonName} maxLength={160} accessibilityLabel={ot('Salon name')} />
+          <Text style={styles.label}>{ot("Owner's name")}</Text>
+          <PremiumTextField value={ownerName} onChangeText={setOwnerName} accessibilityLabel={ot("Owner's name")} />
+          <Text style={styles.label}>{ot("Owner's mobile")}</Text>
+          <PremiumTextField value={ownerPhone} onChangeText={setOwnerPhone} keyboardType="phone-pad" placeholder={ot('10-digit mobile')} accessibilityLabel={ot("Owner's mobile")} />
           <View style={styles.row}>
-            <PremiumButton title="Start onboarding" onPress={() => void start()} loading={busy} disabled={!salonName.trim()} style={styles.flex} />
-            <PremiumButton title="Cancel" variant="secondary" onPress={() => setCreating(false)} style={styles.flex} />
+            <PremiumButton title={ot('Start onboarding')} onPress={() => void start()} loading={busy} disabled={!salonName.trim()} style={styles.flex} />
+            <PremiumButton title={ot('Cancel')} variant="secondary" onPress={() => setCreating(false)} style={styles.flex} />
           </View>
         </PremiumCard>
       ) : (
-        <PremiumButton title="+ New onboarding" onPress={() => setCreating(true)} />
+        <PremiumButton title={ot('+ New onboarding')} onPress={() => setCreating(true)} />
       )}
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
         {BUCKETS.map((b) => (
           <Pressable key={b} accessibilityRole="tab" accessibilityState={{ selected: bucket === b }} onPress={() => setBucket(b)} style={[styles.tab, bucket === b && styles.tabActive]}>
             <Text style={[styles.tabText, bucket === b && styles.tabTextActive]}>
-              {ONBOARDING_BUCKET_LABELS[b]} · {counts ? counts[b] : '…'}
+              {ot(ONBOARDING_BUCKET_LABELS[b])} · {counts ? counts[b] : '…'}
             </Text>
           </Pressable>
         ))}
       </ScrollView>
 
       {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-      {items === null ? <Text style={styles.hint}>Loading…</Text> : null}
+      {items === null ? <Text style={styles.hint}>{ot('Loading…')}</Text> : null}
       {items !== null && items.length === 0 && !error ? (
         <Text style={styles.hint}>
-          {bucket === 'drafts' ? 'No drafts. Start a new onboarding above.' : `Nothing in ${ONBOARDING_BUCKET_LABELS[bucket]}.`}
+          {bucket === 'drafts' ? ot('No drafts. Start a new onboarding above.') : ot('Nothing in {0}.', ot(ONBOARDING_BUCKET_LABELS[bucket]))}
         </Text>
       ) : null}
       {(items ?? []).map((item) => (
@@ -128,14 +131,14 @@ export default function EmployeeOnboardingListScreen() {
           <PremiumCard style={styles.item}>
             <Text style={styles.cardTitle}>{item.salonName}</Text>
             <Text style={styles.hint}>
-              {item.reference} · {[item.locality, item.city].filter(Boolean).join(', ') || 'No address yet'}
+              {item.reference} · {[item.locality, item.city].filter(Boolean).join(', ') || ot('No address yet')}
             </Text>
             <Text style={item.status === 'CHANGES_REQUESTED' || item.status === 'REJECTED' ? styles.warn : styles.badge}>
-              {ONBOARDING_STATUS_LABELS[item.status]}
+              {ot(ONBOARDING_STATUS_LABELS[item.status])}
             </Text>
             <Text style={styles.hint}>
-              {item.serviceCount} services · {item.photoCount} photos
-              {item.missingCount > 0 && ['DRAFT', 'CHANGES_REQUESTED'].includes(item.status) ? ` · ${item.missingCount} to complete` : ''}
+              {ot('{0} services · {1} photos', item.serviceCount, item.photoCount)}
+              {item.missingCount > 0 && ['DRAFT', 'CHANGES_REQUESTED'].includes(item.status) ? ` · ${ot('{0} to complete', item.missingCount)}` : ''}
             </Text>
           </PremiumCard>
         </Pressable>

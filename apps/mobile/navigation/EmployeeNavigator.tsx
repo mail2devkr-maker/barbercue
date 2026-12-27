@@ -7,6 +7,7 @@ import CaptureVisitScreen from '../screens/employee/CaptureVisitScreen';
 import { useStackOptions } from './screenOptions';
 import { useLanguage } from '../lib/language-context';
 import { fieldText } from '../lib/field/field-hindi';
+import { onboardingText } from '../lib/onboarding-hindi';
 
 export type EmployeeStackParamList = {
   EmployeeDashboard: undefined;
@@ -31,7 +32,7 @@ export default function EmployeeNavigator() {
       />
       <Stack.Screen name="Assistant" component={AssistantScreen} options={{ title: 'FastQue Assistant' }} />
       <Stack.Screen name="EmployeeOnboardingList" component={EmployeeOnboardingListScreen} options={{ title: fieldText('Salon Onboarding') }} />
-      <Stack.Screen name="EmployeeOnboardingWizard" component={EmployeeOnboardingWizardScreen} options={{ title: 'Onboarding' }} />
+      <Stack.Screen name="EmployeeOnboardingWizard" component={EmployeeOnboardingWizardScreen} options={{ title: onboardingText('Onboarding') }} />
       <Stack.Screen name="CaptureVisit" component={CaptureVisitScreen} options={{ title: fieldText('Capture Salon Visit') }} />
     </Stack.Navigator>
   );
