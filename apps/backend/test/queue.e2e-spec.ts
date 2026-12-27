@@ -106,9 +106,11 @@ describe('Queue & Check-In (e2e, live database)', () => {
     chairIds = chairs.map((c) => c.id);
 
     const customerRoles = await prisma.userRole.findMany({
-      where: { role: Role.CUSTOMER },
+      // The five customers of prisma/seed.ts, by phone: other suites leave customers behind that
+      // are dated earlier and have no phone, and a walk-in without a phone is refused.
+      where: { role: Role.CUSTOMER, user: { phone: { startsWith: '+91900000000' } } },
       include: { user: true },
-      orderBy: { createdAt: 'asc' },
+      orderBy: { user: { phone: 'asc' } },
       take: 5,
     });
     if (customerRoles.length < 5) {
