@@ -43,7 +43,7 @@ describe('DashboardQueueController — operator route table', () => {
       cancelByStaff: jest.fn(),
       completeSession: jest.fn(),
     };
-    const visitChecks = { list: jest.fn(), answer: jest.fn() };
+    const visitChecks = { list: jest.fn(), answer: jest.fn(), findForgottenService: jest.fn(), noteCame: jest.fn() };
     const controller = new DashboardQueueController(
       queueService as never,
       {} as never,
@@ -53,11 +53,25 @@ describe('DashboardQueueController — operator route table', () => {
     );
     const user = { id: 'staff-1' } as never;
 
-    it('the past-visit question and its answer go to VisitChecksService', () => {
+    it('the past-visit question and its answer go to VisitChecksService', async () => {
       controller.getVisitChecks(user, 's1');
       expect(visitChecks.list).toHaveBeenCalledWith('staff-1', 's1');
-      controller.answerVisit(user, 'b1', { came: false });
+      await controller.answerVisit(user, 'b1', { came: false });
       expect(visitChecks.answer).toHaveBeenCalledWith('staff-1', 'b1', false);
+      expect(queueService.cancelByStaff).not.toHaveBeenCalled();
+    });
+
+    it('a service started and forgotten is closed in the Live Queue first', async () => {
+      visitChecks.findForgottenService.mockResolvedValue({ queueEntryId: 'q1', sessionId: 'sess1' });
+      await controller.answerVisit(user, 'b1', { came: true });
+      expect(queueService.completeSession).toHaveBeenCalledWith('staff-1', 'sess1');
+      expect(visitChecks.noteCame).toHaveBeenCalledWith('b1');
+      expect(visitChecks.answer).not.toHaveBeenCalled();
+
+      await controller.answerVisit(user, 'b1', { came: false });
+      expect(queueService.cancelByStaff).toHaveBeenCalledWith('staff-1', 'q1');
+      expect(visitChecks.answer).toHaveBeenCalledWith('staff-1', 'b1', false);
+      visitChecks.findForgottenService.mockReset();
     });
 
     beforeEach(() => jest.clearAllMocks());

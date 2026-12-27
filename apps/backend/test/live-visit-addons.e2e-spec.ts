@@ -423,4 +423,88 @@ maybe('Live-visit add-on services, service buffer, notification expiry and join 
       await join('cust3');
     });
   });
+
+  describe('an appointment started days ago and never finished', () => {
+    const DAY = 86_400_000;
+    // What the shop leaves behind when nobody taps "done": booking open, customer still "in service".
+    async function forgotten(label: string, customer: string, chair: string) {
+      const start = new Date(Date.now() - 6 * DAY);
+      const booking = await prisma.booking.create({
+        data: {
+          salonId: ids.salon,
+          serviceId: ids.haircut,
+          customerId: ids[customer],
+          slotStart: start,
+          slotEnd: new Date(start.getTime() + 30 * 60_000),
+          status: BookingStatus.CONFIRMED,
+          source: BookingSource.WEB,
+          idempotencyKey: `addons-${run}-forgotten-${label}`,
+        },
+      });
+      const entry = await prisma.queueEntry.create({
+        data: {
+          salonId: ids.salon,
+          bookingId: booking.id,
+          customerId: ids[customer],
+          serviceId: ids.haircut,
+          source: 'APPOINTMENT',
+          tokenNumber: 900 + Number(customer.slice(-1)),
+          status: 'IN_SERVICE',
+          assignedStaffId: ids.raviStaff,
+          assignedChairId: ids[chair],
+          joinedAt: start,
+          serviceStartedAt: start,
+        },
+      });
+      const session = await prisma.serviceSession.create({
+        data: { queueEntryId: entry.id, staffId: ids.raviStaff, chairId: ids[chair], serviceId: ids.haircut, startedAt: start },
+      });
+      return { start, booking, entry, session };
+    }
+    const listed = async () =>
+      ((await api('get', `dashboard/salons/${ids.salon}/visit-checks`, tok.owner).expect(200)).body as Array<{ bookingId: string }>).map((r) => r.bookingId);
+    const answer = (id: string, came: boolean, token = tok.owner) => api('post', `dashboard/bookings/${id}/visit`, token).send({ came });
+
+    beforeAll(async () => {
+      // Nothing of the tests above may hold the barber, a chair or a customer.
+      const mine = { queueEntry: { salonId: ids.salon }, status: 'ACTIVE' as const };
+      await prisma.serviceSession.updateMany({ where: mine, data: { status: 'CANCELLED', endedAt: new Date() } });
+      await prisma.queueEntry.updateMany({
+        where: { salonId: ids.salon, status: { in: ['WAITING', 'CALLED', 'IN_SERVICE'] } },
+        data: { status: 'CANCELLED' },
+      });
+      await makeUser('cust5', Role.CUSTOMER, null, { phone: phone(5) });
+      await makeUser('cust6', Role.CUSTOMER, null, { phone: phone(6) });
+    });
+
+    it('is asked about; "yes" finishes it on its own day and lets the customer queue again', async () => {
+      const f = await forgotten('yes', 'cust5', 'Chair 1');
+      const blocked = await api('post', `salons/${ids.salon}/queue/join`, tok.cust5)
+        .send({ serviceId: ids.haircut, contactName: 'Cust 5', contactPhone: phone(5) });
+      expect(blocked.status).toBe(409);
+      expect(await listed()).toContain(f.booking.id);
+      // Another customer cannot answer for the shop.
+      expect((await answer(f.booking.id, true, tok.cust6)).status).toBe(403);
+
+      const res = await answer(f.booking.id, true).expect(201);
+      expect(res.body).toMatchObject({ status: 'COMPLETED', came: true, chargeAmount: 0 });
+      const session = await prisma.serviceSession.findUniqueOrThrow({ where: { id: f.session.id } });
+      expect(session.status).toBe('COMPLETED');
+      expect(session.endedAt!.getTime()).toBe(f.start.getTime() + 30 * 60_000);
+      expect((await prisma.booking.findUniqueOrThrow({ where: { id: f.booking.id } })).status).toBe('COMPLETED');
+      expect(await listed()).not.toContain(f.booking.id);
+      // The same tap again changes nothing.
+      await answer(f.booking.id, true).expect(201);
+      await join('cust5');
+    });
+
+    it('"did not come" closes it without a charge and frees the customer too', async () => {
+      const f = await forgotten('no', 'cust6', 'Chair 2');
+      const res = await answer(f.booking.id, false).expect(201);
+      expect(res.body).toMatchObject({ status: 'EXPIRED', came: false, chargeAmount: 0 });
+      expect((await prisma.serviceSession.findUniqueOrThrow({ where: { id: f.session.id } })).status).toBe('CANCELLED');
+      expect(await listed()).not.toContain(f.booking.id);
+      await join('cust6');
+    });
+  });
 });

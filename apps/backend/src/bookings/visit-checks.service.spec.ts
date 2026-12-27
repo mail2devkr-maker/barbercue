@@ -108,9 +108,22 @@ describe('VisitChecksService', () => {
         salonId: 's1',
         status: 'CONFIRMED',
         slotEnd: { lte: expect.any(Date) as Date },
-        queueEntries: {
-          none: { status: { in: ['WAITING', 'CALLED', 'IN_SERVICE'] } },
-        },
+        OR: [
+          {
+            queueEntries: {
+              none: { status: { in: ['WAITING', 'CALLED', 'IN_SERVICE'] } },
+            },
+          },
+          // Started and forgotten: listed too, but only hours after it began.
+          {
+            queueEntries: {
+              some: {
+                status: 'IN_SERVICE',
+                serviceStartedAt: { lt: expect.any(Date) as Date },
+              },
+            },
+          },
+        ],
       });
       // Never the whole number, and no charge while no-show is switched off.
       expect(row).toMatchObject({
