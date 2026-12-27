@@ -17,6 +17,7 @@ import { Suspense } from "react";
 import { VisitorIntelTracker } from "../components/analytics/VisitorIntelTracker";
 import { WebVitalsReporter } from "../components/analytics/WebVitalsReporter";
 import { ConsentBanner } from "../components/privacy/ConsentBanner";
+import { FastQueConcierge } from "../components/concierge/ConciergeChat";
 import { MetaPixel } from "../components/analytics/MetaPixel";
 
 const SITE_DESCRIPTION =
@@ -81,6 +82,7 @@ export default function RootLayout({
             <SiteFooter />
           </HideOnOwnerShell>
           <TermsGate />
+          <FastQueConcierge />
         </AuthProvider>
         {/* Visitor Intelligence: consent first, then first-party, batched tracking (docs/visitor-intelligence). */}
         <Suspense fallback={null}>

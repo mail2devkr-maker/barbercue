@@ -23,4 +23,23 @@ export const TIP_DESTINATIONS_TARGET: RotationTarget = {
   columns: ['vpaEncrypted'],
 };
 
-export const ROTATION_TARGETS: RotationTarget[] = [TOTP_SECRETS_TARGET, TIP_DESTINATIONS_TARGET];
+/** FastQue AI Concierge: WhatsApp access tokens and registration PINs, and guests' queue keys. */
+export const CONCIERGE_WA_TARGET: RotationTarget = {
+  name: 'cg_wa_accounts.tokens',
+  table: 'cg_wa_accounts',
+  idColumn: 'id',
+  columns: ['tokenCipher', 'pinCipher'],
+};
+export const CONCIERGE_QUEUE_TARGET: RotationTarget = {
+  name: 'cg_bookings.queueToken',
+  table: 'cg_bookings',
+  idColumn: 'id',
+  columns: ['queueToken'],
+};
+
+export const ROTATION_TARGETS: RotationTarget[] = [
+  TOTP_SECRETS_TARGET,
+  TIP_DESTINATIONS_TARGET,
+  CONCIERGE_WA_TARGET,
+  CONCIERGE_QUEUE_TARGET,
+];

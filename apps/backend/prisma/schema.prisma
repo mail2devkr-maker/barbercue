@@ -11971,3 +11971,363 @@ model TipAuditEvent {
   @@index([createdAt])
   @@map("tip_audit_events")
 }
+
+// ---------------------------------------------------------------------------------------------
+// FastQue AI Concierge (docs/concierge/). Additive tables only (cg_*). Salon, booking and user ids
+// are plain columns, not relations, so no existing table changes; services check them on every read.
+// ---------------------------------------------------------------------------------------------
+
+model CgConfig {
+  id              Int      @id @default(1)
+  config          Json
+  updatedByUserId String?
+  updatedAt       DateTime @updatedAt @db.Timestamptz(6)
+
+  @@map("cg_config")
+}
+
+model CgSalonSettings {
+  salonId         String   @id
+  settings        Json     @default("{}")
+  enabled         Boolean  @default(false)
+  extraReplies    Int      @default(0)
+  alertedMonth    String?  @db.VarChar(7)
+  updatedByUserId String?
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(6)
+
+  @@map("cg_salon_settings")
+}
+
+model CgFaq {
+  id              String   @id @default(uuid()) @db.Uuid
+  salonId         String
+  question        String   @db.VarChar(200)
+  answer          String   @db.VarChar(700)
+  approved        Boolean  @default(false)
+  createdByUserId String?
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(6)
+
+  @@index([salonId, approved])
+  @@map("cg_faqs")
+}
+
+model CgStyle {
+  id          String   @id @default(uuid()) @db.Uuid
+  salonId     String
+  name        String   @db.VarChar(80)
+  kind        String   @db.VarChar(16)
+  description String?  @db.VarChar(300)
+  photoId     String?
+  serviceIds  String[]
+  tags        String[]
+  occasions   String[]
+  maintenance String?  @db.VarChar(8)
+  approved    Boolean  @default(false)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  @@index([salonId, approved])
+  @@map("cg_styles")
+}
+
+// A salon's own WhatsApp Business number. The access token is encrypted (CryptoService).
+model CgWaAccount {
+  id             String    @id @default(uuid()) @db.Uuid
+  salonId        String
+  branchSalonIds String[]
+  phoneNumberId  String    @unique @db.VarChar(40)
+  wabaId         String    @db.VarChar(40)
+  displayPhone   String    @db.VarChar(32)
+  verifiedName   String?   @db.VarChar(120)
+  tokenCipher    String?   @db.Text
+  pinCipher      String?   @db.Text
+  coexistence    Boolean   @default(false)
+  status         String    @default("CONNECTED") @db.VarChar(16)
+  quality        String?   @db.VarChar(16)
+  lastWebhookAt  DateTime? @db.Timestamptz(6)
+  lastCheckedAt  DateTime? @db.Timestamptz(6)
+  lastError      String?   @db.VarChar(300)
+  connectedById  String
+  createdAt      DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @db.Timestamptz(6)
+
+  templates CgTemplate[]
+
+  @@index([salonId])
+  @@index([wabaId])
+  @@map("cg_wa_accounts")
+}
+
+model CgTemplate {
+  id        String      @id @default(uuid()) @db.Uuid
+  accountId String      @db.Uuid
+  account   CgWaAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  kind      String      @db.VarChar(20)
+  name      String      @db.VarChar(120)
+  language  String      @db.VarChar(12)
+  category  String      @db.VarChar(16)
+  status    String      @db.VarChar(20)
+  syncedAt  DateTime    @default(now()) @db.Timestamptz(6)
+
+  @@unique([accountId, kind, language])
+  @@map("cg_templates")
+}
+
+model CgConversation {
+  id             String    @id @default(uuid()) @db.Uuid
+  channel        String    @db.VarChar(12)
+  scope          String    @db.VarChar(8)
+  salonId        String?
+  waAccountId    String?   @db.Uuid
+  // WhatsApp: the sender's phone digits, or Meta's business-scoped user id when the phone is hidden.
+  contactKey     String?   @db.VarChar(160)
+  contactPhone   String?   @db.VarChar(20)
+  contactName    String?   @db.VarChar(80)
+  customerId     String?
+  tokenHash      String?   @unique @db.VarChar(64)
+  state          String    @default("AI") @db.VarChar(8)
+  stateById      String?
+  stateAt        DateTime? @db.Timestamptz(6)
+  needsHuman     Boolean   @default(false)
+  humanReason    String?   @db.VarChar(40)
+  language       String?   @db.VarChar(10)
+  context        Json      @default("{}")
+  // The one change waiting for the customer's explicit yes. Claimed atomically when they confirm.
+  pendingId      String?   @db.Uuid
+  pending        Json?
+  lockToken      String?   @db.VarChar(40)
+  lockUntil      DateTime? @db.Timestamptz(6)
+  lastSeq        Int       @default(0)
+  lastInboundAt  DateTime? @db.Timestamptz(6)
+  lastMessageAt  DateTime  @default(now()) @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(6)
+
+  messages CgMessage[]
+
+  @@unique([waAccountId, contactKey])
+  @@index([salonId, lastMessageAt])
+  @@index([salonId, needsHuman])
+  @@index([customerId])
+  @@index([lastMessageAt])
+  @@map("cg_conversations")
+}
+
+model CgMessage {
+  id             String         @id @default(uuid()) @db.Uuid
+  conversationId String         @db.Uuid
+  conversation   CgConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  seq            Int
+  author         String         @db.VarChar(10)
+  text           String         @db.VarChar(4000)
+  cards          Json?
+  actions        Json?
+  actionId       String?        @db.VarChar(200)
+  imageKey       String?        @db.VarChar(200)
+  // WhatsApp message id, or the website's own client message id: the same message is never handled twice.
+  externalId     String?        @db.VarChar(200)
+  replyToSeq     Int?
+  sentByUserId   String?
+  status         String         @default("DONE") @db.VarChar(12)
+  error          String?        @db.VarChar(200)
+  // Where each fact came from: tool, record ids and the time it was read.
+  evidence       Json?
+  createdAt      DateTime       @default(now()) @db.Timestamptz(6)
+
+  @@unique([conversationId, seq])
+  @@unique([conversationId, externalId])
+  @@index([externalId])
+  @@map("cg_messages")
+}
+
+// Durable work list: WhatsApp messages in and out, delivery receipts and follow-ups.
+model CgJob {
+  id        String    @id @default(uuid()) @db.Uuid
+  kind      String    @db.VarChar(12)
+  dedupeKey String    @unique @db.VarChar(260)
+  orderKey  String?   @db.VarChar(200)
+  payload   Json
+  status    String    @default("PENDING") @db.VarChar(10)
+  attempts  Int       @default(0)
+  runAt     DateTime  @default(now()) @db.Timestamptz(6)
+  lockUntil DateTime? @db.Timestamptz(6)
+  lastError String?   @db.VarChar(300)
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+  doneAt    DateTime? @db.Timestamptz(6)
+
+  @@index([status, runAt])
+  @@index([orderKey, status, createdAt])
+  @@map("cg_jobs")
+}
+
+model CgToolCall {
+  id             String   @id @default(uuid()) @db.Uuid
+  conversationId String?  @db.Uuid
+  salonId        String?
+  tool           String   @db.VarChar(40)
+  by             String   @db.VarChar(8)
+  ok             Boolean
+  outcome        String   @db.VarChar(60)
+  sourceIds      String[]
+  ms             Int      @default(0)
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([salonId, createdAt])
+  @@index([conversationId])
+  @@index([ok, createdAt])
+  @@map("cg_tool_calls")
+}
+
+model CgUsage {
+  id             String   @id @default(uuid()) @db.Uuid
+  salonId        String?
+  conversationId String?  @db.Uuid
+  channel        String   @db.VarChar(12)
+  kind           String   @db.VarChar(12)
+  provider       String?  @db.VarChar(40)
+  model          String?  @db.VarChar(80)
+  category       String?  @db.VarChar(20)
+  inputTokens    Int      @default(0)
+  outputTokens   Int      @default(0)
+  costMicroUsd   BigInt   @default(0)
+  costPaise      Decimal? @db.Decimal(12, 3)
+  externalId     String?  @unique @db.VarChar(200)
+  ok             Boolean  @default(true)
+  error          String?  @db.VarChar(120)
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([salonId, createdAt])
+  @@index([kind, createdAt])
+  @@map("cg_usage")
+}
+
+// Bookings and queue places that the Concierge made in the existing booking engine.
+model CgBooking {
+  id             String    @id @default(uuid()) @db.Uuid
+  bookingId      String?   @unique
+  queueEntryId   String?   @unique
+  queueToken     String?   @db.Text
+  proposalId     String    @db.Uuid
+  salonId        String
+  conversationId String    @db.Uuid
+  channel        String    @db.VarChar(12)
+  contactKey     String?   @db.VarChar(160)
+  customerId     String?
+  valuePaise     Int       @default(0)
+  upsellPaise    Int       @default(0)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([salonId, createdAt])
+  @@index([contactKey, salonId])
+  @@index([proposalId])
+  @@map("cg_bookings")
+}
+
+model CgWait {
+  id             String   @id @default(uuid()) @db.Uuid
+  salonId        String
+  conversationId String   @db.Uuid
+  day            String   @db.VarChar(10)
+  serviceIds     String[]
+  staffId        String?
+  toldAt         DateTime? @db.Timestamptz(6)
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([conversationId, day])
+  @@index([salonId, day])
+  @@map("cg_waits")
+}
+
+// One-time code shown to a signed-in customer; sending it from WhatsApp joins the two.
+model CgLinkCode {
+  codeHash  String    @id @db.VarChar(64)
+  userId    String
+  expiresAt DateTime  @db.Timestamptz(6)
+  usedAt    DateTime? @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([userId])
+  @@map("cg_link_codes")
+}
+
+model CgWaLink {
+  id           String   @id @default(uuid()) @db.Uuid
+  userId       String
+  waAccountId  String   @db.Uuid
+  contactKey   String   @db.VarChar(160)
+  contactPhone String?  @db.VarChar(20)
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([waAccountId, contactKey])
+  @@index([userId])
+  @@map("cg_wa_links")
+}
+
+model CgPreference {
+  userId          String   @id
+  personalization Boolean  @default(false)
+  likes           String[]
+  birthday        String?  @db.VarChar(5)
+  anniversary     String?  @db.VarChar(5)
+  consentAt       DateTime? @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(6)
+
+  @@map("cg_preferences")
+}
+
+// Marketing permission per salon and contact. No row = not asked = no marketing message.
+model CgConsent {
+  id         String   @id @default(uuid()) @db.Uuid
+  salonId    String
+  contactKey String   @db.VarChar(160)
+  marketing  Boolean  @default(false)
+  stopped    Boolean  @default(false)
+  source     String   @db.VarChar(24)
+  updatedAt  DateTime @updatedAt @db.Timestamptz(6)
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([salonId, contactKey])
+  @@map("cg_consents")
+}
+
+model CgFollowUp {
+  id             String    @id @default(uuid()) @db.Uuid
+  salonId        String
+  conversationId String    @db.Uuid
+  contactKey     String    @db.VarChar(160)
+  kind           String    @db.VarChar(20)
+  category       String    @db.VarChar(12)
+  dedupeKey      String    @unique @db.VarChar(200)
+  status         String    @db.VarChar(12)
+  reason         String?   @db.VarChar(60)
+  createdAt      DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([salonId, createdAt])
+  @@index([contactKey, salonId, category, createdAt])
+  @@map("cg_follow_ups")
+}
+
+model CgFeedback {
+  id             String   @id @default(uuid()) @db.Uuid
+  salonId        String?
+  conversationId String   @unique @db.Uuid
+  rating         Int
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([salonId, createdAt])
+  @@map("cg_feedback")
+}
+
+model CgAudit {
+  id          String   @id @default(uuid()) @db.Uuid
+  salonId     String?
+  actorUserId String?
+  type        String   @db.VarChar(40)
+  detail      Json?
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([salonId, createdAt])
+  @@index([type, createdAt])
+  @@map("cg_audit")
+}

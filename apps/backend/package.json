@@ -32,6 +32,9 @@
     "seed": "ts-node --compiler-options {\"module\":\"CommonJS\"} prisma/seed.ts"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "3.0.150",
+    "@ai-sdk/google": "3.0.156",
+    "@ai-sdk/openai-compatible": "2.0.96",
     "@anthropic-ai/sdk": "1.8.0",
     "@aws-sdk/client-s3": "^3.1118.0",
     "@barbercue/shared": "*",
@@ -48,6 +51,7 @@
     "@nestjs/websockets": "^11.1.28",
     "@prisma/client": "^5.19.1",
     "@tesseract.js-data/eng": "1.0.0",
+    "ai": "6.0.353",
     "bcrypt": "^6.0.0",
     "cookie-parser": "^1.4.7",
     "fast-xml-parser": "5.11.2",

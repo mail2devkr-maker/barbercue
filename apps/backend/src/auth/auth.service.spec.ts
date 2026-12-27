@@ -61,6 +61,13 @@ describe('AuthService', () => {
     notificationPreference: { deleteMany: jest.Mock };
     salonCustomerInvite: { deleteMany: jest.Mock };
     slotWait: { deleteMany: jest.Mock };
+    cgMessage: { findMany: jest.Mock };
+    cgConversation: { deleteMany: jest.Mock };
+    cgWaLink: { deleteMany: jest.Mock };
+    cgLinkCode: { deleteMany: jest.Mock };
+    cgPreference: { deleteMany: jest.Mock };
+    cgConsent: { deleteMany: jest.Mock };
+    cgBooking: { updateMany: jest.Mock };
     notification: { deleteMany: jest.Mock };
     queueEntry: { updateMany: jest.Mock };
     review: { deleteMany: jest.Mock };
@@ -151,6 +158,13 @@ describe('AuthService', () => {
       notificationPreference: { deleteMany: jest.fn() },
       salonCustomerInvite: { deleteMany: jest.fn() },
       slotWait: { deleteMany: jest.fn() },
+      cgMessage: { findMany: jest.fn().mockResolvedValue([]) },
+      cgConversation: { deleteMany: jest.fn() },
+      cgWaLink: { deleteMany: jest.fn() },
+      cgLinkCode: { deleteMany: jest.fn() },
+      cgPreference: { deleteMany: jest.fn() },
+      cgConsent: { deleteMany: jest.fn() },
+      cgBooking: { updateMany: jest.fn() },
       notification: { deleteMany: jest.fn() },
       queueEntry: { updateMany: jest.fn() },
       review: { deleteMany: jest.fn() },
@@ -2031,6 +2045,9 @@ describe('AuthService', () => {
       });
       expect(prisma.salonCustomerInvite.deleteMany).toHaveBeenCalledWith({
         where: { person: 'customer-1' },
+      });
+      expect(prisma.cgConversation.deleteMany).toHaveBeenCalledWith({
+        where: { customerId: 'customer-1' },
       });
       expect(prisma.slotWait.deleteMany).toHaveBeenCalledWith({
         where: { customerId: 'customer-1' },
