@@ -65,7 +65,7 @@ const RULES: Array<[Intent, RegExp]> = [
   [
     'HUMAN',
     W(
-      'human|real person|agent|representative|call me|callback|call back|talk to (?:a |the )?(?:person|owner|someone|staff|manager)|speak to (?:a |the )?(?:person|owner|someone|staff|manager)|owner se baat|kisi se baat|insaan|insan|baat karni hai|baat karna hai|baat karao|baat karwao|मालिक से बात|किसी से बात|बात करनी है|बात कराओ|इंसान',
+      'connect (?:me |us )?(?:to|with)|(?:contact|call|message|reach|meet) (?:the |your )?(?:owner|manager|salon|shop)|(?:want|need) (?:the |a |to talk to )?(?:owner|manager|person)|(?:talk|speak|chat) (?:to|with) (?:the |a |your )?(?:owner|manager|person|staff|salon|someone)|human|real person|agent|representative|call me|callback|call back|talk to (?:a |the )?(?:person|owner|someone|staff|manager)|speak to (?:a |the )?(?:person|owner|someone|staff|manager)|owner se baat|kisi se baat|insaan|insan|baat karni hai|baat karna hai|baat karao|baat karwao|मालिक से बात|किसी से बात|बात करनी है|बात कराओ|इंसान',
     ),
   ],
   [
@@ -213,6 +213,23 @@ export function understand(raw: string, year: number): Understood {
   const hit = RULES.find(([, re]) => re.test(text));
   return { ...base, intent: hit?.[0] ?? 'UNKNOWN' };
 }
+
+/** Common salon services by the words people use, so a salon that lacks one can say so. `near` finds the closest it has. */
+const TOPICS: { re: RegExp; en: string; hi: string; near: RegExp }[] = [
+  { re: W('(?:face|facial) massage|face maalish|फेस मसाज'), en: 'Face massage', hi: 'फेस मसाज', near: /facial|face|clean ?up/i },
+  { re: W('massage|massages|masaj|maalish|malish|champi|मसाज|मालिश|चंपी'), en: 'Massage', hi: 'मसाज', near: /spa|massage|champi/i },
+  { re: W('keratin|smoothening|smoothing|straightening|rebonding|केराटिन|स्ट्रेटनिंग'), en: 'Hair straightening or keratin', hi: 'हेयर स्ट्रेटनिंग या केराटिन', near: /keratin|smooth|straight|rebond|spa/i },
+  { re: W('(?:hair )?colou?r|colou?ring|highlights|balayage|mehndi|mehendi|हेयर कलर|मेहंदी'), en: 'Hair colour', hi: 'हेयर कलर', near: /colou?r|highlight|mehn?e?di/i },
+  { re: W('haircut|hair cut|trim|baal|हेयरकट|बाल'), en: 'Haircut', hi: 'हेयरकट', near: /cut|hair/i },
+  { re: W('beard|shave|shaving|dadhi|daadhi|दाढ़ी|शेव'), en: 'Beard or shave', hi: 'दाढ़ी या शेव', near: /beard|shave/i },
+  { re: W('spa|स्पा'), en: 'Spa', hi: 'स्पा', near: /spa/i },
+  { re: W('facial|clean ?up|bleach|detan|de tan|फेशियल|ब्लीच'), en: 'Facial or clean-up', hi: 'फेशियल या क्लीन-अप', near: /facial|clean|bleach|tan/i },
+  { re: W('waxing|threading|eyebrow|eyebrows|वैक्सिंग|थ्रेडिंग|आइब्रो'), en: 'Waxing or threading', hi: 'वैक्सिंग या थ्रेडिंग', near: /wax|thread|brow/i },
+  { re: W('manicure|pedicure|nail|nails|मैनीक्योर|पेडीक्योर|नेल'), en: 'Nail care', hi: 'नेल केयर', near: /nail|manicure|pedicure/i },
+  { re: W('makeup|make up|bridal|dulhan|मेकअप|ब्राइडल|दुल्हन'), en: 'Make-up', hi: 'मेकअप', near: /make ?-?up|bridal/i },
+  { re: W('tattoo|piercing|टैटू'), en: 'Tattoo or piercing', hi: 'टैटू या पियर्सिंग', near: /tattoo|pierc/i },
+];
+export const topicOf = (text: string) => TOPICS.find((t) => t.re.test(text)) ?? null;
 
 /** Pick by language. Every fixed sentence the Concierge says goes through this. */
 export const say = (

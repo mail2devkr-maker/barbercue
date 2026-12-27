@@ -32,7 +32,7 @@ import {
   type ServiceFact,
   type Slot,
 } from './concierge-tools.service';
-import { say, understand, type Understood } from './concierge-understand';
+import { say, topicOf, understand, type Understood } from './concierge-understand';
 
 export interface Turn {
   text?: string;
@@ -259,6 +259,9 @@ export class ConciergeAgentService {
     const found = await this.tools.findServices(salonId, raw);
     const asksOnly = ['PRICES', 'OFFERS', 'STAFF', 'HOURS', 'DIRECTIONS', 'PRODUCTS', 'STYLES', 'QUEUE_STATUS'].includes(u.intent);
     if (u.intent === 'REPEAT') return this.repeat(a, u, st);
+    // "Do you have massage?" to a salon without it: say so and show what is closest, never "not sure".
+    const topic = found.exact.length || found.maybe.length || !['UNKNOWN', 'PRICES', 'BOOK'].includes(u.intent) ? null : topicOf(u.text);
+    if (topic && !(await this.tools.faq(salonId, raw))) return this.notOffered(a, topic, st);
     if (u.intent === 'BOOK' || u.intent === 'QUEUE_JOIN' || (!asksOnly && (found.exact.length || (st.ctx.flow && (u.day || u.time || u.people > 1))))) {
       const salon = await this.tools.salon(salonId);
       const flow = u.intent === 'QUEUE_JOIN' ? 'QUEUE' : u.intent === 'BOOK' ? 'BOOK' : (st.ctx.flow ?? 'BOOK');
@@ -301,6 +304,16 @@ export class ConciergeAgentService {
     if (found.maybe.length) return this.prices(a, found.maybe, null);
     if (u.intent === 'YES' || u.intent === 'GREETING') return this.greeting(a);
     return (await this.askModel(a, raw, st)) ?? this.lost(a, st);
+  }
+
+  private async notOffered(a: Actor, t: NonNullable<ReturnType<typeof topicOf>>, st: TurnState): Promise<Reply> {
+    const l = a.language;
+    const near = (await this.tools.services(a.salonId!)).filter((s) => t.near.test(s.name));
+    const r = await this.serviceMenu(a, near, near.length
+      ? say(l, `${t.en} is not on this salon's list. The closest is:`, `${t.hi} इस सैलून की सूची में नहीं है। सबसे मिलती-जुलती सेवा:`, `${t.en} is salon ki list mein nahi hai. Sabse milti-julti service:`)
+      : say(l, `${t.en} is not on this salon's list. These are the services it offers:`, `${t.hi} इस सैलून की सूची में नहीं है। यहाँ ये सेवाएँ हैं:`, `${t.en} is salon ki list mein nahi hai. Yahan yeh services hain:`), st.ctx);
+    r.actions = [...(r.actions ?? []), this.act.human(l)];
+    return r;
   }
 
   private lost(a: Actor, st: TurnState): Reply {

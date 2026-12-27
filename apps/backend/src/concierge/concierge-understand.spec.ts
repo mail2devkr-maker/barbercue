@@ -17,6 +17,8 @@ describe('understanding a customer sentence', () => {
     ['any offers today?', 'OFFERS'],
     ['find a salon near me', 'FIND_SALON'],
     ['I want to talk to the owner', 'HUMAN'],
+    ['CONNECT ME TO THE OWNER', 'HUMAN'],
+    ['can I contact the owner', 'HUMAN'],
     ['worst haircut, I want a refund', 'COMPLAINT'],
     ['kitni bheed hai abhi', 'QUEUE_STATUS'],
     ['are you a bot', 'WHO'],

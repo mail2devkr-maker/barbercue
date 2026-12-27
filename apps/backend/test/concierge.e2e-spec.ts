@@ -341,6 +341,12 @@ maybe('FastQue AI Concierge (real AppModule, disposable PostgreSQL)', () => {
     it('uses only approved answers and the live queue', async () => {
       expect((await api('post', `concierge/salons/${ids.Main}/faqs`, 'owner', { question: 'Is parking available nearby?', answer: 'Yes, behind the shop.', approved: true })).status).toBe(201);
       const c = await open(ids.Main);
+      // A service the salon does not have is a clear no with its real list, in the customer's language.
+      const no = await tell(c, { text: 'DO U HAVE MASSAGE' });
+      expect(no.text).toMatch(/^Massage is not on this salon's list/);
+      expect(no.cards.map((x) => x.title)).toContain('Haircut');
+      expect((await tell(c, { text: 'मसाज है क्या' })).text).toMatch(/^मसाज इस सैलून की सूची में नहीं है/);
+      expect((await tell(c, { text: 'book a tattoo for tomorrow' })).text).toMatch(/not on this salon's list|list mein nahi|सूची में नहीं/);
       expect((await tell(c, { text: 'is there parking' })).text).toBe('Yes, behind the shop.');
       expect((await tell(c, { text: 'is the parking charge high' })).text).not.toBe('Yes, behind the shop.');
       expect((await tell(c, { text: 'kitni bheed hai' })).text).toMatch(/wait/i);
