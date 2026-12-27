@@ -249,6 +249,8 @@ maybe('FastQue Digital Tips (real AppModule, simulator provider, disposable Post
     const mine = await api('get', 'tips/me/orders', 'cust').expect(200);
     expect(mine.body.items[0]).toMatchObject({ id: o.id, status: 'CONFIRMED', message: 'Excellent service!', allocations: [{ staffName: 'rahul', amountPaise: 5000 }] });
     expect((await api('post', 'tips/me/eligible', 'cust2', { bookingIds: [v.bookingId] })).body).toEqual([]);
+    expect((await api('get', `tips/me/orders/${o.id}/receipt.pdf`, 'cust').expect(200)).headers['content-type']).toContain('pdf');
+    await api('get', `tips/me/orders/${o.id}/receipt.pdf`, 'cust2').expect(404);
   });
 
   it('several people: exact split, only those who served, one transfer each', async () => {
@@ -316,7 +318,7 @@ maybe('FastQue Digital Tips (real AppModule, simulator provider, disposable Post
     await db.salonPaymentPolicy.create({ data: { salonId: ids.salon, prepaymentRequirement: 'NONE', gatewayEnabled: true } as never });
     const v = await visit({ by: 'rahul', bill: 30000 });
     const view = await api('get', `tips/me/visit?invoiceId=${v.invoiceId}`, 'cust').expect(200);
-    expect(view.body.bill).toEqual({ duePaise: 30000, invoiceId: v.invoiceId });
+    expect(view.body.bill).toEqual({ duePaise: 30000 });
     const c = await create('cust', { invoiceId: v.invoiceId }, tipFor('rahul', 5000, { includeBill: true }), randomUUID(), 'CHECKOUT').expect(201);
     expect(c.body.checkout.amountPaise).toBe(35000);
     await pay('cust', c.body.checkout.intentId).expect(200);

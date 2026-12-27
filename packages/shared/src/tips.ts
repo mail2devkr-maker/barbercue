@@ -217,6 +217,9 @@ export const tipCreateOrderSchema = z
   });
 export type TipCreateOrderInput = z.infer<typeof tipCreateOrderSchema>;
 
+/** How a guest reached the page: the QR at the counter while paying, or the one on the bill. Only used in reports. */
+export const tipLinkChannelSchema = z.enum(["CHECKOUT", "INVOICE_QR"]).default("INVOICE_QR");
+
 /** "I have paid" after a direct UPI payment. The reference is a hint for the staff member, not proof. */
 export const tipReportDirectSchema = z.object({ utr: z.string().trim().regex(/^[A-Za-z0-9]{6,30}$/).optional() });
 export type TipReportDirectInput = z.infer<typeof tipReportDirectSchema>;
@@ -367,6 +370,7 @@ export interface TipOrderDto {
   currency: string;
   salonName: string;
   bookingId: string | null;
+  queueEntryId: string | null;
   invoiceNumber: string | null;
   message: string | null;
   anonymous: boolean;
@@ -612,6 +616,20 @@ export const TIP_COPY = {
   amountRange: { en: "Enter an amount between {min} and {max}.", hi: "{min} से {max} के बीच की रकम लिखें।" },
   myTips: { en: "My Tips Given", hi: "मेरी दी हुई टिप" },
   receipt: { en: "Receipt", hi: "रसीद" },
+  tipStylist: { en: "Tip Your Stylist", hi: "अपने स्टाइलिस्ट को टिप दें" },
+  whoGets: { en: "Who gets what", hi: "किसे कितना" },
+  noTipDone: { en: "No problem. Thank you for visiting!", hi: "कोई बात नहीं। आने के लिए धन्यवाद!" },
+  scanOrOpen: { en: "Open your UPI app, or scan this code with another phone.", hi: "अपना UPI ऐप खोलें, या दूसरे फ़ोन से यह कोड स्कैन करें।" },
+  utr: { en: "UPI reference number (optional)", hi: "UPI रेफ़रेंस नंबर (ज़रूरी नहीं)" },
+  cancel: { en: "Cancel", hi: "रद्द करें" },
+  oneAtATime: { en: "A direct UPI tip goes to one person at a time.", hi: "सीधे UPI पर टिप एक बार में एक ही व्यक्ति को जाती है।" },
+  stillChecking: { en: "We could not confirm the payment yet. If money left your account, it will be confirmed or given back automatically.", hi: "अभी भुगतान पक्का नहीं हो सका। अगर आपके खाते से पैसा कटा है, तो वह अपने आप पक्का होगा या वापस आ जाएगा।" },
+  checkAgain: { en: "Check again", hi: "फिर जाँचें" },
+  problem: { en: "Report a problem", hi: "समस्या बताएँ" },
+  problemSent: { en: "Sent. FastQue will check it and answer here.", hi: "भेज दिया। FastQue जाँच करके यहीं जवाब देगा।" },
+  totalGiven: { en: "Total tips given", hi: "अब तक दी हुई कुल टिप" },
+  noTipsYet: { en: "Tips you give will be listed here.", hi: "आपकी दी हुई टिप यहाँ दिखेंगी।" },
+  loading: { en: "Loading…", hi: "खुल रहा है…" },
   testMode: { en: "Test payments only. No money moves.", hi: "सिर्फ़ टेस्ट भुगतान। पैसा नहीं कटता।" },
 } as const satisfies Record<string, Record<TipLang, string>>;
 export type TipCopyKey = keyof typeof TIP_COPY;

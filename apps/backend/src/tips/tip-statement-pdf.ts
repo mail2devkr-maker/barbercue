@@ -1,4 +1,4 @@
-import { TIP_SETTLEMENT_LABEL, TIP_STATUS_LABEL, formatTip, type TipStaffRowDto } from '@barbercue/shared';
+import { TIP_SETTLEMENT_LABEL, TIP_STATUS_LABEL, formatTip, type TipOrderDto, type TipStaffRowDto } from '@barbercue/shared';
 import { BRAND, MARGIN, MUTED, PAGE_H, PAGE_W, PageBuilder, RULE, assemblePdf, font } from '../owner-ops/invoice-pdf';
 
 export interface TipStatement {
@@ -84,4 +84,39 @@ export function renderTipStatement(s: TipStatement): Buffer {
     p.text(`${s.truncated ? 'Only the newest tips are listed. Choose a shorter period for the rest. ' : ''}Page ${i + 1} of ${pages.length}`, right, top + 21, 8, { align: 'right', color: MUTED });
   });
   return assemblePdf(f, pages);
+}
+
+/** What a customer keeps for a tip they paid. It is not a tax invoice: a tip is not a sale. */
+export function renderTipReceipt(o: TipOrderDto): Buffer {
+  const f = font();
+  const p = new PageBuilder(f);
+  const right = PAGE_W - MARGIN;
+  p.fillRect(0, 0, PAGE_W, 6, BRAND);
+  p.text('FastQue', MARGIN, MARGIN + 4, 22, { color: BRAND, bold: true });
+  p.text('TIP RECEIPT', right, MARGIN + 6, 18, { align: 'right', bold: true });
+  let y = MARGIN + 50;
+  const row = (label: string, value: string | null, bold = false) => {
+    if (!value) return;
+    p.text(label, MARGIN, y, 10, { color: MUTED });
+    p.text(value, right, y, 10, { align: 'right', bold });
+    y += 18;
+  };
+  row('Reference', o.reference);
+  row('Paid on', new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(o.confirmedAt ?? o.createdAt)));
+  row('Salon', o.salonName);
+  row('Invoice for the service', o.invoiceNumber);
+  row('Payment reference', o.paymentReference);
+  row('Status', TIP_STATUS_LABEL[o.status].en);
+  y += 6;
+  p.hLine(MARGIN, right, y, RULE);
+  y += 12;
+  if (o.billPaise) row('Service bill (paid to the salon)', formatTip(o.billPaise));
+  for (const a of o.allocations) row(`Tip for ${a.staffName}: ${a.services.join(', ')}`.slice(0, 80), formatTip(a.amountPaise));
+  const back = o.allocations.reduce((t, a) => t + a.refundedPaise, 0);
+  p.hLine(MARGIN, right, y, RULE);
+  y += 12;
+  row('You paid', formatTip(o.totalPaise + o.billPaise), true);
+  if (back) row('Tip given back', `-${formatTip(back)}`);
+  p.text('A tip is a voluntary payment to the staff member. It is not part of the salon bill and this is not a tax invoice.', MARGIN, y + 14, 8, { color: MUTED });
+  return assemblePdf(f, [p]);
 }

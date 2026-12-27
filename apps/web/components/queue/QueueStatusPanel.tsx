@@ -2,6 +2,7 @@
 
 import { ChatWithSalonButton } from "../connect/ChatWithSalonButton";
 import { QueueFeedbackCard } from "./QueueFeedbackCard";
+import { QueueTipAction } from "../tips/TipActions";
 import { useEffect, useRef, useState } from "react";
 import { QUEUE_ENTRIES_PATH, queuePhaseOf, type QueueEntryDetailDto } from "@barbercue/shared";
 import { apiFetch, ApiError } from "../../lib/api";
@@ -294,6 +295,7 @@ export function QueueStatusPanel({
       )}
       {cancelError && <p className={styles.errorText} role="alert">{cancelError}</p>}
       {entry.status === "COMPLETED" && <QueueFeedbackCard entryId={entry.id} guestAccessToken={guestAccessToken} />}
+      {entry.status === "COMPLETED" && !guestMode && <QueueTipAction queueEntryId={entry.id} />}
       {entry.status === "COMPLETED" && guestMode && (<p className={styles.ticketDetail}><button type="button" onClick={() => onEntryChange(null)}>Join the queue again</button></p>)}
       {ACTIVE_STATUSES.has(entry.status) && (
         <p className={styles.ticketReassure}>

@@ -22,6 +22,7 @@ import { AddOnServices, visitServiceLabel } from "./AddOnServices";
 import { NewQueueCustomerDialog } from "./NewQueueCustomerDialog";
 import { ServiceUsageDialog } from "./inventory/ServiceUsageDialog";
 import { CompletePaymentDialog } from "./CompletePaymentDialog";
+import { TipAfterService } from "../tips/ShopTips";
 import { VisitFeedback } from "./VisitFeedback";
 import { useOwnerShell, useShopTimeZone } from "./OwnerShell";
 import { Badge, Banner, Btn, BtnLink, Card, Dialog, EmptyState, Field, PageHead, Skeleton, Tabs } from "./parts";
@@ -109,6 +110,7 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
   const [addOpen, setAddOpen] = useState(false);
   // Inventory Phase 2: "which products did you use?" before a service is completed.
   const [usageFor, setUsageFor] = useState<{ entryId: string; sessionId: string; who: string; discount: CompleteServiceInput } | null>(null);
+  const [tipFor, setTipFor] = useState<string | null>(null);
   // First step of completing: full payment or discount.
   const [payFor, setPayFor] = useState<{ entryId: string; sessionId: string; who: string } | null>(null);
   const [live, setLive] = useState(true);
@@ -802,9 +804,11 @@ export function LiveQueueConsole({ salonId }: { salonId: string }) {
           queueEntryId={usageFor.entryId}
           mode="complete"
           onClose={() => setUsageFor(null)}
-          onComplete={() => run(`done-${usageFor.entryId}`, () => apiFetch(`${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.serviceSessions}/${usageFor.sessionId}/${DASHBOARD_PATHS.complete}`, { method: "POST", body: JSON.stringify(usageFor.discount) }), `${usageFor.who} — service completed.`)}
+          onComplete={() => run(`done-${usageFor.entryId}`, () => apiFetch(`${DASHBOARD_PATHS.dashboard}/${DASHBOARD_PATHS.serviceSessions}/${usageFor.sessionId}/${DASHBOARD_PATHS.complete}`, { method: "POST", body: JSON.stringify(usageFor.discount) }).then(() => setTipFor(usageFor.entryId)), `${usageFor.who} — service completed.`)}
         />
       )}
+
+      {tipFor && <TipAfterService key={tipFor} salonId={salonId} queueEntryId={tipFor} onClose={() => setTipFor(null)} />}
 
       {addOpen && (
         <NewQueueCustomerDialog

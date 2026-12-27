@@ -18,6 +18,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { PayIntentsService } from '../pay/pay-intents.service';
 import { cancelTipOrder, invoiceBalancePaise } from './tip-ledger';
+import { renderTipReceipt } from './tip-statement-pdf';
 import { TipAuditService } from './tip-audit.service';
 import { TipDestinationsService } from './tip-destinations.service';
 import { TipNotifyService } from './tip-notify.service';
@@ -106,7 +107,7 @@ export class TipOrdersService {
     const [reason, people, invoice] = await Promise.all([this.closedReason(visit, active, config), this.people(visit, config, user), this.visits.invoiceOf(visit)]);
     // Without an account nobody sees what others paid or wrote, only that a tip was already given.
     const history = user ? await this.prisma.tipOrder.findMany({ where: { visitId: visit.id, customerId: user.id, status: { notIn: ['CREATED', 'CANCELLED', 'EXPIRED'] } }, include: orderInclude, orderBy: { createdAt: 'desc' }, take: 20 }) : [];
-    const canPay = people.some((p) => p.canReceive);
+    const bill = reason || !people.some((p) => p.canReceive) ? null : await this.openBill(visit, invoice, config, user);
     return {
       salonId: visit.salonId,
       salonName: visit.salon.name,
@@ -116,7 +117,7 @@ export class TipOrdersService {
       suggestedPaise: this.settings.suggested(config, setting),
       minPaise: config.minPaise,
       maxPaise: config.maxPaise,
-      bill: reason || !canPay ? null : await this.openBill(visit, invoice, config, user),
+      bill: bill && { duePaise: bill.duePaise },
       unassignedServices: visit.credits.filter((c) => !c.staffId).map((c) => c.serviceName),
       unavailableReason: reason,
       signedIn: !!user,
@@ -359,6 +360,12 @@ export class TipOrdersService {
     };
   }
 
+  async receipt(orderId: string, user: AuthenticatedUser): Promise<{ pdf: Buffer; reference: string }> {
+    const o = await this.get(orderId, user);
+    if (!o.confirmedAt) throw tipConflict('There is a receipt only for a paid tip.');
+    return { pdf: renderTipReceipt(o), reference: o.reference };
+  }
+
   async invoiceNumbers(orders: Array<{ visit: { bookingId: string | null; queueEntryId: string | null } }>) {
     const b = orders.flatMap((o) => o.visit.bookingId ?? []);
     const q = orders.flatMap((o) => o.visit.queueEntryId ?? []);
@@ -390,7 +397,9 @@ export class TipOrdersService {
       billPaise: o.billPaise,
       currency: o.currency,
       salonName: o.visit.salon.name,
-      bookingId: o.visit.bookingId,
+      // A guest's screen needs no internal ids of the visit.
+      bookingId: o.customerId ? o.visit.bookingId : null,
+      queueEntryId: o.customerId ? o.visit.queueEntryId : null,
       invoiceNumber,
       message: o.message,
       anonymous: o.anonymous,

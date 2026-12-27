@@ -12,6 +12,7 @@ import {
   tipAdjustmentSchema,
   tipCashSchema,
   tipCreateOrderSchema,
+  tipLinkChannelSchema,
   tipDecisionSchema,
   tipDestinationDecisionSchema,
   tipDestinationSchema,
@@ -74,7 +75,7 @@ const sourceQuery = sourceShape.refine(oneOf, 'Name one booking, visit or invoic
 const visitQuery = z.object({ bookingId: id.optional(), queueEntryId: id.optional() }).refine((v) => !!v.bookingId !== !!v.queueEntryId, 'Name one booking or visit.');
 const createMine = z.object({ source: sourceQuery, channel: CHANNEL, tip: tipCreateOrderSchema });
 const linkBody = z.object({ link: z.string().max(60) });
-const createGuest = linkBody.extend({ tip: tipCreateOrderSchema });
+const createGuest = linkBody.extend({ channel: tipLinkChannelSchema, tip: tipCreateOrderSchema });
 const eligibleBody = z.object({ bookingIds: z.array(id).max(50).default([]), queueEntryIds: z.array(id).max(50).default([]) });
 const adminQuery = tipReportQuerySchema.extend({ salonId: id.optional(), settlement: z.enum(TIP_SETTLEMENT_STATUSES).optional() });
 const pageQuery = z.object({ cursor: id.optional() });
@@ -117,7 +118,7 @@ export class TipsGuestController {
   @Throttle(PAYING)
   @Post('orders')
   create(@Headers('idempotency-key') key: string | undefined, @Body(zod(createGuest)) b: z.infer<typeof createGuest>) {
-    return this.orders.create({ link: b.link }, 'INVOICE_QR', b.tip, null, key);
+    return this.orders.create({ link: b.link }, b.channel, b.tip, null, key);
   }
 
   @Throttle(READING)
@@ -191,7 +192,7 @@ export class TipsCustomerController {
   @Throttle(PAYING)
   @Post('orders-by-link')
   createByLink(@CurrentUser() user: AuthenticatedUser, @Headers('idempotency-key') key: string | undefined, @Body(zod(createGuest)) b: z.infer<typeof createGuest>) {
-    return this.orders.create({ link: b.link }, 'INVOICE_QR', b.tip, user, key);
+    return this.orders.create({ link: b.link }, b.channel, b.tip, user, key);
   }
 
   @Get('orders')
@@ -202,6 +203,13 @@ export class TipsCustomerController {
   @Get('orders/:id')
   get(@CurrentUser() user: AuthenticatedUser, @Param('id', uuid) orderId: string) {
     return this.orders.get(orderId, user);
+  }
+
+  @Throttle(PAYING)
+  @Get('orders/:id/receipt.pdf')
+  async receipt(@CurrentUser() user: AuthenticatedUser, @Param('id', uuid) orderId: string) {
+    const r = await this.orders.receipt(orderId, user);
+    return file(r.pdf, 'pdf', `tip-receipt-${r.reference}`);
   }
 
   @Throttle(PAYING)

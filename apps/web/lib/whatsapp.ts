@@ -65,6 +65,12 @@ export function feedbackWhatsAppText(f: { customerName?: string | null; link: st
   return `${hello(f.customerName)} thank you for visiting! How was your visit? Please rate it here: ${f.link}`;
 }
 
+/** Shop → customer: the tipping page of one visit. Sent only when the shop presses the button. */
+export function tipWhatsAppText(f: { customerName?: string | null; names: string[]; link: string; invoiceNumber?: string | null }): string {
+  const who = f.names.length ? ` ${f.names.join(" & ")}` : " your stylist";
+  return `${hello(f.customerName)} thank you for visiting!${f.invoiceNumber ? ` Your invoice: ${f.invoiceNumber}.` : ""} Happy with your service? If you wish, you can tip${who} here: ${f.link}`;
+}
+
 /** Shop → customer: their Live Queue turn is close. */
 export function queueTurnWhatsAppText(q: { customerName?: string | null; tokenNumber: number; position?: number | null }): string {
   const where = q.position && q.position > 1 ? ` ${q.position - 1} ${q.position === 2 ? "person is" : "people are"} ahead of you.` : "";

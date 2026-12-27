@@ -7,6 +7,7 @@ import { DASHBOARD_PATHS } from "@barbercue/shared";
 import type { InvoiceDetailDto } from "@barbercue/shared";
 import { apiFetch, ApiError } from "../../lib/api";
 import { newIdempotencyKey } from "../../lib/idempotency";
+import { VisitTipsButton } from "../tips/ShopTips";
 import { Btn, BtnLink } from "./parts";
 import ui from "./owner.module.css";
 
@@ -75,6 +76,7 @@ export function InvoiceAction({
           {busy ? "Creating…" : "Create invoice"}
         </Btn>
       )}
+      <VisitTipsButton salonId={salonId} bookingId={bookingId} queueEntryId={queueEntryId} small={small} />
       {error && (
         <span className={ui.hint} role="alert" style={{ color: "var(--os-bad-ink)", fontWeight: 600 }}>
           {error.message}{" "}

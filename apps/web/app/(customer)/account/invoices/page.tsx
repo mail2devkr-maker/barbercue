@@ -13,6 +13,7 @@ import {
 } from "@barbercue/shared";
 import { apiFetch, apiFetchBlob, ApiError } from "../../../../lib/api";
 import { formatMoney, triggerBlobDownload } from "../../../../components/owner/format";
+import { InvoiceTip } from "../../../../components/tips/TipActions";
 import { DashIcon } from "../../../../components/customer-dashboard/icons";
 import styles from "../../../../components/customer-dashboard/dash.module.css";
 
@@ -252,6 +253,7 @@ function InvoiceDetail({ invoice, onClose }: { invoice: InvoiceDetailDto; onClos
           <dt>Paid</dt><dd style={{ margin: 0 }}>{formatMoney(invoice.amountPaid, invoice.currency)}</dd>
           {invoice.amountRefunded > 0 && (<><dt>Refunded</dt><dd style={{ margin: 0 }}>{formatMoney(invoice.amountRefunded, invoice.currency)}</dd></>)}
         </dl>
+        <InvoiceTip invoiceId={invoice.id} />
         <p className={styles.meta} style={{ marginTop: 12 }}>The PDF is the issued document; this is a summary of it.</p>
         <div className={styles.actions} style={{ marginTop: 8 }}>
           <button type="button" className={styles.btn} onClick={() => window.print()}>Print</button>

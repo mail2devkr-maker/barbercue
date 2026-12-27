@@ -4564,4 +4564,17 @@
 "🚚 FastQue delivery":"🚚 FastQue डिलीवरी",
 "🚚 Shop from FastQue":"🚚 FastQue से खरीदें",
 "🤖 FastQue Connect AI · automatic reply":"🤖 FastQue Connect AI · अपने आप आया जवाब",
-"🤝 Interview · {0}":"🤝 इंटरव्यू · {0}"}
+"🤝 Interview · {0}":"🤝 इंटरव्यू · {0}",
+"Digital tips are not available.":"डिजिटल टिप अभी उपलब्ध नहीं है।",
+"A direct UPI tip goes to one person at a time.":"सीधे UPI से टिप एक बार में एक ही व्यक्ति को जाती है।",
+"FastQue checks this payment by itself.":"FastQue यह पेमेंट ख़ुद जाँचता है।",
+"The amount for each person is outside the allowed range.":"हर व्यक्ति की रकम तय सीमा से बाहर है।",
+"There is a receipt only for a paid tip.":"रसीद सिर्फ़ उसी टिप की मिलती है जिसका पेमेंट हो गया हो।",
+"This bill cannot be paid together with the tip.":"यह बिल टिप के साथ नहीं चुकाया जा सकता।",
+"This person did not serve you on this visit.":"इस विज़िट में इन्होंने आपकी सेवा नहीं की थी।",
+"This question is already closed.":"यह सवाल बंद हो चुका है।",
+"This tip has no payment to check.":"इस टिप में जाँचने के लिए कोई पेमेंट नहीं है।",
+"This tip is already closed.":"यह टिप बंद हो चुकी है।",
+"This visit can no longer be tipped.":"इस विज़िट के लिए अब टिप नहीं दी जा सकती।",
+"You already asked about this tip. FastQue will answer.":"आप इस टिप के बारे में पूछ चुके हैं। FastQue जवाब देगा।",
+"My Tips Given":"मेरी दी हुई टिप"}
