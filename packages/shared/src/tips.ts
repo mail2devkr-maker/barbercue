@@ -583,6 +583,7 @@ export const TIP_COPY = {
   service: { en: "Service bill", hi: "सर्विस का बिल" },
   tip: { en: "Tip for staff", hi: "स्टाफ़ के लिए टिप" },
   pay: { en: "You pay", hi: "आप देंगे" },
+  paid: { en: "You paid", hi: "आपने दिए" },
   payBill: { en: "Pay the service bill together with the tip", hi: "टिप के साथ सर्विस का बिल भी चुकाएँ" },
   message: { en: "Add a message (optional)", hi: "संदेश लिखें (ज़रूरी नहीं)" },
   anonymous: { en: "Hide my name from the staff", hi: "स्टाफ़ से मेरा नाम छिपाएँ" },

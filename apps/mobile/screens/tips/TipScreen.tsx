@@ -86,7 +86,7 @@ export default function TipScreen({ route, navigation }: NativeStackScreenProps<
   if (order) {
     const paid = PAID.includes(order.status);
     const failed = NOT_PAID.includes(order.status);
-    const facts: [string, string][] = [...(order.billPaise > 0 ? [[t('service'), formatTip(order.billPaise)] as [string, string]] : []), ...order.allocations.map((a) => [a.staffName, formatTip(a.amountPaise)] as [string, string]), [t('pay'), formatTip(order.totalPaise + order.billPaise)]];
+    const facts: [string, string][] = [...(order.billPaise > 0 ? [[t('service'), formatTip(order.billPaise)] as [string, string]] : []), ...order.allocations.map((a) => [a.staffName, formatTip(a.amountPaise)] as [string, string]), [t(paid ? 'paid' : 'pay'), formatTip(order.totalPaise + order.billPaise)]];
     const waitingUpi = order.method === 'DIRECT_UPI' && !!order.upiUri && !failed && order.status !== 'UNVERIFIED';
     return (
       <Screen contentStyle={base.page} edges={['bottom']}>

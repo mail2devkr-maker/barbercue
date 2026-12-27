@@ -81,7 +81,7 @@ function Earnings({ base, onAccount }: { base: string; onAccount: () => void }) 
           {a.active ? "Tips are switched off for you." : "Add your UPI account to receive digital tips."} <Btn small variant="primary" onClick={onAccount}>Open payment account</Btn>
         </Banner>
       )}
-      <div className={ui.kpiGrid}>
+      <div className={`${ui.grid} ${ui.kpiGrid}`}>
         <Kpi label="Today" icon="rupee" tone="brand" value={money(d.today)} foot={tips(d.today)} />
         <Kpi label="Yesterday" icon="rupee" value={money(d.yesterday)} foot={tips(d.yesterday)} />
         <Kpi label="This week" icon="calendar" value={money(d.week)} foot={tips(d.week)} />

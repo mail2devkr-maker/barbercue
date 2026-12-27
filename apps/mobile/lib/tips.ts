@@ -6,7 +6,6 @@ import { apiDownloadFile, apiFetch, ApiError } from './api';
 import { isTipsEnabled } from './feature-flags';
 import { hiText } from './hi-text';
 import { useLanguage } from './language-context';
-import { openCustomerScreen } from './open-customer-screen';
 import { createQrMatrix } from './qr-poster';
 import { qrMatrixToPng, toBase64 } from './qr-png';
 
@@ -64,12 +63,19 @@ export async function shareQrPicture(value: string, name: string): Promise<void>
   if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: name });
 }
 
+/** Loaded when it is needed, so a screen that only might show a tip button does not pull in the whole navigator. */
+export function openTipPage(screen: 'Tip' | 'TipsGiven', params?: TipSource): void {
+  const { openCustomerScreen } = require('./open-customer-screen') as typeof import('./open-customer-screen');
+  if (params) openCustomerScreen(screen, params);
+  else openCustomerScreen(screen);
+}
+
 /** A tapped notice about a tip opens the customer's tips; other notices stay as they were. */
 export function openTipNotice(n: Pick<NotificationDto, 'type' | 'deepLink'>): void {
   if (!isTipsEnabled() || !n.type.startsWith('tip.')) return;
   const visit = /^account\/tips\/new\?(bookingId|queueEntryId)=([\w-]{8,64})$/.exec(n.deepLink ?? '');
-  if (visit) openCustomerScreen('Tip', { [visit[1]]: visit[2] });
-  else if (n.deepLink === 'account/tips') openCustomerScreen('TipsGiven');
+  if (visit) openTipPage('Tip', { [visit[1]]: visit[2] });
+  else if (n.deepLink === 'account/tips') openTipPage('TipsGiven');
 }
 
 // ---------------------------------------------------------------- after "Complete service"

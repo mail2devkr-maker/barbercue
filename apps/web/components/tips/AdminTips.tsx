@@ -101,7 +101,7 @@ function Overview({ admin }: { admin: boolean }) {
         {(d) => (
           <>
             {d.testMode && <Banner tone="warn">Test mode. No real money moves.</Banner>}
-            <div className={ui.kpiGrid}>
+            <div className={`${ui.grid} ${ui.kpiGrid}`}>
               <Kpi label="Confirmed tips" icon="rupee" tone="ok" value={formatTip(d.confirmed.paise)} foot={`${d.confirmed.count} tips · average ${formatTip(d.averagePaise)}`} />
               <Kpi label="Salons taking tips" icon="store" value={d.salonsEnabled} foot={`${d.salonsAllowed} opened by FastQue`} />
               <Kpi label="Staff ready" icon="team" value={d.staffActive} foot={`${d.staffVerified} verified accounts`} />
@@ -117,7 +117,7 @@ function Overview({ admin }: { admin: boolean }) {
               <Kpi label="Open questions" icon="chat" value={d.openDisputes} foot={`${d.openAlerts} alerts`} tone={d.openDisputes + d.openAlerts ? "warn" : undefined} />
               <Kpi label="Last check" icon="clock" value={d.lastReconciliation ? `${d.lastReconciliation.problems} problems` : "—"} foot={d.lastReconciliation ? when(d.lastReconciliation.at) : "Not run yet"} />
             </div>
-            <div className={ui.twoCol}>
+            <div className={`${ui.grid} ${ui.twoCol}`}>
               <Sums title="How customers tipped" rows={d.byChannel.map((r) => ({ name: TIP_CHANNEL_LABEL[r.channel], ...r }))} />
               <Sums title="By city" rows={d.byCity.map((r) => ({ name: r.city, ...r }))} />
               <Sums title="By salon" rows={d.bySalon.map((r) => ({ name: r.salonName, ...r }))} />

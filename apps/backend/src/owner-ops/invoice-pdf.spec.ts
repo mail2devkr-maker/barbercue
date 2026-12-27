@@ -1,4 +1,5 @@
 import { inflateSync } from 'zlib';
+import jsQR from 'jsqr';
 import type { InvoiceDetailDto } from '@barbercue/shared';
 import { formatInvoiceMoney, renderInvoicePdf } from './invoice-pdf';
 import { TtfFont } from './ttf-font';
@@ -111,6 +112,27 @@ describe('renderInvoicePdf', () => {
     expect(shown).toContain('₹277.90');
     expect(shown).toContain('PARTIALLY PAID');
     expect(shown).toContain('TAX INVOICE');
+  });
+
+  it('prints a tipping QR that a scanner reads back exactly, and never on a voided invoice', () => {
+    const tip = { url: 'https://example.test/tip?at=bill#AbCdEfGhIjKlMnOpQrStUv', names: ['Ravi', 'Priya'] };
+    const pdf = renderInvoicePdf(sampleInvoice(), { tip });
+    const content = contentStream(pdf);
+    expect(decodeGlyphs(pdf, content)).toContain('Scan to tip Ravi and Priya');
+    // Draw the black squares of the page at three dots per point (about 216 dpi).
+    const scale = 3, w = 90 * scale, pixels = new Uint8ClampedArray(w * w * 4).fill(255);
+    const page = { left: 37, bottom: 841.89 - (841.89 - 62 - 88 + 85) };
+    for (const m of content.matchAll(/q (\S+) (\S+) (\S+) rg (\S+) (\S+) (\S+) (\S+) re f Q/g)) {
+      const [r, g, b, x, y, dx, dy] = m.slice(1).map(Number);
+      if (r || g || b) continue;
+      const x0 = Math.round((x - page.left) * scale), y0 = Math.round((y - page.bottom) * scale);
+      for (let py = y0; py < Math.round((y + dy - page.bottom) * scale); py++)
+        for (let px = x0; px < Math.round((x + dx - page.left) * scale); px++)
+          if (px >= 0 && py >= 0 && px < w && py < w) pixels.fill(0, ((w - 1 - py) * w + px) * 4, ((w - 1 - py) * w + px) * 4 + 3);
+    }
+    expect(jsQR(pixels, w, w)?.data).toBe(tip.url);
+    const voided = renderInvoicePdf(sampleInvoice({ status: 'VOID' }), { tip });
+    expect(decodeGlyphs(voided, contentStream(voided))).not.toContain('Scan to tip');
   });
 });
 

@@ -2,8 +2,7 @@ import { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import { formatTip, type TipVisitDto } from '@barbercue/shared';
 import { apiFetch } from '../../lib/api';
-import { openCustomerScreen } from '../../lib/open-customer-screen';
-import { tipsOn, useTipWords, type TipSource } from '../../lib/tips';
+import { openTipPage, tipsOn, useTipWords, type TipSource } from '../../lib/tips';
 import { Box, Btn, Txt } from '../owner/kit';
 
 /** "Tip Your Stylist" on a finished visit or its invoice. Draws nothing unless a tip is possible or was given. */
@@ -30,7 +29,7 @@ export function TipEntry({ source }: { source: TipSource }) {
       {ready.length > 0 && !visit.unavailableReason && (
         <>
           <Txt kind="muted">{ready.map((p) => p.name).join(', ')}</Txt>
-          <Btn kind="primary" label={t('tipStylist')} onPress={() => openCustomerScreen('Tip', source)} />
+          <Btn kind="primary" label={t('tipStylist')} onPress={() => openTipPage('Tip', source)} />
         </>
       )}
     </Box>

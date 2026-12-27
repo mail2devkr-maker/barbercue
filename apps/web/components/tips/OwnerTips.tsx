@@ -39,7 +39,7 @@ export function OwnerTips({ salonId }: { salonId: string }) {
             <Field label="To" htmlFor="ot-to"><input id="ot-to" type="date" className={ui.input} value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} /></Field>
             <span className={ui.hint}>{q ? "" : "Last 30 days"}</span>
           </div>
-          <div className={ui.kpiGrid}>
+          <div className={`${ui.grid} ${ui.kpiGrid}`}>
             <Kpi label="Confirmed tips" icon="rupee" tone="ok" value={formatTip(d.confirmed.paise)} foot={`${d.confirmed.count} tips`} />
             <Kpi label="Average tip" icon="chart" value={formatTip(d.averagePaise)} />
             <Kpi label="Customers who tipped" icon="users" value={d.customers} />
@@ -50,7 +50,7 @@ export function OwnerTips({ salonId }: { salonId: string }) {
           <Card title="Confirmed tips per day">
             {d.trend.some((p) => p.paise > 0) ? <AreaChart points={d.trend.map((p) => ({ label: dayLabel(p.date), value: p.paise / 100 }))} formatValue={(v) => formatTip(Math.round(v * 100))} ariaLabel="Confirmed tips per day" /> : <EmptyState title="No confirmed tips in this period" />}
           </Card>
-          <div className={ui.twoCol}>
+          <div className={`${ui.grid} ${ui.twoCol}`}>
             <Sums title="By service" rows={d.byService.map((r) => ({ name: r.service, ...r }))} />
             <Sums title="How customers tipped" rows={d.byChannel.map((r) => ({ name: TIP_CHANNEL_LABEL[r.channel], ...r }))} />
             {d.byBranch.length > 1 && <Sums title="By salon" rows={d.byBranch.map((r) => ({ name: r.salonName, ...r }))} />}
@@ -96,7 +96,7 @@ function Settings({ d, busy, onSave }: { d: TipOwnerDashboardDto; busy: boolean;
       <label className={s.check}><input type="checkbox" checked={c.enabled} disabled={busy || (!c.allowed && !c.enabled)} onChange={(e) => onSave({ enabled: e.target.checked }, e.target.checked ? "Customers can now tip staff who are ready." : "Digital tips are off for this salon.")} />Customers can tip my staff</label>
       <label className={s.check}><input type="checkbox" checked={c.invoiceQrEnabled} disabled={busy} onChange={(e) => onSave({ invoiceQrEnabled: e.target.checked }, "Saved.")} />Print the tipping QR on invoices and receipts</label>
       <label className={s.check}><input type="checkbox" checked={c.remindersEnabled} disabled={busy} onChange={(e) => onSave({ remindersEnabled: e.target.checked }, "Saved.")} />Send one friendly notice after a visit (at most one in two weeks per customer)</label>
-      <div className={ui.rowWrap} style={{ alignItems: "end" }}>
+      <div className={ui.rowWrap} style={{ alignItems: "end", marginTop: 14 }}>
         <Field label="Suggested amounts in rupees" htmlFor="ot-amounts" hint={`Up to 6, separated by commas, ${formatTip(c.minPaise)} to ${formatTip(c.maxPaise)}. No amount is chosen for the customer.`}>
           <input id="ot-amounts" className={ui.input} value={text} maxLength={60} aria-invalid={!good} onChange={(e) => setText(e.target.value)} />
         </Field>

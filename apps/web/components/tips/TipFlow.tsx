@@ -283,7 +283,7 @@ export function TipFlow({ entry }: { entry: TipEntry }) {
     <dl className={s.sum} style={{ width: "100%" }}>
       {o.billPaise > 0 && <div><dt>{t("service")}</dt><dd>{formatTip(o.billPaise)}</dd></div>}
       {o.allocations.map((a) => <div key={a.id}><dt>{a.staffName}</dt><dd>{formatTip(a.amountPaise)}</dd></div>)}
-      <div className={s.grand}><dt>{t("pay")}</dt><dd>{formatTip(o.totalPaise + o.billPaise)}</dd></div>
+      <div className={s.grand}><dt>{t(o.confirmedAt ? "paid" : "pay")}</dt><dd>{formatTip(o.totalPaise + o.billPaise)}</dd></div>
     </dl>
   );
 

@@ -31,6 +31,5 @@
 .qr { justify-self: center; padding: 14px; border-radius: 16px; background: #ffffff; line-height: 0; max-width: 100%; }
 .qr svg { max-width: 100%; height: auto; }
 .page { min-height: 100dvh; display: grid; align-content: start; justify-items: center; gap: 18px; padding: 24px 16px 48px; background: var(--bc-surface-tint); }
-.pageTop { width: 100%; max-width: 560px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 
 .receiptPreview { overflow-x: auto; padding: 12px; border-radius: 12px; background: var(--bc-surface-tint); }

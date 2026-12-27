@@ -97,6 +97,8 @@ on, one payment on, salon allowed (admin), salon on (owner), person on (staff me
 3. Staff "My Tips", owner section, admin section.
 4. App screens, notices, documents, full comparison with the baseline.
 
+See also `API.md`, `ROLLOUT.md` and `COVERAGE.md`.
+
 ## Risks
 
 - Razorpay Route has never been used with real keys here, and it may not accept individual staff
