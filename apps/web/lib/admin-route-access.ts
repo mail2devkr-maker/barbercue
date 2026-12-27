@@ -77,6 +77,8 @@ export function canOpenAdminPath(roles: Role[], pathname: string, delegated: rea
   if (pathname.startsWith("/dashboard/admin/company-documents")) return canManageCompanyDocuments(roles);
   // FastQue Issue DropBox inbox: mirrors admin/problem-reports/* (PROBLEM_REPORT_ADMIN_ROLES).
   if (pathname.startsWith("/dashboard/admin/issue-dropbox")) return canManageProblemReports(roles);
+  // AI Sales Agent: mirrors GET admin/sales-agent/* (PLATFORM_ADMIN, CO_FOUNDER, SALES_ADMIN, PLATFORM_VIEWER).
+  if (pathname.startsWith("/dashboard/admin/sales-agent")) return superAdmin || coFounder || sales || roles.includes(Role.PLATFORM_VIEWER);
   // FastQue AI Concierge: mirrors concierge/admin (PLATFORM_ADMIN only; support chats are personal data).
   if (pathname.startsWith("/dashboard/admin/concierge")) return superAdmin;
   // The owners' AI Marketing Studio: mirrors admin/ai-studio (AI_STUDIO_ADMIN_ROLES).

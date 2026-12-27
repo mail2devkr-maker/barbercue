@@ -77,3 +77,4 @@ export * from './shop-packages';
 export * from './concierge';
 export * from './talent-trust';
 export * from './legal/meta';
+export * from './sales-agent';

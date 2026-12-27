@@ -14,19 +14,21 @@ export const usd = (n: number | null | undefined) => (n == null ? "—" : `US$${
 export const num = (n: number) => n.toLocaleString("en-IN");
 export const sourceLabel = (s: string) => LEAD_SOURCES[s as LeadSource]?.label ?? (s === "UPKEEP" ? "Clean-up and learning" : s);
 export const needList = (needs: LeadNeed[]) => needs.map((n) => LEAD_NEEDS[n].problem).join(", ") || "None known";
-export const words = (s: string) => s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, " ");
+const NAMES: Record<string, string> = { WHATSAPP: "WhatsApp", SMS: "SMS" };
+export const words = (s: string) => NAMES[s] ?? s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, " ");
 
 export const call = <T,>(path: string, body: unknown = {}, method: "POST" | "PUT" = "POST") => apiFetch<T>(`${API}/${path}`, { method, body: JSON.stringify(body) });
 
+export const useLead = <T,>(path: string | null) => useApi<T>(path === null ? null : `${API}/${path}`);
 /** Loads a path again whenever it changes; an older, slower answer never replaces a newer one. */
-export function useLead<T>(path: string | null) {
+export function useApi<T>(path: string | null) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
   const latest = useRef(0);
   const load = useCallback((): Promise<void> => {
     if (!path) return Promise.resolve();
     const mine = ++latest.current;
-    return apiFetch<T>(`${API}/${path}`)
+    return apiFetch<T>(path)
       .then((d) => {
         if (mine !== latest.current) return;
         setData(d);

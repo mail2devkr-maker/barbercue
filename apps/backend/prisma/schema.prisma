@@ -11881,3 +11881,300 @@ model CgAudit {
   @@index([type, createdAt])
   @@map("cg_audit")
 }
+
+// ---------------------------------------------------------------------------------------------
+// FastQue AI Sales Agent (docs/sales-agent/). Additive tables only (sa_*). Prospect, CRM lead,
+// employee, salon and user ids are plain columns, so no existing table changes; services check them.
+// ---------------------------------------------------------------------------------------------
+
+model SaConfig {
+  id              Int      @id @default(1)
+  settings        Json
+  mode            String   @default("SIMULATION") @db.VarChar(12)
+  stopped         Boolean  @default(false)
+  stoppedReason   String?  @db.VarChar(200)
+  // The admin on whose behalf the agent writes to the CRM.
+  updatedByUserId String?
+  updatedAt       DateTime @updatedAt @db.Timestamptz(6)
+
+  @@map("sa_config")
+}
+
+model SaLead {
+  id                 String      @id @default(uuid()) @db.Uuid
+  prospectId         String?     @unique @db.Uuid
+  crmLeadId          String?     @unique
+  crmMeetingId       String?     @unique @db.Uuid
+  salonId            String?
+  registeredUserId   String?
+  // Made by the simulator: such a lead can never be messaged and never enters any figure.
+  simulated          Boolean     @default(false)
+  name               String      @db.VarChar(200)
+  ownerName          String?     @db.VarChar(120)
+  phone              String?     @db.VarChar(20)
+  email              String?     @db.VarChar(254)
+  category           String      @db.VarChar(20)
+  segment            String      @db.VarChar(16)
+  city               String?     @db.VarChar(80)
+  locality           String?     @db.VarChar(120)
+  addressLine        String?     @db.VarChar(400)
+  lat                Float?
+  lng                Float?
+  source             String      @db.VarChar(24)
+  sourceScore        Int         @default(0)
+  language           String      @default("hinglish") @db.VarChar(10)
+  status             String      @default("CONSENT_REQUIRED") @db.VarChar(20)
+  statusReason       String?     @db.VarChar(300)
+  stage              String      @default("INTRO") @db.VarChar(12)
+  score              Int         @default(0)
+  band               String      @default("LOW") @db.VarChar(12)
+  // What the owner told us and what is still open (engine/converse.ts SalesMemory).
+  memory             Json        @default("{}")
+  research           Json        @default("{}")
+  summary            String?     @db.VarChar(1500)
+  sentiment          String?     @db.VarChar(10)
+  // A person answers: the agent stays silent.
+  humanControl       Boolean     @default(false)
+  waitingForPerson   Boolean     @default(false)
+  assignedEmployeeId String?
+  assignedAt         DateTime?   @db.Timestamptz(6)
+  acceptedAt         DateTime?   @db.Timestamptz(6)
+  brief              Json?
+  outcome            String?     @db.VarChar(24)
+  outcomeData        Json?
+  campaignId         String?     @db.Uuid
+  campaign           SaCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  variant            String?     @db.VarChar(120)
+  attempts           Int         @default(0)
+  nextFollowUpAt     DateTime?   @db.Timestamptz(6)
+  meetingAt          DateTime?   @db.Timestamptz(6)
+  joinTokenHash      String?     @unique @db.VarChar(64)
+  joinExpiresAt      DateTime?   @db.Timestamptz(6)
+  joinOpenedAt       DateTime?   @db.Timestamptz(6)
+  lastInboundAt      DateTime?   @db.Timestamptz(6)
+  lastOutboundAt     DateTime?   @db.Timestamptz(6)
+  qualifiedAt        DateTime?   @db.Timestamptz(6)
+  readyAt            DateTime?   @db.Timestamptz(6)
+  onboardedAt        DateTime?   @db.Timestamptz(6)
+  activatedAt        DateTime?   @db.Timestamptz(6)
+  createdAt          DateTime    @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime    @updatedAt @db.Timestamptz(6)
+
+  consents   SaConsent[]
+  messages   SaMessage[]
+  evidence   SaEvidence[]
+  objections SaObjection[]
+
+  @@index([simulated, status, updatedAt])
+  @@index([phone])
+  @@index([city, status])
+  @@index([campaignId, status])
+  @@index([assignedEmployeeId, status])
+  @@index([nextFollowUpAt])
+  @@map("sa_leads")
+}
+
+// Proof that this business agreed to be contacted on this channel. A public phone number is not proof.
+model SaConsent {
+  id               String    @id @default(uuid()) @db.Uuid
+  leadId           String    @db.Uuid
+  lead             SaLead    @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  channel          String    @db.VarChar(10)
+  method           String    @db.VarChar(16)
+  wording          String    @db.VarChar(1000)
+  version          String?   @db.VarChar(40)
+  capturedAt       DateTime  @db.Timestamptz(6)
+  expiresAt        DateTime  @db.Timestamptz(6)
+  withdrawnAt      DateTime? @db.Timestamptz(6)
+  recordedByUserId String?
+  createdAt        DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([leadId, channel, capturedAt])
+  @@map("sa_consents")
+}
+
+model SaCampaign {
+  id                String    @id @default(uuid()) @db.Uuid
+  name              String    @db.VarChar(120)
+  channel           String    @default("WHATSAPP") @db.VarChar(10)
+  status            String    @default("DRAFT") @db.VarChar(10)
+  statusReason      String?   @db.VarChar(200)
+  cities            String[]  @default([])
+  localities        String[]  @default([])
+  categories        String[]  @default([])
+  language          String    @db.VarChar(10)
+  templates         String[]
+  followUpTemplates String[]  @default([])
+  dailyLimit        Int
+  budgetUsd         Float
+  monthlyBudgetUsd  Float
+  startsAt          DateTime  @db.Timestamptz(6)
+  endsAt            DateTime  @db.Timestamptz(6)
+  createdByUserId   String
+  approvedByUserId  String?
+  approvedAt        DateTime? @db.Timestamptz(6)
+  createdAt         DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt         DateTime  @updatedAt @db.Timestamptz(6)
+
+  leads    SaLead[]
+  messages SaMessage[]
+
+  @@index([status, startsAt])
+  @@map("sa_campaigns")
+}
+
+model SaTemplate {
+  id        String    @id @default(uuid()) @db.Uuid
+  name      String    @db.VarChar(100)
+  language  String    @db.VarChar(10)
+  kind      String    @db.VarChar(10)
+  body      String    @db.VarChar(1000)
+  category  String    @default("MARKETING") @db.VarChar(20)
+  // Meta's own answer; only APPROVED can be sent.
+  status    String    @default("NOT_SUBMITTED") @db.VarChar(20)
+  checkedAt DateTime? @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([name, language])
+  @@map("sa_templates")
+}
+
+model SaMessage {
+  id           String      @id @default(uuid()) @db.Uuid
+  leadId       String      @db.Uuid
+  lead         SaLead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  campaignId   String?     @db.Uuid
+  campaign     SaCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  channel      String      @db.VarChar(10)
+  direction    String      @db.VarChar(3)
+  author       String      @db.VarChar(8)
+  authorUserId String?
+  // FIRST | FOLLOW_UP (outreach, needs consent and a template) | REPLY | NOTE
+  purpose      String      @db.VarChar(10)
+  kind         String      @default("text") @db.VarChar(10)
+  text         String      @db.VarChar(4000)
+  payload      Json?
+  template     String?     @db.VarChar(120)
+  act          String?     @db.VarChar(24)
+  status       String      @db.VarChar(16)
+  externalId   String?     @unique @db.VarChar(200)
+  error        String?     @db.VarChar(300)
+  usedModel    Boolean     @default(false)
+  createdAt    DateTime    @default(now()) @db.Timestamptz(6)
+  sentAt       DateTime?   @db.Timestamptz(6)
+  deliveredAt  DateTime?   @db.Timestamptz(6)
+  readAt       DateTime?   @db.Timestamptz(6)
+
+  @@index([leadId, createdAt])
+  @@index([status, createdAt])
+  @@index([channel, direction, sentAt])
+  @@index([campaignId, purpose, createdAt])
+  @@map("sa_messages")
+}
+
+// The owner's own words behind every score point.
+model SaEvidence {
+  id          String   @id @default(uuid()) @db.Uuid
+  leadId      String   @db.Uuid
+  lead        SaLead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  factor      String   @db.VarChar(16)
+  quote       String   @db.VarChar(500)
+  by          String   @db.VarChar(8)
+  messageId   String?  @db.Uuid
+  actorUserId String?
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([leadId, factor])
+  @@map("sa_evidence")
+}
+
+model SaObjection {
+  id        String   @id @default(uuid()) @db.Uuid
+  leadId    String   @db.Uuid
+  lead      SaLead   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  key       String   @db.VarChar(40)
+  quote     String   @db.VarChar(500)
+  status    String   @default("OPEN") @db.VarChar(10)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @db.Timestamptz(6)
+
+  @@unique([leadId, key])
+  @@index([key, status])
+  @@map("sa_objections")
+}
+
+model SaPlaybook {
+  id               String    @id @default(uuid()) @db.Uuid
+  version          Int       @unique
+  status           String    @default("DRAFT") @db.VarChar(10)
+  note             String    @db.VarChar(300)
+  content          Json
+  evaluation       Json?
+  createdByUserId  String?
+  approvedByUserId String?
+  approvedAt       DateTime? @db.Timestamptz(6)
+  publishedAt      DateTime? @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime  @updatedAt @db.Timestamptz(6)
+
+  @@index([status])
+  @@map("sa_playbooks")
+}
+
+model SaJob {
+  id        String    @id @default(uuid()) @db.Uuid
+  kind      String    @db.VarChar(16)
+  dedupeKey String    @unique @db.VarChar(260)
+  orderKey  String?   @db.VarChar(200)
+  payload   Json
+  status    String    @default("PENDING") @db.VarChar(10)
+  attempts  Int       @default(0)
+  runAt     DateTime  @default(now()) @db.Timestamptz(6)
+  lockUntil DateTime? @db.Timestamptz(6)
+  lastError String?   @db.VarChar(300)
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+  doneAt    DateTime? @db.Timestamptz(6)
+
+  @@index([status, runAt])
+  @@index([orderKey, status, createdAt])
+  @@map("sa_jobs")
+}
+
+model SaUsage {
+  id           String   @id @default(uuid()) @db.Uuid
+  leadId       String?  @db.Uuid
+  campaignId   String?  @db.Uuid
+  channel      String   @db.VarChar(10)
+  kind         String   @db.VarChar(10)
+  provider     String?  @db.VarChar(40)
+  model        String?  @db.VarChar(80)
+  inputTokens  Int      @default(0)
+  outputTokens Int      @default(0)
+  costMicroUsd BigInt   @default(0)
+  // false = worked out from a price an admin typed in, true = the provider's own figure.
+  actual       Boolean  @default(false)
+  externalId   String?  @unique @db.VarChar(200)
+  ok           Boolean  @default(true)
+  error        String?  @db.VarChar(120)
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([createdAt])
+  @@index([kind, createdAt])
+  @@index([campaignId, createdAt])
+  @@map("sa_usage")
+}
+
+// Append-only: what happened and who did it. Never holds a phone number or message text.
+model SaEvent {
+  id          String   @id @default(uuid()) @db.Uuid
+  leadId      String?  @db.Uuid
+  type        String   @db.VarChar(30)
+  summary     String   @db.VarChar(500)
+  data        Json?
+  actorUserId String?
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([leadId, createdAt])
+  @@index([type, createdAt])
+  @@map("sa_events")
+}

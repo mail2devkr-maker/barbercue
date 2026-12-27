@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { RequireRole } from "../../../../components/auth/RequireRole";
 import { InitialPasswordSetup } from "../../../../components/auth/InitialPasswordSetup";
 import { RegisterSalonForm } from "../../../../components/salons/RegisterSalonForm";
 import { useAuth } from "../../../../lib/auth-context";
+import { claimJoin } from "../../../../lib/join-token";
 import styles from "./register-shop.module.css";
 
 // Deliberately OUTSIDE dashboard/salons/layout.tsx's STAFF/OWNER-only RequireRole: registration
@@ -13,6 +14,10 @@ import styles from "./register-shop.module.css";
 export default function RegisterShopPage() {
   const { user } = useAuth();
   const [passwordCompleted, setPasswordCompleted] = useState(false);
+  // An owner who came with a personal link from the AI Sales Agent.
+  useEffect(() => {
+    if (user) void claimJoin();
+  }, [user]);
   const needsPassword = Boolean(
     user?.email && !user.passwordConfigured && !passwordCompleted,
   );

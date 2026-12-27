@@ -2,7 +2,7 @@ import { Role } from "@barbercue/shared";
 import type { IconName } from "../../owner/icons";
 import { canOpenAdminPath } from "../../../lib/admin-route-access";
 import { payLinksEnabled } from "../../../lib/dashboard-flags";
-import { conciergeEnabled, connectLinksEnabledFlag, directCommerceLinksEnabled, growthAiLinksEnabled, homeServicesLinksEnabled, leadIntelLinksEnabled, visitorIntelEnabled, workMarketplaceLinksEnabled } from "../../../lib/dashboard-flags";
+import { conciergeEnabled, connectLinksEnabledFlag, directCommerceLinksEnabled, growthAiLinksEnabled, homeServicesLinksEnabled, leadIntelLinksEnabled, salesAgentEnabled, visitorIntelEnabled, workMarketplaceLinksEnabled } from "../../../lib/dashboard-flags";
 import { ADMIN_HOME_TABS } from "../../home/admin-home-tabs";
 import { fieldTrackingEnabled, talentLinksEnabled } from "../../../lib/dashboard-flags";
 
@@ -99,6 +99,7 @@ export const VISITOR_INTEL_TABS: ReadonlyArray<readonly [string, string]> = [
 const COMMERCE = "/dashboard/admin/commerce";
 const GROWTH = "/dashboard/admin/growth";
 const LEADS = "/dashboard/admin/lead-intelligence";
+const SALES_AGENT = "/dashboard/admin/sales-agent";
 const COMMERCE_TABS: ReadonlyArray<readonly [string, string]> = [
   ["overview", "Overview"],
   ["products", "Products & Pricing"],
@@ -218,6 +219,14 @@ export const ADMIN_NAV_ITEMS: ReadonlyArray<AdminNavItem> = [
         { id: "lead-intelligence", label: "Lead Intelligence", group: "SALES" as const, href: LEADS, status: "live" as const },
         { id: "lead-intelligence-leads", label: "New Salon Leads", group: "SALES" as const, href: LEADS, query: "tab=leads", status: "live" as const },
         { id: "lead-intelligence-control", label: "Lead Agent Control", group: "SALES" as const, href: LEADS, query: "tab=control", status: "live" as const },
+      ]
+    : []),
+
+  ...(salesAgentEnabled()
+    ? [
+        { id: "sales-agent", label: "AI Sales Agent", group: "SALES" as const, href: SALES_AGENT, status: "live" as const },
+        { id: "sales-agent-talks", label: "AI Sales Conversations", group: "SALES" as const, href: SALES_AGENT, query: "tab=leads", status: "live" as const },
+        { id: "sales-agent-control", label: "AI Sales Control", group: "SALES" as const, href: SALES_AGENT, query: "tab=control", status: "live" as const },
       ]
     : []),
 

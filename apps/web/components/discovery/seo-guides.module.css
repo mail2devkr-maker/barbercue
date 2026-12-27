@@ -51,3 +51,7 @@
 
 :global(html[data-theme="dark"]) .section h2 { color: var(--fq-public-dark-gold); }
 :global(html[data-theme="dark"]) .links a { text-decoration: underline; }
+
+/* The one thing to do on the joining page. */
+.links a.joinButton { display: inline-flex; min-height: 48px; align-items: center; padding: 12px 22px; border-radius: 12px; background: #b0123f; color: #fff; font-weight: 700; text-decoration: none; }
+.links a.joinButton:focus-visible { outline: 3px solid #1c1a22; outline-offset: 3px; }

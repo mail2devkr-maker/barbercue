@@ -72,6 +72,12 @@ export function leadIntelLinksEnabled(env: string | undefined = process.env.NEXT
   return env === "true";
 }
 
+/** FastQue AI Sales Agent: admin section, employee "AI visits" and the owner's personal joining page
+ *  (docs/sales-agent/). Keep OFF until the backend runs with SALES_AGENT_ENABLED=true. */
+export function salesAgentEnabled(env: string | undefined = process.env.NEXT_PUBLIC_SALES_AGENT_ENABLED): boolean {
+  return env === "true";
+}
+
 /** The public "ask FastQue to call me" page for salon owners. Keep OFF until the backend runs with
  *  LEAD_INTEL_ENQUIRY_ENABLED=true (the page answers 404 while this is off). */
 export function salonEnquiryEnabled(env: string | undefined = process.env.NEXT_PUBLIC_SALON_ENQUIRY_ENABLED): boolean {
