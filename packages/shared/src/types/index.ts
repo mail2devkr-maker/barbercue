@@ -1754,6 +1754,10 @@ export const NOTIFICATION_TYPES = [
   "tip.refunded",
   "tip.reminder",
   "tip.dispute",
+  // FastQue AI Concierge (docs/concierge/): a chat that needs a person (owner side), and a reply or
+  // an opened time for the customer. No message text or customer detail in the push.
+  "concierge.handover",
+  "concierge.update",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -1789,6 +1793,7 @@ const CUSTOMER_ACTIVITY_TYPES: ReadonlySet<NotificationType> = new Set<Notificat
   "tip.failed",
   "tip.refunded",
   "tip.reminder",
+  "concierge.update",
 ]);
 
 export function isCustomerActivityType(type: string): boolean {

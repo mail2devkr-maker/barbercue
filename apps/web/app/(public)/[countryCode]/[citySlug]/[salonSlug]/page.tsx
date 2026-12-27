@@ -1,3 +1,4 @@
+import { ConciergeChat } from "../../../../../components/concierge/ConciergeChat";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { DISCOVERY_PATHS, BOOKINGS_PAUSED_MESSAGE, SHOP_CLOSED_TODAY_MESSAGE, VERIFICATION_BADGE_CAPTION } from "@barbercue/shared";
@@ -282,6 +283,7 @@ export default async function SalonPage({
           </div>
         </aside>
       </div>
+      <ConciergeChat salonId={salon.id} />
     </main>
   );
 }

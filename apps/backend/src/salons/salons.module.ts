@@ -39,6 +39,6 @@ import { RecentlyViewedService } from './recently-viewed.service';
     FavoritesService,
     RecentlyViewedService,
   ],
-  exports: [CustomerAssistantSearchService, FavoritesService],
+  exports: [CustomerAssistantSearchService, FavoritesService, SalonsService],
 })
 export class SalonsModule {}

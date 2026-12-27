@@ -143,3 +143,8 @@ body:has(.side) { overflow-x: clip; overflow-y: visible; }
   .formGrid { grid-template-columns: 1fr; }
   .funnelRow { grid-template-columns: 100px minmax(0, 1fr) 44px; }
 }
+
+/* The visit briefing (SalesBriefing.tsx). */
+.briefing { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 0; }
+.briefing dt { font-size: 0.74rem; font-weight: 700; color: var(--bc-muted); }
+.briefing dd { margin: 2px 0 0; overflow-wrap: anywhere; }

@@ -31,6 +31,7 @@ import { hiText } from '../lib/hi-text';
 import { isTipsEnabled } from '../lib/feature-flags';
 import { TipOfferHost } from '../components/tips/TipQr';
 import { useStudioEnabled } from '../lib/ai-studio';
+import { useConciergeEnabled } from '../lib/concierge';
 import { useAssistantEnabled } from '../lib/use-assistant-enabled';
 
 export type OwnerTabParamList = {
@@ -59,7 +60,7 @@ type BusinessPanel = NonNullable<NonNullable<OwnerShopStackParamList['OwnerBusin
 
 // Same groups, order and wording as the website's sidebar (apps/web/components/owner/owner-nav.ts).
 // The few sections the app has no page for open on the website.
-function ownerMenuSections(hi: boolean, nav: () => TabNav | null, shopId: () => string | null, studio: boolean, assistant: boolean): AppMenuSection[] {
+function ownerMenuSections(hi: boolean, nav: () => TabNav | null, shopId: () => string | null, studio: boolean, assistant: boolean, concierge: boolean): AppMenuSection[] {
   const L = (en: string, hin: string) => (hi ? hiText(hin) : en);
   const tab = (name: string, params?: object) => () => nav()?.navigate(name, params);
   const shop = (screen: string, params?: object) => () => nav()?.navigate('OwnerShopTab', { screen, params, initial: false });
@@ -87,6 +88,7 @@ function ownerMenuSections(hi: boolean, nav: () => TabNav | null, shopId: () => 
         { key: 'calendar', label: L('Calendar', 'कैलेंडर'), onPress: tab('OwnerBookingsTab', { view: 'day' }) },
         { key: 'customers', label: L('Customers', 'ग्राहक'), onPress: shop('OwnerCustomers') },
         { key: 'connect', label: 'FastQue Connect', onPress: shop('OwnerConnect') },
+        ...(concierge ? [{ key: 'concierge', label: L('AI Concierge', 'AI कंसीयज'), onPress: shop('OwnerConcierge') }] : []),
         { key: 'home-services', label: L('Home Services', 'होम सर्विस') + onSite, onPress: site('home-services') },
       ],
     },
@@ -220,6 +222,7 @@ function OwnerTabs() {
   const { selectedSalonId } = useSalon();
   const studio = useStudioEnabled(selectedSalonId);
   const assistant = useAssistantEnabled();
+  const concierge = useConciergeEnabled(selectedSalonId);
   const [menuOpen, setMenuOpen] = useState(false);
   const tabNav = useRef<TabNav | null>(null);
   // Owner report (16 Nov): on phones with Android's back/home bar the 5 tabs sat underneath it. The
@@ -296,7 +299,7 @@ function OwnerTabs() {
       visible={menuOpen}
       onClose={() => setMenuOpen(false)}
       title={readsHindi(language) ? hiText('मेन्यू') : 'Menu'}
-      sections={ownerMenuSections(readsHindi(language), () => tabNav.current, () => selectedSalonId, studio, assistant)}
+      sections={ownerMenuSections(readsHindi(language), () => tabNav.current, () => selectedSalonId, studio, assistant, concierge)}
     />
     <ThemeFab tabBarHeight={60 + insets.bottom} includeBottomInset />
     <AssistantFab tabBarHeight={60 + insets.bottom} includeBottomInset onOpen={() => navigationRef.navigate('OwnerAccountTab', { screen: 'Assistant', initial: false, params: { salonId: selectedSalonId ?? undefined } })} />

@@ -2836,6 +2836,8 @@ const enNotificationTypeLabels: NotificationTypeLabels = {
   'tip.refunded': 'Tip money returned',
   'tip.reminder': 'Enjoyed your service today?',
   'tip.dispute': 'Your tip question',
+  'concierge.handover': 'A customer needs a person',
+  'concierge.update': 'Update in your salon chat',
 
   'commerce.order.updated': 'Your FastQue order was updated',
   'commerce.return.updated': 'Your return was updated',
@@ -2919,6 +2921,8 @@ const hiNotificationTypeLabels: NotificationTypeLabels = {
   'tip.refunded': 'टिप की रकम वापस',
   'tip.reminder': 'आज की सर्विस पसंद आई?',
   'tip.dispute': 'टिप के बारे में आपका सवाल',
+  'concierge.handover': 'एक ग्राहक को व्यक्ति से बात करनी है',
+  'concierge.update': 'आपकी सैलून चैट में अपडेट',
 
   'commerce.order.updated': 'आपका FastQue ऑर्डर अपडेट हुआ',
   'commerce.return.updated': 'आपकी वापसी अपडेट हुई',
