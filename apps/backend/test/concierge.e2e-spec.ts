@@ -10,6 +10,7 @@ import { AppModule } from '../src/app.module';
 import { TokenService } from '../src/auth/services/token.service';
 import { AllExceptionsFilter } from '../src/common/filters/all-exceptions.filter';
 import { zonedWallTimeToUtc } from '../src/common/timezone/timezone';
+import { renderWa } from '../src/concierge/whatsapp/wa-render';
 import { ConciergeConfigService } from '../src/concierge/concierge-config.service';
 import { ConciergeFollowUpsService } from '../src/concierge/concierge-followups.service';
 import { ConciergeJobsService } from '../src/concierge/concierge-jobs.service';
@@ -524,6 +525,31 @@ maybe('FastQue AI Concierge (real AppModule, disposable PostgreSQL)', () => {
   });
 
   describe('a person takes over', () => {
+    it('offers the salon number as a call button, only while the owner shows it', async () => {
+      const set = (phone: string | null, showPhoneToCustomers: boolean) => db.salon.update({ where: { id: ids.Main }, data: { phone, showPhoneToCustomers } });
+      try {
+        await set('+91 00000 12345', true);
+        const call = { id: 'call', label: 'Call +91 00000 12345', href: 'tel:+910000012345', primary: true };
+        const c = await open(ids.Main);
+        const asked = await tell(c, { text: 'share your phone number' });
+        expect(asked.actions[0]).toEqual(call);
+        expect(asked.state).toBe('AI');
+        const person = await tell(c, { action: 'human' });
+        expect(person.state).toBe('HUMAN');
+        expect(person.actions).toEqual([call]);
+        await set('+91 00000 12345', false);
+        const d = await open(ids.Main);
+        const hidden = await tell(d, { text: 'share your phone number' });
+        expect(hidden.state).toBe('HUMAN');
+        expect(JSON.stringify(hidden)).not.toContain('12345');
+      } finally {
+        await set(null, true);
+      }
+    });
+    it('writes the number as plain text on WhatsApp', () => {
+      const m = renderWa({ text: 'Passed on.', cards: [], actions: [{ id: 'call', label: 'Call +91 00000 12345', href: 'tel:+910000012345' }] });
+      expect(m).toMatchObject({ type: 'text', text: { body: 'Passed on.\n\nCall +91 00000 12345' } });
+    });
     it('goes quiet for the AI, reaches the owner, and comes back only when released', async () => {
       const c = await open(ids.Main);
       const m = await tell(c, { text: 'I want to talk to the owner' });

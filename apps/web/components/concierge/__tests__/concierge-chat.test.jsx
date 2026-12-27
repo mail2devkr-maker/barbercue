@@ -109,3 +109,14 @@ it('shows the owner a chat\'s reason in plain words, not the code', async () => 
   expect(text(r)).not.toContain('ASKED_FOR_PERSON');
   expect(r.root.findAllByType('img')).toHaveLength(0);
 });
+
+it('keeps the call button while waiting for a person, and dials nothing but a phone number', async () => {
+  const r = await open();
+  const call = { id: 'call', label: 'Call +91 00000 12345', href: 'tel:+910000012345', primary: true };
+  mockApi.mockImplementation(async () => chat([msg(2, 'AI', 'I have passed this to the salon.', { actions: [call] }), msg(3, 'CUSTOMER', 'hello?')], { state: 'HUMAN' }));
+  await say(r, 'hello?');
+  expect(r.root.findAll((n) => n.type === 'a').map((n) => n.props.href)).toEqual(['tel:+910000012345']);
+  mockApi.mockImplementation(async () => chat([msg(4, 'AI', 'x', { actions: [{ ...call, href: 'tel:*21*123#' }, { ...call, id: 'j', href: 'javascript:alert(1)' }] })]));
+  await say(r, 'again');
+  expect(r.root.findAll((n) => n.type === 'a')).toHaveLength(1);
+});

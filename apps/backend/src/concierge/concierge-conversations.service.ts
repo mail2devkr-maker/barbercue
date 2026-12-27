@@ -427,6 +427,7 @@ export class ConciergeConversationsService {
       aiAsked: false,
       ...(r.ctx ?? {}),
     };
+    r = await this.agent.withCall(a, r);
     const msg = await this.save(conv.id, 'AI', r, mine.seq, {
       context: ctx as Prisma.InputJsonValue,
       ...(heard ? { language: heard } : {}),

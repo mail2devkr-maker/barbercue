@@ -24,6 +24,7 @@ export type Intent =
   | 'STYLES'
   | 'FIND_SALON'
   | 'HUMAN'
+  | 'CALL'
   | 'COMPLAINT'
   | 'HEALTH'
   | 'STOP'
@@ -67,6 +68,13 @@ const RULES: Array<[Intent, RegExp]> = [
     'WHO',
     W(
       'are you (?:a )?(?:bot|robot|human|real|ai)|who are you|is this a bot|kaun ho|aap kaun|robot ho|bot ho|आप कौन|कौन हो|रोबोट',
+    ),
+  ],
+  [
+    // The salon's own number, never "my number".
+    'CALL',
+    W(
+      '(?:your|salon|shop|parlour|owner|manager|aapka|apka|dukaan|dukan)(?: ka)? (?:phone |contact |mobile |telephone )?(?:number|no)|(?:phone|contact|mobile) (?:number|no) (?:do|de do|dijiye|dedo|bhejo|batao|kya hai|please)|call (?:the |your )?(?:salon|shop|parlour)|(?:can|may) i (?:call|phone) (?:you|them)|call kar(?:na hai|na|un|u|ke) (?:kaise|puch|pooch|baat|kis)|(?:सैलून|दुकान|आपका)(?: का)? (?:फोन |फ़ोन |मोबाइल )?नंबर|(?:फोन|फ़ोन) नंबर (?:दो|दीजिए|दे दो|भेजो|क्या है)',
     ),
   ],
   [

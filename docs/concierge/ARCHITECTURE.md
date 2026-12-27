@@ -43,6 +43,8 @@ sequenceDiagram
   end time, works once, and is checked again before it is carried out.
 - A model answer is thrown away if it has a number, price, offer or booking claim that no tool gave in that
   turn. The fixed answer is sent instead and the event is counted.
+- Whoever waits for a person, or got no answer, also gets a button to call the salon. It shows the salon's own number and
+  only while the owner shows that number to customers (`showPhoneToCustomers`).
 - While a person answers, the assistant is silent. This is checked under the chat's lock just before it answers.
 
 ## Data

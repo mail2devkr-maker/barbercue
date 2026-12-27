@@ -7,10 +7,12 @@ import { apiFetchBlob } from "../../lib/api";
 import s from "./concierge.module.css";
 
 const outside = (href: string) => /^https:\/\//.test(href);
+const dial = (href: string) => /^tel:\+?\d{8,15}$/.test(href);
 
 function Action({ a, on, disabled }: { a: ConciergeAction; on?: (a: ConciergeAction) => void; disabled?: boolean }) {
   const cls = `${s.btn} ${a.primary ? s.primary : ""}`;
-  // The server only issues FastQue paths and https map links; anything else is not made clickable.
+  // The server only issues FastQue paths, https map links and the salon's phone number; anything else is not made clickable.
+  if (a.href && dial(a.href)) return <a className={cls} href={a.href}>{a.label}</a>;
   if (a.href && outside(a.href)) return <a className={cls} href={a.href} target="_blank" rel="noopener noreferrer">{a.label}</a>;
   if (a.href) return /^\/(?!\/)/.test(a.href) ? <Link className={cls} href={a.href}>{a.label}</Link> : null;
   return <button type="button" className={cls} disabled={disabled || !on} onClick={() => on?.(a)}>{a.label}</button>;
@@ -37,6 +39,8 @@ export function Messages({ messages, side, on, busy, photoPath, assistantName }:
       {messages.map((m) => {
         const mine = side === "CUSTOMER" ? m.author === "CUSTOMER" : m.author !== "CUSTOMER";
         const live = side === "CUSTOMER" && m.id === last;
+        // Someone waiting for a person may write more; the call button stays with the message that said so.
+        const actions = live ? m.actions : side === "CUSTOMER" && m.actions.every((a) => a.href && dial(a.href)) ? m.actions : [];
         return (
           <div key={m.id} className={`${s.msg} ${mine ? s.mine : ""} ${m.author === "HUMAN" ? s.human : ""}`} translate="no">
             {m.author !== "CUSTOMER" && <span className={s.who}>{m.author === "HUMAN" ? "Salon team" : `${assistantName} · automated`}</span>}
@@ -58,7 +62,7 @@ export function Messages({ messages, side, on, busy, photoPath, assistantName }:
                 ))}
               </div>
             )}
-            {live && m.actions.length > 0 && <div className={s.actions}>{m.actions.map((a) => <Action key={a.id} a={a} on={on} disabled={busy} />)}</div>}
+            {actions.length > 0 && <div className={s.actions}>{actions.map((a) => <Action key={a.id} a={a} on={on} disabled={busy} />)}</div>}
             {side === "SALON" && m.status === "FAILED" && <span className={s.badge}>Not delivered</span>}
           </div>
         );

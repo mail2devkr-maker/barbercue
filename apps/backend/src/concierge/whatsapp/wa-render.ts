@@ -45,7 +45,10 @@ export function renderWa(
     );
   const links = m.actions
     .filter((a) => a.href)
-    .map((a) => `${a.label}: ${link(a.href!)}`);
+    // WhatsApp makes the number in the label tappable by itself.
+    .map((a) =>
+      a.href!.startsWith('tel:') ? a.label : `${a.label}: ${link(a.href!)}`,
+    );
   const body = [m.text, ...details, ...links].filter(Boolean).join('\n\n');
 
   if (!choices.length)

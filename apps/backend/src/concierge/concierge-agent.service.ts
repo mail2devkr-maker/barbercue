@@ -4,6 +4,7 @@ import {
   type ConciergeCard,
   type ConciergeFeature,
   type ConciergeLanguage,
+  telHrefFor,
 } from '@barbercue/shared';
 import { randomUUID } from 'crypto';
 import { z } from 'zod';
@@ -77,6 +78,7 @@ const SCREENS = [
   'staff',
   'hours',
   'directions',
+  'call_salon',
   'products',
   'styles',
 ] as const;
@@ -317,6 +319,66 @@ export class ConciergeAgentService {
   }
 
   /** Anything a person must take over: said plainly, and the AI goes quiet. */
+  /** The salon's number as a button, only while its owner shows it to customers. */
+  private callButton(
+    l: ConciergeLanguage,
+    phone: string | null,
+  ): ConciergeAction[] {
+    const href = telHrefFor(phone);
+    return href
+      ? [
+          {
+            id: 'call',
+            label: `${say(l, 'Call', 'कॉल करें', 'Call karein')} ${phone!.trim()}`,
+            href,
+            primary: true,
+          },
+        ]
+      : [];
+  }
+
+  /** Whoever waits for a person, or got no answer, can also ring the salon. */
+  async withCall(a: Actor, r: Reply): Promise<Reply> {
+    if (!a.salonId || !(r.handover || r.unanswered)) return r;
+    if (r.actions.some((x) => x.id === 'call')) return r;
+    const s = await this.tools.salon(a.salonId).catch(() => null);
+    const call = this.callButton(a.language, s?.phone ?? null);
+    return call.length ? { ...r, actions: [...call, ...r.actions] } : r;
+  }
+
+  private async callSalon(a: Actor): Promise<Reply> {
+    if (!a.salonId) return this.handover(a, 'ASKED_FOR_PERSON');
+    const l = a.language;
+    const r = reply('');
+    const s = await this.use(
+      a,
+      r,
+      'salon_info',
+      () => this.tools.salon(a.salonId!),
+      (v) => [v.id],
+    );
+    const call = this.callButton(l, s.phone);
+    if (!call.length)
+      return this.handover(
+        a,
+        'ASKED_FOR_PERSON',
+        say(
+          l,
+          'I have no phone number of the salon to give. ',
+          'मेरे पास सैलून का फ़ोन नंबर नहीं है। ',
+          'Mere paas salon ka phone number nahi hai. ',
+        ),
+      );
+    r.text = say(
+      l,
+      `You can call ${s.name} here.`,
+      `आप ${s.name} को यहाँ कॉल कर सकते हैं।`,
+      `Aap ${s.name} ko yahan call kar sakte hain.`,
+    );
+    r.actions = [...call, this.act.human(l)];
+    return r;
+  }
+
   private handover(a: Actor, reason: string, lead = ''): Reply {
     const l = a.language;
     const whom =
@@ -390,6 +452,8 @@ export class ConciergeAgentService {
     const m = await this.understoodByAi(a, u, raw, st);
     if (m) return m;
     switch (u.intent) {
+      case 'CALL':
+        return this.callSalon(a);
       case 'HUMAN':
         return this.handover(a, 'ASKED_FOR_PERSON');
       case 'HEALTH':
@@ -578,7 +642,7 @@ export class ConciergeAgentService {
     st.ctx = { ...st.ctx, aiAsked: false };
     if (!st.mayUseModel || !this.llm.available('FAST')) return null;
     const words = u.text.split(' ').length;
-    if (['HUMAN', 'WHO'].includes(u.intent)) return null;
+    if (['HUMAN', 'WHO', 'CALL'].includes(u.intent)) return null;
     if (
       u.intent === 'COMPLAINT' &&
       (words <= 2 || CLEAR_COMPLAINT.test(u.text))
@@ -3048,6 +3112,8 @@ export class ConciergeAgentService {
         return this.hours(a);
       case 'directions':
         return this.directions(a);
+      case 'call_salon':
+        return this.callSalon(a);
       case 'products':
         return this.products(a);
       case 'styles':
