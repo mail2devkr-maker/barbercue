@@ -1,4 +1,9 @@
-import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  OnModuleInit,
+} from '@nestjs/common';
 import { CgJob, Prisma } from '@prisma/client';
 import { DbDeadlineSchedulerService } from '../common/db-deadline-scheduler/db-deadline-scheduler.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -18,7 +23,10 @@ export class PermanentJobError extends Error {}
 @Injectable()
 export class ConciergeJobsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(ConciergeJobsService.name);
-  private readonly handlers = new Map<string, (payload: never) => Promise<void>>();
+  private readonly handlers = new Map<
+    string,
+    (payload: never) => Promise<void>
+  >();
   private draining: Promise<void> | null = null;
   private again = false;
   private off: (() => void) | null = null;
@@ -35,10 +43,20 @@ export class ConciergeJobsService implements OnModuleInit, OnModuleDestroy {
       domain: 'concierge',
       nextDueAt: async () => {
         const [p, r] = await Promise.all([
-          this.prisma.cgJob.findFirst({ where: { status: 'PENDING' }, orderBy: { runAt: 'asc' }, select: { runAt: true } }),
-          this.prisma.cgJob.findFirst({ where: { status: 'RUNNING' }, orderBy: { lockUntil: 'asc' }, select: { lockUntil: true } }),
+          this.prisma.cgJob.findFirst({
+            where: { status: 'PENDING' },
+            orderBy: { runAt: 'asc' },
+            select: { runAt: true },
+          }),
+          this.prisma.cgJob.findFirst({
+            where: { status: 'RUNNING' },
+            orderBy: { lockUntil: 'asc' },
+            select: { lockUntil: true },
+          }),
         ]);
-        const t = [p?.runAt, r?.lockUntil].flatMap((d) => (d ? [d.getTime()] : []));
+        const t = [p?.runAt, r?.lockUntil].flatMap((d) =>
+          d ? [d.getTime()] : [],
+        );
         return t.length ? new Date(Math.min(...t)) : null;
       },
       runDue: () => this.drain(),
@@ -49,13 +67,27 @@ export class ConciergeJobsService implements OnModuleInit, OnModuleDestroy {
   }
 
   on<T>(kind: string, run: (payload: T) => Promise<void>) {
-    this.handlers.set(kind, run as (payload: never) => Promise<void>);
+    this.handlers.set(kind, run);
   }
 
   /** False when this exact work was already stored: a redelivered webhook changes nothing. */
-  async add(job: { kind: string; dedupeKey: string; payload: unknown; orderKey?: string; runAt?: Date }): Promise<boolean> {
+  async add(job: {
+    kind: string;
+    dedupeKey: string;
+    payload: unknown;
+    orderKey?: string;
+    runAt?: Date;
+  }): Promise<boolean> {
     const r = await this.prisma.cgJob.createMany({
-      data: [{ kind: job.kind, dedupeKey: job.dedupeKey.slice(0, 260), orderKey: job.orderKey, runAt: job.runAt, payload: job.payload as Prisma.InputJsonValue }],
+      data: [
+        {
+          kind: job.kind,
+          dedupeKey: job.dedupeKey.slice(0, 260),
+          orderKey: job.orderKey,
+          runAt: job.runAt,
+          payload: job.payload as Prisma.InputJsonValue,
+        },
+      ],
       skipDuplicates: true,
     });
     if (!job.runAt || job.runAt.getTime() <= Date.now()) void this.drain();
@@ -72,11 +104,19 @@ export class ConciergeJobsService implements OnModuleInit, OnModuleDestroy {
     this.draining = (async () => {
       do {
         this.again = false;
-        for (let batch = await this.claim(); batch.length; batch = await this.claim())
+        for (
+          let batch = await this.claim();
+          batch.length;
+          batch = await this.claim()
+        )
           await Promise.all(batch.map((j) => this.run(j)));
       } while (this.again);
     })()
-      .catch((e: unknown) => this.logger.error(`Concierge jobs stopped: ${e instanceof Error ? e.message : 'error'}`))
+      .catch((e: unknown) =>
+        this.logger.error(
+          `Concierge jobs stopped: ${e instanceof Error ? e.message : 'error'}`,
+        ),
+      )
       .finally(() => {
         this.draining = null;
         this.scheduler.signal('concierge');
@@ -108,28 +148,62 @@ export class ConciergeJobsService implements OnModuleInit, OnModuleDestroy {
 
   private async run(job: CgJob) {
     try {
-      if (job.attempts > MAX_ATTEMPTS) throw new PermanentJobError('Stopped after repeated crashes');
+      if (job.attempts > MAX_ATTEMPTS)
+        throw new PermanentJobError('Stopped after repeated crashes');
       await this.handlers.get(job.kind)!(job.payload as never);
       // The payload held a customer's message; it is not needed once handled.
-      await this.prisma.cgJob.update({ where: { id: job.id }, data: { status: 'DONE', doneAt: new Date(), lockUntil: null, payload: {} } });
+      await this.prisma.cgJob.update({
+        where: { id: job.id },
+        data: {
+          status: 'DONE',
+          doneAt: new Date(),
+          lockUntil: null,
+          payload: {},
+        },
+      });
     } catch (e) {
-      const dead = e instanceof PermanentJobError || job.attempts >= MAX_ATTEMPTS;
-      const lastError = (e instanceof Error ? e.message : 'error').slice(0, 300);
-      this.logger.warn(`Concierge job ${job.kind} ${job.id} ${dead ? 'gave up' : 'will retry'}: ${lastError}`);
+      const dead =
+        e instanceof PermanentJobError || job.attempts >= MAX_ATTEMPTS;
+      const lastError = (e instanceof Error ? e.message : 'error').slice(
+        0,
+        300,
+      );
+      this.logger.warn(
+        `Concierge job ${job.kind} ${job.id} ${dead ? 'gave up' : 'will retry'}: ${lastError}`,
+      );
       const wait = Math.min(3_600_000, 5_000 * 4 ** (job.attempts - 1));
       await this.prisma.cgJob
-        .update({ where: { id: job.id }, data: { status: dead ? 'DEAD' : 'PENDING', runAt: new Date(Date.now() + wait), lockUntil: null, lastError } })
+        .update({
+          where: { id: job.id },
+          data: {
+            status: dead ? 'DEAD' : 'PENDING',
+            runAt: new Date(Date.now() + wait),
+            lockUntil: null,
+            lastError,
+          },
+        })
         .catch(() => undefined); // the lease runs out and the job is taken again
     }
   }
 
   dead = () =>
     this.prisma.cgJob.findMany({
-      where: { status: 'DEAD' }, orderBy: { createdAt: 'desc' }, take: 50,
-      select: { id: true, kind: true, attempts: true, lastError: true, createdAt: true },
+      where: { status: 'DEAD' },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+      select: {
+        id: true,
+        kind: true,
+        attempts: true,
+        lastError: true,
+        createdAt: true,
+      },
     });
   async retry(id: string) {
-    const r = await this.prisma.cgJob.updateMany({ where: { id, status: 'DEAD' }, data: { status: 'PENDING', attempts: 0, runAt: new Date() } });
+    const r = await this.prisma.cgJob.updateMany({
+      where: { id, status: 'DEAD' },
+      data: { status: 'PENDING', attempts: 0, runAt: new Date() },
+    });
     if (r.count) void this.drain();
     return { ok: r.count === 1 };
   }

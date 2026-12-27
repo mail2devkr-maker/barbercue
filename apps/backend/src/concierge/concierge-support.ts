@@ -14,11 +14,16 @@ export const maskPhone = (p: string | null | undefined) =>
 /** Same keyed hash as the FastQue contact ledger, so a number blocked there is blocked here too. */
 export const suppressionHash = (phone: string) => {
   const secret = process.env.CONTACT_LEDGER_HASH_KEY;
-  return secret ? createHmac('sha256', secret).update(phone).digest('hex') : null;
+  return secret
+    ? createHmac('sha256', secret).update(phone).digest('hex')
+    : null;
 };
 
 export const siteUrl = () =>
-  (process.env.WEB_BASE_URL?.trim() || 'https://fastque.com').replace(/\/+$/, '');
+  (process.env.WEB_BASE_URL?.trim() || 'https://fastque.com').replace(
+    /\/+$/,
+    '',
+  );
 
 export const rupee = (paise: number) => {
   const v = paise / 100;
@@ -82,10 +87,33 @@ export type Pending =
       upsellPaise: number;
       expiresAt: number;
     }
-  | { type: 'RESCHEDULE'; salonId: string; bookingId: string; slotStart: string; expiresAt: number }
-  | { type: 'CANCEL'; salonId: string; bookingId: string; chargePaise: number; expiresAt: number }
-  | { type: 'QUEUE'; salonId: string; serviceIds: string[]; guestName: string | null; expiresAt: number }
-  | { type: 'QUEUE_LEAVE'; salonId: string; queueEntryId: string; expiresAt: number };
+  | {
+      type: 'RESCHEDULE';
+      salonId: string;
+      bookingId: string;
+      slotStart: string;
+      expiresAt: number;
+    }
+  | {
+      type: 'CANCEL';
+      salonId: string;
+      bookingId: string;
+      chargePaise: number;
+      expiresAt: number;
+    }
+  | {
+      type: 'QUEUE';
+      salonId: string;
+      serviceIds: string[];
+      guestName: string | null;
+      expiresAt: number;
+    }
+  | {
+      type: 'QUEUE_LEAVE';
+      salonId: string;
+      queueEntryId: string;
+      expiresAt: number;
+    };
 
 export interface Evidence {
   tool: string;
@@ -105,10 +133,13 @@ export interface Reply {
   /** New change waiting for a yes; null clears it. */
   pending?: Pending | null;
 }
-export const reply = (
-  text: string,
-  extra: Partial<Reply> = {},
-): Reply => ({ text, cards: [], actions: [], evidence: [], ...extra });
+export const reply = (text: string, extra: Partial<Reply> = {}): Reply => ({
+  text,
+  cards: [],
+  actions: [],
+  evidence: [],
+  ...extra,
+});
 
 /** "17:30" -> "5:30 pm". */
 export const clock = (hm: string) => {
@@ -118,5 +149,7 @@ export const clock = (hm: string) => {
 export const monthStart = () => {
   // Calendar month in India, where every salon is billed.
   const ist = new Date(Date.now() + 5.5 * 3_600_000);
-  return new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), 1) - 5.5 * 3_600_000);
+  return new Date(
+    Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), 1) - 5.5 * 3_600_000,
+  );
 };

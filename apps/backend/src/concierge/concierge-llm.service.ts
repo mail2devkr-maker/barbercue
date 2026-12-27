@@ -31,13 +31,15 @@ export type CgTools = Record<
   {
     description: string;
     inputSchema: ZodTypeAny;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- already validated by inputSchema
+
     execute: (input: any) => Promise<unknown>;
   }
 >;
 // Plain signatures on purpose: the SDK's generic ones make the type checker run out of memory with zod 3.
 const makeTool = tool as unknown as (t: CgTools[string]) => unknown;
-const generate = generateText as unknown as (o: Record<string, unknown>) => Promise<{
+const generate = generateText as unknown as (
+  o: Record<string, unknown>,
+) => Promise<{
   text: string;
   totalUsage: { inputTokens?: number; outputTokens?: number };
 }>;
@@ -86,11 +88,15 @@ export class ConciergeLlmService {
     if (t.provider === 'anthropic') return createAnthropic()(t.modelId);
     if (t.provider === 'google')
       return createGoogleGenerativeAI({
-        apiKey: process.env.GEMINI_API_KEY ?? process.env.GOOGLE_GENERATIVE_AI_API_KEY,
+        apiKey:
+          process.env.GEMINI_API_KEY ??
+          process.env.GOOGLE_GENERATIVE_AI_API_KEY,
       })(t.modelId);
     const baseURL = process.env.CONCIERGE_LOCAL_BASE_URL;
     if (!baseURL || !isPrivateModelUrl(baseURL))
-      throw new ModelOffError('CONCIERGE_LOCAL_BASE_URL must be a private host');
+      throw new ModelOffError(
+        'CONCIERGE_LOCAL_BASE_URL must be a private host',
+      );
     return createOpenAICompatible({ name: 'local', baseURL })(t.modelId);
   }
 
@@ -110,10 +116,14 @@ export class ConciergeLlmService {
     if (!t || !this.available(req.tier)) throw new ModelOffError('off');
     const cap = (num(process.env.CONCIERGE_LLM_DAILY_BUDGET_USD) ?? 1) * 1e6;
     const day = await this.prisma.cgUsage.aggregate({
-      where: { kind: 'MODEL', createdAt: { gte: new Date(Date.now() - 86_400_000) } },
+      where: {
+        kind: 'MODEL',
+        createdAt: { gte: new Date(Date.now() - 86_400_000) },
+      },
       _sum: { costMicroUsd: true },
     });
-    if (Number(day._sum.costMicroUsd ?? 0) >= cap) throw new ModelOffError('daily budget used');
+    if (Number(day._sum.costMicroUsd ?? 0) >= cap)
+      throw new ModelOffError('daily budget used');
 
     let inputTokens = 0;
     let outputTokens = 0;
@@ -128,17 +138,25 @@ export class ConciergeLlmService {
             content: [
               { type: 'text', text: req.user },
               ...(req.image
-                ? [{ type: 'image' as const, image: req.image, mediaType: 'image/jpeg' }]
+                ? [
+                    {
+                      type: 'image' as const,
+                      image: req.image,
+                      mediaType: 'image/jpeg',
+                    },
+                  ]
                 : []),
             ],
           },
         ],
-        ...(req.tools ? {
+        ...(req.tools
+          ? {
               tools: Object.fromEntries(
                 Object.entries(req.tools).map(([k, t]) => [k, makeTool(t)]),
               ),
               stopWhen: stepCountIs(4),
-            } : {}),
+            }
+          : {}),
         maxOutputTokens: req.maxTokens,
         maxRetries: 1,
         abortSignal: AbortSignal.timeout(20_000),
@@ -154,7 +172,11 @@ export class ConciergeLlmService {
         this.openUntil = Date.now() + 60_000;
         this.fails = 0;
       }
-      this.logger.warn(`Concierge model call failed: ${error}`);
+      // The status tells an empty account (402, 403, 429) from an outage. No customer text is logged.
+      const status = (err as { statusCode?: number })?.statusCode;
+      this.logger.warn(
+        `Concierge model call failed: ${error}${status ? ` ${status}` : ''}`,
+      );
       throw err;
     } finally {
       await this.prisma.cgUsage
@@ -168,7 +190,9 @@ export class ConciergeLlmService {
             model: t.modelId,
             inputTokens,
             outputTokens,
-            costMicroUsd: BigInt(Math.round(inputTokens * t.inUsd + outputTokens * t.outUsd)),
+            costMicroUsd: BigInt(
+              Math.round(inputTokens * t.inUsd + outputTokens * t.outUsd),
+            ),
             ok: !error,
             error,
           },

@@ -56,8 +56,8 @@ database all day. A job is claimed with a lock, so more than one server can run.
 
 ## Cost and size
 
-- The fixed rules cost nothing. Only a sentence they cannot read goes to the model, with the message alone:
-  no customer record, phone number or chat history.
+- The fixed rules cost nothing. Free sentences (more than five words) and anything they cannot read go to the
+  model with up to four earlier messages: no customer record, phone number or older chat.
 - Limits: answers per salon per month, messages per chat per day, model calls per chat per day, one daily limit in
   USD for all of FastQue, and the owner's own monthly limit. At a limit the fixed rules or a person take over.
 - Cost of a model call = input tokens x price + output tokens x price, both set by you in the settings. For example

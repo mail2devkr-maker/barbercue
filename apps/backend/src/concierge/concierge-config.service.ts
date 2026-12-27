@@ -158,6 +158,7 @@ export class ConciergeConfigService {
     for (const [k, v] of Object.entries(patch))
       if (v === null && !NULLABLE.has(k))
         throw cgError('VALIDATION_ERROR', `${k} cannot be empty.`);
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars -- left out on purpose: only an admin changes it
     const { extraReplies: _extra, ...current } = await this.settings(salonId);
     const next = merge(current, patch);
     const settings = next as unknown as Prisma.InputJsonValue;

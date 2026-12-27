@@ -394,6 +394,21 @@ maybe('FastQue AI Concierge (real AppModule, disposable PostgreSQL)', () => {
       expect(prompt).not.toContain(run + '-cust');
       expect(prompt).not.toContain(ids.Other);
     });
+    it('reads a free sentence before the word rules, knows what was just said, and gives a card to book', async () => {
+      const c = await open(ids.Main, 'cust');
+      const m = script({ tool: 'list_services', input: {} }, { text: 'For that I suggest a Haircut, ₹250. Shall I book it?' });
+      const r = await tell(c, { text: 'hi my baal is very dry and frizzy what do you recommend' });
+      expect(r.text).toMatch(/^For that I suggest/);
+      expect(r.cards[0]).toMatchObject({ title: 'Haircut', action: { id: `svc:${ids['Main.Haircut']}` } });
+      await tell(c, { text: 'ok and is that very expensive for a student' });
+      const prompt = JSON.stringify(m.doGenerateCalls.slice(-1)[0].prompt);
+      expect(prompt).toContain('dry and frizzy');
+      expect(prompt).not.toContain('automated assistant of Main'); // the greeting carries the customer's name
+      // an ordinary booking sentence costs nothing
+      const n = m.doGenerateCalls.length;
+      expect((await tell(c, { text: 'please book a haircut for tomorrow at 5 pm' })).text).toMatch(/not booked yet|free|which/i);
+      expect(m.doGenerateCalls).toHaveLength(n);
+    });
     it.each([
       ['a made-up price', 'It is only ₹99 for you.'],
       ['a false booking', 'Your appointment is confirmed for you.'],

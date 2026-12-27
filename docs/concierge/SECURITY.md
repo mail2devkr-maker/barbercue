@@ -25,8 +25,8 @@ Not kept: voice recordings. Deleted: after the salon's own time (30 to 730 days,
 own chat, on the customer's request, and when the account is deleted. A STOP choice stays, or messages could start again.
 The privacy policy says this in English and Hindi (`packages/shared/src/legal/privacy.ts`).
 
-Sent to the AI service, if switched on: the one message, or the hairstyle photo, and what the reading tools returned.
-Not sent: the customer's record, number, past chats. A customer may still type a name or number into the message.
+Sent to the AI service, if switched on: the message with up to four before it, or the hairstyle photo, and what the reading tools returned.
+Not sent: the customer's record, number, older chats. A customer may still type a name or number into the message.
 
 ## Left to do or decide
 

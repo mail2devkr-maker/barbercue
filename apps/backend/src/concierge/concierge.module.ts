@@ -18,15 +18,51 @@ import { ConciergeInsightsService } from './concierge-insights.service';
 import { ConciergeJobsService } from './concierge-jobs.service';
 import { ConciergeLlmService } from './concierge-llm.service';
 import { ConciergeToolsService } from './concierge-tools.service';
-import { ConciergeAdminController, ConciergeChatController, ConciergeMeController, ConciergeOwnerController, ConciergeWebhookController } from './concierge.controllers';
+import {
+  ConciergeAdminController,
+  ConciergeChatController,
+  ConciergeMeController,
+  ConciergeOwnerController,
+  ConciergeWebhookController,
+} from './concierge.controllers';
 import { WaAccountsService } from './whatsapp/wa-accounts.service';
 import { WaChannelService } from './whatsapp/wa-channel.service';
 import { WaProviderHolder } from './whatsapp/wa-provider';
 
 /** FastQue AI Concierge (concierge/* routes; off unless CONCIERGE_ENABLED=true). See docs/concierge/. */
 @Module({
-  imports: [AuthModule, BookingsModule, QueueModule, OffersModule, ShopPackagesModule, CustomerCreditsModule, SalonsModule, OwnerOpsModule, RealtimeModule, NotificationDeliveryModule, StorageModule],
-  controllers: [ConciergeChatController, ConciergeWebhookController, ConciergeMeController, ConciergeOwnerController, ConciergeAdminController],
-  providers: [ConciergeConfigService, ConciergeToolsService, ConciergeLlmService, ConciergeAgentService, ConciergeJobsService, ConciergeConversationsService, ConciergeFollowUpsService, ConciergeInsightsService, WaProviderHolder, WaAccountsService, WaChannelService],
+  imports: [
+    AuthModule,
+    BookingsModule,
+    QueueModule,
+    OffersModule,
+    ShopPackagesModule,
+    CustomerCreditsModule,
+    SalonsModule,
+    OwnerOpsModule,
+    RealtimeModule,
+    NotificationDeliveryModule,
+    StorageModule,
+  ],
+  controllers: [
+    ConciergeChatController,
+    ConciergeWebhookController,
+    ConciergeMeController,
+    ConciergeOwnerController,
+    ConciergeAdminController,
+  ],
+  providers: [
+    ConciergeConfigService,
+    ConciergeToolsService,
+    ConciergeLlmService,
+    ConciergeAgentService,
+    ConciergeJobsService,
+    ConciergeConversationsService,
+    ConciergeFollowUpsService,
+    ConciergeInsightsService,
+    WaProviderHolder,
+    WaAccountsService,
+    WaChannelService,
+  ],
 })
 export class ConciergeModule {}

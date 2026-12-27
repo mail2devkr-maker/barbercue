@@ -5,7 +5,7 @@ Run on 26 December 2026 on Windows with Node 24, a throwaway PostgreSQL database
 | Check | Result |
 | --- | --- |
 | Server, all unit tests | 3,142 passed, 42 skipped, 0 failed |
-| Concierge end to end, real application and database | 51 of 51 |
+| Concierge end to end, real application and database | 52 of 52 |
 | Shared rules | 993 passed |
 | Website, all tests | 1,923 passed, 5 failed. The same 5 (`ArrivalAlertOverlay.test.jsx`) fail without this change |
 | App, all tests (3 of them for the Concierge screens) | 876 passed, 0 failed |

@@ -76,7 +76,14 @@ export type Outcome =
   | { ok: true; kind: 'BOOKED'; bookings: MyBooking[]; needsPayment: boolean }
   | { ok: true; kind: 'RESCHEDULED'; booking: MyBooking }
   | { ok: true; kind: 'CANCELLED'; bookingId: string; chargePaise: number }
-  | { ok: true; kind: 'QUEUED'; entryId: string; token: number; ahead: number | null; waitMinutes: number | null }
+  | {
+      ok: true;
+      kind: 'QUEUED';
+      entryId: string;
+      token: number;
+      ahead: number | null;
+      waitMinutes: number | null;
+    }
   | { ok: true; kind: 'LEFT_QUEUE' }
   | { ok: false; code: string; message: string };
 
@@ -92,8 +99,25 @@ const GUEST_MAX_OPEN = 4;
  */
 /** Names people use for a city whose name on FastQue is different. */
 const OTHER_CITY_NAMES: [string, string][] = [
-  ['bangalore', 'bengaluru'], ['gurgaon', 'gurugram'], ['bombay', 'mumbai'], ['calcutta', 'kolkata'], ['madras', 'chennai'], ['allahabad', 'prayagraj'], ['poona', 'pune'],
-  ['दिल्ली', 'delhi'], ['मुंबई', 'mumbai'], ['बेंगलुरु', 'bengaluru'], ['गुरुग्राम', 'gurugram'], ['गुड़गांव', 'gurugram'], ['नोएडा', 'noida'], ['गाज़ियाबाद', 'ghaziabad'], ['गाजियाबाद', 'ghaziabad'], ['लखनऊ', 'lucknow'], ['जयपुर', 'jaipur'], ['पुणे', 'pune'], ['कोलकाता', 'kolkata'],
+  ['bangalore', 'bengaluru'],
+  ['gurgaon', 'gurugram'],
+  ['bombay', 'mumbai'],
+  ['calcutta', 'kolkata'],
+  ['madras', 'chennai'],
+  ['allahabad', 'prayagraj'],
+  ['poona', 'pune'],
+  ['दिल्ली', 'delhi'],
+  ['मुंबई', 'mumbai'],
+  ['बेंगलुरु', 'bengaluru'],
+  ['गुरुग्राम', 'gurugram'],
+  ['गुड़गांव', 'gurugram'],
+  ['नोएडा', 'noida'],
+  ['गाज़ियाबाद', 'ghaziabad'],
+  ['गाजियाबाद', 'ghaziabad'],
+  ['लखनऊ', 'lucknow'],
+  ['जयपुर', 'jaipur'],
+  ['पुणे', 'pune'],
+  ['कोलकाता', 'kolkata'],
 ];
 
 @Injectable()
@@ -136,13 +160,18 @@ export class ConciergeToolsService {
         countryCode: s.city.countryCode,
       });
     if (!s || !zone)
-      throw cgError('CONCIERGE_SALON_UNAVAILABLE', 'This salon is not available.');
+      throw cgError(
+        'CONCIERGE_SALON_UNAVAILABLE',
+        'This salon is not available.',
+      );
     return {
       id: s.id,
       name: s.name,
       ownerUserId: s.ownerUserId,
       zone,
-      address: [s.addressLine, s.landmark, s.city.name].filter(Boolean).join(', '),
+      address: [s.addressLine, s.landmark, s.city.name]
+        .filter(Boolean)
+        .join(', '),
       phone: s.showPhoneToCustomers ? s.phone : null,
       lat: s.lat,
       lng: s.lng,
@@ -151,7 +180,8 @@ export class ConciergeToolsService {
       closedToday: s.isClosedForToday,
       bookingsPaused: s.bookingsPaused,
       queuePaused:
-        s.queuePaused || (!!s.queueClosedUntil && s.queueClosedUntil > new Date()),
+        s.queuePaused ||
+        (!!s.queueClosedUntil && s.queueClosedUntil > new Date()),
       onlineDiscountPercent: s.onlineBookingDiscountPercent,
       hours: s.operatingHours.map((h) => ({
         dow: h.dayOfWeek,
@@ -167,7 +197,13 @@ export class ConciergeToolsService {
       const rows = await this.prisma.service.findMany({
         where: { salonId, isActive: true },
         orderBy: [{ category: 'asc' }, { name: 'asc' }],
-        select: { id: true, name: true, price: true, durationMinutes: true, category: true },
+        select: {
+          id: true,
+          name: true,
+          price: true,
+          durationMinutes: true,
+          category: true,
+        },
       });
       return rows.map((r) => ({
         id: r.id,
@@ -201,7 +237,9 @@ export class ConciergeToolsService {
     }
     if (exact.length) return { exact: exact.slice(0, 5), maybe: [] };
     const maybe = matchByName(text, all, (s) => s.name);
-    return maybe.length === 1 ? { exact: maybe, maybe: [] } : { exact: [], maybe };
+    return maybe.length === 1
+      ? { exact: maybe, maybe: [] }
+      : { exact: [], maybe };
   }
 
   popular(salonId: string) {
@@ -244,7 +282,10 @@ export class ConciergeToolsService {
     });
     return rows
       .filter((r) => r.available && Date.parse(r.slotStart) > Date.now())
-      .map((r) => ({ start: r.slotStart, hm: fmt.format(new Date(r.slotStart)) }));
+      .map((r) => ({
+        start: r.slotStart,
+        hm: fmt.format(new Date(r.slotStart)),
+      }));
   }
 
   async nextFreeDay(
@@ -294,7 +335,8 @@ export class ConciergeToolsService {
       salonId,
       services.map((s) => s.id),
     );
-    let best: { id: string; title: string; discountPaise: number } | null = null;
+    let best: { id: string; title: string; discountPaise: number } | null =
+      null;
     for (const o of await this.liveOffers(salonId)) {
       const a = await this.offers
         .previewForBooking(
@@ -311,7 +353,11 @@ export class ConciergeToolsService {
           throw err;
         });
       if (a && a.discountAmountPaise > (best?.discountPaise ?? 0))
-        best = { id: o.id, title: a.title, discountPaise: a.discountAmountPaise };
+        best = {
+          id: o.id,
+          title: a.title,
+          discountPaise: a.discountAmountPaise,
+        };
     }
     return best;
   }
@@ -344,8 +390,11 @@ export class ConciergeToolsService {
   async cityIn(text: string) {
     const cities = await this.cities();
     let hay = ` ${normalizeText(text)} `;
-    for (const [other, name] of OTHER_CITY_NAMES) hay = hay.replace(` ${other} `, ` ${name} `);
-    return cities.find((c) => hay.includes(` ${normalizeText(c.name)} `)) ?? null;
+    for (const [other, name] of OTHER_CITY_NAMES)
+      hay = hay.replace(` ${other} `, ` ${name} `);
+    return (
+      cities.find((c) => hay.includes(` ${normalizeText(c.name)} `)) ?? null
+    );
   }
   /** Cities where FastQue has an open salon, most salons first. */
   cities(): Promise<{ slug: string; name: string }[]> {
@@ -364,9 +413,37 @@ export class ConciergeToolsService {
       take: 100,
     });
     // Common words say nothing about the subject, so they do not count on either side.
-    const plain = new Set(['there', 'have', 'does', 'your', 'you', 'what', 'when', 'where', 'which', 'with', 'this', 'that', 'available', 'please', 'salon', 'shop', 'kya', 'hota', 'hoti', 'milta', 'milti', 'wahan', 'yahan']);
+    const plain = new Set([
+      'there',
+      'have',
+      'does',
+      'your',
+      'you',
+      'what',
+      'when',
+      'where',
+      'which',
+      'with',
+      'this',
+      'that',
+      'available',
+      'please',
+      'salon',
+      'shop',
+      'kya',
+      'hota',
+      'hoti',
+      'milta',
+      'milti',
+      'wahan',
+      'yahan',
+    ]);
     const words = (t: string) =>
-      new Set(normalizeText(t).split(' ').filter((w) => w.length >= 4 && !plain.has(w)));
+      new Set(
+        normalizeText(t)
+          .split(' ')
+          .filter((w) => w.length >= 4 && !plain.has(w)),
+      );
     const asked = words(text);
     let best: (typeof rows)[number] | null = null;
     let score = 0;
@@ -413,7 +490,11 @@ export class ConciergeToolsService {
         status: 'APPROVED',
         inventoryProduct: { isActive: true, stockOnHand: { gt: 0 } },
       },
-      select: { id: true, price: true, inventoryProduct: { select: { name: true } } },
+      select: {
+        id: true,
+        price: true,
+        inventoryProduct: { select: { name: true } },
+      },
       orderBy: { updatedAt: 'desc' },
       take: 5,
     });
@@ -442,7 +523,10 @@ export class ConciergeToolsService {
     };
   }
 
-  private async guestBookings(ids: string[], past = false): Promise<MyBooking[]> {
+  private async guestBookings(
+    ids: string[],
+    past = false,
+  ): Promise<MyBooking[]> {
     if (!ids.length) return [];
     const rows = await this.prisma.booking.findMany({
       where: {
@@ -469,14 +553,19 @@ export class ConciergeToolsService {
           countryCode: b.salon.city.countryCode,
         }) ?? 'Asia/Kolkata',
       start: b.slotStart.toISOString(),
-      services: b.services.map((s) => ({ id: s.serviceId, name: s.serviceName })),
+      services: b.services.map((s) => ({
+        id: s.serviceId,
+        name: s.serviceName,
+      })),
       staffId: b.preferredStaffId,
       staffName: b.preferredStaff?.displayName ?? null,
       status: b.status,
       payablePaise: Math.max(
         0,
-        b.services.reduce((n, s) => n + decimalStringToPaise(s.price.toString()), 0) -
-          decimalStringToPaise(b.onlineBookingDiscountAmount.toString()),
+        b.services.reduce(
+          (n, s) => n + decimalStringToPaise(s.price.toString()),
+          0,
+        ) - decimalStringToPaise(b.onlineBookingDiscountAmount.toString()),
       ),
       slug: b.salon.slug,
     }));
@@ -513,9 +602,10 @@ export class ConciergeToolsService {
       : [];
     const mine = own.map((b) => this.toMine(b, 'Asia/Kolkata'));
     const guest = await this.guestBookings(await this.guestIds(a));
-    return [...mine, ...guest.filter((g) => !mine.some((m) => m.id === g.id))].sort(
-      (x, y) => x.start.localeCompare(y.start),
-    );
+    return [
+      ...mine,
+      ...guest.filter((g) => !mine.some((m) => m.id === g.id)),
+    ].sort((x, y) => x.start.localeCompare(y.start));
   }
 
   async lastVisit(a: Actor): Promise<MyBooking | null> {
@@ -542,7 +632,9 @@ export class ConciergeToolsService {
 
   /** Used only when the customer switched "remember me" on. */
   async preferences(customerId: string) {
-    const p = await this.prisma.cgPreference.findUnique({ where: { userId: customerId } });
+    const p = await this.prisma.cgPreference.findUnique({
+      where: { userId: customerId },
+    });
     return p?.personalization ? p : null;
   }
 
@@ -573,19 +665,34 @@ export class ConciergeToolsService {
   }> {
     const services = await this.pickServices(salon.id, input.serviceIds);
     if (services.length !== input.serviceIds.length || !services.length)
-      throw cgError('CONCIERGE_SERVICE_CHANGED', 'That service is no longer offered.');
+      throw cgError(
+        'CONCIERGE_SERVICE_CHANGED',
+        'That service is no longer offered.',
+      );
     const one = services.reduce((n, s) => n + s.paise, 0);
     const fullPaise = one * input.people;
     let discountPaise = 0;
-    let offer: { id: string; title: string; discountPaise: number } | null = null;
+    let offer: { id: string; title: string; discountPaise: number } | null =
+      null;
     // Discounts belong to account bookings only; guests are booked like at the counter.
     if (a.customerId && input.people === 1) {
-      offer = await this.bestOffer(salon.id, a.customerId, services, input.slotStart);
-      const online = computePercentageDiscountPaise(one, salon.onlineDiscountPercent);
+      offer = await this.bestOffer(
+        salon.id,
+        a.customerId,
+        services,
+        input.slotStart,
+      );
+      const online = computePercentageDiscountPaise(
+        one,
+        salon.onlineDiscountPercent,
+      );
       if (online >= (offer?.discountPaise ?? 0)) offer = null;
       discountPaise = offer?.discountPaise ?? online;
     } else if (a.customerId) {
-      discountPaise = computePercentageDiscountPaise(one, salon.onlineDiscountPercent);
+      discountPaise = computePercentageDiscountPaise(
+        one,
+        salon.onlineDiscountPercent,
+      );
     }
     const base = input.baseServiceIds;
     return {
@@ -605,7 +712,9 @@ export class ConciergeToolsService {
         creditsRupees: 0,
         totalPaise: fullPaise - discountPaise,
         upsellPaise: base
-          ? services.filter((s) => !base.includes(s.id)).reduce((n, s) => n + s.paise, 0)
+          ? services
+              .filter((s) => !base.includes(s.id))
+              .reduce((n, s) => n + s.paise, 0)
           : 0,
         expiresAt: this.expires(),
       },
@@ -640,9 +749,17 @@ export class ConciergeToolsService {
    */
   async commit(a: Actor, p: Pending, proposalId: string): Promise<Outcome> {
     if (a.salonId && a.salonId !== p.salonId)
-      return { ok: false, code: 'WRONG_SALON', message: 'That request was for another salon.' };
+      return {
+        ok: false,
+        code: 'WRONG_SALON',
+        message: 'That request was for another salon.',
+      };
     if (p.expiresAt < Date.now())
-      return { ok: false, code: 'EXPIRED', message: 'That took a while, so the time was not kept.' };
+      return {
+        ok: false,
+        code: 'EXPIRED',
+        message: 'That took a while, so the time was not kept.',
+      };
     try {
       switch (p.type) {
         case 'BOOK':
@@ -650,7 +767,9 @@ export class ConciergeToolsService {
         case 'RESCHEDULE': {
           const own = await this.ownBooking(a, p.bookingId);
           if (a.customerId && own.account)
-            await this.bookings.reschedule(a.customerId, p.bookingId, { slotStart: p.slotStart });
+            await this.bookings.reschedule(a.customerId, p.bookingId, {
+              slotStart: p.slotStart,
+            });
           else
             await this.bookings.rescheduleByShop({
               salonId: p.salonId,
@@ -658,18 +777,39 @@ export class ConciergeToolsService {
               actorUserId: own.ownerUserId,
               input: { slotStart: p.slotStart },
             });
-          const booking = (await this.myBookings(a)).find((b) => b.id === p.bookingId);
-          if (!booking) return { ok: false, code: 'NOT_FOUND', message: 'I could not read the booking back.' };
+          const booking = (await this.myBookings(a)).find(
+            (b) => b.id === p.bookingId,
+          );
+          if (!booking)
+            return {
+              ok: false,
+              code: 'NOT_FOUND',
+              message: 'I could not read the booking back.',
+            };
           return { ok: true, kind: 'RESCHEDULED', booking };
         }
         case 'CANCEL': {
           const own = await this.ownBooking(a, p.bookingId);
           if (a.customerId && own.account) {
-            const mine = (await this.myBookings(a)).find((b) => b.id === p.bookingId);
-            if (mine && (await this.proposeCancel(mine)).chargePaise > p.chargePaise)
-              return { ok: false, code: 'CHARGE_CHANGED', message: 'The cancellation charge has changed.' };
+            const mine = (await this.myBookings(a)).find(
+              (b) => b.id === p.bookingId,
+            );
+            if (
+              mine &&
+              (await this.proposeCancel(mine)).chargePaise > p.chargePaise
+            )
+              return {
+                ok: false,
+                code: 'CHARGE_CHANGED',
+                message: 'The cancellation charge has changed.',
+              };
             const r = await this.bookings.cancel(a.customerId, p.bookingId);
-            return { ok: true, kind: 'CANCELLED', bookingId: p.bookingId, chargePaise: Math.round(r.chargeAmount * 100) };
+            return {
+              ok: true,
+              kind: 'CANCELLED',
+              bookingId: p.bookingId,
+              chargePaise: Math.round(r.chargeAmount * 100),
+            };
           }
           await this.bookings.cancelByShop({
             salonId: p.salonId,
@@ -678,19 +818,35 @@ export class ConciergeToolsService {
             actor: CancellationActor.CUSTOMER,
             reason: 'Cancelled by the customer in the FastQue chat',
           });
-          return { ok: true, kind: 'CANCELLED', bookingId: p.bookingId, chargePaise: 0 };
+          return {
+            ok: true,
+            kind: 'CANCELLED',
+            bookingId: p.bookingId,
+            chargePaise: 0,
+          };
         }
         case 'QUEUE':
           return await this.commitQueue(a, p, proposalId);
         case 'QUEUE_LEAVE': {
           const row = await this.prisma.cgBooking.findFirst({
-            where: { queueEntryId: p.queueEntryId, conversationId: a.conversationId },
+            where: {
+              queueEntryId: p.queueEntryId,
+              conversationId: a.conversationId,
+            },
           });
           if (row?.queueToken)
-            await this.queue.cancelGuestEntry(p.queueEntryId, this.crypto.decrypt(row.queueToken));
+            await this.queue.cancelGuestEntry(
+              p.queueEntryId,
+              this.crypto.decrypt(row.queueToken),
+            );
           else if (a.customerId)
             await this.queue.cancelByCustomer(a.customerId, p.queueEntryId);
-          else return { ok: false, code: 'NOT_FOUND', message: 'I could not find your token.' };
+          else
+            return {
+              ok: false,
+              code: 'NOT_FOUND',
+              message: 'I could not find your token.',
+            };
           return { ok: true, kind: 'LEFT_QUEUE' };
         }
       }
@@ -698,7 +854,11 @@ export class ConciergeToolsService {
       // The engine refused, with its own customer-readable reason. Anything else is a real failure.
       if (err instanceof AppException) {
         const body = err.getResponse() as { code?: string; message?: string };
-        return { ok: false, code: body.code ?? 'REFUSED', message: body.message ?? err.message };
+        return {
+          ok: false,
+          code: body.code ?? 'REFUSED',
+          message: body.message ?? err.message,
+        };
       }
       throw err;
     }
@@ -725,7 +885,12 @@ export class ConciergeToolsService {
   ): Promise<Outcome> {
     const key = (n: number) => `cg:${proposalId}:${n}`;
     const already = await this.prisma.booking.findMany({
-      where: { idempotencyKey: { in: Array.from({ length: p.people }, (_, i) => key(i)) }, status: { in: ACTIVE } },
+      where: {
+        idempotencyKey: {
+          in: Array.from({ length: p.people }, (_, i) => key(i)),
+        },
+        status: { in: ACTIVE },
+      },
       select: { id: true, status: true },
     });
     // A repeated yes, or a crash after the engine committed: report the bookings that exist.
@@ -742,7 +907,11 @@ export class ConciergeToolsService {
 
     const salon = await this.salon(p.salonId);
     if (salon.bookingsPaused)
-      return { ok: false, code: 'BOOKINGS_PAUSED', message: 'The salon is not taking new bookings right now.' };
+      return {
+        ok: false,
+        code: 'BOOKINGS_PAUSED',
+        message: 'The salon is not taking new bookings right now.',
+      };
     this.cache.delete(`svc:${p.salonId}`);
     const again = await this.proposeBooking(a, salon, {
       serviceIds: p.serviceIds,
@@ -753,20 +922,38 @@ export class ConciergeToolsService {
       styleName: p.styleName,
     });
     if (again.pending.totalPaise !== p.totalPaise)
-      return { ok: false, code: 'PRICE_CHANGED', message: 'The price has changed.' };
+      return {
+        ok: false,
+        code: 'PRICE_CHANGED',
+        message: 'The price has changed.',
+      };
     const day = utcToZonedDateStr(new Date(p.slotStart), salon.zone);
     const free = await this.slots(salon, p.serviceIds, day, p.staffId);
     if (!free.some((s) => Date.parse(s.start) === Date.parse(p.slotStart)))
-      return { ok: false, code: 'SLOT_FULL', message: 'Someone just took that time.' };
+      return {
+        ok: false,
+        code: 'SLOT_FULL',
+        message: 'Someone just took that time.',
+      };
 
     const guestsNeeded = a.customerId ? p.people - 1 : p.people;
-    const phone = normalizeContactPhone(a.contactPhone ? `+${a.contactPhone.replace(/^\+/, '')}` : null);
+    const phone = normalizeContactPhone(
+      a.contactPhone ? `+${a.contactPhone.replace(/^\+/, '')}` : null,
+    );
     if (!a.customerId) {
       if (a.channel !== 'WHATSAPP')
-        return { ok: false, code: 'SIGN_IN', message: 'Please sign in to book.' };
+        return {
+          ok: false,
+          code: 'SIGN_IN',
+          message: 'Please sign in to book.',
+        };
       const open = (await this.guestBookings(await this.guestIds(a))).length;
       if (open + guestsNeeded > GUEST_MAX_OPEN)
-        return { ok: false, code: 'TOO_MANY', message: 'You already have several bookings here.' };
+        return {
+          ok: false,
+          code: 'TOO_MANY',
+          message: 'You already have several bookings here.',
+        };
     }
     const name = p.guestName ?? a.contactName ?? 'WhatsApp customer';
     const made: string[] = [];
@@ -794,12 +981,17 @@ export class ConciergeToolsService {
           salonId: p.salonId,
           actorUserId: salon.ownerUserId,
           input: {
-            guestName: (p.people > 1 ? `${name} (${i + 1} of ${p.people})` : name).slice(0, 60),
+            guestName: (p.people > 1
+              ? `${name} (${i + 1} of ${p.people})`
+              : name
+            ).slice(0, 60),
             ...(phone ? { guestPhone: phone } : {}),
             contactConsent: !!phone,
             serviceIds: p.serviceIds,
             slotStart: p.slotStart,
-            ...(p.staffId && p.people === 1 ? { preferredStaffId: p.staffId } : {}),
+            ...(p.staffId && p.people === 1
+              ? { preferredStaffId: p.staffId }
+              : {}),
             note: `Booked in the FastQue chat${p.styleName ? `. Style: ${p.styleName}` : ''}`,
           },
           idempotencyKey: key(i),
@@ -821,7 +1013,12 @@ export class ConciergeToolsService {
       throw err;
     }
     await this.recordBookings(a, p, proposalId, made);
-    return { ok: true, kind: 'BOOKED', bookings: await this.guestBookings(made), needsPayment };
+    return {
+      ok: true,
+      kind: 'BOOKED',
+      bookings: await this.guestBookings(made),
+      needsPayment,
+    };
   }
 
   private recordBookings(
@@ -854,20 +1051,60 @@ export class ConciergeToolsService {
   ): Promise<Outcome> {
     const record = (queueEntryId: string, queueToken: string | null) =>
       this.prisma.cgBooking.createMany({
-        data: [{ queueEntryId, queueToken, proposalId, salonId: p.salonId, conversationId: a.conversationId, channel: a.channel, contactKey: a.contactKey, customerId: a.customerId }],
+        data: [
+          {
+            queueEntryId,
+            queueToken,
+            proposalId,
+            salonId: p.salonId,
+            conversationId: a.conversationId,
+            channel: a.channel,
+            contactKey: a.contactKey,
+            customerId: a.customerId,
+          },
+        ],
         skipDuplicates: true,
       });
     if (a.customerId) {
-      const e = await this.queue.joinWalkIn(a.customerId, p.salonId, p.serviceIds);
+      const e = await this.queue.joinWalkIn(
+        a.customerId,
+        p.salonId,
+        p.serviceIds,
+      );
       await record(e.id, null);
-      return { ok: true, kind: 'QUEUED', entryId: e.id, token: e.tokenNumber, ahead: e.position ? e.position - 1 : null, waitMinutes: e.estimatedWaitMinutes ?? null };
+      return {
+        ok: true,
+        kind: 'QUEUED',
+        entryId: e.id,
+        token: e.tokenNumber,
+        ahead: e.position ? e.position - 1 : null,
+        waitMinutes: e.estimatedWaitMinutes ?? null,
+      };
     }
-    const phone = normalizeContactPhone(a.contactPhone ? `+${a.contactPhone.replace(/^\+/, '')}` : null);
+    const phone = normalizeContactPhone(
+      a.contactPhone ? `+${a.contactPhone.replace(/^\+/, '')}` : null,
+    );
     if (a.channel !== 'WHATSAPP' || !phone)
-      return { ok: false, code: 'SIGN_IN', message: 'Please sign in to join the queue.' };
-    const e = await this.queue.joinGuestWalkIn(p.salonId, p.serviceIds, p.guestName ?? a.contactName ?? 'WhatsApp customer', phone);
+      return {
+        ok: false,
+        code: 'SIGN_IN',
+        message: 'Please sign in to join the queue.',
+      };
+    const e = await this.queue.joinGuestWalkIn(
+      p.salonId,
+      p.serviceIds,
+      p.guestName ?? a.contactName ?? 'WhatsApp customer',
+      phone,
+    );
     await record(e.id, this.crypto.encrypt(e.guestAccessToken));
-    return { ok: true, kind: 'QUEUED', entryId: e.id, token: e.tokenNumber, ahead: e.position ? e.position - 1 : null, waitMinutes: e.estimatedWaitMinutes ?? null };
+    return {
+      ok: true,
+      kind: 'QUEUED',
+      entryId: e.id,
+      token: e.tokenNumber,
+      ahead: e.position ? e.position - 1 : null,
+      waitMinutes: e.estimatedWaitMinutes ?? null,
+    };
   }
 
   /** This person's live queue place: account, or the guest token kept for this chat. */
@@ -877,11 +1114,19 @@ export class ConciergeToolsService {
       if (e && (!a.salonId || e.salonId === a.salonId)) return e;
     }
     const row = await this.prisma.cgBooking.findFirst({
-      where: { conversationId: a.conversationId, queueToken: { not: null }, createdAt: { gt: new Date(Date.now() - 86_400_000) } },
+      where: {
+        conversationId: a.conversationId,
+        queueToken: { not: null },
+        createdAt: { gt: new Date(Date.now() - 86_400_000) },
+      },
       orderBy: { createdAt: 'desc' },
     });
     if (!row?.queueToken || !row.queueEntryId) return null;
-    const e = await this.queue.getGuestEntry(row.queueEntryId, this.crypto.decrypt(row.queueToken)).catch(() => null);
-    return e && ['WAITING', 'CALLED', 'IN_SERVICE'].includes(e.status) ? e : null;
+    const e = await this.queue
+      .getGuestEntry(row.queueEntryId, this.crypto.decrypt(row.queueToken))
+      .catch(() => null);
+    return e && ['WAITING', 'CALLED', 'IN_SERVICE'].includes(e.status)
+      ? e
+      : null;
   }
 }
