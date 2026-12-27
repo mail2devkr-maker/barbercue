@@ -8,7 +8,7 @@ Run on 26 December 2026 on Windows with Node 24, a throwaway PostgreSQL database
 | Concierge end to end, real application and database | 51 of 51 |
 | Shared rules | 993 passed |
 | Website, all tests | 1,923 passed, 5 failed. The same 5 (`ArrivalAlertOverlay.test.jsx`) fail without this change |
-| App, Concierge screens | 3 of 3 |
+| App, all tests (3 of them for the Concierge screens) | 876 passed, 0 failed |
 | Types: server, website, app, shared. Lint: server and website files of this change | clean |
 | Migration chain from empty, rollback, apply again | passed; no other table changed |
 
