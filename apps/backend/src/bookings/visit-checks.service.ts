@@ -5,6 +5,7 @@ import {
   BookingStatus,
   NotificationCategory,
   QueueEntryStatus,
+  ServiceSessionStatus,
   SubsidyLedgerStatus,
   decimalStringToPaise,
   pushCopyFor,
@@ -37,6 +38,8 @@ export const VISIT_CHECK_MAX_AGE_HOURS = 24;
 export const VISIT_CHECK_QUIET_HOURS = 3;
 /** A wrong tap can be put right for this long. */
 export const VISIT_ANSWER_CHANGE_HOURS = 24;
+/** A service still running this long after it began was finished in the shop and forgotten here. */
+export const FORGOTTEN_SERVICE_HOURS = 6;
 const LIST_LIMIT = 50;
 
 /** While the customer stands in the Live Queue, finishing the visit there closes the booking. */
@@ -48,6 +51,27 @@ const IN_LINE: QueueEntryStatus[] = [
 const NOT_IN_LINE = {
   none: { status: { in: IN_LINE } },
 } satisfies Prisma.QueueEntryListRelationFilter;
+
+/** Started, never finished: it keeps the customer out of every shop's queue until someone closes it. */
+const forgottenService = (now: Date) =>
+  ({
+    status: QueueEntryStatus.IN_SERVICE,
+    serviceStartedAt: {
+      lt: new Date(now.getTime() - FORGOTTEN_SERVICE_HOURS * 3_600_000),
+    },
+  }) satisfies Prisma.QueueEntryWhereInput;
+
+/** Past appointments the shop still has to answer for. The one rule for the list and the morning report. */
+export const openVisitsWhere = (salonId: string, now: Date) =>
+  ({
+    salonId,
+    status: BookingStatus.CONFIRMED,
+    slotEnd: { lte: now },
+    OR: [
+      { queueEntries: NOT_IN_LINE },
+      { queueEntries: { some: forgottenService(now) } },
+    ],
+  }) satisfies Prisma.BookingWhereInput;
 
 const servicesSelect = {
   serviceId: true,
@@ -119,12 +143,7 @@ export class VisitChecksService {
     const [policy, bookings] = await Promise.all([
       this.cancellationPolicy.getEffectivePolicy(salonId),
       this.prisma.booking.findMany({
-        where: {
-          salonId,
-          status: BookingStatus.CONFIRMED,
-          slotEnd: { lte: new Date() },
-          queueEntries: NOT_IN_LINE,
-        },
+        where: openVisitsWhere(salonId, new Date()),
         orderBy: { slotStart: 'desc' },
         take: LIST_LIMIT,
         select: {
@@ -175,6 +194,34 @@ export class VisitChecksService {
         currency: b.salon.currency,
       };
     });
+  }
+
+  /** The forgotten service of this appointment, if there is one: the Live Queue closes it first. */
+  async findForgottenService(
+    bookingId: string,
+  ): Promise<{ queueEntryId: string; sessionId: string } | null> {
+    const session = await this.prisma.serviceSession.findFirst({
+      where: {
+        status: ServiceSessionStatus.ACTIVE,
+        queueEntry: { bookingId, ...forgottenService(new Date()) },
+      },
+      select: { id: true, queueEntryId: true },
+    });
+    return session && { queueEntryId: session.queueEntryId, sessionId: session.id };
+  }
+
+  /** The service was finished in the Live Queue, which completed the booking: only the answer is noted. */
+  async noteCame(bookingId: string): Promise<VisitAnswerDto> {
+    await this.prisma.booking.update({
+      where: { id: bookingId },
+      data: { visitCame: true },
+    });
+    return {
+      bookingId,
+      status: BookingStatus.COMPLETED,
+      came: true,
+      chargeAmount: 0,
+    };
   }
 
   async answer(

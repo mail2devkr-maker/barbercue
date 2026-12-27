@@ -1519,6 +1519,25 @@ describe('QueueService', () => {
       });
     });
 
+    it('ends a service closed days late when it was due to end, and an ordinary one now', async () => {
+      const started = new Date(Date.now() - 6 * 86_400_000);
+      const session = (serviceStartedAt: Date) => ({
+        id: 'sess1',
+        queueEntryId: 'q1',
+        service: { durationMinutes: 30 },
+        queueEntry: makeRawEntry({ bookingId: 'b1', serviceStartedAt, addOnMinutes: 15 }),
+      });
+      const endedAt = () =>
+        (lastCallData(prisma.serviceSession.updateMany) as { endedAt: Date }).endedAt.getTime();
+      prisma.serviceSession.findUnique.mockResolvedValueOnce(session(started));
+      await service.completeSession('staff1', 'sess1');
+      expect(endedAt()).toBe(started.getTime() + 45 * 60_000);
+
+      prisma.serviceSession.findUnique.mockResolvedValueOnce(session(new Date(Date.now() - 3_600_000)));
+      await service.completeSession('staff1', 'sess1');
+      expect(Date.now() - endedAt()).toBeLessThan(5_000);
+    });
+
     it('does not touch Booking for a walk-in-sourced entry (no bookingId)', async () => {
       prisma.serviceSession.findUnique.mockResolvedValueOnce({
         id: 'sess1',

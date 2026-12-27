@@ -135,11 +135,18 @@ export class DashboardQueueController {
 
   @Post(`${DASHBOARD_PATHS.bookings}/:id/${DASHBOARD_PATHS.visit}`)
   @Idempotent()
-  answerVisit(
+  async answerVisit(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
     @Body(new ZodValidationPipe(visitAnswerSchema)) body: VisitAnswerInput,
   ) {
+    // Started and never finished: closed in the Live Queue first (same access checks as its own buttons).
+    const open = await this.visitChecksService.findForgottenService(id);
+    if (open && body.came) {
+      await this.queueService.completeSession(user.id, open.sessionId);
+      return this.visitChecksService.noteCame(id);
+    }
+    if (open) await this.queueService.cancelByStaff(user.id, open.queueEntryId);
     return this.visitChecksService.answer(user.id, id, body.came);
   }
 

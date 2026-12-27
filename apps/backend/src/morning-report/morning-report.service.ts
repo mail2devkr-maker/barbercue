@@ -31,6 +31,7 @@ import {
 } from '../common/timezone/timezone';
 import { shopClock } from '../common/timezone/shop-clock';
 import { PushDispatchService } from '../push-notifications/push-dispatch.service';
+import { openVisitsWhere } from '../bookings/visit-checks.service';
 import { WinBackService } from '../dashboard-customers/win-back.service';
 
 const MONDAY = 1;
@@ -280,22 +281,7 @@ export class MorningReportService {
         select: { id: true },
       }),
       this.prisma.booking.count({
-        where: {
-          salonId,
-          status: BookingStatus.CONFIRMED,
-          slotEnd: { lte: now },
-          queueEntries: {
-            none: {
-              status: {
-                in: [
-                  QueueEntryStatus.WAITING,
-                  QueueEntryStatus.CALLED,
-                  QueueEntryStatus.IN_SERVICE,
-                ],
-              },
-            },
-          },
-        },
+        where: openVisitsWhere(salonId, now),
       }),
       this.unpaidInvoices(salonId),
       this.prisma.photo.count({ where: { salonId } }),
