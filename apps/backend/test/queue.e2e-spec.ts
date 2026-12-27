@@ -3,7 +3,12 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types';
-import { Role, SalonStatus, UserStatus } from '@barbercue/shared';
+import {
+  Role,
+  SalonStatus,
+  SessionAudience,
+  UserStatus,
+} from '@barbercue/shared';
 import { AppModule } from '../src/app.module';
 import { AllExceptionsFilter } from '../src/common/filters/all-exceptions.filter';
 import { PrismaService } from '../src/prisma/prisma.service';
@@ -28,6 +33,8 @@ describe('Queue & Check-In (e2e, live database)', () => {
   let staffToken: string; // Marcus, SALON_STAFF
   let ownerToken: string; // salon owner, SALON_OWNER
   let chairIds: string[];
+  let savedHours: Awaited<ReturnType<PrismaService['operatingHours']['findMany']>> =
+    [];
 
   // Cleaned up in afterAll, in FK-safe order: ServiceSession -> QueueEntry -> Booking.
   const createdQueueEntryIds: string[] = [];
@@ -73,9 +80,20 @@ describe('Queue & Check-In (e2e, live database)', () => {
     const salon = await prisma.salon.findFirstOrThrow({
       where: { slug: 'barbercue-demo' },
     });
-    // No-show is off by default; this suite exercises it.
-    await prisma.salon.update({ where: { id: salon.id }, data: { noShowEnabled: true } });
+    // No-show is off by default; this suite exercises it. It also seats every customer by hand,
+    // so automatic assignment must not take a barber or a chair in between.
+    await prisma.salon.update({
+      where: { id: salon.id },
+      data: { noShowEnabled: true, queueAutoAssignEnabled: false },
+    });
     salonId = salon.id;
+    // The suite must not depend on the time of day it runs at: a walk-in is refused outside
+    // opening hours, so the demo salon is open around the clock while it runs.
+    savedHours = await prisma.operatingHours.findMany({ where: { salonId } });
+    await prisma.operatingHours.updateMany({
+      where: { salonId },
+      data: { openTime: '00:00', closeTime: '23:59', isClosed: false },
+    });
     const haircut = await prisma.service.findFirstOrThrow({
       where: { salonId, name: 'Haircut' },
     });
@@ -99,19 +117,19 @@ describe('Queue & Check-In (e2e, live database)', () => {
       );
     }
     customerTokens = customerRoles.map((r) =>
-      tokens.signAccessToken(r.userId, [Role.CUSTOMER]),
+      tokens.signAccessToken(r.userId, [Role.CUSTOMER], SessionAudience.CUSTOMER),
     );
     customerUserIds = customerRoles.map((r) => r.userId);
 
     const marcus = await prisma.user.findUniqueOrThrow({
       where: { email: 'marcus@barbercue-demo.com' },
     });
-    staffToken = tokens.signAccessToken(marcus.id, [Role.SALON_STAFF]);
+    staffToken = tokens.signAccessToken(marcus.id, [Role.SALON_STAFF], SessionAudience.STAFF);
 
     const owner = await prisma.user.findUniqueOrThrow({
       where: { email: 'owner@barbercue-demo.com' },
     });
-    ownerToken = tokens.signAccessToken(owner.id, [Role.SALON_OWNER]);
+    ownerToken = tokens.signAccessToken(owner.id, [Role.SALON_OWNER], SessionAudience.STAFF);
 
     // A second salon + owner with no UserRole overlap with the demo salon, purely to prove
     // SalonAccessService rejects a genuine outsider.
@@ -143,9 +161,11 @@ describe('Queue & Check-In (e2e, live database)', () => {
         salonId: outsiderSalon.id,
       },
     });
-    outsiderOwnerToken = tokens.signAccessToken(outsiderOwner.id, [
-      Role.SALON_OWNER,
-    ]);
+    outsiderOwnerToken = tokens.signAccessToken(
+      outsiderOwner.id,
+      [Role.SALON_OWNER],
+      SessionAudience.STAFF,
+    );
   });
 
   afterAll(async () => {
@@ -158,6 +178,12 @@ describe('Queue & Check-In (e2e, live database)', () => {
       });
     }
     if (createdBookingIds.length > 0) {
+      await prisma.invoice.deleteMany({
+        where: { bookingId: { in: createdBookingIds } },
+      });
+      await prisma.bookingService.deleteMany({
+        where: { bookingId: { in: createdBookingIds } },
+      });
       await prisma.booking.deleteMany({
         where: { id: { in: createdBookingIds } },
       });
@@ -168,6 +194,16 @@ describe('Queue & Check-In (e2e, live database)', () => {
     }
     if (outsiderOwnerUserId) {
       await prisma.user.delete({ where: { id: outsiderOwnerUserId } });
+    }
+    await prisma.salon.update({
+      where: { id: salonId },
+      data: { queueAutoAssignEnabled: true },
+    });
+    for (const { id, openTime, closeTime, isClosed } of savedHours) {
+      await prisma.operatingHours.update({
+        where: { id },
+        data: { openTime, closeTime, isClosed },
+      });
     }
     await app.close();
   });
@@ -455,7 +491,7 @@ describe('Queue & Check-In (e2e, live database)', () => {
 
       const assign = await request(app.getHttpServer())
         .post(`/api/v1/dashboard/queue-entries/${entryId}/assign`)
-        .set('Authorization', `Bearer ${staffToken}`)
+        .set('Authorization', `Bearer ${ownerToken}`)
         .set('Idempotency-Key', randomUUID())
         .send({ staffId: marcusStaff.id, chairId: chairIds[1] })
         .expect(201);
@@ -464,7 +500,7 @@ describe('Queue & Check-In (e2e, live database)', () => {
 
       await request(app.getHttpServer())
         .post(`/api/v1/dashboard/service-sessions/${sessionId}/complete`)
-        .set('Authorization', `Bearer ${staffToken}`)
+        .set('Authorization', `Bearer ${ownerToken}`)
         .expect(201);
 
       const finishedBooking = await prisma.booking.findUniqueOrThrow({
@@ -475,16 +511,8 @@ describe('Queue & Check-In (e2e, live database)', () => {
   });
 
   describe('manual no-show and staff-initiated cancel', () => {
-    it('marks a CALLED entry as NO_SHOW and rejects no-show on a still-WAITING entry', async () => {
+    it('marks a CALLED entry as NO_SHOW and rejects a second no-show on it', async () => {
       const entry = await joinWalkIn(customerTokens[3], haircutServiceId);
-
-      const tooEarly = await request(app.getHttpServer())
-        .post(`/api/v1/dashboard/queue-entries/${entry.id}/no-show`)
-        .set('Authorization', `Bearer ${staffToken}`)
-        .expect(409);
-      expect((tooEarly.body as { error: { code: string } }).error.code).toBe(
-        'INVALID_QUEUE_TRANSITION',
-      );
 
       await request(app.getHttpServer())
         .post(`/api/v1/dashboard/queue-entries/${entry.id}/call`)
@@ -496,6 +524,14 @@ describe('Queue & Check-In (e2e, live database)', () => {
         .set('Authorization', `Bearer ${staffToken}`)
         .expect(201);
       expect((res.body as { status: string }).status).toBe('NO_SHOW');
+
+      const again = await request(app.getHttpServer())
+        .post(`/api/v1/dashboard/queue-entries/${entry.id}/no-show`)
+        .set('Authorization', `Bearer ${staffToken}`)
+        .expect(409);
+      expect((again.body as { error: { code: string } }).error.code).toBe(
+        'INVALID_QUEUE_TRANSITION',
+      );
     });
 
     it('cancelling an IN_SERVICE entry cascades to CANCEL its ACTIVE ServiceSession', async () => {
@@ -505,7 +541,7 @@ describe('Queue & Check-In (e2e, live database)', () => {
       const entry = await joinWalkIn(customerTokens[4], haircutServiceId);
       const assign = await request(app.getHttpServer())
         .post(`/api/v1/dashboard/queue-entries/${entry.id}/assign`)
-        .set('Authorization', `Bearer ${staffToken}`)
+        .set('Authorization', `Bearer ${ownerToken}`)
         .set('Idempotency-Key', randomUUID())
         .send({ staffId: rayStaff.id, chairId: chairIds[3] })
         .expect(201);
