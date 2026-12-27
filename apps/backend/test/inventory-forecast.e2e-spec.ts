@@ -238,7 +238,8 @@ maybe('Inventory predictions (authenticated disposable PostgreSQL)', () => {
     await movement('PURCHASE', 100, 0, {
       unitCost: 2,
       batchNumber: 'B-77',
-      expiryDate: new Date(Date.now() + 3 * 864e5),
+      // A calendar day in India: before 05:30 there, the UTC date is still yesterday's.
+      expiryDate: new Date(Date.now() + 5.5 * 36e5 + 3 * 864e5),
     });
     const p = await api('get', `${inv()}/predictions`, tok.owner).expect(200);
     expect(p.body.products[0].expiry[0]).toMatchObject({
