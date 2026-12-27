@@ -1992,10 +1992,12 @@ export class QueueService {
       if (!staffCheck.free) {
         // Someone else already holds this barber: serving a customer right now, or assigned to a
         // customer who has not started yet.
-        if (staffCheck.reason === 'ASSIGNED_CUSTOMER') {
+        if (staffCheck.reason === 'ASSIGNED_CUSTOMER' || staffCheck.reason === 'ACTIVE_SESSION') {
           throw new AppException(
             QueueErrorCode.STAFF_ALREADY_OCCUPIED,
-            'This barber is already assigned to another customer.',
+            staffCheck.reason === 'ACTIVE_SESSION'
+              ? 'This barber is already serving another customer.'
+              : 'This barber is already assigned to another customer.',
             HttpStatus.CONFLICT,
           );
         }
@@ -2525,6 +2527,13 @@ export class QueueService {
             },
           );
           if (!staffCheck.free) {
+            if (staffCheck.reason === 'ACTIVE_SESSION') {
+              throw new AppException(
+                QueueErrorCode.STAFF_ALREADY_OCCUPIED,
+                'This barber is already serving another customer.',
+                HttpStatus.CONFLICT,
+              );
+            }
             throw new AppException(
               QueueErrorCode.STAFF_RESERVED_FOR_APPOINTMENT,
               'This barber is reserved for an appointment during that time.',

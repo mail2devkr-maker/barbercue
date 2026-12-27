@@ -3,7 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import type { App } from 'supertest/types';
-import { Role } from '@barbercue/shared';
+import { Role, SessionAudience } from '@barbercue/shared';
 import { AppModule } from '../src/app.module';
 import { AllExceptionsFilter } from '../src/common/filters/all-exceptions.filter';
 import { PrismaService } from '../src/prisma/prisma.service';
@@ -83,9 +83,11 @@ describe('Bookings (e2e, live database)', () => {
     haircutServiceId = haircut.id;
 
     const customerRoles = await prisma.userRole.findMany({
-      where: { role: Role.CUSTOMER },
+      // The five customers of prisma/seed.ts, by phone: other suites leave customers behind that
+      // are dated earlier and have no phone, and a walk-in without a phone is refused.
+      where: { role: Role.CUSTOMER, user: { phone: { startsWith: '+91900000000' } } },
       include: { user: true },
-      orderBy: { createdAt: 'asc' },
+      orderBy: { user: { phone: 'asc' } },
       take: 5,
     });
     if (customerRoles.length < 5) {
@@ -94,14 +96,14 @@ describe('Bookings (e2e, live database)', () => {
       );
     }
     customerTokens = customerRoles.map((r) =>
-      tokens.signAccessToken(r.userId, [Role.CUSTOMER]),
+      tokens.signAccessToken(r.userId, [Role.CUSTOMER], SessionAudience.CUSTOMER),
     );
     customerUserIds = customerRoles.map((r) => r.userId);
 
     const marcus = await prisma.user.findUniqueOrThrow({
       where: { email: 'marcus@barbercue-demo.com' },
     });
-    staffToken = tokens.signAccessToken(marcus.id, [Role.SALON_STAFF]);
+    staffToken = tokens.signAccessToken(marcus.id, [Role.SALON_STAFF], SessionAudience.STAFF);
   });
 
   afterAll(async () => {
@@ -112,10 +114,15 @@ describe('Bookings (e2e, live database)', () => {
       await prisma.auditLog.deleteMany({
         where: { entityType: 'Booking', entityId: { in: createdBookingIds } },
       });
+      await prisma.bookingService.deleteMany({
+        where: { bookingId: { in: createdBookingIds } },
+      });
       await prisma.booking.deleteMany({
         where: { id: { in: createdBookingIds } },
       });
     }
+    // The late-cancellation suite switches the shop's charges on; the seeded shop has none.
+    await prisma.cancellationPolicy.deleteMany({ where: { salonId } });
     await app.close();
   });
 
@@ -133,20 +140,31 @@ describe('Bookings (e2e, live database)', () => {
       expect(names).toEqual(['Devon', 'Marcus', 'Ray']);
     });
 
-    it('rejects an unauthenticated request', async () => {
-      await request(app.getHttpServer())
+    it('shows the same staff to a guest: browsing needs no login', async () => {
+      const res = await request(app.getHttpServer())
         .get(
           `/api/v1/salons/${salonId}/booking/staff?serviceId=${haircutServiceId}`,
         )
-        .expect(401);
+        .expect(200);
+      expect(res.body).toHaveLength(3);
     });
 
-    it('rejects a SALON_STAFF caller (customer-only per API.md)', async () => {
+    it('rejects a booking from a guest or from a SALON_STAFF caller', async () => {
+      const body = {
+        salonId,
+        serviceId: haircutServiceId,
+        slotStart: new Date(Date.now() + 3600_000).toISOString(),
+      };
       await request(app.getHttpServer())
-        .get(
-          `/api/v1/salons/${salonId}/booking/staff?serviceId=${haircutServiceId}`,
-        )
+        .post('/api/v1/bookings')
+        .set('Idempotency-Key', randomUUID())
+        .send(body)
+        .expect(401);
+      await request(app.getHttpServer())
+        .post('/api/v1/bookings')
         .set('Authorization', `Bearer ${staffToken}`)
+        .set('Idempotency-Key', randomUUID())
+        .send(body)
         .expect(403);
     });
   });
@@ -288,6 +306,27 @@ describe('Bookings (e2e, live database)', () => {
   });
 
   describe('late cancellation charge and the resulting outstanding-balance gate', () => {
+    // Charges are off until the shop owner switches them on (19 Dec 2026), so this shop does.
+    beforeAll(async () => {
+      const charges = {
+        lateCancellationChargeType: 'PERCENTAGE' as const,
+        lateCancellationChargeValue: 50,
+        noShowChargeType: 'PERCENTAGE' as const,
+        noShowChargeValue: 100,
+      };
+      await prisma.cancellationPolicy.upsert({
+        where: { salonId },
+        create: {
+          salonId,
+          freeCancellationWindowMinutes: 60,
+          appointmentArrivalGraceMinutes: 15,
+          queueCallResponseGraceMinutes: 5,
+          ...charges,
+        },
+        update: charges,
+      });
+    });
+
     // Created directly via Prisma (not through POST /bookings) specifically so its slotStart can
     // be inside the platform-default 60-minute free-cancellation window without depending on the
     // salon's real-time operating hours at whatever moment this suite happens to run.
