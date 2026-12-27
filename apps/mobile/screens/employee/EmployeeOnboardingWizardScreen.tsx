@@ -48,6 +48,8 @@ import {
   type DraftForm,
   type ServiceRow,
 } from '../../lib/onboarding';
+import { onboardingIssue, onboardingSentence, onboardingText as ot } from '../../lib/onboarding-hindi';
+import { useLanguage } from '../../lib/language-context';
 import { canPickServiceSheet, pickServiceSheet, shareServiceSheetTemplate } from '../../lib/service-sheet-picker';
 import { PremiumButton, PremiumCard, PremiumScreen, PremiumTextField } from '../../components/ui';
 import { font, fontSize, radius, space } from '../../lib/theme';
@@ -57,14 +59,16 @@ import type { EmployeeStackParamList } from '../../navigation/EmployeeNavigator'
 function message(error: unknown, fallback: string): string {
   if (!(error instanceof ApiError)) return fallback;
   const issues = onboardingIssueMessages(error.details);
-  return issues.length ? `Please correct: ${issues.join('; ')}` : error.message;
+  return issues.length ? ot('Please correct: {0}', issues.map(onboardingIssue).join('; ')) : error.message;
 }
 
 function uploadMessage(error: unknown, fallback: string): string {
-  if (error instanceof ImageUploadPreparationError) return IMAGE_UPLOAD_PREPARATION_MESSAGE;
+  if (error instanceof ImageUploadPreparationError) return ot(IMAGE_UPLOAD_PREPARATION_MESSAGE);
   if (error instanceof NativeUploadError) return error.message;
   return message(error, fallback);
 }
+
+const GENDER_LABEL: Readonly<Record<string, string>> = { MEN: 'Men', WOMEN: 'Women', UNISEX: 'Unisex' };
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 /** "930" / "9:30" / "21.30" -> "09:30" / "21:30"; anything else is kept as typed so the user can finish. */
@@ -85,6 +89,7 @@ type Props = NativeStackScreenProps<EmployeeStackParamList, 'EmployeeOnboardingW
  */
 export default function EmployeeOnboardingWizardScreen({ route, navigation }: Props) {
   const { applicationId } = route.params;
+  useLanguage(); // the texts below follow the language chosen on the phone
   const styles = useThemedStyles(makeStyles);
   const [app, setApp] = useState<OnboardingApplicationDto | null>(null);
   const [form, setForm] = useState<DraftForm>({});
@@ -120,7 +125,7 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
         accept(next, true);
         navigation.setOptions({ title: next.salonName });
       })
-      .catch((err) => setError(message(err, 'Could not load this application.')));
+      .catch((err) => setError(message(err, ot('Could not load this application.'))));
   }, [accept, applicationId, navigation]);
 
   const readOnly = !app?.canEdit;
@@ -152,10 +157,10 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
       setRows(rowsFromServices(next.services));
       setDirty(false);
       setServicesDirty(false);
-      if (!quiet) setNotice('Draft saved.');
+      if (!quiet) setNotice(ot('Draft saved.'));
       return true;
     } catch (err) {
-      setError(message(err, 'Could not save. Your changes are still here; try again.'));
+      setError(message(err, ot('Could not save. Your changes are still here; try again.')));
       return false;
     } finally {
       setBusy(null);
@@ -176,7 +181,7 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
   );
 
   if (error && !app) return <PremiumScreen contentStyle={styles.content}><Text accessibilityRole="alert" style={styles.error}>{error}</Text></PremiumScreen>;
-  if (!app) return <PremiumScreen contentStyle={styles.content}><Text style={styles.hint}>Loading application…</Text></PremiumScreen>;
+  if (!app) return <PremiumScreen contentStyle={styles.content}><Text style={styles.hint}>{ot('Loading application…')}</Text></PremiumScreen>;
 
   const patchApp = async (body: Record<string, unknown>, busyKey: string, fallback: string): Promise<OnboardingApplicationDto | null> => {
     setBusy(busyKey);
@@ -204,7 +209,7 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
       if (fromCamera) {
         const permission = await ImagePicker.requestCameraPermissionsAsync();
         if (!permission.granted) {
-          setError('Camera permission was not given. Use "Upload from phone" instead.');
+          setError(ot('Camera permission was not given. Use "Upload from phone" instead.'));
           return;
         }
         const shot = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 0.8 });
@@ -216,7 +221,7 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
         assets = picked.assets;
       }
     } catch {
-      setError('Could not open the camera or gallery.');
+      setError(ot('Could not open the camera or gallery.'));
       return;
     }
     // Camera photos carry private capture metadata (time + GPS, with permission); gallery photos carry none.
@@ -231,7 +236,7 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
     }
     for (const asset of assets) {
       if (typeof asset.fileSize === 'number' && asset.fileSize > ONBOARDING_MEDIA_LIMITS.maxBytes) {
-        setError(`${asset.fileName ?? 'This photo'} is larger than 10 MB.`);
+        setError(ot('{0} is larger than 10 MB.', asset.fileName ?? ot('This photo')));
         continue;
       }
       setBusy(`upload-${category}`);
@@ -249,9 +254,9 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
           apiUploadImage<OnboardingApplicationDto>(`${EMPLOYEE_ONBOARDING}/${app.id}/${EMPLOYEE_PATHS.media}`, prepared, parameters),
         );
         accept(next, false);
-        setNotice(category === 'MENU' ? 'Menu photo saved. FastQue reads the services from it in the background. You can continue.' : 'Photo uploaded.');
+        setNotice(ot(category === 'MENU' ? 'Menu photo saved. FastQue reads the services from it in the background. You can continue.' : 'Photo uploaded.'));
       } catch (err) {
-        setError(uploadMessage(err, 'Could not upload the photo.'));
+        setError(uploadMessage(err, ot('Could not upload the photo.')));
       } finally {
         setBusy(null);
       }
@@ -264,7 +269,7 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
       const next = await apiFetch<OnboardingApplicationDto>(`${EMPLOYEE_ONBOARDING}/${app.id}/${EMPLOYEE_PATHS.media}/${mediaId}`, { method: 'DELETE' });
       accept(next, false);
     } catch (err) {
-      setError(message(err, 'Could not remove the photo.'));
+      setError(message(err, ot('Could not remove the photo.')));
     } finally {
       setBusy(null);
     }
@@ -283,9 +288,9 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
       setSubmitted(true);
     } catch (err) {
       if (err instanceof ApiError && err.details && typeof err.details === 'object' && 'missing' in err.details) {
-        setError('Some required information is still missing. See the list below.');
+        setError(ot('Some required information is still missing. See the list below.'));
       } else {
-        setError(message(err, 'Could not submit the application.'));
+        setError(message(err, ot('Could not submit the application.')));
       }
     } finally {
       setBusy(null);
@@ -298,21 +303,21 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
     try {
       const permission = await Location.requestForegroundPermissionsAsync();
       if (!permission.granted) {
-        setError('Location permission was not given. Coordinates were left empty.');
+        setError(ot('Location permission was not given. Coordinates were left empty.'));
         return;
       }
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Highest });
       const accuracy = pos.coords.accuracy ?? 9999;
       const next = await patchApp({
         coordinates: { latitude: Number(pos.coords.latitude.toFixed(6)), longitude: Number(pos.coords.longitude.toFixed(6)), source: 'GPS', accuracyMeters: Math.round(accuracy) },
-      }, 'gps', 'Could not save the location.');
+      }, 'gps', ot('Could not save the location.'));
       if (next) {
         setNotice(accuracy > ONBOARDING_GPS_GOOD_ACCURACY_METERS
-          ? `Location saved, but it is only accurate to about ${Math.round(accuracy)} m. Step outside, wait a few seconds and recapture.`
-          : 'GPS location saved. Confirm you are at the salon entrance.');
+          ? ot('Location saved, but it is only accurate to about {0} m. Step outside, wait a few seconds and recapture.', Math.round(accuracy))
+          : ot('GPS location saved. Confirm you are at the salon entrance.'));
       }
     } catch {
-      setError('Could not get the location. Try again outside, or enter latitude / longitude.');
+      setError(ot('Could not get the location. Try again outside, or enter latitude / longitude.'));
     } finally {
       setBusy(null);
     }
@@ -322,20 +327,20 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
     setError(null);
     const pin = parseManualPin(pinLat, pinLng);
     if (pin.kind !== 'ok') {
-      setError(pin.kind === 'error' ? pin.message : 'Enter latitude and longitude first.');
+      setError(ot(pin.kind === 'error' ? pin.message : 'Enter latitude and longitude first.'));
       return;
     }
-    const next = await patchApp({ coordinates: { latitude: pin.lat, longitude: pin.lng, source: 'MANUAL', accuracyMeters: null } }, 'pin', 'Could not save the location.');
+    const next = await patchApp({ coordinates: { latitude: pin.lat, longitude: pin.lng, source: 'MANUAL', accuracyMeters: null } }, 'pin', ot('Could not save the location.'));
     if (next) {
       setPinLat('');
       setPinLng('');
-      setNotice('Latitude / longitude saved. Check the pin on Google Maps.');
+      setNotice(ot('Latitude / longitude saved. Check the pin on Google Maps.'));
     }
   };
 
   /** PIN -> city, district and state. Only empty fields are filled; a conflict is pointed out. */
   const fillFromPin = async (pin: string) => {
-    setPinNote('Looking up this PIN code…');
+    setPinNote(ot('Looking up this PIN code…'));
     let found: PincodeLookupDto | null = null;
     try {
       found = await apiFetch<PincodeLookupDto>(`${DISCOVERY_PATHS.cities}/pincode/${pin}`);
@@ -343,7 +348,7 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
       found = null;
     }
     if (!found) {
-      setPinNote('PIN code not found. Please enter the city yourself.');
+      setPinNote(ot('PIN code not found. Please enter the city yourself.'));
       return;
     }
     const city = found.city?.name ?? found.district;
@@ -362,8 +367,8 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
     const typed = String(form.city ?? '').trim().toLowerCase();
     const known = [city, f.district, ...f.areas].map((v) => v.toLowerCase());
     setPinNote(typed && !known.some((k) => k.includes(typed) || typed.includes(k))
-      ? `PIN ${pin} is in ${f.district}, ${f.state}. Please check the city.`
-      : `PIN ${pin}: ${f.district}, ${f.state}`);
+      ? ot('PIN {0} is in {1}, {2}. Please check the city.', pin, f.district, f.state)
+      : ot('PIN {0}: {1}, {2}', pin, f.district, f.state));
   };
 
   // Excel / CSV service list, read on the phone only. Rows stay unconfirmed until checked.
@@ -374,7 +379,7 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
       const result = await pickServiceSheet();
       if (!result) return;
       if (!result.rows.length) {
-        setError(result.notes.join(' ') || `No services found in ${result.fileName}.`);
+        setError(result.notes.map(onboardingSentence).join(' ') || ot('No services found in {0}.', result.fileName));
         return;
       }
       const existing = new Set(rows.map((r) => r.serviceName.trim().toLowerCase()));
@@ -383,12 +388,12 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
       setRows((current) => [...current, ...fresh.map((r) => newServiceRow({ ...r, sourceType: 'MANUAL', confirmedByEmployee: false }))]);
       setServicesDirty(true);
       setNotice([
-        `${fresh.length} service(s) imported from ${result.fileName}. Check each row and tick "Confirmed".`,
-        skipped ? `${skipped} already in the list were skipped.` : '',
-        ...result.notes,
+        ot('{0} service(s) imported from {1}. Check each row and tick "Confirmed".', fresh.length, result.fileName),
+        skipped ? ot('{0} already in the list were skipped.', skipped) : '',
+        ...result.notes.map(onboardingSentence),
       ].filter(Boolean).join(' '));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not read the file.');
+      setError(ot(err instanceof Error ? err.message : 'Could not read the file.'));
     }
   };
 
@@ -415,7 +420,7 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
     });
     setRows(next);
     setServicesDirty(true);
-    setNotice(left ? `${left} service(s) still need a price or duration before they can be confirmed.` : "All services confirmed.");
+    setNotice(left ? ot('{0} service(s) still need a price or duration before they can be confirmed.', left) : ot('All services confirmed.'));
   };
 
   // ---------- field builders ----------
@@ -426,11 +431,11 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
         editable={!readOnly}
         keyboardType={opts.keyboard}
         autoCapitalize={opts.keyboard === 'email-address' || opts.keyboard === 'url' ? 'none' : undefined}
-        placeholder={opts.placeholder}
+        placeholder={opts.placeholder && ot(opts.placeholder)}
         maxLength={opts.maxLength}
         multiline={opts.multiline}
         style={opts.multiline ? styles.multiline : undefined}
-        accessibilityLabel={label}
+        accessibilityLabel={ot(label)}
         onChangeText={(v) => set(key, v)}
       />
     </Field>
@@ -442,12 +447,12 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
     if (!count) return null;
     const names = String(form.staffNames ?? '').split(',');
     return Array.from({ length: count }, (_, i) => (
-      <Field label={`Staff ${i + 1} name`} key={`staff-name-${i}`}>
+      <Field label={ot('Staff {0} name', i + 1)} key={`staff-name-${i}`}>
         <PremiumTextField
           value={names[i] ?? ''}
           editable={!readOnly}
           maxLength={60}
-          accessibilityLabel={`Staff ${i + 1} name`}
+          accessibilityLabel={ot('Staff {0} name', i + 1)}
           onChangeText={(v) => {
             const next = Array.from({ length: count }, (_, j) => (j === i ? v.replace(/,/g, ' ') : names[j] ?? ''));
             set('staffNames', next.join(','));
@@ -458,7 +463,7 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
   };
   const number = (key: string, label: string, required = false) => (
     <Field label={label} required={required} key={key}>
-      <PremiumTextField value={String(form[key] ?? '')} editable={!readOnly} keyboardType="number-pad" accessibilityLabel={label} onChangeText={(v) => set(key, v.replace(/\D/g, ''))} />
+      <PremiumTextField value={String(form[key] ?? '')} editable={!readOnly} keyboardType="number-pad" accessibilityLabel={ot(label)} onChangeText={(v) => set(key, v.replace(/\D/g, ''))} />
     </Field>
   );
   const choice = (key: string, label: string, options: Array<[string, string]>, required = false) => (
@@ -480,9 +485,9 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
     return (
       <PremiumScreen contentStyle={styles.content}>
         <PremiumCard>
-          <Text style={styles.success}>Submitted for review as {app.reference}. The application is now read-only until the FastQue team reviews it.</Text>
+          <Text style={styles.success}>{ot('Submitted for review as {0}. The application is now read-only until the FastQue team reviews it.', app.reference)}</Text>
         </PremiumCard>
-        <PremiumButton title="Back to Salon Onboarding" onPress={() => navigation.goBack()} />
+        <PremiumButton title={ot('Back to Salon Onboarding')} onPress={() => navigation.goBack()} />
       </PremiumScreen>
     );
   }
@@ -494,24 +499,24 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
       <ScrollView ref={scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.title}>{app.salonName}</Text>
         <Text style={styles.hint}>
-          {app.reference} · {ONBOARDING_STATUS_LABELS[app.status]} · {app.assignedEmployee.fullName} ({app.assignedEmployee.employeeCode})
+          {app.reference} · {ot(ONBOARDING_STATUS_LABELS[app.status])} · {app.assignedEmployee.fullName} ({app.assignedEmployee.employeeCode})
         </Text>
-        <Text style={styles.hint}>{busy === 'save' ? 'Saving…' : dirty || servicesDirty ? 'Unsaved changes' : ''}</Text>
+        <Text style={styles.hint}>{busy === 'save' ? ot('Saving…') : dirty || servicesDirty ? ot('Unsaved changes') : ''}</Text>
 
         {readOnly ? (
           <PremiumCard>
             <Text style={styles.hint}>
               {app.status === 'REJECTED'
-                ? `Rejected: ${app.rejectionReason ?? 'no reason recorded'}`
-                : 'This application is with the review team and is read-only. You can edit it again if changes are requested.'}
+                ? ot('Rejected: {0}', app.rejectionReason ?? ot('no reason recorded'))
+                : ot('This application is with the review team and is read-only. You can edit it again if changes are requested.')}
             </Text>
           </PremiumCard>
         ) : null}
         {app.changeRequest && app.status === 'CHANGES_REQUESTED' ? (
           <PremiumCard>
-            <Text style={styles.warn}>Corrections requested:</Text>
+            <Text style={styles.warn}>{ot('Corrections requested:')}</Text>
             {app.changeRequest.map((item, i) => (
-              <Text key={i} style={styles.hint}>• {ONBOARDING_FIELD_LABELS[item.field] ?? item.field}: {item.message}</Text>
+              <Text key={i} style={styles.hint}>• {ot(ONBOARDING_FIELD_LABELS[item.field] ?? item.field)}: {item.message}</Text>
             ))}
           </PremiumCard>
         ) : null}
@@ -528,7 +533,7 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
                 style={[styles.stepChip, index === step && styles.stepChipActive]}
               >
                 <Text style={[styles.stepText, index === step && styles.stepTextActive]}>
-                  {index + 1}. {label}{!stepHasMissing && index < step ? ' ✓' : ''}
+                  {index + 1}. {ot(label)}{!stepHasMissing && index < step ? ' ✓' : ''}
                 </Text>
               </Pressable>
             );
@@ -573,7 +578,7 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
               {text('managerName', 'Manager name (if different)')}
               {text('managerPhone', 'Manager phone', { keyboard: 'phone-pad' })}
               {check('consentContact', 'The owner agrees that FastQue may contact them and create a FastQue account for this salon.')}
-              <Text style={styles.hint}>FastQue never sends a password. After approval the owner gets a one-time link to set their own.</Text>
+              <Text style={styles.hint}>{ot('FastQue never sends a password. After approval the owner gets a one-time link to set their own.')}</Text>
             </>
           ) : null}
 
@@ -590,7 +595,7 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
                   editable={!readOnly}
                   keyboardType="number-pad"
                   maxLength={6}
-                  accessibilityLabel="PIN code"
+                  accessibilityLabel={ot('PIN code')}
                   onChangeText={(raw) => {
                     const v = raw.replace(/\D/g, '').slice(0, 6);
                     set('postalCode', v);
@@ -608,7 +613,7 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
 
               <Field label="GPS coordinates">
                 <PremiumButton
-                  title={busy === 'gps' ? 'Getting location…' : app.coordinates ? 'Recapture location' : 'Use my current location'}
+                  title={ot(busy === 'gps' ? 'Getting location…' : app.coordinates ? 'Recapture location' : 'Use my current location')}
                   variant="secondary"
                   disabled={readOnly || !!busy}
                   onPress={() => void captureLocation()}
@@ -616,21 +621,21 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
                 <Text style={styles.hint}>
                   {app.coordinates
                     ? `${app.coordinates.latitude}, ${app.coordinates.longitude} (${app.coordinates.source}${app.coordinates.accuracyMeters != null ? ` · ±${Math.round(app.coordinates.accuracyMeters)} m` : ''})`
-                    : 'Not captured. Only saved with your permission; never guessed from the address.'}
+                    : ot('Not captured. Only saved with your permission; never guessed from the address.')}
                 </Text>
                 {app.coordinates?.accuracyMeters != null && app.coordinates.accuracyMeters > ONBOARDING_GPS_GOOD_ACCURACY_METERS ? (
-                  <Text style={styles.warn}>Weak GPS fix (±{Math.round(app.coordinates.accuracyMeters)} m). Move outside the shop, wait a few seconds and recapture.</Text>
+                  <Text style={styles.warn}>{ot('Weak GPS fix (±{0} m). Move outside the shop, wait a few seconds and recapture.', Math.round(app.coordinates.accuracyMeters))}</Text>
                 ) : null}
                 {app.coordinates ? (
                   <>
                     <CheckRow
-                      label={`I captured this standing at the salon entrance${app.locationVerified ? ' (verified)' : ''}`}
+                      label={ot(app.locationVerified ? '{0} (verified)' : '{0}', ot('I captured this standing at the salon entrance'))}
                       value={app.locationVerified}
                       disabled={readOnly || busy === 'gps-verify'}
-                      onChange={(v) => void patchApp({ locationVerified: v }, 'gps-verify', 'Could not save the location check.')}
+                      onChange={(v) => void patchApp({ locationVerified: v }, 'gps-verify', ot('Could not save the location check.'))}
                     />
                     <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(`https://www.google.com/maps?q=${app.coordinates?.latitude},${app.coordinates?.longitude}`)}>
-                      <Text style={styles.link}>Check the pin on Google Maps ↗</Text>
+                      <Text style={styles.link}>{ot('Check the pin on Google Maps ↗')}</Text>
                     </Pressable>
                   </>
                 ) : null}
@@ -642,8 +647,8 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
                   editable={!readOnly}
                   keyboardType="numbers-and-punctuation"
                   maxLength={40}
-                  placeholder="Latitude, e.g. 28.61394"
-                  accessibilityLabel="Latitude"
+                  placeholder={ot('Latitude, e.g. 28.61394')}
+                  accessibilityLabel={ot('Latitude')}
                   onChangeText={(v) => {
                     const both = v.match(LAT_LNG_PAIR);
                     if (both) {
@@ -652,11 +657,11 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
                     } else setPinLat(v);
                   }}
                 />
-                <PremiumTextField value={pinLng} editable={!readOnly} keyboardType="numbers-and-punctuation" maxLength={20} placeholder="Longitude, e.g. 77.20902" accessibilityLabel="Longitude" onChangeText={setPinLng} />
-                <PremiumButton title={busy === 'pin' ? 'Saving…' : 'Save lat / long'} variant="secondary" disabled={readOnly || !!busy} onPress={() => void saveManualPin()} />
-                <Text style={styles.hint}>Long-press the shop in Google Maps, copy the numbers and paste them in the Latitude box.</Text>
+                <PremiumTextField value={pinLng} editable={!readOnly} keyboardType="numbers-and-punctuation" maxLength={20} placeholder={ot('Longitude, e.g. 77.20902')} accessibilityLabel={ot('Longitude')} onChangeText={setPinLng} />
+                <PremiumButton title={ot(busy === 'pin' ? 'Saving…' : 'Save lat / long')} variant="secondary" disabled={readOnly || !!busy} onPress={() => void saveManualPin()} />
+                <Text style={styles.hint}>{ot('Long-press the shop in Google Maps, copy the numbers and paste them in the Latitude box.')}</Text>
               </Field>
-              <Text style={styles.preview}>{addressPreview(form) || 'The address preview appears here as you type.'}</Text>
+              <Text style={styles.preview}>{addressPreview(form) || ot('The address preview appears here as you type.')}</Text>
             </>
           ) : null}
 
@@ -675,7 +680,7 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
               {number('appointmentIntervalMinutes', 'Appointment interval (min)')}
               <Field label="Weekly hours (24-hour time, e.g. 09:30 and 21:00)" required>
                 <PremiumButton
-                  title="Copy Monday to all days"
+                  title={ot('Copy Monday to all days')}
                   variant="quiet"
                   disabled={readOnly}
                   onPress={() => {
@@ -694,15 +699,15 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
                   };
                   return (
                     <View key={day} style={styles.hoursRow}>
-                      <Text style={styles.dayLabel}>{label.slice(0, 3)}</Text>
+                      <Text style={styles.dayLabel}>{ot(label.slice(0, 3))}</Text>
                       <CheckRow label="Closed" value={row.isClosed} disabled={readOnly} onChange={(v) => patch({ isClosed: v })} compact />
                       {!row.isClosed ? (
                         <>
-                          <PremiumTextField style={styles.time} value={row.opensAt ?? ''} editable={!readOnly} placeholder="09:00" keyboardType="numbers-and-punctuation" maxLength={5} accessibilityLabel={`${label} opens`} onChangeText={(v) => patch({ opensAt: v ? normaliseTime(v) : null })} />
-                          <PremiumTextField style={styles.time} value={row.closesAt ?? ''} editable={!readOnly} placeholder="21:00" keyboardType="numbers-and-punctuation" maxLength={5} accessibilityLabel={`${label} closes`} onChangeText={(v) => patch({ closesAt: v ? normaliseTime(v) : null })} />
+                          <PremiumTextField style={styles.time} value={row.opensAt ?? ''} editable={!readOnly} placeholder="09:00" keyboardType="numbers-and-punctuation" maxLength={5} accessibilityLabel={ot('{0} opens', ot(label))} onChangeText={(v) => patch({ opensAt: v ? normaliseTime(v) : null })} />
+                          <PremiumTextField style={styles.time} value={row.closesAt ?? ''} editable={!readOnly} placeholder="21:00" keyboardType="numbers-and-punctuation" maxLength={5} accessibilityLabel={ot('{0} closes', ot(label))} onChangeText={(v) => patch({ closesAt: v ? normaliseTime(v) : null })} />
                         </>
                       ) : null}
-                      {overnight ? <Text style={styles.hint}>Closes after midnight</Text> : null}
+                      {overnight ? <Text style={styles.hint}>{ot('Closes after midnight')}</Text> : null}
                     </View>
                   );
                 })}
@@ -734,40 +739,40 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
           {step === 4 ? (
             <>
               <Text style={styles.hint}>
-                Upload the menu photo and continue: FastQue reads the services in the background and the review team adds them. No menu card? Add the services by hand with their price and time.
+                {ot('Upload the menu photo and continue: FastQue reads the services in the background and the review team adds them. No menu card? Add the services by hand with their price and time.')}
               </Text>
-              <Text style={styles.sectionTitle}>Menu photos ({menuMedia.length})</Text>
+              <Text style={styles.sectionTitle}>{ot('Menu photos ({0})', menuMedia.length)}</Text>
               <PhotoButtons category="MENU" busy={busy} readOnly={readOnly} onPick={upload} />
               {menuMedia.map((m, i) => (
                 <View key={m.id} style={styles.photoCard}>
-                  <PrivateImage media={m} alt={`Menu page ${i + 1}`} />
+                  <PrivateImage media={m} alt={ot('Menu page {0}', i + 1)} />
                   <View style={styles.rowWrap}>
-                    {!readOnly ? <PremiumButton title="Remove" variant="quiet" disabled={!!busy} onPress={() => void removeMedia(m.id)} style={styles.flex} /> : null}
+                    {!readOnly ? <PremiumButton title={ot('Remove')} variant="quiet" disabled={!!busy} onPress={() => void removeMedia(m.id)} style={styles.flex} /> : null}
                   </View>
                 </View>
               ))}
 
-              <Text style={styles.sectionTitle}>Services ({rows.length})</Text>
+              <Text style={styles.sectionTitle}>{ot('Services ({0})', rows.length)}</Text>
               {!readOnly ? (
                 <View style={styles.rowWrap}>
-                  <PremiumButton title="+ Add service" onPress={() => { setRows((r) => [...r, newServiceRow()]); setServicesDirty(true); }} style={styles.flex} />
-                  {unconfirmedCount > 0 ? <PremiumButton title={`Confirm all (${unconfirmedCount})`} variant="secondary" onPress={confirmAll} style={styles.flex} /> : null}
-                  {sheetImport ? <PremiumButton title="Import Excel / CSV" variant="secondary" disabled={!!busy} onPress={() => void importSheet()} style={styles.flex} /> : null}
+                  <PremiumButton title={ot('+ Add service')} onPress={() => { setRows((r) => [...r, newServiceRow()]); setServicesDirty(true); }} style={styles.flex} />
+                  {unconfirmedCount > 0 ? <PremiumButton title={ot('Confirm all ({0})', unconfirmedCount)} variant="secondary" onPress={confirmAll} style={styles.flex} /> : null}
+                  {sheetImport ? <PremiumButton title={ot('Import Excel / CSV')} variant="secondary" disabled={!!busy} onPress={() => void importSheet()} style={styles.flex} /> : null}
                 </View>
               ) : null}
               {!readOnly && sheetImport ? (
                 <Pressable accessibilityRole="button" onPress={() => void shareServiceSheetTemplate().catch(() => undefined)}>
-                  <Text style={styles.link}>Share template (columns: Service name, Category, Gender, Price, Price type, Discounted price, Duration, Description)</Text>
+                  <Text style={styles.link}>{ot('Share template (columns: Service name, Category, Gender, Price, Price type, Discounted price, Duration, Description)')}</Text>
                 </Pressable>
               ) : null}
-              {rows.length === 0 ? <Text style={styles.hint}>No services yet. Upload the menu photo, add them by hand, or import an Excel / CSV file.</Text> : null}
+              {rows.length === 0 ? <Text style={styles.hint}>{ot('No services yet. Upload the menu photo, add them by hand, or import an Excel / CSV file.')}</Text> : null}
               {rows.map((row) => {
                 if (isOnboardingDefaultService(row)) {
                   return (
                     <View key={row.key} style={styles.serviceRow}>
                       <Text style={styles.sectionTitle}>{row.serviceName}</Text>
                       <Text style={styles.hint}>
-                        Added automatically. {menuMedia.length ? 'The real services replace it during review.' : 'Upload the menu photo above to continue.'}
+                        {ot('Added automatically.')} {ot(menuMedia.length ? 'The real services replace it during review.' : 'Upload the menu photo above to continue.')}
                       </Text>
                     </View>
                   );
@@ -776,17 +781,17 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
                 return (
                   <View key={row.key} style={[styles.serviceRow, !row.confirmedByEmployee && styles.serviceUnconfirmed]}>
                     <Field label="Service name">
-                      <PremiumTextField value={row.serviceName} editable={!readOnly} accessibilityLabel="Service name" onChangeText={(v) => updateRow(row.key, { serviceName: v, confirmedByEmployee: false })} />
+                      <PremiumTextField value={row.serviceName} editable={!readOnly} accessibilityLabel={ot('Service name')} onChangeText={(v) => updateRow(row.key, { serviceName: v, confirmedByEmployee: false })} />
                     </Field>
                     <View style={styles.rowWrap}>
                       <View style={styles.flex}>
                         <Field label="Price (₹)" warn={unsure('basePrice')}>
-                          <PremiumTextField value={row.basePrice == null ? '' : String(row.basePrice)} editable={!readOnly} keyboardType="decimal-pad" accessibilityLabel="Price" onChangeText={(v) => updateRow(row.key, { basePrice: v === '' ? null : Number(v) })} />
+                          <PremiumTextField value={row.basePrice == null ? '' : String(row.basePrice)} editable={!readOnly} keyboardType="decimal-pad" accessibilityLabel={ot('Price')} onChangeText={(v) => updateRow(row.key, { basePrice: v === '' ? null : Number(v) })} />
                         </Field>
                       </View>
                       <View style={styles.flex}>
                         <Field label="Duration (min)" warn={!row.durationMinutes}>
-                          <PremiumTextField value={row.durationMinutes == null ? '' : String(row.durationMinutes)} editable={!readOnly} keyboardType="number-pad" accessibilityLabel="Duration" onChangeText={(v) => updateRow(row.key, { durationMinutes: v === '' ? null : Number(v.replace(/\D/g, '')) })} />
+                          <PremiumTextField value={row.durationMinutes == null ? '' : String(row.durationMinutes)} editable={!readOnly} keyboardType="number-pad" accessibilityLabel={ot('Duration')} onChangeText={(v) => updateRow(row.key, { durationMinutes: v === '' ? null : Number(v.replace(/\D/g, '')) })} />
                         </Field>
                       </View>
                     </View>
@@ -804,12 +809,12 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
                     <View style={styles.rowWrap}>
                       <View style={styles.flex}>
                         <Field label="Category">
-                          <PremiumTextField value={row.category ?? ''} editable={!readOnly} accessibilityLabel="Category" onChangeText={(v) => updateRow(row.key, { category: v || null })} />
+                          <PremiumTextField value={row.category ?? ''} editable={!readOnly} accessibilityLabel={ot('Category')} onChangeText={(v) => updateRow(row.key, { category: v || null })} />
                         </Field>
                       </View>
                       <View style={styles.flex}>
                         <Field label="Discounted price (₹)">
-                          <PremiumTextField value={row.discountedPrice == null ? '' : String(row.discountedPrice)} editable={!readOnly} keyboardType="decimal-pad" accessibilityLabel="Discounted price" onChangeText={(v) => updateRow(row.key, { discountedPrice: v === '' ? null : Number(v) })} />
+                          <PremiumTextField value={row.discountedPrice == null ? '' : String(row.discountedPrice)} editable={!readOnly} keyboardType="decimal-pad" accessibilityLabel={ot('Discounted price')} onChangeText={(v) => updateRow(row.key, { discountedPrice: v === '' ? null : Number(v) })} />
                         </Field>
                       </View>
                     </View>
@@ -821,10 +826,10 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
                       onChange={(v) => updateRow(row.key, { confirmedByEmployee: v, uncertainFields: v ? [] : row.uncertainFields })}
                     />
                     {row.sourceType === 'AI_EXTRACTED' ? (
-                      <Text style={styles.warn}>From menu photo{row.extractionConfidence != null ? ` · ${Math.round(row.extractionConfidence * 100)}% sure` : ''}</Text>
+                      <Text style={styles.warn}>{row.extractionConfidence != null ? ot('From menu photo · {0}% sure', Math.round(row.extractionConfidence * 100)) : ot('From menu photo')}</Text>
                     ) : null}
                     {!readOnly ? (
-                      <PremiumButton title="Remove service" variant="quiet" onPress={() => { setRows((r) => r.filter((x) => x.key !== row.key)); setServicesDirty(true); }} />
+                      <PremiumButton title={ot('Remove service')} variant="quiet" onPress={() => { setRows((r) => r.filter((x) => x.key !== row.key)); setServicesDirty(true); }} />
                     ) : null}
                   </View>
                 );
@@ -835,22 +840,22 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
           {step === 5 ? (
             <>
               <Text style={styles.hint}>
-                At least one exterior, interior, stations or reception photo is required. Photos stay private until FastQue approves them for the public profile. JPG, PNG or WebP up to 10 MB.
+                {ot('At least one exterior, interior, stations or reception photo is required. Photos stay private until FastQue approves them for the public profile. JPG, PNG or WebP up to 10 MB.')}
               </Text>
               {ONBOARDING_PHOTO_SLOTS.map((group) => {
                 const items = app.media.filter((m) => m.category === group.category);
                 return (
                   <View key={group.category} style={styles.photoGroup}>
                     <Text style={styles.sectionTitle}>
-                      {group.label}{ONBOARDING_SHOP_PHOTO_CATEGORIES.includes(group.category) ? '' : ' (optional)'} · {items.length}
+                      {ot(ONBOARDING_SHOP_PHOTO_CATEGORIES.includes(group.category) ? '{0}' : '{0} (optional)', ot(group.label))} · {items.length}
                     </Text>
-                    <Text style={styles.hint}>{group.hint}</Text>
+                    <Text style={styles.hint}>{ot(group.hint)}</Text>
                     <PhotoButtons category={group.category} busy={busy} readOnly={readOnly} onPick={upload} />
                     {items.map((m) => (
                       <View key={m.id} style={styles.photoCard}>
-                        <PrivateImage media={m} alt={`${group.label} photo`} />
-                        <Text style={styles.hint}>{m.uploadedBy}{m.gpsTagged ? ' · GPS-tagged' : ''}</Text>
-                        {!readOnly ? <PremiumButton title="Remove" variant="quiet" disabled={busy === `remove-${m.id}`} onPress={() => void removeMedia(m.id)} /> : null}
+                        <PrivateImage media={m} alt={ot('{0} photo', ot(group.label))} />
+                        <Text style={styles.hint}>{m.uploadedBy}{m.gpsTagged ? ` · ${ot('GPS-tagged')}` : ''}</Text>
+                        {!readOnly ? <PremiumButton title={ot('Remove')} variant="quiet" disabled={busy === `remove-${m.id}`} onPress={() => void removeMedia(m.id)} /> : null}
                       </View>
                     ))}
                   </View>
@@ -873,7 +878,7 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
               {text('businessRegistration', 'Business registration details (optional)')}
               {text('employeeNotes', 'Employee notes', { multiline: true })}
               {text('openQuestions', 'Unresolved questions', { multiline: true })}
-              <Text style={styles.hint}>Do not collect Aadhaar, PAN or other identity documents.</Text>
+              <Text style={styles.hint}>{ot('Do not collect Aadhaar, PAN or other identity documents.')}</Text>
             </>
           ) : null}
 
@@ -881,53 +886,53 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
             <>
               {missing.length > 0 ? (
                 <>
-                  <Text style={styles.warn}>Still missing before you can submit:</Text>
+                  <Text style={styles.warn}>{ot('Still missing before you can submit:')}</Text>
                   {missing.map((m, i) => (
                     <Pressable key={i} accessibilityRole="button" onPress={() => void goTo(m.step - 1)}>
-                      <Text style={styles.link}>Step {m.step}: {m.message}</Text>
+                      <Text style={styles.link}>{ot('Step {0}: {1}', m.step, onboardingSentence(m.message))}</Text>
                     </Pressable>
                   ))}
                 </>
               ) : (
-                <Text style={styles.success}>Everything required is filled in. Check the summary and submit.</Text>
+                <Text style={styles.success}>{ot('Everything required is filled in. Check the summary and submit.')}</Text>
               )}
-              <Summary title="Salon" lines={[
-                `Name: ${v(form, 'salonName')}`,
-                `Category: ${v(form, 'genderCategory')}`,
-                `Type: ${salonKindsText(String(form.salonKinds ?? '').split(',').filter(Boolean), String(form.salonKindOther ?? '')) || '—'}`,
+              <Summary title={ot('Salon')} lines={[
+                ot('Name: {0}', v(form, 'salonName')),
+                ot('Category: {0}', ot(GENDER_LABEL[String(form.genderCategory)] ?? v(form, 'genderCategory'))),
+                ot('Type: {0}', String(form.salonKinds ?? '').split(',').filter(Boolean).map((k) => ot(salonKindsText([k], String(form.salonKindOther ?? '')))).join(', ') || '—'),
               ]} />
-              <Summary title="Owner" lines={[
-                `Name: ${v(form, 'ownerName')}`,
-                `Mobile: ${v(form, 'ownerPhone')}`,
-                `Email: ${v(form, 'ownerEmail')}`,
-                `Consent: ${['consentContact', 'consentListing', 'consentAccuracy', 'consentAuthorization'].filter((k) => form[k] === true).length} of 4 confirmations`,
+              <Summary title={ot('Owner')} lines={[
+                ot('Name: {0}', v(form, 'ownerName')),
+                ot('Mobile: {0}', v(form, 'ownerPhone')),
+                ot('Email: {0}', v(form, 'ownerEmail')),
+                ot('Consent: {0} of 4 confirmations', ['consentContact', 'consentListing', 'consentAccuracy', 'consentAuthorization'].filter((k) => form[k] === true).length),
               ]} />
-              <Summary title="Address" lines={[addressPreview(form) || 'Not entered']} />
-              <Summary title="Operations" lines={[
-                `Staff: ${v(form, 'employeeCount')} · Chairs: ${v(form, 'chairCount')}`,
+              <Summary title={ot('Address')} lines={[addressPreview(form) || ot('Not entered')]} />
+              <Summary title={ot('Operations')} lines={[
+                ot('Staff: {0} · Chairs: {1}', v(form, 'employeeCount'), v(form, 'chairCount')),
                 ...WEEK_DAYS.map(({ day, label }) => {
                   const h = hours.find((x) => x.dayOfWeek === day);
-                  return `${label.slice(0, 3)}: ${!h ? '—' : h.isClosed ? 'Closed' : h.opensAt && h.closesAt ? `${h.opensAt}–${h.closesAt}` : 'Not entered'}`;
+                  return `${ot(label.slice(0, 3))}: ${!h ? '—' : h.isClosed ? ot('Closed') : h.opensAt && h.closesAt ? `${h.opensAt}–${h.closesAt}` : ot('Not entered')}`;
                 }),
               ]} />
-              <Summary title={`Services (${rows.length})`} lines={rows.map((r) => isOnboardingDefaultService(r) ? `${r.serviceName}: added during review` :
-                `${r.serviceName || 'Unnamed'}: ${r.priceType === 'STARTS_FROM' ? 'from ' : ''}${formatInr(r.basePrice ?? null)} · ${r.durationMinutes ? `${r.durationMinutes} min` : 'duration missing'}${r.confirmedByEmployee ? '' : ' · unconfirmed'}`)} />
-              <Summary title={`Photos (${app.media.length})`} lines={[]} />
+              <Summary title={ot('Services ({0})', rows.length)} lines={rows.map((r) => isOnboardingDefaultService(r) ? ot('{0}: added during review', r.serviceName) :
+                `${r.serviceName || ot('Unnamed')}: ${ot(r.priceType === 'STARTS_FROM' ? 'from {0}' : '{0}', formatInr(r.basePrice ?? null))} · ${r.durationMinutes ? ot('{0} min', r.durationMinutes) : ot('duration missing')}${r.confirmedByEmployee ? '' : ` · ${ot('unconfirmed')}`}`)} />
+              <Summary title={ot('Photos ({0})', app.media.length)} lines={[]} />
             </>
           ) : null}
         </PremiumCard>
       </ScrollView>
 
       <View style={styles.navBar}>
-        <PremiumButton title="← Back" variant="secondary" disabled={step === 0 || !!busy} onPress={() => void goTo(step - 1)} style={styles.flex} />
+        <PremiumButton title={ot('← Back')} variant="secondary" disabled={step === 0 || !!busy} onPress={() => void goTo(step - 1)} style={styles.flex} />
         {!readOnly ? (
-          <PremiumButton title={busy === 'save' ? 'Saving…' : 'Save'} variant="secondary" disabled={!!busy || (!dirty && !servicesDirty)} onPress={() => void save(false)} style={styles.flex} />
+          <PremiumButton title={ot(busy === 'save' ? 'Saving…' : 'Save')} variant="secondary" disabled={!!busy || (!dirty && !servicesDirty)} onPress={() => void save(false)} style={styles.flex} />
         ) : null}
         {step < ONBOARDING_STEPS.length - 1 ? (
-          <PremiumButton title="Next →" disabled={!!busy} onPress={() => void goTo(step + 1)} style={styles.flex} />
+          <PremiumButton title={ot('Next →')} disabled={!!busy} onPress={() => void goTo(step + 1)} style={styles.flex} />
         ) : !readOnly ? (
           <PremiumButton
-            title={busy === 'submit' ? 'Submitting…' : app.status === 'CHANGES_REQUESTED' ? 'Resubmit' : 'Submit'}
+            title={ot(busy === 'submit' ? 'Submitting…' : app.status === 'CHANGES_REQUESTED' ? 'Resubmit' : 'Submit')}
             disabled={!!busy || missing.length > 0}
             onPress={() => void submit()}
             style={styles.flex}
@@ -940,14 +945,14 @@ export default function EmployeeOnboardingWizardScreen({ route, navigation }: Pr
 
 function v(form: DraftForm, key: string): string {
   const value = form[key];
-  return value === '' || value === null || value === undefined ? 'Not entered' : String(value);
+  return value === '' || value === null || value === undefined ? ot('Not entered') : String(value);
 }
 
 function Field({ label, required, warn, children }: { label: string; required?: boolean; warn?: boolean; children: ReactNode }) {
   const styles = useThemedStyles(makeStyles);
   return (
     <View style={styles.field}>
-      <Text style={[styles.label, warn && styles.warn]}>{label}{required ? ' *' : ''}</Text>
+      <Text style={[styles.label, warn && styles.warn]}>{ot(label)}{required ? ' *' : ''}</Text>
       {children}
     </View>
   );
@@ -961,7 +966,7 @@ function Chips({ options, isOn, onToggle, disabled }: { options: Array<[string, 
         const on = isOn(value);
         return (
           <Pressable key={value} accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled }} disabled={disabled} onPress={() => onToggle(value)} style={[styles.chip, on && styles.chipOn]}>
-            <Text style={[styles.chipText, on && styles.chipTextOn]}>{on ? '✓ ' : ''}{label}</Text>
+            <Text style={[styles.chipText, on && styles.chipTextOn]}>{on ? '✓ ' : ''}{ot(label)}</Text>
           </Pressable>
         );
       })}
@@ -974,8 +979,8 @@ function CheckRow({ label, value, onChange, disabled, compact }: { label: string
   const { fastQue } = useThemeTokens();
   return (
     <View style={[styles.checkRow, compact && styles.checkCompact]}>
-      <Switch value={value} disabled={disabled} onValueChange={onChange} trackColor={{ true: fastQue.pink, false: fastQue.border }} accessibilityLabel={label} />
-      <Text style={[styles.checkLabel, compact && styles.checkLabelCompact]}>{label}</Text>
+      <Switch value={value} disabled={disabled} onValueChange={onChange} trackColor={{ true: fastQue.pink, false: fastQue.border }} accessibilityLabel={ot(label)} />
+      <Text style={[styles.checkLabel, compact && styles.checkLabelCompact]}>{ot(label)}</Text>
     </View>
   );
 }
@@ -990,8 +995,8 @@ function PhotoButtons({ category, busy, readOnly, onPick }: {
   if (readOnly) return null;
   return (
     <View style={styles.rowWrap}>
-      <PremiumButton title={busy === `upload-${category}` ? 'Uploading…' : 'Take photo'} variant="secondary" disabled={!!busy} onPress={() => void onPick(category, true)} style={styles.flex} />
-      <PremiumButton title="Upload from phone" variant="secondary" disabled={!!busy} onPress={() => void onPick(category, false)} style={styles.flex} />
+      <PremiumButton title={ot(busy === `upload-${category}` ? 'Uploading…' : 'Take photo')} variant="secondary" disabled={!!busy} onPress={() => void onPick(category, true)} style={styles.flex} />
+      <PremiumButton title={ot('Upload from phone')} variant="secondary" disabled={!!busy} onPress={() => void onPick(category, false)} style={styles.flex} />
     </View>
   );
 }
@@ -1001,7 +1006,7 @@ function PrivateImage({ media, alt }: { media: OnboardingMediaDto; alt: string }
   const styles = useThemedStyles(makeStyles);
   const [failed, setFailed] = useState(false);
   const token = getAccessToken();
-  if (failed || !token) return <Text style={styles.hint}>Image unavailable</Text>;
+  if (failed || !token) return <Text style={styles.hint}>{ot('Image unavailable')}</Text>;
   return (
     <Image
       accessibilityLabel={alt}
