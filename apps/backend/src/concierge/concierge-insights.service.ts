@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { normalizeText } from '../assistant/assistant-parser';
 import { PrismaService } from '../prisma/prisma.service';
 import { ConciergeAgentService } from './concierge-agent.service';
 import {
+  cgNotFound,
   conciergeFlags,
   ConciergeConfigService,
 } from './concierge-config.service';
@@ -303,5 +305,89 @@ export class ConciergeInsightsService {
       deadJobs: dead,
       events: Object.fromEntries(dup.map((d) => [d.type, d._count])),
     };
+  }
+
+  /**
+   * What customers asked in the last 30 days and the assistant could not answer, once per question.
+   * The owner's answer is used from the next message on; a question that now has one drops out.
+   */
+  async unanswered(salonId: string) {
+    const rows = await this.prisma.cgAudit.findMany({
+      where: {
+        salonId,
+        type: 'UNANSWERED',
+        createdAt: { gte: new Date(Date.now() - 30 * 86_400_000) },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+    });
+    const messages = await this.prisma.cgMessage.findMany({
+      where: {
+        id: {
+          in: rows.map((r) => (r.detail as { messageId: string }).messageId),
+        },
+        conversation: { salonId },
+      },
+      select: { id: true, text: true },
+      orderBy: { createdAt: 'desc' },
+    });
+    const seen = new Map<
+      string,
+      { id: string; question: string; times: number }
+    >();
+    for (const m of messages) {
+      const key = normalizeText(m.text);
+      // Too short to be a question, or carrying somebody's number or address.
+      if (key.length < 6 || /\d{6,}|@/.test(m.text)) continue;
+      const at = seen.get(key);
+      if (at) at.times += 1;
+      else
+        seen.set(key, { id: m.id, question: m.text.slice(0, 200), times: 1 });
+    }
+    const answered = new Set(
+      (
+        await this.prisma.cgFaq.findMany({
+          where: { salonId },
+          select: { question: true },
+        })
+      ).map((f) => normalizeText(f.question)),
+    );
+    return [...seen]
+      .filter(([k]) => !answered.has(k))
+      .map(([, v]) => v)
+      .sort((x, y) => y.times - x.times)
+      .slice(0, 20);
+  }
+
+  async dropUnanswered(salonId: string, messageId: string) {
+    const m = await this.prisma.cgMessage.findFirst({
+      where: { id: messageId, conversation: { salonId } },
+      select: { text: true },
+    });
+    if (!m) throw cgNotFound();
+    const key = normalizeText(m.text);
+    const rows = await this.prisma.cgAudit.findMany({
+      where: { salonId, type: 'UNANSWERED' },
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+    });
+    const idOf = (r: (typeof rows)[number]) =>
+      (r.detail as { messageId: string }).messageId;
+    const same = new Set(
+      (
+        await this.prisma.cgMessage.findMany({
+          where: { id: { in: rows.map(idOf) } },
+          select: { id: true, text: true },
+        })
+      )
+        .filter((x) => normalizeText(x.text) === key)
+        .map((x) => x.id),
+    );
+    await this.prisma.cgAudit.deleteMany({
+      where: {
+        id: { in: rows.filter((r) => same.has(idOf(r))).map((r) => r.id) },
+      },
+    });
+    return { ok: true };
   }
 }

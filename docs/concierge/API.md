@@ -14,6 +14,7 @@ All under `/api/v1/concierge`. Every address answers 404 while `CONCIERGE_ENABLE
 | `GET salons/:salonId`, `PATCH .../settings` | owner | Overview and settings |
 | `.../inbox`, `.../inbox/:id`, `/reply`, `/state`, `/photo/:messageId` | owner | Read, answer, take over, give back |
 | `.../insights`, `.../ask`, `.../faqs`, `.../styles` | owner | Results, own figures, answers, styles |
+| `DELETE .../unanswered/:messageId` | owner | Take a question off the "could not answer" list |
 | `.../whatsapp`, `/:id/check`, `DELETE /:id` | owner | Connect, check, disconnect |
 | `admin`, `admin/config`, `admin/credits`, `admin/support/...`, `admin/jobs/:id/retry` | platform admin | |
 | `admin/simulate/:phoneNumberId` | platform admin | Pretend customer; only with `CONCIERGE_WA_PROVIDER=fake`, which production refuses |

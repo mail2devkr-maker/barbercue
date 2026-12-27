@@ -37,7 +37,7 @@ sequenceDiagram
 ## Rules the assistant cannot break
 
 - The salon comes from the page or from Meta's verified number id, never from what somebody writes.
-- The AI model has reading tools, `start_booking` and `handover`. It has no tool that books, cancels, pays,
+- The AI model has reading tools, `start_booking`, `open_screen` (shows the same live step a button opens) and `handover`. It has no tool that books, cancels, pays,
   discounts or reads the database.
 - A booking, move or cancel needs the customer's yes to one stored proposal. The proposal has an id and an
   end time, works once, and is checked again before it is carried out.
@@ -56,7 +56,7 @@ database all day. A job is claimed with a lock, so more than one server can run.
 
 ## Cost and size
 
-- The fixed rules cost nothing. Free sentences (more than five words) and anything they cannot read go to the
+- The fixed rules cost nothing. Everything that is not plainly one of those words goes to the
   model with up to four earlier messages: no customer record, phone number or older chat.
 - Limits: answers per salon per month, messages per chat per day, model calls per chat per day, one daily limit in
   USD for all of FastQue, and the owner's own monthly limit. At a limit the fixed rules or a person take over.

@@ -34,7 +34,7 @@ message, an approved template and, for offers, the customer's agreement.
 - WhatsApp through Meta's official Cloud API: connect in a Meta window, keep using the WhatsApp Business app
   (coexistence), several branches on one number, text, buttons, lists, photos, voice notes, delivery status,
   retry, duplicates, disconnect, health check, templates.
-- Owner: live chats and takeover, results, settings, own answers, own styles, limits, questions about own figures.
+- Owner: live chats and takeover, results, settings, own answers, questions it could not answer, own styles, limits, questions about own figures.
   In the Android and iOS app: chats and takeover, results, on/off, main settings, WhatsApp status.
 - Admin: numbers, cost, misuse, rollout, features, limits, WhatsApp prices, extra credits, FastQue support chats.
 - Customer: account page to switch memory on or off, link WhatsApp, stop offers, delete chats.

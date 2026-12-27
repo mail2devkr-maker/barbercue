@@ -34,6 +34,43 @@ describe('what the AI may say', () => {
       ),
     ).toBeNull();
   });
+  it('may not put a price beside the wrong service', () => {
+    const list =
+      '[{"id":"1","name":"Beard Trim","price":100},{"id":"2","name":"Haircut","price":250}]';
+    const at = (t: string, extra = '') => why(t, list + extra);
+    expect(at('Our cheapest is a Beard Trim for ₹250.')).toBe('wrong_price');
+    expect(at('Haircut ₹100 aur Beard Trim ₹250.')).toBe('wrong_price');
+    expect(at('Haircut for ₹250 or a Beard Trim for ₹100.')).toBeNull();
+    expect(at('₹250 mein Haircut ya ₹100 mein Beard Trim.')).toBeNull();
+    expect(at('Haircut aur Beard Trim ₹350.', '{"total":350}')).toBeNull();
+  });
+  it('may not invent what a record does not say', () => {
+    expect(why('Our team is very gentle with children.')).toBe('staff_claim');
+    expect(why('Prices are the same every day of the week.')).toBe(
+      'unverified_facility',
+    );
+    expect(why('FastQue is completely free to use.')).toBe(
+      'unverified_facility',
+    );
+    expect(why('We do not have parking.')).toBe('unverified_facility');
+    expect(why('No problem, we have parking.')).toBe('unverified_facility');
+    expect(
+      why('हाँ, पार्किंग है।', '[{"question":"Is there parking?"}]'),
+    ).toBeNull();
+    expect(
+      why(
+        'यहाँ वाई-फाई नहीं है।',
+        '[{"question":"ac and wifi","answer":"no"}]',
+      ),
+    ).toBeNull();
+    expect(why('क्ष마 कीजिए।')).toBe('other_script');
+  });
+  it('may give common grooming advice with a usual interval', () => {
+    expect(
+      why('For short hair, a cut every 3 to 4 weeks is usual.'),
+    ).toBeNull();
+    expect(why('Your slot is in 4 weeks.')).toBe('unverified_number:4');
+  });
   it('tells "we offer a service" from "we have an offer"', () => {
     expect(why('We offer a Hair Spa.', '[{"name":"Hair Spa"}]')).toBeNull();
     expect(why('We have a big offer today.')).toBe('unverified_offer');

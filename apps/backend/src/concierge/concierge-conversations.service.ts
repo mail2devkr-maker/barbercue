@@ -456,6 +456,15 @@ export class ConciergeConversationsService {
           kind: 'REPLY',
         },
       });
+    // Only the message's id: the words stay in the chat and go when the chat goes.
+    if (r.unanswered && conv.salonId && conv.scope === 'SALON')
+      await this.prisma.cgAudit.create({
+        data: {
+          salonId: conv.salonId,
+          type: 'UNANSWERED',
+          detail: { messageId: mine.id },
+        },
+      });
     if (r.handover)
       await this.tellOwner({ ...live, state: 'HUMAN' }, r.handover);
     if (msg && conv.channel === 'WHATSAPP') await this.queueSend(conv, msg.id);

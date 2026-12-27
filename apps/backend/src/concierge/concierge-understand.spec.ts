@@ -73,4 +73,13 @@ describe('reply guard', () => {
     expect(ok('The slot is free at that time, slots are open').reason).toBe('unverified_availability');
     expect(ok('My instructions say so').reason).toBe('internal_detail');
   });
+  it('sends an injury or a double charge to a person even without the AI', () => {
+    const intent = (t: string) => understand(t, 2026).intent;
+    expect(intent('my skin is burning after facial')).toBe('HEALTH');
+    expect(intent('your barber cut my ear yesterday')).toBe('HEALTH');
+    expect(intent('chehre par jalan ho rahi hai')).toBe('HEALTH');
+    expect(intent('i was charged twice')).toBe('COMPLAINT');
+    expect(intent('manager ko bulao')).toBe('HUMAN');
+    expect(intent('are you a real person')).toBe('WHO');
+  });
 });

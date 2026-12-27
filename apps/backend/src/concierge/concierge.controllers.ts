@@ -350,6 +350,7 @@ export class ConciergeOwnerController {
       photos,
       branches,
       cfg,
+      unanswered,
     ] = await Promise.all([
       this.config.settings(s),
       this.config.inRollout(s),
@@ -378,6 +379,7 @@ export class ConciergeOwnerController {
         take: 9,
       }),
       this.config.config(),
+      this.insights.unanswered(s),
     ]);
     return {
       settings,
@@ -386,6 +388,7 @@ export class ConciergeOwnerController {
       platformFeatures: cfg.features,
       whatsapp: { setup: this.wa.setup(), accounts },
       faqs,
+      unanswered,
       styles,
       services: services.map((x) => ({ id: x.id, name: x.name })),
       photos,
@@ -532,6 +535,15 @@ export class ConciergeOwnerController {
     await this.ok(u, s);
     await this.prisma.cgFaq.deleteMany({ where: { id, salonId: s } });
     return { ok: true };
+  }
+  @Delete('unanswered/:messageId')
+  async dropUnanswered(
+    @CurrentUser() u: User,
+    @Param('salonId', ParseUUIDPipe) s: string,
+    @Param('messageId', ParseUUIDPipe) id: string,
+  ) {
+    await this.ok(u, s);
+    return this.insights.dropUnanswered(s, id);
   }
   @Post('styles')
   async addStyle(

@@ -5,7 +5,7 @@ Run on 26 December 2026 on Windows with Node 24, a throwaway PostgreSQL database
 | Check | Result |
 | --- | --- |
 | Server, all unit tests | 3,142 passed, 42 skipped, 0 failed |
-| Concierge end to end, real application and database | 56 of 56 |
+| Concierge end to end, real application and database | 60 of 60 |
 | Shared rules | 993 passed |
 | Website, all tests | 1,923 passed, 5 failed. The same 5 (`ArrivalAlertOverlay.test.jsx`) fail without this change |
 | App, all tests (3 of them for the Concierge screens) | 876 passed, 0 failed |
@@ -22,7 +22,7 @@ and answer by the owner, all owner tabs, admin pages, account page; light and da
 ## Not tested
 
 - A real WhatsApp number, Meta's sign-up window, real templates or real charges.
-- A real AI model at scale: only the small sample below. Automatic tests use a stand-in.
+- A real AI model with real customers: only the question sets below. Automatic tests use a stand-in.
 - Real voice notes with the private speech service.
 - The app on a real phone; its screens were tested by program only.
 - Many people at once (load), and an outside security test.
@@ -48,3 +48,19 @@ greeting; the booking answer did not name the service; it said a Hair Spa includ
 or contents not in the salon's own service list or description is now refused).
 
 This was a small hand-read sample, not a quality measurement.
+
+### Question set
+
+`apps/backend/test/fixtures/concierge-questions.json` holds 175 questions in English, Hindi and Hinglish: prices, needs, things
+the salon does not do, booking, own bookings, rules, place, hours, queue, staff, style, offers, trouble, small talk, off-topic,
+tricks and FastQue itself. `apps/backend/scripts/ask-concierge-questions.cjs` asks them with the real model.
+
+| 135 questions | Expected answer | "I am not sure" |
+| --- | --- | --- |
+| Before (word rules first) | 111 | 16 |
+| After, two full runs | 134 and 131 | 0 and 3 |
+
+40 more questions, written after the changes, all got a usable answer; one (a group of 7) was improved afterwards.
+Answers differ a little from run to run. The word check is loose, so the answers were also read by hand; that is how wrong
+prices and friendly inventions ("our team is very gentle") were found. Those are now refused before the customer sees them.
+A refused answer gets one second try. Average cost: about $0.0011 per AI answer.

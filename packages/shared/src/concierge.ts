@@ -46,6 +46,7 @@ export const CONCIERGE_HANDOVER_LABEL: Record<string, { en: string; hi: string }
   ASKED_FOR_PERSON: { en: "Asked for a person", hi: "इंसान से बात करना चाहते हैं" },
   COMPLAINT: { en: "Has a complaint", hi: "शिकायत है" },
   GROUP_BOOKING: { en: "Wants to book for a group", hi: "ग्रुप की बुकिंग चाहते हैं" },
+  HEALTH: { en: "A health question", hi: "सेहत से जुड़ा सवाल" },
   AI_UNSURE: { en: "The assistant could not answer", hi: "असिस्टेंट जवाब नहीं दे पाया" },
   WAITING: { en: "Wrote again and is waiting", hi: "फिर लिखा है और इंतज़ार कर रहे हैं" },
 };

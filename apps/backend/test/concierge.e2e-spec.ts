@@ -455,6 +455,43 @@ maybe('FastQue AI Concierge (real AppModule, disposable PostgreSQL)', () => {
       expect(r.text).toMatch(/^I do not know/);
       expect(r.actions[0].label).toBe('Talk to a person');
     });
+    it('opens the real step when it understands what is wanted', async () => {
+      const c = await open(ids.Main, 'cust');
+      const m = script({ tool: 'open_screen', input: { screen: 'my_bookings' } }, { text: 'ok' });
+      const r = await tell(c, { text: 'i forgot what time i am supposed to come' });
+      expect(m.doGenerateCalls.length).toBeGreaterThan(0);
+      expect(r.text).toMatch(/booking/i);
+      expect(r.text).not.toBe('ok');
+    });
+    it('gets one second try with the reason, and then the fixed answer', async () => {
+      const c = await open(ids.Main);
+      const m = script({ text: 'We have free parking for you.' }, { text: 'I do not know about that. Shall I ask a person?' });
+      expect((await tell(c, { text: 'where can i keep my scooter meanwhile' })).text).toMatch(/^I do not know/);
+      expect(JSON.stringify(m.doGenerateCalls[1].prompt)).toContain('was_refused_because');
+    });
+    it('dry hair that is "kharab" is not a complaint, money back is', async () => {
+      const c = await open(ids.Main);
+      script({ tool: 'list_services', input: {} }, { text: 'Haircut ₹250 mein ho sakta hai.' });
+      expect((await tell(c, { text: 'mere baal kharab ho gaye hain dhoop se' })).text).toMatch(/^Haircut/);
+      const m = script({ text: 'x' });
+      expect((await tell(c, { text: 'mujhe refund chahiye abhi ke abhi' })).text).toMatch(/maafi/);
+      expect(m.doGenerateCalls).toHaveLength(0);
+    });
+    it('puts what it could not answer on the owner list until it is answered or ignored', async () => {
+      const list = async () => (await api('get', `concierge/salons/${ids.Main}`, 'owner')).body.unanswered as { id: string; question: string; times: number }[];
+      const q = `do you have a play corner for toddlers ${run}`;
+      script({ text: 'I do not know about that. Shall I ask a person?' });
+      for (let i = 0; i < 2; i++) await tell(await open(ids.Main), { text: q });
+      const row = (await list()).find((x) => x.question === q)!;
+      expect(row.times).toBe(2);
+      expect((await api('delete', `concierge/salons/${ids.Other}/unanswered/${row.id}`, 'owner2')).status).toBe(404);
+      const made = await api('post', `concierge/salons/${ids.Main}/faqs`, 'owner', { question: q, answer: 'Yes, by the window.' });
+      expect((await list()).some((x) => x.question === q)).toBe(false);
+      await api('delete', `concierge/salons/${ids.Main}/faqs/${made.body.id}`, 'owner');
+      expect((await list()).some((x) => x.question === q)).toBe(true);
+      expect((await api('delete', `concierge/salons/${ids.Main}/unanswered/${row.id}`, 'owner')).status).toBe(200);
+      expect((await list()).some((x) => x.question === q)).toBe(false);
+    });
     it('is not asked at all when a message tries to give it orders', async () => {
       const c = await open(ids.Main);
       const m = script({ text: 'Sure.' });

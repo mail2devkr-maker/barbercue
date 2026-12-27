@@ -15,7 +15,7 @@ interface Faq { id: string; question: string; answer: string; approved: boolean 
 interface Style { id: string; name: string; kind: string; serviceIds: string[]; approved: boolean }
 interface Overview {
   settings: ConciergeSettingsDto; inRollout: boolean; flags: ConciergeFlags; platformFeatures: Record<ConciergeFeature, boolean>; whatsapp: { setup: WaSetup; accounts: ConciergeWaAccountDto[] };
-  faqs: Faq[]; styles: Style[]; services: { id: string; name: string }[]; photos: { id: string; url: string; altText: string | null }[]; branches: { id: string; name: string }[];
+  faqs: Faq[]; unanswered: { id: string; question: string; times: number }[]; styles: Style[]; services: { id: string; name: string }[]; photos: { id: string; url: string; altText: string | null }[]; branches: { id: string; name: string }[];
 }
 interface Month { replies: number; replyLimit: number; tokens: number; modelPaise: number; whatsappPaise: number; whatsappMessages: number; whatsappUnpriced: number; totalPaise: number; budgetPaise: number | null }
 type Insight = ConciergeNumbers & { month: Month; trendingStyles: { name: string; customers: number }[]; minStyleCustomers: number };
@@ -135,12 +135,16 @@ function Answers({ o, base, act }: { o: Overview; base: string; act: Act }) {
   return (
     <div className={s.grid}>
       <section className={s.box}><h2>{f.id ? "Change this answer" : "Add an answer"}</h2>
-        <p className={s.muted}>The assistant repeats these words exactly. It never answers from its own guess.</p>
+        <p className={s.muted}>The assistant answers from these words, also when a customer asks in another way or language. It never answers from its own guess.</p>
         <label className={s.field}>Question<input className={s.input} maxLength={200} value={f.question ?? ""} onChange={(e) => setF({ ...f, question: e.target.value })} placeholder="Is there parking?" /></label>
-        <label className={s.field}>Answer<textarea className={s.input} rows={3} maxLength={700} value={f.answer ?? ""} onChange={(e) => setF({ ...f, answer: e.target.value })} /></label>
+        <label className={s.field}>Answer<textarea id="cg-answer" className={s.input} rows={3} maxLength={700} value={f.answer ?? ""} onChange={(e) => setF({ ...f, answer: e.target.value })} /></label>
         <label className={s.check}><input type="checkbox" checked={f.approved ?? true} onChange={(e) => setF({ ...f, approved: e.target.checked })} /> Use it now</label>
         <div className={s.actions}><button type="button" className={`${s.btn} ${s.primary}`} disabled={!f.question?.trim() || !f.answer?.trim()} onClick={() => void save()}>Save</button>{f.id && <button type="button" className={s.btn} onClick={() => setF({})}>Cancel</button>}</div>
       </section>
+      {o.unanswered.length > 0 && <section className={s.box}><h2>Questions it could not answer</h2>
+        <p className={s.muted}>Asked by customers in the last 30 days. Answer once, and the assistant uses your answer from then on, in the customer&apos;s language.</p>
+        {o.unanswered.map((q) => <div key={q.id} className={s.card}><span>{q.question}{q.times > 1 && <span className={s.muted}> · asked {q.times} times</span>}</span><div className={s.actions}><button type="button" className={s.btn} onClick={() => { setF({ question: q.question }); document.getElementById("cg-answer")?.focus(); }}>Answer</button><button type="button" className={s.btn} onClick={() => void act(() => cgApi(`${base}/unanswered/${q.id}`, "DELETE"), "Removed.")}>Ignore</button></div></div>)}
+      </section>}
       {o.faqs.map((q) => <section key={q.id} className={s.box}><div className={s.between}><h2>{q.question}</h2>{!q.approved && <span className={s.badge}>Not used</span>}</div><p className={s.muted}>{q.answer}</p><div className={s.actions}><button type="button" className={s.btn} onClick={() => setF(q)}>Change</button><button type="button" className={s.btn} onClick={() => { if (window.confirm("Delete this answer?")) void act(() => cgApi(`${base}/faqs/${q.id}`, "DELETE"), "Deleted."); }}>Delete</button></div></section>)}
     </div>
   );

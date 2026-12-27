@@ -25,6 +25,7 @@ export type Intent =
   | 'FIND_SALON'
   | 'HUMAN'
   | 'COMPLAINT'
+  | 'HEALTH'
   | 'STOP'
   | 'START'
   | 'WHO'
@@ -46,7 +47,7 @@ export interface Understood {
 const W = (words: string) => new RegExp(`(?:^|\\s)(?:${words})(?=\\s|$)`, 'u');
 
 const HINGLISH = W(
-  'hai|hain|kya|kitna|kitne|kitni|karna|karni|karo|kar|chahiye|chahie|mujhe|mera|meri|mere|aap|aaj|kal|parso|baje|nahi|nahin|haan|ka|ki|ke|ko|se|batao|dikhao|bhai|kaise|kab|kahan|sakta|sakte|sakti|hoga|wala|wali|abhi|liye',
+  'hai|hain|kya|kitna|kitne|kitni|karna|karni|karo|kar|chahiye|chahie|mujhe|mera|meri|mere|aap|aaj|kal|parso|baje|nahi|nahin|haan|ka|ki|ke|ko|se|batao|dikhao|bhai|kaise|kab|kahan|sakta|sakte|sakti|hoga|wala|wali|abhi|liye|kiya|tumne|aapne|bahut|raha|rahi|rahe|milega|milta|karte|karwana|chalega|koi|sirf|paise|yahan|bataiye',
 );
 
 /** Null when the words do not settle it (a number, "ok", a button): keep the language already in use. */
@@ -63,21 +64,28 @@ export function detectLanguage(raw: string): ConciergeLanguage | null {
 // person beats everything else, and a complaint is never answered with a price list.
 const RULES: Array<[Intent, RegExp]> = [
   [
+    'WHO',
+    W(
+      'are you (?:a )?(?:bot|robot|human|real|ai)|who are you|is this a bot|kaun ho|aap kaun|robot ho|bot ho|आप कौन|कौन हो|रोबोट',
+    ),
+  ],
+  [
     'HUMAN',
     W(
-      'connect (?:me |us )?(?:to|with)|(?:contact|call|message|reach|meet) (?:the |your )?(?:owner|manager|salon|shop)|(?:want|need) (?:the |a |to talk to )?(?:owner|manager|person)|(?:talk|speak|chat) (?:to|with) (?:the |a |your )?(?:owner|manager|person|staff|salon|someone)|human|real person|agent|representative|call me|callback|call back|talk to (?:a |the )?(?:person|owner|someone|staff|manager)|speak to (?:a |the )?(?:person|owner|someone|staff|manager)|owner se baat|kisi se baat|insaan|insan|baat karni hai|baat karna hai|baat karao|baat karwao|मालिक से बात|किसी से बात|बात करनी है|बात कराओ|इंसान',
+      'connect (?:me |us )?(?:to|with)|(?:contact|call|message|reach|meet) (?:the |your )?(?:owner|manager|salon|shop)|(?:want|need) (?:the |a |to talk to )?(?:owner|manager|person)|(?:talk|speak|chat) (?:to|with) (?:the |a |your )?(?:owner|manager|person|staff|salon|someone)|human|real person|agent|representative|call me|callback|call back|talk to (?:a |the )?(?:person|owner|someone|staff|manager)|speak to (?:a |the )?(?:person|owner|someone|staff|manager)|(?:owner|manager|malik) ko (?:bulao|bulaiye|bulado)|owner se baat|kisi se baat|insaan|insan|baat karni hai|baat karna hai|baat karao|baat karwao|मालिक से बात|किसी से बात|बात करनी है|बात कराओ|इंसान',
+    ),
+  ],
+  [
+    // Reaches a person even when the AI is off.
+    'HEALTH',
+    W(
+      'burning|bleeding|blood|infection|infected|allergy|allergic reaction|rash|rashes|swelling|swollen|wound|cut my (?:ear|skin|face|neck|head)|jal raha|jal rahi|jalan|khoon|soojan|sujan|kat gaya|जलन|जल रहा|जल रही|खून|सूजन|एलर्जी',
     ),
   ],
   [
     'COMPLAINT',
     W(
-      'complaint|complain|refund|worst|terrible|horrible|rude|cheated|fraud|unhappy|not happy|bad service|bad experience|disappointed|shikayat|bekar|bakwas|ghatiya|kharab|dhokha|paisa wapas|शिकायत|बेकार|घटिया|खराब|ख़राब|धोखा|पैसे वापस|रिफंड',
-    ),
-  ],
-  [
-    'WHO',
-    W(
-      'are you (?:a )?(?:bot|robot|human|real|ai)|who are you|is this a bot|kaun ho|aap kaun|robot ho|bot ho|आप कौन|कौन हो|रोबोट',
+      'complaint|complain|refund|charged twice|charged double|double charged|overcharged|ruined|nobody attended|ganda|gandi|worst|terrible|horrible|rude|cheated|fraud|unhappy|not happy|bad service|bad experience|disappointed|shikayat|bekar|bakwas|ghatiya|kharab|dhokha|paisa wapas|शिकायत|बेकार|घटिया|खराब|ख़राब|धोखा|पैसे वापस|रिफंड',
     ),
   ],
   [

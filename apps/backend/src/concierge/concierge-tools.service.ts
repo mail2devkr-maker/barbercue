@@ -472,6 +472,41 @@ export class ConciergeToolsService {
     return score >= 0.5 ? best : null;
   }
 
+  /** Everything the owner has answered, for the AI to read by meaning instead of by word. */
+  async answers(salonId: string) {
+    const rows = await this.prisma.cgFaq.findMany({
+      where: { salonId, approved: true },
+      orderBy: { updatedAt: 'desc' },
+      take: 100,
+      select: { id: true, question: true, answer: true },
+    });
+    return rows;
+  }
+
+  /** Everybody a customer could be given, whatever the service. */
+  async team(salonId: string) {
+    const seen = new Map<string, { id: string; name: string }>();
+    for (const s of (await this.services(salonId)).slice(0, 12))
+      for (const p of await this.staff(salonId, [s.id])) seen.set(p.id, p);
+    return [...seen.values()].slice(0, 20);
+  }
+
+  async payment(salonId: string) {
+    const p = await this.prisma.salonPaymentPolicy.findUnique({
+      where: { salonId },
+      select: { prepaymentRequirement: true, prepaymentPercentage: true },
+    });
+    return {
+      advanceForOnlineBooking: {
+        NONE: 'not required',
+        OPTIONAL: 'optional',
+        PARTIAL: `${p?.prepaymentPercentage ?? 100}% of the total`,
+        FULL: 'full amount',
+      }[p?.prepaymentRequirement ?? 'NONE'],
+      waysToPay: 'not known here; see salon_answers',
+    };
+  }
+
   async styles(salonId: string, text = '') {
     const rows = await this.prisma.cgStyle.findMany({
       where: { salonId, approved: true },

@@ -134,6 +134,8 @@ export interface Reply {
   ctx?: Partial<Ctx>;
   /** New change waiting for a yes; null clears it. */
   pending?: Pending | null;
+  /** The question goes to the owner's list of things worth answering once. */
+  unanswered?: boolean;
 }
 export const reply = (text: string, extra: Partial<Reply> = {}): Reply => ({
   text,
