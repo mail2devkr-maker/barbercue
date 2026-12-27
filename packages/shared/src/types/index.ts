@@ -1743,6 +1743,10 @@ export const NOTIFICATION_TYPES = [
   "connect.message",
   "connect.update",
   "connect.urgent",
+  // FastQue AI Concierge (docs/concierge/): a chat that needs a person (owner side), and a reply or
+  // an opened time for the customer. No message text or customer detail in the push.
+  "concierge.handover",
+  "concierge.update",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -1774,6 +1778,7 @@ const CUSTOMER_ACTIVITY_TYPES: ReadonlySet<NotificationType> = new Set<Notificat
   "shop.order.updated",
   "connect.message",
   "connect.update",
+  "concierge.update",
 ]);
 
 export function isCustomerActivityType(type: string): boolean {

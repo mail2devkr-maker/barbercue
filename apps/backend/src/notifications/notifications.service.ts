@@ -94,6 +94,8 @@ const TYPE_CATEGORY: Record<NotificationType, NotificationCategory> = {
   'connect.message': NotificationCategory.BOOKING_UPDATES,
   'connect.update': NotificationCategory.BOOKING_UPDATES,
   'connect.urgent': NotificationCategory.BOOKING_UPDATES,
+  'concierge.handover': NotificationCategory.BOOKING_UPDATES,
+  'concierge.update': NotificationCategory.BOOKING_UPDATES,
 };
 
 // ---------- Auto-expiry (live-visit add-on mission, 17 Nov 2026) ----------

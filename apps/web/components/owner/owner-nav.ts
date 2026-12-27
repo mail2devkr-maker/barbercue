@@ -1,6 +1,6 @@
 import type { CapabilityMap, FeatureKey } from "../../lib/capabilities";
 import { isUsable } from "../../lib/capabilities";
-import { connectLinksEnabledFlag, homeServicesLinksEnabled, marketplacePublicLinksEnabled } from "../../lib/dashboard-flags";
+import { conciergeEnabled, connectLinksEnabledFlag, homeServicesLinksEnabled, marketplacePublicLinksEnabled } from "../../lib/dashboard-flags";
 import type { IconName } from "./icons";
 import { talentLinksEnabled } from "../../lib/dashboard-flags";
 
@@ -56,6 +56,10 @@ export const NAV_ITEMS: ReadonlyArray<NavItem> = [
   // FastQue Connect: booking chat. Staff see it too; the API only opens it for staff with a Connect grant.
   ...(connectLinksEnabledFlag()
     ? [{ id: "connect", label: "FastQue Connect", icon: "chat", group: "OPERATIONS", audience: "both", path: "connect", keywords: ["messages", "chat", "inbox", "whatsapp"] } satisfies NavItem]
+    : []),
+  // FastQue AI Concierge: website chat, WhatsApp, live inbox and its numbers. Owners only.
+  ...(conciergeEnabled()
+    ? [{ id: "concierge", label: "AI Concierge", icon: "chat", group: "OPERATIONS", audience: "owner", path: "concierge", keywords: ["whatsapp", "chatbot", "assistant", "ai", "inbox"] } satisfies NavItem]
     : []),
   // Connect Recruitment: hiring over Connect. Owners only; the API also allows Connect managers.
   ...(connectLinksEnabledFlag() && process.env.NEXT_PUBLIC_CONNECT_RECRUITMENT_ENABLED === "true"
@@ -150,6 +154,7 @@ const UNLISTED_PAGE_GROUPS: Readonly<Record<string, NavGroupId>> = {
   verification: "SHOP",
   sell: "SHOP",
   connect: "OPERATIONS",
+  concierge: "OPERATIONS",
   hiring: "OPERATIONS",
   "home-services": "OPERATIONS",
   "hire-staff": "TEAM",

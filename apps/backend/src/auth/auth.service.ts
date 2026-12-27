@@ -2070,6 +2070,7 @@ export class AuthService {
     }
 
     let avatarKeyToPurge = null as string | null;
+    let conciergePhotos: string[] = [];
     await this.prisma.$transaction(async (tx) => {
       const user = await tx.user.findUnique({
         where: { id: userId },
@@ -2101,6 +2102,15 @@ export class AuthService {
       await tx.customerRecentSalonView.deleteMany({ where: { userId } });
       await tx.salonCustomerInvite.deleteMany({ where: { person: userId } });
       await tx.slotWait.deleteMany({ where: { customerId: userId } });
+      // FastQue AI Concierge: chats, photos, remembered likes and joined WhatsApp numbers go too. A
+      // STOP choice made from a phone number stays, so the number is not messaged again.
+      conciergePhotos = (await tx.cgMessage.findMany({ where: { conversation: { customerId: userId }, imageKey: { not: null } }, select: { imageKey: true } })).map((m) => m.imageKey as string);
+      await tx.cgConversation.deleteMany({ where: { customerId: userId } });
+      await tx.cgWaLink.deleteMany({ where: { userId } });
+      await tx.cgLinkCode.deleteMany({ where: { userId } });
+      await tx.cgPreference.deleteMany({ where: { userId } });
+      await tx.cgConsent.deleteMany({ where: { contactKey: `user:${userId}` } });
+      await tx.cgBooking.updateMany({ where: { customerId: userId }, data: { customerId: null } });
       await tx.notificationPreference.deleteMany({ where: { userId } });
       await tx.notification.deleteMany({ where: { userId } });
       // A review owns optional customer-written content and the attached owner response. Neither
@@ -2154,6 +2164,8 @@ export class AuthService {
       });
     });
 
+    for (const key of conciergePhotos)
+      await this.moduleRef?.get(PrivateObjectStorageService, { strict: false })?.delete(key).catch(() => undefined);
     // The picture is a private object: remove it too (best effort, never blocks the completed deletion).
     if (avatarKeyToPurge) {
       try {

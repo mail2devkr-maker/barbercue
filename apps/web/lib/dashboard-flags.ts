@@ -89,3 +89,8 @@ export const MAP_TILE_ATTRIBUTION =
 export function payLinksEnabled(env: string | undefined = process.env.NEXT_PUBLIC_PAY_ENABLED): boolean {
   return env === "true";
 }
+
+/** FastQue AI Concierge: website chat, owner section and admin section (docs/concierge/). Keep OFF until the backend runs with CONCIERGE_ENABLED=true. */
+export function conciergeEnabled(env: string | undefined = process.env.NEXT_PUBLIC_CONCIERGE_ENABLED): boolean {
+  return env === "true";
+}
