@@ -180,6 +180,21 @@ describe('TipFlow', () => {
     expect(screen(r)).toContain('Your tip is paid.');
   });
 
+  it('an order from the phone app can only be paid here, with its own key', async () => {
+    serve({
+      'GET tips/guest/orders/o-1': order({ status: 'INITIATED' }),
+      'POST tips/guest/orders/o-1/retry': { order: order(), checkout, accessKey: null },
+      'POST tips/simulator/guest-orders/o-1/checkout': { handler: { razorpay_payment_id: 'p' } },
+      'POST tips/guest/orders/o-1/verify': order({ status: 'CONFIRMED' }),
+    });
+    const r = await mount(<TipFlow entry={{ kind: 'order', orderId: 'o-1', key: '1.k' }} />);
+    expect(buttons(r, 'No tip')).toHaveLength(0);
+    await press(r, '₹50');
+    await press(r, 'pay successfully');
+    expect(calls.every((c) => c.headers['x-tip-key'] === '1.k')).toBe(true);
+    expect(screen(r)).toContain('go back to the FastQue app');
+  });
+
   it('splits one amount between the chosen people without losing a paisa', async () => {
     serve({ 'GET tips/me/visit': visit({ people: [person(), person({ staffId: 's-2', name: 'Asha' }), person({ staffId: 's-3', name: 'Dev' })] }), 'POST tips/me/orders': { order: order({ status: 'CONFIRMED' }), checkout: null, accessKey: null } });
     const r = await mount(<TipFlow entry={mine} />);

@@ -220,6 +220,13 @@ export class TipsCustomerController {
   }
 
   @Throttle(PAYING)
+  @Post('orders/:id/web-pay')
+  @HttpCode(HttpStatus.OK)
+  webPay(@CurrentUser() user: AuthenticatedUser, @Param('id', uuid) orderId: string) {
+    return this.orders.webPay(orderId, user);
+  }
+
+  @Throttle(PAYING)
   @Post('orders/:id/verify')
   @HttpCode(HttpStatus.OK)
   verify(@CurrentUser() user: AuthenticatedUser, @Param('id', uuid) orderId: string, @Body(zod(payVerifyCheckoutSchema)) b: PayVerifyCheckoutInput) {

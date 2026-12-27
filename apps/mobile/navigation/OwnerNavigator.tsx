@@ -28,6 +28,8 @@ import { subscribeQueueArrivalNavigation } from '../lib/queue-push-navigation';
 import { OwnerArrivalPromptCoordinator } from '../components/owner/OwnerArrivalPromptCoordinator';
 import { statusBarStyleFor, useThemedStyles, useThemeTokens, type ThemeTokens } from '../lib/theme-mode';
 import { hiText } from '../lib/hi-text';
+import { isTipsEnabled } from '../lib/feature-flags';
+import { TipOfferHost } from '../components/tips/TipQr';
 import { useStudioEnabled } from '../lib/ai-studio';
 import { useAssistantEnabled } from '../lib/use-assistant-enabled';
 
@@ -94,6 +96,7 @@ function ownerMenuSections(hi: boolean, nav: () => TabNav | null, shopId: () => 
         { key: 'staff', label: L('Staff / Barbers', 'कर्मचारी / नाई'), onPress: section('staff') },
         { key: 'staff-schedule', label: L('Staff Schedule', 'टीम का शेड्यूल'), onPress: panel('schedule') },
         { key: 'team', label: L('Staff Performance', 'टीम का प्रदर्शन'), onPress: panel('team') },
+        ...(isTipsEnabled() ? [{ key: 'tips', label: L('Digital Tips', 'डिजिटल टिप'), onPress: shop('OwnerTips') }] : []),
       ],
     },
     {
@@ -160,6 +163,7 @@ export default function OwnerNavigator() {
       <OwnerPushNavigationBridge />
       <OwnerQueueArrivalPushBridge />
       <OwnerArrivalPromptCoordinator />
+      <TipOfferHost />
       <OwnerNavigatorGate />
     </SalonProvider>
   );

@@ -9,6 +9,7 @@ import { dateLocaleFor } from '../lib/date-locale';
 import { useLanguage } from '../lib/language-context';
 import { color, font, fontSize, lineHeightFor, radius, space } from '../lib/theme';
 import { Card, InlineError, Screen, SectionHeader, Skeleton } from '../components/ui';
+import { TipEntry } from '../components/tips/TipEntry';
 import type { BookingsStackParamList } from '../navigation/types';
 import { useThemedStyles, type ThemeTokens } from '../lib/theme-mode';
 
@@ -71,6 +72,7 @@ export default function InvoiceDetailScreen({ route }: Props) {
               </View>
             ))}
           </Card>
+          <TipEntry source={{ invoiceId: invoice.id }} />
           <Text style={styles.disclaimer}>Amounts reflect records entered by the salon. This app does not collect or infer payment.</Text>
         </>
       ) : null}

@@ -13,6 +13,7 @@ import type { DashboardAccountStackParamList } from '../../navigation/DashboardA
 import { TabBackButton } from '../../components/TabBackButton';
 import { useThemedStyles, type ThemeTokens } from '../../lib/theme-mode';
 import { hiText } from '../../lib/hi-text';
+import { useTipsOn } from '../../lib/tips';
 
 function roleLabel(t: UiStrings, role: string): string {
   const labels: Record<string, string> = {
@@ -38,6 +39,7 @@ export default function DashboardAccountScreen() {
   const selectedSalonId = useOptionalSalon()?.selectedSalonId ?? null;
   const { user, logout } = useAuth();
   const { t, language } = useLanguage();
+  const tips = useTipsOn();
 
   return (
     <Screen>
@@ -50,6 +52,7 @@ export default function DashboardAccountScreen() {
 
       <AssistantEntry onPress={() => navigation.navigate('Assistant', { salonId: selectedSalonId ?? undefined })} />
       <View style={styles.links}>
+        {tips && selectedSalonId && <Button title={readsHindi(language) ? hiText('मेरी टिप') : 'My Tips'} variant="outline" onPress={() => navigation.navigate('MyTips')} />}
         <Button title={readsHindi(language) ? hiText('मेरी प्रोफ़ाइल') : 'My profile'} variant="outline" onPress={() => navigation.navigate('MyProfile')} />
         {user?.roles.includes(Role.SALON_OWNER) && (
           <Button title={readsHindi(language) ? hiText('बुकिंग की आवाज़ और क्षेत्रीय घोषणाएँ') : 'Booking voice & regional announcements'} variant="outline" onPress={() => navigation.navigate('BookingVoice')} />

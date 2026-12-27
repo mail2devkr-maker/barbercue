@@ -10,6 +10,7 @@ import { requestOwnerArrivalPrompt } from '../lib/arrival-prompt';
 import { Screen, SectionHeader, Button, EmptyState, Skeleton } from '../components/ui';
 import { useThemedStyles, useThemeTokens, type ThemeTokens } from '../lib/theme-mode';
 import { hiText } from '../lib/hi-text';
+import { openTipNotice } from '../lib/tips';
 
 function timeAgo(t: UiStrings, iso: string): string {
   const ms = Date.now() - new Date(iso).getTime();
@@ -138,7 +139,7 @@ export default function NotificationsScreen({ onlyTypes }: Props = {}) {
             <EmptyState title={t.notifications} message={t.noNotifications} />
           ) : (
             items.map((n) => (
-              <Pressable key={n.id} onPress={() => markRead(n)} style={[styles.row, !n.readAt && styles.rowUnread]}>
+              <Pressable key={n.id} onPress={() => { markRead(n); openTipNotice(n); }} style={[styles.row, !n.readAt && styles.rowUnread]}>
                 <View style={styles.rowHead}>
                   {!n.readAt && <View style={styles.dot} />}
                   <Text style={[styles.title, !n.readAt && styles.titleUnread]}>

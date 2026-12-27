@@ -360,6 +360,31 @@ maybe('FastQue Digital Tips (real AppModule, simulator provider, disposable Post
     expect((await dashboard('rahul')).lifetime.paise).toBe(before.lifetime.paise + 5000);
   });
 
+  it('phone app: one order is handed to the web page with a short-lived key that opens nothing else', async () => {
+    const v = await visit({ by: 'rahul' });
+    const c = await create('cust', { queueEntryId: v.queueEntryId }, tipFor('rahul', 3000)).expect(201);
+    const id = c.body.order.id as string;
+    expect(c.body.accessKey).toBeNull();
+    await api('post', `tips/me/orders/${id}/web-pay`, 'cust2', {}).expect(404);
+    const { url } = (await api('post', `tips/me/orders/${id}/web-pay`, 'cust', {}).expect(200)).body as { url: string };
+    const [, kind, orderId, key] = /#(pay):([^:]+):(.+)$/.exec(url)!;
+    expect([kind, orderId]).toEqual(['pay', id]);
+    const h = { 'x-tip-key': key };
+    // Not for another order, not after its half hour, not without it.
+    const other = await create('cust2', { queueEntryId: (await visit({ by: 'rahul', who: 'cust2' })).queueEntryId }, tipFor('rahul', 3000)).expect(201);
+    await api('get', `tips/guest/orders/${other.body.order.id}`, null, undefined, h).expect(404);
+    await api('get', `tips/guest/orders/${id}`).expect(404);
+    await api('get', `tips/guest/orders/${id}`, null, undefined, { 'x-tip-key': `${Date.now() + 9e6}.${key.split('.')[1]}` }).expect(404);
+    const now = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 31 * 60_000);
+    await api('get', `tips/guest/orders/${id}`, null, undefined, h).expect(404);
+    now.mockRestore();
+    // The web page pays it as the same customer, who finds it in their own list.
+    await api('post', `tips/guest/orders/${id}/retry`, null, {}, h).expect(200);
+    await api('post', `tips/simulator/guest-orders/${id}/checkout`, null, { outcome: 'SUCCESS', method: 'upi' }, h).expect(200);
+    expect((await api('get', `tips/me/orders/${id}`, 'cust').expect(200)).body.status).toBe('CONFIRMED');
+    await api('post', `tips/me/orders/${id}/web-pay`, 'cust', {}).expect(409);
+  });
+
   it('a second tip needs a clear yes, and a cancelled one is not an earning', async () => {
     const { v } = await tipped('rahul', 2000);
     const src = { queueEntryId: v.queueEntryId };

@@ -31,6 +31,8 @@ export function TipLinkPage() {
       </div>
       {link === null || status === "loading" ? (
         <p className={s.muted}>{t("loading")}</p>
+      ) : link?.startsWith("pay:") ? (
+        <TipFlow key={link} entry={{ kind: "order", orderId: link.split(":")[1] ?? "", key: link.split(":")[2] ?? "" }} />
       ) : link ? (
         <TipFlow key={`${link}:${signedIn}`} entry={{ kind: "link", link, signedIn, channel: atBill ? "CHECKOUT" : "INVOICE_QR" }} />
       ) : (

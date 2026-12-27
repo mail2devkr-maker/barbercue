@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { TIP_STATUS_LABEL, formatTip, type TipDisputeReason, type TipOrderDto, type TipPaymentStatus } from "@barbercue/shared";
+import { TIP_DISPUTE_REASON_LABEL, TIP_DISPUTE_STATUS_LABEL, TIP_STATUS_LABEL, formatTip, type TipDisputeReason, type TipOrderDto, type TipPaymentStatus } from "@barbercue/shared";
 import { apiFetch, apiFetchBlob, ApiError } from "../../lib/api";
 import { useTipWords } from "../../lib/tips";
 import dash from "../customer-dashboard/dash.module.css";
@@ -12,22 +12,10 @@ import { StaffPhoto } from "./TipFlow";
 import s from "./tips.module.css";
 
 interface Page { totalPaise: number; items: TipOrderDto[]; nextCursor: string | null }
-export interface MyDispute { id: string; allocationId: string; reason: TipDisputeReason; status: "OPEN" | "IN_REVIEW" | "RESOLVED" | "REJECTED"; answer: string | null; createdAt: string }
+export interface MyDispute { id: string; allocationId: string; reason: TipDisputeReason; status: keyof typeof TIP_DISPUTE_STATUS_LABEL; answer: string | null; createdAt: string }
 
-export const DISPUTE_REASONS: Record<TipDisputeReason, { en: string; hi: string }> = {
-  WRONG_PERSON: { en: "Wrong person", hi: "गलत व्यक्ति" },
-  NOT_RECEIVED: { en: "Money not received", hi: "पैसा नहीं मिला" },
-  WRONG_AMOUNT: { en: "Wrong amount", hi: "गलत रकम" },
-  DUPLICATE: { en: "Paid twice", hi: "दो बार भुगतान" },
-  ACCOUNT_PROBLEM: { en: "Problem with the account", hi: "खाते में समस्या" },
-  OTHER: { en: "Something else", hi: "कुछ और" },
-};
-export const DISPUTE_STATUS: Record<MyDispute["status"], { en: string; hi: string }> = {
-  OPEN: { en: "Sent to FastQue", hi: "FastQue को भेजा गया" },
-  IN_REVIEW: { en: "FastQue is checking", hi: "FastQue जाँच रहा है" },
-  RESOLVED: { en: "Solved", hi: "हल हो गया" },
-  REJECTED: { en: "Closed", hi: "बंद" },
-};
+export const DISPUTE_REASONS = TIP_DISPUTE_REASON_LABEL;
+export const DISPUTE_STATUS = TIP_DISPUTE_STATUS_LABEL;
 
 const tone = (st: TipPaymentStatus) => (st === "CONFIRMED" ? dash.badgeGreen : st === "FAILED" ? dash.badgeRed : st === "UNVERIFIED" || st === "PENDING" ? dash.badgeAmber : dash.badgeNavy);
 const when = (iso: string) => new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });

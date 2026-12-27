@@ -31,6 +31,7 @@ import { TabBackButton } from '../components/TabBackButton';
 import { useThemedStyles, type ThemeTokens } from '../lib/theme-mode';
 import { Icon3D, ICON_ART } from '../components/dashboard/Icon3D';
 import { hiText } from '../lib/hi-text';
+import { useTipsOn } from '../lib/tips';
 
 type Nav = CompositeNavigationProp<
   NativeStackNavigationProp<AccountStackParamList, 'Account'>,
@@ -50,6 +51,7 @@ export default function AccountScreen() {
   // so a change here is also what a signed-out visitor's earlier choice already set, and vice
   // versa; setLanguage still calls the identical PATCH auth/language this used to call inline.
   const { t, language, setLanguage } = useLanguage();
+  const tips = useTipsOn();
   const ROLE_LABELS: Record<string, string> = {
     [Role.CUSTOMER]: t.roleCustomerLabel,
     [Role.SALON_STAFF]: t.roleStaffLabel,
@@ -227,6 +229,12 @@ export default function AccountScreen() {
           <Icon3D glyph="⭐" tone="gold" size={38} style={styles.shortcutIcon} />
           <Text style={styles.shortcutTitle}>{readsHindi(language) ? hiText('मेरी समीक्षाएँ') : 'My reviews'}</Text>
         </Pressable>
+        {tips && (
+          <Pressable style={styles.shortcutCard} onPress={() => navigation.navigate('TipsGiven')} accessibilityRole="button">
+            <Icon3D glyph="💝" tone="pink" size={38} style={styles.shortcutIcon} />
+            <Text style={styles.shortcutTitle}>{readsHindi(language) ? hiText('मेरी दी हुई टिप') : 'My Tips Given'}</Text>
+          </Pressable>
+        )}
         <Pressable style={styles.shortcutCard} onPress={() => navigation.navigate('BookingsTab', { screen: 'MyInvoices' })} accessibilityRole="button">
           <Icon3D glyph="🧾" tone="green" size={38} style={styles.shortcutIcon} />
           <Text style={styles.shortcutTitle}>My invoices</Text>

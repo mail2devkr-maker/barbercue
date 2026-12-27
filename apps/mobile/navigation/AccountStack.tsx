@@ -6,6 +6,8 @@ import NotificationsScreen from '../screens/NotificationsScreen';
 import CustomerDashboardScreen from '../screens/CustomerDashboardScreen';
 import RecentlyViewedScreen from '../screens/RecentlyViewedScreen';
 import MyReviewsScreen from '../screens/MyReviewsScreen';
+import TipScreen from '../screens/tips/TipScreen';
+import TipsGivenScreen from '../screens/tips/TipsGivenScreen';
 import MyProfileScreen from '../screens/MyProfileScreen';
 import CreditsHistoryScreen from '../screens/CreditsHistoryScreen';
 import RegisterShopScreen from '../screens/RegisterShopScreen';
@@ -30,7 +32,7 @@ import { isCustomerActivityType, readsHindi } from '@barbercue/shared';
 import { useStackOptions } from './screenOptions';
 import { HomeHeaderButton } from './HomeHeaderButton';
 import { useLanguage } from '../lib/language-context';
-import { isCreditsEnabled } from '../lib/feature-flags';
+import { isCreditsEnabled, isTipsEnabled } from '../lib/feature-flags';
 import type { AccountStackParamList } from './types';
 import SecurityScreen from '../screens/SecurityScreen';
 import { hiText } from '../lib/hi-text';
@@ -67,6 +69,8 @@ export default function AccountStack() {
       <Stack.Screen name="RecentlyViewed" component={RecentlyViewedScreen} options={{ title: 'Recently viewed' }} />
       <Stack.Screen name="MyProfile" component={MyProfileScreen} options={{ title: 'My profile' }} />
       <Stack.Screen name="MyReviews" component={MyReviewsScreen} options={{ title: 'My reviews' }} />
+      {isTipsEnabled() && <Stack.Screen name="Tip" component={TipScreen} options={{ title: L('Tip your stylist', 'अपने स्टाइलिस्ट को टिप दें') }} />}
+      {isTipsEnabled() && <Stack.Screen name="TipsGiven" component={TipsGivenScreen} options={{ title: L('My Tips Given', 'मेरी दी हुई टिप') }} />}
       <Stack.Screen name="IssueDropBox" component={IssueDropBoxScreen} options={{ title: 'Issue DropBox' }} />
       {/* Google Play release gate (see lib/feature-flags.ts): the route itself is unregistered in
           the production build, not just hidden from menus — navigation.navigate('CreditsHistory')

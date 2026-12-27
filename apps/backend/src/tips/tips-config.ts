@@ -60,6 +60,24 @@ export function isGuestOrderKey(orderId: string, key: string | undefined): boole
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
+const HANDOFF_MS = 30 * 60_000;
+const handoffSign = (orderId: string, customerId: string, until: string) =>
+  createHmac('sha256', keyFor('fastque-tip-handoff-v1')).update(`${orderId}:${customerId}:${until}`).digest('base64url');
+
+/** Lets a customer of the phone app pay their own order on the web page: this order only, for half an hour. */
+export function handoffKey(orderId: string, customerId: string): string {
+  const until = String(Date.now() + HANDOFF_MS);
+  return `${until}.${handoffSign(orderId, customerId, until)}`;
+}
+
+export function isHandoffKey(orderId: string, customerId: string, key: string | undefined): boolean {
+  const [until, sign] = (key ?? '').split('.');
+  if (!sign || !/^\d{13}$/.test(until) || Number(until) < Date.now()) return false;
+  const a = Buffer.from(handoffSign(orderId, customerId, until));
+  const b = Buffer.from(sign);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 /** Same UPI ID, same value; useless without the key. */
 export function vpaFingerprint(vpa: string): string {
   return createHmac('sha256', keyFor('fastque-tip-vpa-v1')).update(vpa.trim().toLowerCase()).digest('hex');
@@ -78,3 +96,4 @@ export function newTipReference(): string {
 export function tipLinkUrl(token: string): string {
   return `${(process.env.WEB_BASE_URL?.trim() || 'https://fastque.com').replace(/\/+$/, '')}/tip#${token}`;
 }
+export const tipHandoffUrl = (orderId: string, customerId: string): string => tipLinkUrl(`pay:${orderId}:${handoffKey(orderId, customerId)}`);

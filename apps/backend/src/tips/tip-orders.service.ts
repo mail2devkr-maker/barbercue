@@ -24,7 +24,7 @@ import { TipDestinationsService } from './tip-destinations.service';
 import { TipNotifyService } from './tip-notify.service';
 import { TipSettingsService, type TipConfig } from './tip-settings.service';
 import { TipVisitsService, payableStaff, type TipSource, type TipVisitFull } from './tip-visits.service';
-import { guestOrderKey, isGuestOrderKey, newTipReference, tipConflict, tipError, tipNotFound, trackedTipsPossible } from './tips-config';
+import { guestOrderKey, isGuestOrderKey, isHandoffKey, tipHandoffUrl, newTipReference, tipConflict, tipError, tipNotFound, trackedTipsPossible } from './tips-config';
 
 /** A second tip to the same person this soon needs a clear yes. */
 const DUPLICATE_MINUTES = 10;
@@ -39,6 +39,7 @@ type Person = TipPersonDto & { destination: TipDestination | null };
 
 /** A guest acts only on the one order they made. */
 export const guestActor = (orderId: string): AuthenticatedUser => ({ id: `guest:${orderId}`, roles: [] }) as unknown as AuthenticatedUser;
+const payerOf = (o: { id: string; customerId: string | null }): AuthenticatedUser => (o.customerId ? ({ id: o.customerId, roles: [] } as unknown as AuthenticatedUser) : guestActor(o.id));
 
 /**
  * The one way to tip, whichever screen it starts from. The server works out who can be tipped, the
@@ -255,14 +256,14 @@ export class TipOrdersService {
 
   /** Opens (or resumes) the payment of an order that is not paid yet. */
   private async start(order: OrderFull, user: AuthenticatedUser | null): Promise<TipOrderCreatedDto> {
-    const accessKey = user ? null : guestOrderKey(order.id);
+    const accessKey = order.customerId ? null : guestOrderKey(order.id);
     const payable = [...TIP_OPEN_STATUSES, 'FAILED', 'EXPIRED'].includes(order.status);
     if (!payable) return { order: await this.dto(order.id), accessKey, checkout: null };
     if (order.method === 'DIRECT_UPI') {
       await this.setInitiated(order.id, null);
       return { order: await this.dto(order.id, true), accessKey, checkout: null };
     }
-    const checkout = await this.intents.createIntent(user ?? guestActor(order.id), { purpose: 'STAFF_TIP', referenceId: order.id, kind: 'FULL' }, `tip-${randomUUID()}`);
+    const checkout = await this.intents.createIntent(user ?? payerOf(order), { purpose: 'STAFF_TIP', referenceId: order.id, kind: 'FULL' }, `tip-${randomUUID()}`);
     await this.setInitiated(order.id, checkout.intentId);
     return { order: await this.dto(order.id), accessKey, checkout };
   }
@@ -280,10 +281,10 @@ export class TipOrdersService {
 
   // ---------------------------------------------------------------- one order
 
-  /** The signed-in customer's own order, or the guest's with the key given when it was made. */
+  /** The signed-in customer's own order, the guest's with its key, or the app customer's on the web page with a short-lived one. */
   private async own(orderId: string, user: AuthenticatedUser | null, accessKey: string | undefined): Promise<OrderFull> {
     const o = await this.prisma.tipOrder.findUnique({ where: { id: orderId }, include: orderInclude });
-    const mine = o && (user ? o.customerId === user.id : !o.customerId && isGuestOrderKey(o.id, accessKey));
+    const mine = o && (user ? o.customerId === user.id : o.customerId ? isHandoffKey(o.id, o.customerId, accessKey) : isGuestOrderKey(o.id, accessKey));
     if (!mine) throw tipNotFound();
     return o;
   }
@@ -291,6 +292,13 @@ export class TipOrdersService {
   async get(orderId: string, user: AuthenticatedUser | null, accessKey?: string): Promise<TipOrderDto> {
     await this.own(orderId, user, accessKey);
     return this.dto(orderId);
+  }
+
+  /** The phone app takes no payments itself: it opens this order on the web page, paid as the same customer. */
+  async webPay(orderId: string, user: AuthenticatedUser): Promise<{ url: string }> {
+    const o = await this.own(orderId, user, undefined);
+    if (o.confirmedAt || o.method !== 'PROVIDER') throw tipConflict('This tip has no payment to open.');
+    return { url: tipHandoffUrl(o.id, user.id) };
   }
 
   /** Try a failed or unfinished payment again. Everything that made it allowed is checked again. */
@@ -301,7 +309,7 @@ export class TipOrdersService {
     const { config, active } = await this.settings.salon(o.salonId);
     const reason = await this.closedReason(visit, active, config);
     if (reason) throw tipConflict(reason, TipErrorCode.NOT_ELIGIBLE);
-    const people = await this.people(visit, config, user);
+    const people = await this.people(visit, config, user ?? payerOf(o));
     for (const a of o.allocations) {
       const p = people.find((x) => x.staffId === a.staffId);
       if (!p?.methods.includes(o.method)) throw tipConflict(`${a.staffName} cannot receive this tip right now.`, TipErrorCode.STAFF_NOT_READY);
@@ -314,7 +322,7 @@ export class TipOrdersService {
   async verify(orderId: string, input: PayVerifyCheckoutInput, user: AuthenticatedUser | null, accessKey?: string): Promise<TipOrderDto> {
     const o = await this.own(orderId, user, accessKey);
     if (!o.payIntentId) throw tipConflict('This tip has no payment to check.');
-    await this.intents.verifyCheckout(user ?? guestActor(o.id), o.payIntentId, input);
+    await this.intents.verifyCheckout(user ?? payerOf(o), o.payIntentId, input);
     return this.dto(orderId);
   }
 

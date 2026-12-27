@@ -58,13 +58,15 @@ export function useTipWords() {
 /** The customer's own visit, or the link from an invoice QR. */
 export type TipEntry =
   | { kind: "mine"; source: { bookingId?: string; queueEntryId?: string; invoiceId?: string }; channel: Exclude<TipChannel, "INVOICE_QR"> }
-  | { kind: "link"; link: string; signedIn: boolean; channel: Exclude<TipChannel, "DASHBOARD"> };
+  | { kind: "link"; link: string; signedIn: boolean; channel: Exclude<TipChannel, "DASHBOARD"> }
+  /** One order made in the phone app, opened here only to be paid. */
+  | { kind: "order"; orderId: string; key: string };
 
 const post = <T,>(path: string, body: unknown, headers: Record<string, string> = {}) => apiFetch<T>(path, { method: "POST", body: JSON.stringify(body), headers });
 
 /** Everything the tipping screen asks the server, whichever way the customer came in. */
 export function tipClient(entry: TipEntry) {
-  const guest = entry.kind === "link" && !entry.signedIn;
+  const guest = entry.kind === "order" || (entry.kind === "link" && !entry.signedIn);
   const orders = guest ? "tips/guest/orders" : "tips/me/orders";
   const headers = (key: string | null): Record<string, string> => (guest && key ? { "x-tip-key": key } : {});
   return {
@@ -72,11 +74,11 @@ export function tipClient(entry: TipEntry) {
     view: () =>
       entry.kind === "mine"
         ? apiFetch<TipVisitDto>(`tips/me/visit?${new URLSearchParams(entry.source as Record<string, string>)}`)
-        : post<TipVisitDto>(guest ? "tips/guest/visit" : "tips/me/visit-by-link", { link: entry.link }),
+        : post<TipVisitDto>(guest ? "tips/guest/visit" : "tips/me/visit-by-link", { link: entry.kind === "link" ? entry.link : "" }),
     create: (tip: Partial<TipCreateOrderInput>, idempotencyKey: string) =>
       entry.kind === "mine"
         ? post<TipOrderCreatedDto>(orders, { source: entry.source, channel: entry.channel, tip }, { "Idempotency-Key": idempotencyKey })
-        : post<TipOrderCreatedDto>(guest ? orders : "tips/me/orders-by-link", { link: entry.link, channel: entry.channel, tip }, { "Idempotency-Key": idempotencyKey }),
+        : post<TipOrderCreatedDto>(guest ? orders : "tips/me/orders-by-link", { link: entry.kind === "link" ? entry.link : "", channel: entry.kind === "link" ? entry.channel : "CHECKOUT", tip }, { "Idempotency-Key": idempotencyKey }),
     get: (id: string, key: string | null) => apiFetch<TipOrderDto>(`${orders}/${id}`, { headers: headers(key) }),
     retry: (id: string, key: string | null) => post<TipOrderCreatedDto>(`${orders}/${id}/retry`, {}, headers(key)),
     cancel: (id: string, key: string | null) => post<TipOrderDto>(`${orders}/${id}/cancel`, {}, headers(key)),

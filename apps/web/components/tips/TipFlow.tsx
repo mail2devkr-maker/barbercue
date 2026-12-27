@@ -37,6 +37,7 @@ type Phase =
   | { k: "unsure"; order: TipOrderDto }
   | { k: "done"; order: TipOrderDto }
   | { k: "failed"; order: TipOrderDto }
+  | { k: "resume"; order: TipOrderDto }
   | { k: "none" };
 
 const POLL_MS = 3000;
@@ -55,9 +56,13 @@ export function TipFlow({ entry }: { entry: TipEntry }) {
   // The entry is rebuilt by parents on every render; its content is what matters.
   const entryKey = JSON.stringify(entry);
   const api = useMemo(() => tipClient(JSON.parse(entryKey) as TipEntry), [entryKey]);
+  /** Opened by the phone app for one order: pay it or leave, nothing else. */
+  const single = entry.kind === "order";
+  const singleKey = entry.kind === "order" ? entry.key : null;
+  const singleId = entry.kind === "order" ? entry.orderId : null;
   const store = entry.kind === "link" ? `fq-tip:${entry.link}` : null;
 
-  const [visit, setVisit] = useState<TipVisitDto | null>(null);
+  const [loaded, setVisit] = useState<TipVisitDto | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>({ k: "form" });
   const [mode, setMode] = useState<TipSplitMode>("INDIVIDUAL");
@@ -104,6 +109,14 @@ export function TipFlow({ entry }: { entry: TipEntry }) {
     // A UPI app can send the phone back to a reloaded page: pick up where the guest left off.
     const saved = store ? readSaved(store) : null;
     void Promise.resolve().then(async () => {
+      if (singleId) {
+        accessRef.current = singleKey;
+        const order = await api.get(singleId, singleKey).catch(() => null);
+        if (!alive.current) return;
+        if (!order) setLoadError("linkExpired");
+        else if (!settle(order)) setPhase({ k: "resume", order });
+        return;
+      }
       await load();
       if (!saved || !api.guest) return;
       accessRef.current = saved.key;
@@ -111,7 +124,7 @@ export function TipFlow({ entry }: { entry: TipEntry }) {
       if (order && alive.current && !settle(order) && !order.upiUri) setPhase({ k: "unsure", order });
       else if (order?.upiUri && alive.current) setPhase({ k: "upi", order });
     });
-  }, [api, load, settle, store]);
+  }, [api, load, settle, store, singleId, singleKey]);
 
   /** Asks the server until it knows. "Paid" is only ever shown from the server's answer. */
   const poll = useCallback(
@@ -177,7 +190,7 @@ export function TipFlow({ entry }: { entry: TipEntry }) {
         {loadError === "loadFailed" && <button type="button" className={dash.btn} onClick={() => void load()}>{t("retry")}</button>}
       </div>
     );
-  if (!visit)
+  if (!loaded && (phase.k === "form" || phase.k === "busy"))
     return (
       <div className={s.flow} aria-busy="true" aria-label={t("loading")}>
         <div className={dash.skeleton} style={{ height: 60 }} />
@@ -185,6 +198,7 @@ export function TipFlow({ entry }: { entry: TipEntry }) {
       </div>
     );
 
+  const visit = loaded ?? NO_VISIT;
   const ready = visit.people.filter((p) => p.canReceive);
   const range = { min: formatTip(visit.minPaise), max: formatTip(visit.maxPaise) };
   const okAmount = (p: number | null) => p !== null && (p === 0 || (p >= visit.minPaise && p <= visit.maxPaise));
@@ -235,7 +249,7 @@ export function TipFlow({ entry }: { entry: TipEntry }) {
 
   const retry = async (order: TipOrderDto) => {
     setError(null);
-    setPhase({ k: "busy" });
+    setPhase({ k: "checking", order });
     try {
       await pay(await api.retry(order.id, accessRef.current));
     } catch (e) {
@@ -244,6 +258,7 @@ export function TipFlow({ entry }: { entry: TipEntry }) {
     }
   };
   const startOver = () => {
+    if (single) return setPhase({ k: "none" });
     if (store) writeSaved(store, null);
     setAmounts({});
     setTotal(null);
@@ -276,7 +291,7 @@ export function TipFlow({ entry }: { entry: TipEntry }) {
     return (
       <div className={`${dash.card} ${s.done}`} role="status">
         <p className={s.name}>{t("noTipDone")}</p>
-        <button type="button" className={dash.btnGhost} onClick={startOver}>{t("tipStylist")}</button>
+        {single ? <p className={s.muted}>{t("backToApp")}</p> : <button type="button" className={dash.btnGhost} onClick={startOver}>{t("tipStylist")}</button>}
       </div>
     );
 
@@ -293,7 +308,7 @@ export function TipFlow({ entry }: { entry: TipEntry }) {
         {!paid && <p className={s.muted}>{t("directNote")}</p>}
         <div className={dash.actions} style={{ justifyContent: "center" }}>
           {!api.guest && <Link className={dash.btn} href="/account/tips">{t("myTips")}</Link>}
-          <button type="button" className={dash.btnGhost} onClick={startOver}>{t("another")}</button>
+          {single ? <p className={s.muted}>{t("backToApp")}</p> : <button type="button" className={dash.btnGhost} onClick={startOver}>{t("another")}</button>}
         </div>
       </div>
     );
@@ -310,6 +325,14 @@ export function TipFlow({ entry }: { entry: TipEntry }) {
             {orderLines(phase.order)}
             <button type="button" className={`${dash.btnPrimary} ${s.block}`} onClick={() => void simulate(phase.order, phase.checkout, "SUCCESS")}>Test: pay successfully</button>
             <button type="button" className={dash.btn} onClick={() => void simulate(phase.order, phase.checkout, "FAILURE")}>Test: payment fails</button>
+            <button type="button" className={dash.btnGhost} onClick={() => { void api.cancel(phase.order.id, accessRef.current).catch(() => undefined); startOver(); }}>{t("cancel")}</button>
+          </>
+        )}
+        {phase.k === "resume" && (
+          <>
+            {orderLines(phase.order)}
+            <p className={s.muted}>{phase.order.billPaise > 0 ? "" : `${t("separateNote")} `}{t("feeNote")}</p>
+            <button type="button" className={`${dash.btnPrimary} ${s.block}`} onClick={() => void retry(phase.order)}>{t("payNow")} {formatTip(phase.order.totalPaise + phase.order.billPaise)}</button>
             <button type="button" className={dash.btnGhost} onClick={() => { void api.cancel(phase.order.id, accessRef.current).catch(() => undefined); startOver(); }}>{t("cancel")}</button>
           </>
         )}
@@ -464,6 +487,9 @@ export function TipFlow({ entry }: { entry: TipEntry }) {
     </div>
   );
 }
+
+/** Stands in where only one finished order is shown and no visit is loaded. */
+const NO_VISIT: TipVisitDto = { salonId: "", salonName: "", completedAt: "", invoiceNumber: null, people: [], unassignedServices: [], suggestedPaise: [], minPaise: 0, maxPaise: 0, bill: null, history: [], unavailableReason: null, signedIn: false, testMode: false };
 
 function Amounts({ label, value, onChange, visit, bad, range }: { label: string; value: Choice; onChange: (c: Choice) => void; visit: TipVisitDto; bad: boolean; range: { min: string; max: string } }) {
   const { t } = useTipWords();

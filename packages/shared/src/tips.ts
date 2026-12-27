@@ -572,6 +572,7 @@ export const TIP_COPY = {
   invite: { en: "Happy with your service? Tip your stylist.", hi: "सर्विस अच्छी लगी? अपने स्टाइलिस्ट को टिप दें।" },
   optional: { en: "Tipping is your choice. It does not change your bill or your service.", hi: "टिप देना आपकी मर्ज़ी है। इससे आपका बिल या सर्विस नहीं बदलती।" },
   servedBy: { en: "Who served you", hi: "आपको सर्विस किसने दी" },
+  backToApp: { en: "You can go back to the FastQue app now.", hi: "अब आप FastQue ऐप में वापस जा सकते हैं।" },
   noTip: { en: "No tip", hi: "टिप नहीं" },
   custom: { en: "Other amount", hi: "दूसरी रकम" },
   customFor: { en: "Other amount in rupees for", hi: "दूसरी रकम रुपये में, इनके लिए:" },
@@ -665,4 +666,19 @@ export const TIP_CHANNEL_LABEL: Record<TipChannel, string> = {
   CHECKOUT: "Bill payment",
   INVOICE_QR: "Invoice QR",
   DASHBOARD: "Customer account",
+};
+
+export const TIP_DISPUTE_REASON_LABEL: Record<TipDisputeReason, { en: string; hi: string }> = {
+  WRONG_PERSON: { en: "Wrong person", hi: "गलत व्यक्ति" },
+  NOT_RECEIVED: { en: "Money not received", hi: "पैसा नहीं मिला" },
+  WRONG_AMOUNT: { en: "Wrong amount", hi: "गलत रकम" },
+  DUPLICATE: { en: "Paid twice", hi: "दो बार भुगतान" },
+  ACCOUNT_PROBLEM: { en: "Problem with the account", hi: "खाते में समस्या" },
+  OTHER: { en: "Something else", hi: "कुछ और" },
+};
+export const TIP_DISPUTE_STATUS_LABEL: Record<"OPEN" | "IN_REVIEW" | "RESOLVED" | "REJECTED", { en: string; hi: string }> = {
+  OPEN: { en: "Sent to FastQue", hi: "FastQue को भेजा गया" },
+  IN_REVIEW: { en: "FastQue is checking", hi: "FastQue जाँच रहा है" },
+  RESOLVED: { en: "Solved", hi: "हल हो गया" },
+  REJECTED: { en: "Closed", hi: "बंद" },
 };
