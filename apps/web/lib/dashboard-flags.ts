@@ -78,6 +78,12 @@ export function salesAgentEnabled(env: string | undefined = process.env.NEXT_PUB
   return env === "true";
 }
 
+/** FastQue AI Marketing Agent (docs/marketing-agent/): admin section, /go/<code> links and /salon-stories.
+ *  Keep OFF until the backend runs with MARKETING_AGENT_ENABLED=true. */
+export function marketingAgentEnabled(env: string | undefined = process.env.NEXT_PUBLIC_MARKETING_AGENT_ENABLED): boolean {
+  return env === "true";
+}
+
 /** The public "ask FastQue to call me" page for salon owners. Keep OFF until the backend runs with
  *  LEAD_INTEL_ENQUIRY_ENABLED=true (the page answers 404 while this is off). */
 export function salonEnquiryEnabled(env: string | undefined = process.env.NEXT_PUBLIC_SALON_ENQUIRY_ENABLED): boolean {

@@ -2,7 +2,7 @@ import { Role } from "@barbercue/shared";
 import type { IconName } from "../../owner/icons";
 import { canOpenAdminPath } from "../../../lib/admin-route-access";
 import { payLinksEnabled } from "../../../lib/dashboard-flags";
-import { conciergeEnabled, connectLinksEnabledFlag, directCommerceLinksEnabled, growthAiLinksEnabled, homeServicesLinksEnabled, leadIntelLinksEnabled, salesAgentEnabled, visitorIntelEnabled, workMarketplaceLinksEnabled } from "../../../lib/dashboard-flags";
+import { conciergeEnabled, connectLinksEnabledFlag, directCommerceLinksEnabled, growthAiLinksEnabled, homeServicesLinksEnabled, leadIntelLinksEnabled, marketingAgentEnabled, salesAgentEnabled, visitorIntelEnabled, workMarketplaceLinksEnabled } from "../../../lib/dashboard-flags";
 import { ADMIN_HOME_TABS } from "../../home/admin-home-tabs";
 import { fieldTrackingEnabled, talentLinksEnabled } from "../../../lib/dashboard-flags";
 
@@ -100,6 +100,7 @@ const COMMERCE = "/dashboard/admin/commerce";
 const GROWTH = "/dashboard/admin/growth";
 const LEADS = "/dashboard/admin/lead-intelligence";
 const SALES_AGENT = "/dashboard/admin/sales-agent";
+const MARKETING = "/dashboard/admin/marketing-agent";
 const COMMERCE_TABS: ReadonlyArray<readonly [string, string]> = [
   ["overview", "Overview"],
   ["products", "Products & Pricing"],
@@ -227,6 +228,15 @@ export const ADMIN_NAV_ITEMS: ReadonlyArray<AdminNavItem> = [
         { id: "sales-agent", label: "AI Sales Agent", group: "SALES" as const, href: SALES_AGENT, status: "live" as const },
         { id: "sales-agent-talks", label: "AI Sales Conversations", group: "SALES" as const, href: SALES_AGENT, query: "tab=leads", status: "live" as const },
         { id: "sales-agent-control", label: "AI Sales Control", group: "SALES" as const, href: SALES_AGENT, query: "tab=control", status: "live" as const },
+      ]
+    : []),
+
+  // FastQue's own marketing. "AI Marketing Studio" under Settings is the tool for salon owners.
+  ...(marketingAgentEnabled()
+    ? [
+        { id: "marketing-agent", label: "AI Marketing Agent", group: "SALES" as const, href: MARKETING, status: "live" as const },
+        { id: "marketing-agent-studio", label: "FastQue Videos", group: "SALES" as const, href: MARKETING, query: "tab=studio", status: "live" as const },
+        { id: "marketing-agent-calendar", label: "Marketing Calendar", group: "SALES" as const, href: MARKETING, query: "tab=calendar", status: "live" as const },
       ]
     : []),
 

@@ -12178,3 +12178,500 @@ model SaEvent {
   @@index([type, createdAt])
   @@map("sa_events")
 }
+
+// ---------------------------------------------------------------------------------------------
+// FastQue AI Marketing Agent (docs/marketing-agent/). Additive tables only (mk_*). Leads stay in
+// li_* and sa_*; users, prospects and sales leads are plain columns, so no existing table changes.
+// Files live in private object storage; only their key and checksum are stored here.
+// ---------------------------------------------------------------------------------------------
+
+model MkConfig {
+  id              Int      @id @default(1)
+  settings        Json
+  brand           Json?
+  mode            String   @default("SIMULATION") @db.VarChar(12)
+  stopped         Boolean  @default(false)
+  stoppedReason   String?  @db.VarChar(200)
+  updatedByUserId String?
+  updatedAt       DateTime @updatedAt @db.Timestamptz(6)
+
+  @@map("mk_config")
+}
+
+model MkCharacter {
+  key         String   @id @db.VarChar(40)
+  name        String   @db.VarChar(60)
+  role        String   @db.VarChar(120)
+  description String   @db.VarChar(600)
+  look        Json
+  voice       String   @db.VarChar(20)
+  speed       Float    @default(1)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(6)
+
+  @@map("mk_characters")
+}
+
+model MkSeries {
+  key        String   @id @db.VarChar(40)
+  name       String   @db.VarChar(80)
+  premise    String   @db.VarChar(500)
+  pillar     String   @db.VarChar(16)
+  language   String   @db.VarChar(10)
+  characters String[] @default([])
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @db.Timestamptz(6)
+
+  @@map("mk_series")
+}
+
+// What the market says. `evidence` keeps verified trends apart from things that are always true.
+model MkInsight {
+  id         String    @id @default(uuid()) @db.Uuid
+  dedupeKey  String    @unique @db.VarChar(120)
+  kind       String    @db.VarChar(16)
+  topic      String    @db.VarChar(160)
+  summary    String    @db.VarChar(1000)
+  source     String    @db.VarChar(200)
+  url        String?   @db.VarChar(500)
+  evidence   String    @db.VarChar(12)
+  observedOn DateTime  @db.Date
+  city       String?   @db.VarChar(80)
+  personas   String[]  @default([])
+  need       String?   @db.VarChar(20)
+  strength   Int
+  relevance  Int
+  expiresAt  DateTime? @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([kind, observedOn])
+  @@map("mk_insights")
+}
+
+model MkIdea {
+  id           String   @id @default(uuid()) @db.Uuid
+  title        String   @db.VarChar(120)
+  concept      String   @db.VarChar(1200)
+  hook         String   @db.VarChar(160)
+  persona      String   @db.VarChar(20)
+  pillar       String   @db.VarChar(16)
+  format       String   @db.VarChar(20)
+  emotion      String   @db.VarChar(12)
+  need         String?  @db.VarChar(20)
+  language     String   @db.VarChar(10)
+  city         String?  @db.VarChar(80)
+  cta          String   @db.VarChar(12)
+  seriesKey    String?  @db.VarChar(40)
+  // SEED, RULES, MODEL or PERSON: who had the idea.
+  origin       String   @db.VarChar(10)
+  state        String   @default("NEW") @db.VarChar(12)
+  score        Int      @default(0)
+  scoreParts   Json     @default("{}")
+  experimental Boolean  @default(false)
+  similarTo    String?  @db.Uuid
+  similarity   Float    @default(0)
+  embedding    Float[]
+  embedder     String   @db.VarChar(40)
+  insightIds   String[] @default([])
+  reason       String?  @db.VarChar(300)
+  parentId     String?  @db.Uuid
+  createdBy    String?
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(6)
+
+  contents MkContent[]
+
+  @@index([state, score])
+  @@index([createdAt])
+  @@map("mk_ideas")
+}
+
+model MkContent {
+  id              String    @id @default(uuid()) @db.Uuid
+  ideaId          String?   @db.Uuid
+  idea            MkIdea?   @relation(fields: [ideaId], references: [id], onDelete: SetNull)
+  // The piece this one is a language or city version of.
+  parentId        String?   @db.Uuid
+  title           String    @db.VarChar(120)
+  kind            String    @default("REEL") @db.VarChar(10)
+  language        String    @db.VarChar(10)
+  city            String?   @db.VarChar(80)
+  persona         String    @db.VarChar(20)
+  pillar          String    @db.VarChar(16)
+  format          String    @db.VarChar(20)
+  seriesKey       String?   @db.VarChar(40)
+  episode         Int?
+  need            String?   @db.VarChar(20)
+  emotion         String    @db.VarChar(12)
+  cta             String    @db.VarChar(12)
+  hook            String    @db.VarChar(160)
+  tier            String    @default("ECONOMY") @db.VarChar(10)
+  state           String    @default("SCRIPT") @db.VarChar(12)
+  stateReason     String?   @db.VarChar(500)
+  version         Int       @default(1)
+  script          Json
+  // The version a person approved. A later change of the script takes the approval away.
+  approvedVersion Int?
+  approvedBy      String?
+  approvedAt      DateTime? @db.Timestamptz(6)
+  code            String    @unique @db.VarChar(12)
+  origin          String    @db.VarChar(10)
+  progress        Int       @default(0)
+  fixes           Int       @default(0)
+  estMicroUsd     BigInt    @default(0)
+  createdBy       String?
+  createdAt       DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(6)
+
+  versions MkVersion[]
+  renders  MkRender[]
+  reviews  MkReview[]
+  posts    MkPost[]
+
+  @@index([state, updatedAt])
+  @@index([seriesKey, episode])
+  @@map("mk_contents")
+}
+
+model MkVersion {
+  id        String    @id @default(uuid()) @db.Uuid
+  contentId String    @db.Uuid
+  content   MkContent @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  version   Int
+  script    Json
+  note      String    @db.VarChar(300)
+  createdBy String?
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([contentId, version])
+  @@map("mk_versions")
+}
+
+// Everything a video is made of, with where it comes from and why FastQue may use it.
+model MkAsset {
+  id          String    @id @default(uuid()) @db.Uuid
+  key         String    @unique @db.VarChar(80)
+  kind        String    @db.VarChar(10)
+  title       String    @db.VarChar(160)
+  // builtin:<file> for a file shipped with the code, otherwise a private storage key.
+  storageKey  String    @db.VarChar(300)
+  mime        String    @db.VarChar(40)
+  bytes       Int
+  sha256      String    @db.VarChar(64)
+  licence     String    @db.VarChar(12)
+  source      String    @db.VarChar(300)
+  attribution String?   @db.VarChar(300)
+  people      String    @db.VarChar(10)
+  consentNote String?   @db.VarChar(300)
+  expiresAt   DateTime? @db.Timestamptz(6)
+  active      Boolean   @default(true)
+  createdBy   String?
+  createdAt   DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([kind, active])
+  @@map("mk_assets")
+}
+
+// One spoken line, one rendered scene or one bought picture, kept so that it is never made twice.
+model MkCache {
+  key        String   @id @db.VarChar(64)
+  kind       String   @db.VarChar(10)
+  storageKey String   @db.VarChar(300)
+  bytes      Int
+  data       Json     @default("{}")
+  usedAt     DateTime @default(now()) @db.Timestamptz(6)
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([usedAt])
+  @@map("mk_cache")
+}
+
+model MkRender {
+  id         String    @id @default(uuid()) @db.Uuid
+  contentId  String    @db.Uuid
+  content    MkContent @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  version    Int
+  ratio      String    @db.VarChar(5)
+  status     String    @default("DONE") @db.VarChar(10)
+  storageKey String    @db.VarChar(300)
+  coverKey   String    @db.VarChar(300)
+  sha256     String    @db.VarChar(64)
+  bytes      Int
+  seconds    Float
+  timeline   Json
+  assets     String[]  @default([])
+  tookMs     Int
+  createdAt  DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([contentId, version, ratio])
+  @@map("mk_renders")
+}
+
+model MkReview {
+  id        String    @id @default(uuid()) @db.Uuid
+  contentId String    @db.Uuid
+  content   MkContent @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  version   Int
+  score     Int
+  passed    Boolean
+  method    String    @db.VarChar(8)
+  result    Json
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([contentId, createdAt])
+  @@map("mk_reviews")
+}
+
+model MkCampaign {
+  id         String    @id @default(uuid()) @db.Uuid
+  name       String    @db.VarChar(120)
+  objective  String    @db.VarChar(300)
+  status     String    @default("DRAFT") @db.VarChar(10)
+  personas   String[]  @default([])
+  cities     String[]  @default([])
+  language   String    @db.VarChar(10)
+  cta        String    @db.VarChar(12)
+  platforms  String[]
+  budgetUsd  Float
+  startsAt   DateTime  @db.Timestamptz(6)
+  endsAt     DateTime  @db.Timestamptz(6)
+  createdBy  String
+  approvedBy String?
+  approvedAt DateTime? @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt  DateTime  @updatedAt @db.Timestamptz(6)
+
+  posts MkPost[]
+  ads   MkAd[]
+
+  @@index([status, startsAt])
+  @@map("mk_campaigns")
+}
+
+model MkPost {
+  id          String      @id @default(uuid()) @db.Uuid
+  contentId   String      @db.Uuid
+  content     MkContent   @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  campaignId  String?     @db.Uuid
+  campaign    MkCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  platform    String      @db.VarChar(10)
+  version     Int
+  ratio       String      @default("9:16") @db.VarChar(5)
+  caption     String      @db.VarChar(5000)
+  // The tracking link's code: the same code comes back with an enquiry or a WhatsApp message.
+  code        String      @unique @db.VarChar(12)
+  at          DateTime    @db.Timestamptz(6)
+  status      String      @default("PLANNED") @db.VarChar(10)
+  externalId  String?     @db.VarChar(200)
+  // An upload the platform already accepted, so a retry goes on with it and never posts twice.
+  pendingId   String?     @db.VarChar(1000)
+  url         String?     @db.VarChar(500)
+  error       String?     @db.VarChar(300)
+  publishedAt DateTime?   @db.Timestamptz(6)
+  createdBy   String?
+  createdAt   DateTime    @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime    @updatedAt @db.Timestamptz(6)
+
+  metrics MkMetric[]
+
+  @@unique([platform, externalId])
+  @@index([status, at])
+  @@index([contentId])
+  @@map("mk_posts")
+}
+
+model MkMetric {
+  id              String   @id @default(uuid()) @db.Uuid
+  postId          String   @db.Uuid
+  post            MkPost   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  day             DateTime @db.Date
+  // PROVIDER: read from the platform. PERSON: typed in from its app.
+  source          String   @db.VarChar(10)
+  views           Int?
+  reach           Int?
+  impressions     Int?
+  avgWatchSeconds Float?
+  completionRate  Float?
+  likes           Int?
+  comments        Int?
+  shares          Int?
+  saves           Int?
+  profileVisits   Int?
+  follows         Int?
+  createdAt       DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([postId, day])
+  @@map("mk_metrics")
+}
+
+// Clicks per link and day. No address, device or person is stored.
+model MkClick {
+  code   String   @db.VarChar(12)
+  day    DateTime @db.Date
+  target String   @db.VarChar(12)
+  count  Int      @default(0)
+
+  @@id([code, day, target])
+  @@map("mk_clicks")
+}
+
+// An owner who came from one of our posts. The person's data stays in li_* and sa_*.
+model MkTouch {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @db.VarChar(12)
+  channel     String   @db.VarChar(12)
+  externalKey String   @unique @db.VarChar(80)
+  prospectId  String?  @db.Uuid
+  saLeadId    String?  @db.Uuid
+  firstTouch  Boolean  @default(true)
+  handedOver  Boolean  @default(false)
+  at          DateTime @db.Timestamptz(6)
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([code])
+  @@index([prospectId])
+  @@index([saLeadId])
+  @@map("mk_touches")
+}
+
+model MkComment {
+  id         String    @id @default(uuid()) @db.Uuid
+  platform   String    @db.VarChar(10)
+  externalId String    @db.VarChar(200)
+  postId     String?   @db.Uuid
+  author     String?   @db.VarChar(120)
+  text       String    @db.VarChar(2000)
+  kind       String    @db.VarChar(16)
+  confidence Float
+  escalate   Boolean   @default(false)
+  reply      String?   @db.VarChar(1000)
+  status     String    @default("NEW") @db.VarChar(10)
+  repliedAt  DateTime? @db.Timestamptz(6)
+  at         DateTime  @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([platform, externalId])
+  @@index([status, at])
+  @@map("mk_comments")
+}
+
+model MkAd {
+  id             String     @id @default(uuid()) @db.Uuid
+  campaignId     String     @db.Uuid
+  campaign       MkCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  contentId      String     @db.Uuid
+  network        String     @db.VarChar(8)
+  dailyBudgetUsd Float
+  totalBudgetUsd Float
+  days           Int
+  status         String     @default("PROPOSED") @db.VarChar(10)
+  statusReason   String?    @db.VarChar(300)
+  code           String     @unique @db.VarChar(12)
+  externalId     String?    @db.VarChar(200)
+  spentMicroUsd  BigInt     @default(0)
+  results        Json       @default("{}")
+  approvedBy     String?
+  approvedAt     DateTime?  @db.Timestamptz(6)
+  startedAt      DateTime?  @db.Timestamptz(6)
+  createdBy      String
+  createdAt      DateTime   @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime   @updatedAt @db.Timestamptz(6)
+
+  @@index([status])
+  @@map("mk_ads")
+}
+
+model MkExperiment {
+  id         String   @id @default(uuid()) @db.Uuid
+  name       String   @db.VarChar(120)
+  variable   String   @db.VarChar(12)
+  metric     String   @db.VarChar(12)
+  contentIds String[]
+  minViews   Int
+  startsAt   DateTime @default(now()) @db.Timestamptz(6)
+  endsAt     DateTime @db.Timestamptz(6)
+  status     String   @default("RUNNING") @db.VarChar(10)
+  result     Json?
+  createdBy  String
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("mk_experiments")
+}
+
+// A suggested change of direction. It changes nothing until an admin accepts it.
+model MkLearning {
+  id        String    @id @default(uuid()) @db.Uuid
+  week      String    @db.VarChar(10)
+  key       String    @db.VarChar(80)
+  text      String    @db.VarChar(500)
+  evidence  Json
+  change    Json?
+  status    String    @default("OPEN") @db.VarChar(10)
+  decidedBy String?
+  decidedAt DateTime? @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([week, key])
+  @@map("mk_learnings")
+}
+
+model MkJob {
+  id        String    @id @default(uuid()) @db.Uuid
+  kind      String    @db.VarChar(20)
+  // Heavy work (video) runs one at a time, light work never waits for it.
+  lane      String    @default("LIGHT") @db.VarChar(6)
+  dedupeKey String    @unique @db.VarChar(200)
+  payload   Json
+  status    String    @default("PENDING") @db.VarChar(10)
+  attempts  Int       @default(0)
+  runAt     DateTime  @default(now()) @db.Timestamptz(6)
+  lockUntil DateTime? @db.Timestamptz(6)
+  progress  Int       @default(0)
+  lastError String?   @db.VarChar(400)
+  doneAt    DateTime? @db.Timestamptz(6)
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([status, lane, runAt])
+  @@map("mk_jobs")
+}
+
+model MkUsage {
+  id           String   @id @default(uuid()) @db.Uuid
+  kind         String   @db.VarChar(10)
+  provider     String   @db.VarChar(40)
+  model        String?  @db.VarChar(80)
+  contentId    String?  @db.Uuid
+  units        Float    @default(0)
+  inputTokens  Int      @default(0)
+  outputTokens Int      @default(0)
+  costMicroUsd BigInt   @default(0)
+  // true: measured by the provider. false: worked out from a typed-in price.
+  actual       Boolean  @default(false)
+  // Reserved before an expensive call, so two jobs cannot both spend the last dollar.
+  reserved     Boolean  @default(false)
+  ok           Boolean  @default(true)
+  error        String?  @db.VarChar(160)
+  createdAt    DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([createdAt])
+  @@index([kind, createdAt])
+  @@index([contentId])
+  @@map("mk_usage")
+}
+
+// Append-only: what happened and who did it. Never holds a phone number or message text.
+model MkEvent {
+  id          String   @id @default(uuid()) @db.Uuid
+  type        String   @db.VarChar(20)
+  summary     String   @db.VarChar(500)
+  refId       String?  @db.VarChar(60)
+  data        Json?
+  actorUserId String?
+  createdAt   DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([createdAt])
+  @@index([refId, createdAt])
+  @@map("mk_events")
+}

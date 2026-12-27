@@ -70,3 +70,6 @@ apps/backend/prisma/.test-shop-credentials.json
 **/qa-creds*.json
 **/*qa-credentials*.json
 **/fastque-admin-qa-*.json
+
+# Rendered demonstration films of the AI Marketing Agent (docs/marketing-agent/REPORT.md): large, made again at any time.
+/demo-videos/
