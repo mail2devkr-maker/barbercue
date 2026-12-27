@@ -14,7 +14,16 @@ export interface WaCreds {
   wabaId: string;
   token: string;
 }
-export type WaPayload = { type: 'text' | 'interactive' | 'template' } & Record<
+export type WaPayload = {
+  type:
+    | 'text'
+    | 'interactive'
+    | 'template'
+    | 'image'
+    | 'video'
+    | 'document'
+    | 'audio';
+} & Record<
   string,
   unknown
 >;

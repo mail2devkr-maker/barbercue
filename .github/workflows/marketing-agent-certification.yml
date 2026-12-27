@@ -1,0 +1,88 @@
+name: FastQue AI Marketing Agent Certification
+
+# FastQue AI Marketing Agent (docs/marketing-agent/): claims and licence checks, approval, limits, emergency
+# stop, publishing, attribution and the handover to the AI Sales Agent, against the real AppModule on
+# disposable PostgreSQL 17. Platforms, voices and AI services are stand-ins: nothing is posted or paid.
+on:
+  pull_request:
+    paths:
+      - "apps/backend/prisma/**"
+      - "apps/backend/src/marketing-agent/**"
+      - "apps/backend/src/ai-studio/engine/**"
+      - "apps/backend/src/sales-agent/**"
+      - "apps/backend/src/lead-intel/safe-fetch.ts"
+      - "apps/backend/test/marketing-agent.e2e-spec.ts"
+      - "packages/shared/src/marketing-agent.ts"
+      - "apps/web/components/admin/marketing-agent/**"
+      - "docs/marketing-agent/rollback.sql"
+      - ".github/workflows/marketing-agent-certification.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: marketing-agent-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  certify:
+    name: AI Marketing Agent - migration chain, rollback, e2e twice
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:17.11
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: marketing_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d marketing_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:ci-only@127.0.0.1:5432/marketing_ci?schema=public
+      NODE_ENV: development
+      AGENT_LLM_PROVIDER: none
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Build shared contracts
+        run: npm run build:shared
+      - name: Generate Prisma client and type-check the backend
+        run: |
+          npm run prisma:generate --workspace=@barbercue/backend
+          npm run typecheck --workspace=@barbercue/backend
+      - name: Marketing agent unit tests
+        working-directory: apps/backend
+        run: npx jest --runInBand --ci src/marketing-agent
+      - name: Apply complete migration chain to disposable PostgreSQL
+        working-directory: apps/backend
+        run: bash scripts/verify-migration-chain.sh
+      - name: Roll back and apply again
+        working-directory: apps/backend
+        run: |
+          psql "${DATABASE_URL%%\?*}" -v ON_ERROR_STOP=1 -f ../../docs/marketing-agent/rollback.sql
+          npx prisma migrate deploy
+      - name: Marketing agent e2e (real application, pretend platforms, no AI service, twice)
+        working-directory: apps/backend
+        run: |
+          export JWT_ACCESS_SECRET="$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")"
+          export OTP_HASH_SECRET="$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")"
+          export TOTP_ENCRYPTION_KEY="$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")"
+          npx jest --config ./test/jest-e2e.json --runInBand --ci test/marketing-agent.e2e-spec.ts
+          npx jest --config ./test/jest-e2e.json --runInBand --ci test/marketing-agent.e2e-spec.ts
+      - name: Web TypeScript typecheck
+        run: npm run typecheck --workspace=@barbercue/web
+      - name: Web screens
+        working-directory: apps/web
+        run: npx jest --ci components/admin/__tests__/marketing-agent.test.jsx
