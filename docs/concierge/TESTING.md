@@ -44,6 +44,7 @@ Average cost of an answered call: about $0.0006.
 
 Found and fixed: it said the salon serves men and women although the owner had never said so (replies
 about who is served, home visits, parking and the like now need the salon's record); "yes" restarted the
-greeting; the booking answer did not name the service.
+greeting; the booking answer did not name the service; it said a Hair Spa includes a massage (a treatment
+or contents not in the salon's own service list or description is now refused).
 
 This was a small hand-read sample, not a quality measurement.

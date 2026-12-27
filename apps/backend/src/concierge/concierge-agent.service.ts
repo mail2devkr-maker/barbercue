@@ -2613,6 +2613,7 @@ export class ConciergeAgentService {
                   name: s.name,
                   price: s.paise / 100,
                   minutes: s.minutes,
+                  about: s.about ?? undefined,
                 })),
               ),
             (v) => v.map((s) => s.id),
@@ -2722,6 +2723,7 @@ export class ConciergeAgentService {
       ...(salonId
         ? [
             'When the customer describes a need (dry hair, tan, a wedding, wanting to relax) or misspells a service, call list_services and name one or two real services from it that fit, with the price, and offer to book. If the salon has nothing that fits, say so.',
+            'If the customer asks for a treatment that is not in the list, first say plainly that the salon does not have it, then name the closest one. Say what a service includes or does only from its "about" text; never invent it.',
             'When the customer clearly wants to book a service you know, call start_booking.',
           ]
         : []),

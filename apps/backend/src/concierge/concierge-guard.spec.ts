@@ -16,8 +16,26 @@ describe('what the AI may say', () => {
       why("I don't know if we do home visits. Shall I ask a person?"),
     ).toBeNull();
   });
+  it('may not add a treatment or contents the salon never listed', () => {
+    const list = '[{"name":"Hair Spa","price":700}]';
+    expect(
+      why('Our Hair Spa has a wonderful head and shoulder massage.', list),
+    ).toBe('unverified_treatment');
+    expect(why('Our Hair Spa includes a wash.', list)).toBe(
+      'unverified_contents',
+    );
+    expect(
+      why('We do not have massage. The closest is Hair Spa.', list),
+    ).toBeNull();
+    expect(
+      why(
+        'Our Hair Spa includes a head massage.',
+        '[{"name":"Hair Spa","about":"With head massage"}]',
+      ),
+    ).toBeNull();
+  });
   it('tells "we offer a service" from "we have an offer"', () => {
-    expect(why('We offer a Hair Spa.')).toBeNull();
+    expect(why('We offer a Hair Spa.', '[{"name":"Hair Spa"}]')).toBeNull();
     expect(why('We have a big offer today.')).toBe('unverified_offer');
   });
 });

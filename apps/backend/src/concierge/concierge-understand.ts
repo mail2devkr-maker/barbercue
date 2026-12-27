@@ -299,6 +299,16 @@ const TOPICS: { re: RegExp; en: string; hi: string; near: RegExp }[] = [
     near: /tattoo|pierc/i,
   },
 ];
+/** Treatments a sentence names that the salon's own data (`known`) does not; hair itself is not one. */
+export const unknownTreatment = (sentence: string, known: string) => {
+  // Topics are matched between spaces, so punctuation and JSON quotes become spaces first.
+  const plain = (t: string) =>
+    t.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ');
+  const [said, has] = [plain(sentence), plain(known)];
+  return TOPICS.some(
+    (t) => t.en !== 'Haircut' && t.re.test(said) && !t.re.test(has),
+  );
+};
 export const topicOf = (text: string) =>
   TOPICS.find((t) => t.re.test(text)) ?? null;
 

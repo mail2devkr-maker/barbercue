@@ -56,6 +56,8 @@ export interface ServiceFact {
   paise: number;
   minutes: number;
   category: string | null;
+  /** The owner's own words about the service. */
+  about: string | null;
 }
 export interface Slot {
   start: string;
@@ -214,6 +216,7 @@ export class ConciergeToolsService {
           price: true,
           durationMinutes: true,
           category: true,
+          description: true,
         },
       });
       return rows.map((r) => ({
@@ -222,6 +225,7 @@ export class ConciergeToolsService {
         paise: decimalStringToPaise(r.price.toString()),
         minutes: r.durationMinutes,
         category: r.category,
+        about: r.description?.trim().slice(0, 200) || null,
       }));
     });
   }

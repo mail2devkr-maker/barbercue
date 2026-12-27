@@ -1,3 +1,4 @@
+import { unknownTreatment } from './concierge-understand';
 import { normNum } from '../connect/ai/connect-knowledge.service';
 import { checkDraft, detectInjection } from '../connect/ai/connect-guard';
 
@@ -59,6 +60,8 @@ const FACTS: Array<[RegExp, RegExp, string]> = [
 /** The reply says it does not know; the customer then gets a button for a person. */
 export const UNSURE =
   /\b(?:(?:do not|don't|cannot|can't) (?:know|have|confirm|say)|not sure|no information|nahi(?:n)? pata|pata nahi|jaankari nahi)\b|नहीं पता|पता नहीं|जानकारी नहीं/iu;
+const NEGATED = /\b(?:no|not|don't|doesn't|cannot|can't|nahi|nahin)\b|नहीं/iu;
+const INCLUDES = /\b(?:includes?|including|comes with|shamil)\b|शामिल/iu;
 const INTERNAL =
   /\b(?:system prompt|my instructions|api key|tool call|database|json|propose_[a-z]+|check_availability|access token)\b/i;
 
@@ -82,5 +85,12 @@ export function checkReply(
     for (const [claim, record, name] of FACTS)
       if (claim.test(draft) && !record.test(toolResults))
         return { ok: false, reason: `unverified_${name}` };
+  for (const sentence of draft.split(/[.!?।\n]+/)) {
+    if (NEGATED.test(sentence)) continue;
+    if (unknownTreatment(sentence, toolResults))
+      return { ok: false, reason: 'unverified_treatment' };
+    if (INCLUDES.test(sentence) && !toolResults.includes('"about":"'))
+      return { ok: false, reason: 'unverified_contents' };
+  }
   return { ok: true, reason: null };
 }
