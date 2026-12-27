@@ -256,7 +256,8 @@ maybe('AI Sales Agent (real AppModule, disposable PostgreSQL)', () => {
     await prisma.saCampaign.deleteMany({});
     await prisma.saUsage.deleteMany({});
     await prisma.liProspect.deleteMany({});
-    await app.init();
+    // One listening server for all requests; opening one per request drops connections under load.
+    await app.listen(0, '127.0.0.1');
     wa = app.get(SaChannelsService).wa as FakeWaProvider;
     app.get(SaChannelsService).http = http as never;
     const user = async (

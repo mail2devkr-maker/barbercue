@@ -9,6 +9,7 @@ import ui from "../../owner/owner.module.css";
 import c from "../commerce/admin-commerce.module.css";
 import s from "../lead-intel/lead-intel.module.css";
 import { Card, Loading, Problem, Table, btn, btnBad, btnMain, day, num, useAction, when, words } from "../lead-intel/lead-ui";
+import { SalesBriefing } from "../../crm/SalesBriefing";
 import { LANGUAGE, SalesBandBadge, dollars, send, useSales, type SalesMe } from "./sales-ui";
 
 interface Row {
@@ -208,7 +209,7 @@ export function SalesLead({ id, me, onBack }: { id: string; me: SalesMe; onBack:
         </div>
         {!d.simulated && can && !stopped && <Visit d={d} control={control} busy={act.busy} />}
         {!d.simulated && <Consents d={d} can={can && !stopped} onSaved={load} />}
-        {d.brief && <Card title="Briefing for the visit"><Brief b={d.brief} /></Card>}
+        {d.brief && <Card title="Briefing for the visit"><SalesBriefing b={d.brief} /></Card>}
         <Card title="Objections"><Table empty="None raised." head={["Objection", "Their words", "State"]} rows={d.objections.map((o) => [words(o.key), `“${o.quote}”`, o.status === "RESOLVED" ? "Settled" : "Open"])} /></Card>
         {!d.simulated && <Card title="Salon research"><Table empty="Nothing known." head={["Fact", "Value"]} rows={Object.entries(d.research.facts ?? {}).map(([k, v]) => [k, String(v)])} />{!!d.research.unknown?.length && <p className={ui.hint}>Not known: {d.research.unknown.join(", ")}.</p>}</Card>}
         <Card title="History"><Table empty="Nothing yet." head={["When", "What"]} rows={d.events.map((e) => [when(e.createdAt), e.summary])} /></Card>
@@ -281,24 +282,5 @@ function Consents({ d, can, onSaved }: { d: Detail; can: boolean; onSaved: () =>
       )}
       {act.view}
     </Card>
-  );
-}
-
-export function Brief({ b }: { b: SalesBrief }) {
-  const part = (title: string, x: string | string[]) => (x.length ? <div><dt>{title}</dt><dd>{Array.isArray(x) ? <ul style={{ margin: 0, paddingInlineStart: 18 }}>{x.map((v, i) => <li key={i}>{v}</li>)}</ul> : x}</dd></div> : null);
-  return (
-    <dl className={s.facts}>
-      {part("Why they are interested", b.why)}
-      {part("What they expect", b.expects)}
-      {part("Worries", b.concerns)}
-      {part("Already told", b.communicated)}
-      {part("Show", b.show)}
-      {part("May ask", b.mayAsk)}
-      {part("Offers allowed", b.offers)}
-      {part("How to start", b.approach)}
-      {part("Goal", b.target)}
-      {part("Uses today", b.competitor ?? "")}
-      {part("Language", LANGUAGE[b.language] ?? b.language)}
-    </dl>
   );
 }

@@ -646,7 +646,12 @@ maybe('AI Marketing Agent (real AppModule, disposable PostgreSQL)', () => {
     });
     it('makes another language from a story block, and says when it cannot', async () => {
       const { id: idea } = await prisma.mkIdea.findFirstOrThrow({
-        where: { origin: 'RULES', state: 'NEW', format: { not: 'POSTER' } },
+        where: {
+          origin: 'RULES',
+          state: 'NEW',
+          format: { not: 'POSTER' },
+          language: { not: 'en' },
+        },
       });
       const { id } = (
         await admin('post', `ideas/${idea}/write`).send({}).expect(200)
