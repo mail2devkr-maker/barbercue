@@ -414,6 +414,8 @@ maybe('FastQue AI Concierge (real AppModule, disposable PostgreSQL)', () => {
       ['a false booking', 'Your appointment is confirmed for you.'],
       ['a made-up offer', 'We have a big discount running.'],
       ['a made-up trend', 'This is our most popular look.'],
+      ['who it serves, when the owner never said', 'Yes, we serve both ladies and gentlemen.'],
+      ['a facility nobody told it about', 'Yes, we have parking and AC.'],
       ['a false payment', 'Payment received, thank you.'],
     ])('is not shown when it says %s', async (_n, text) => {
       const c = await open(ids.Main);
@@ -431,6 +433,27 @@ maybe('FastQue AI Concierge (real AppModule, disposable PostgreSQL)', () => {
       const d = await open(ids.Main, 'cust');
       script({ tool: 'start_booking', input: { serviceIds: [ids['Other.Haircut']] } }, { text: 'All set.' });
       expect((await tell(d, { text: 'my son needs grooming before school photos' })).cards).toHaveLength(0);
+    });
+    it('hears a short yes as the answer to its own question', async () => {
+      const c = await open(ids.Main, 'cust');
+      script({ tool: 'list_services', input: {} }, { text: 'I suggest a Haircut, ₹250. Shall I start the booking?' });
+      await tell(c, { text: 'my hair is a mess before school photos' });
+      const m = script({ tool: 'start_booking', input: { serviceIds: [ids['Main.Haircut']] } }, { text: 'ok' });
+      expect((await tell(c, { text: 'yes' })).text).toMatch(/Haircut/);
+      expect(m.doGenerateCalls.length).toBeGreaterThan(0);
+      // after a fixed answer, a yes is not sent anywhere
+      const d = await open(ids.Main, 'cust');
+      await tell(d, { text: 'haircut price' });
+      const n = script({ text: 'Hello.' });
+      await tell(d, { text: 'yes' });
+      expect(n.doGenerateCalls).toHaveLength(0);
+    });
+    it('gives a button for a person when it does not know', async () => {
+      const c = await open(ids.Main);
+      script({ text: 'I do not know if we do home visits. Would you like to ask a person?' });
+      const r = await tell(c, { text: 'can somebody come to my flat for this' });
+      expect(r.text).toMatch(/^I do not know/);
+      expect(r.actions[0].label).toBe('Talk to a person');
     });
     it('is not asked at all when a message tries to give it orders', async () => {
       const c = await open(ids.Main);

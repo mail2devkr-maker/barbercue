@@ -422,7 +422,11 @@ export class ConciergeConversationsService {
     // The result of a booking is always told, even then; ordinary talk is dropped.
     if (live.state !== 'AI' && !committed) return null;
     const proposal = r.evidence.find((e) => e.tool === 'proposal')?.ids[0];
-    const ctx = { ...(conv.context as object), ...(r.ctx ?? {}) };
+    const ctx = {
+      ...(conv.context as object),
+      aiAsked: false,
+      ...(r.ctx ?? {}),
+    };
     const msg = await this.save(conv.id, 'AI', r, mine.seq, {
       context: ctx as Prisma.InputJsonValue,
       ...(heard ? { language: heard } : {}),

@@ -46,6 +46,8 @@ export interface SalonFacts {
   bookingsPaused: boolean;
   queuePaused: boolean;
   onlineDiscountPercent: number;
+  /** Null until the owner has chosen it; the stored default says nothing about the salon. */
+  serves: 'men only' | 'women only' | 'men and women' | null;
   hours: { dow: number; closed: boolean; open: string; close: string }[];
 }
 export interface ServiceFact {
@@ -183,6 +185,15 @@ export class ConciergeToolsService {
         s.queuePaused ||
         (!!s.queueClosedUntil && s.queueClosedUntil > new Date()),
       onlineDiscountPercent: s.onlineBookingDiscountPercent,
+      serves: s.salonTypeConfirmed
+        ? (
+            {
+              GENTS: 'men only',
+              LADIES: 'women only',
+              UNISEX: 'men and women',
+            } as const
+          )[s.salonType]
+        : null,
       hours: s.operatingHours.map((h) => ({
         dow: h.dayOfWeek,
         closed: h.isClosed,

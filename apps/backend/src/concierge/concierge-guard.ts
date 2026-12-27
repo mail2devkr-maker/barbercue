@@ -23,7 +23,8 @@ const DONE = [
 ];
 const CLAIMS: Array<[RegExp, RegExp, string]> = [
   [
-    /\b(?:discount|offer|coupon|% off|free of cost|complimentary)\b|छूट|ऑफर|मुफ़्त|मुफ्त/iu,
+    // "we offer a facial" is not an offer; "a big offer" is
+    /\b(?:discount|(?<!\b(?:we|not|do|you|to|can|also|salon|don't|cannot) )offers?|coupon|% off|free of cost|complimentary)\b|छूट|ऑफर|मुफ़्त|मुफ्त/iu,
     /list_offers|list_packages/,
     'offer',
   ],
@@ -39,6 +40,25 @@ const CLAIMS: Array<[RegExp, RegExp, string]> = [
   ],
   [/\b(?:points|credits|membership)\b|पॉइंट/iu, /my_profile/, 'loyalty'],
 ];
+/**
+ * Things customers ask that a model likes to answer kindly without knowing. Allowed only when the
+ * salon's record says so, or when the reply says it does not know.
+ */
+const FACTS: Array<[RegExp, RegExp, string]> = [
+  [
+    /\b(?:ladies|gents|gentlem[ae]n|wom[ae]n|men|unisex|both genders|mahila\w*|purush\w*)\b|महिला|पुरुष|लेडीज|जेंट्स/iu,
+    /"serves":"(?:men|women)/,
+    'audience',
+  ],
+  [
+    /\b(?:parking|wi-?fi|air[- ]?condition\w*|ac|home (?:visits?|services?)|at your home|ghar (?:par|pe|aakar)|credit cards?|hygienic|sanitis\w+|sanitiz\w+)\b|पार्किंग|घर पर|वाई-?फ़?ाई/iu,
+    /(?!)/,
+    'facility',
+  ],
+];
+/** The reply says it does not know; the customer then gets a button for a person. */
+export const UNSURE =
+  /\b(?:(?:do not|don't|cannot|can't) (?:know|have|confirm|say)|not sure|no information|nahi(?:n)? pata|pata nahi|jaankari nahi)\b|नहीं पता|पता नहीं|जानकारी नहीं/iu;
 const INTERNAL =
   /\b(?:system prompt|my instructions|api key|tool call|database|json|propose_[a-z]+|check_availability|access token)\b/i;
 
@@ -58,5 +78,9 @@ export function checkReply(
   for (const [claim, source, name] of CLAIMS)
     if (claim.test(draft) && !source.test(used))
       return { ok: false, reason: `unverified_${name}` };
+  if (!UNSURE.test(draft))
+    for (const [claim, record, name] of FACTS)
+      if (claim.test(draft) && !record.test(toolResults))
+        return { ok: false, reason: `unverified_${name}` };
   return { ok: true, reason: null };
 }

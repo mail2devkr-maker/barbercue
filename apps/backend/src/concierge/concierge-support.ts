@@ -68,6 +68,8 @@ export interface Ctx {
   salonId?: string | null;
   upsellShown?: boolean;
   offTopic?: number;
+  /** The last answer was the AI's, so a short "yes" or "the second one" belongs to it. */
+  aiAsked?: boolean;
   limitNotice?: string;
 }
 
