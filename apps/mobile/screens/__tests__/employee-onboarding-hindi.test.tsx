@@ -117,7 +117,7 @@ test('names of statuses and fields, and the reasons a form is refused, are trans
   expect(english(labels.map((l) => onboardingText(l)))).toEqual([]);
   const issues = onboardingIssueMessages({ issues: [{ path: 'branchCount', message: 'Number must be greater than or equal to 1' }, { path: 'services.1.basePrice', message: 'Required' }] });
   expect(issues).toEqual(['Number of branches: must be 1 or more', 'Service 2 - Price: is required']);
-  expect(issues.map(onboardingIssue)).toEqual(['शाखाओं की संख्या: 1 या ज़्यादा हो', 'सेवा 2 - दाम: ज़रूरी है']);
+  expect(issues.map(onboardingIssue)).toEqual(['कितनी ब्रांच हैं: 1 या ज़्यादा हो', 'सेवा 2 - दाम: ज़रूरी है']);
   expect(onboardingSentence('Salon name is required')).toBe('सैलून का नाम ज़रूरी है');
   expect(onboardingSentence('A new message from the server')).toBe('A new message from the server');
   const slots = (s: string) => (s.match(/\{\d\}/g) ?? []).sort().join();
