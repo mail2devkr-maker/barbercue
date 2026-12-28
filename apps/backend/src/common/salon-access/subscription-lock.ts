@@ -11,7 +11,7 @@ export async function isSubscriptionLocked(prisma: PrismaService, salonId: strin
   if (!subscriptionEnforced()) return false;
   const salon = await prisma.salon.findUnique({ where: { id: salonId }, select: { trialEndsAt: true } });
   const now = new Date();
-  // No trial yet (not live, or no service saved): nothing to expire.
+  // No trial yet (no service completed through FastQue): nothing to expire.
   if (!salon?.trialEndsAt || salon.trialEndsAt > now) return false;
   const paid = await prisma.paySalonPlanPeriod.findFirst({
     where: { salonId, periodStart: { lte: now }, periodEnd: { gt: now } },

@@ -22,7 +22,7 @@ import { endOfBusinessDay, isQueueClosedToday } from '../common/queue-closure';
 import { resolveSalonTimeZone } from '../common/timezone/timezone';
 import { PrismaService } from '../prisma/prisma.service';
 import { SalonAccessService } from '../common/salon-access/salon-access.service';
-import { trialGate } from './salon-subscription.service';
+import { trialGate } from '../common/salon-access/trial-gate';
 
 const INTAKE_SELECT = {
   queuePaused: true,

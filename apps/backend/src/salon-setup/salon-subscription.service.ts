@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { SalonStatus } from '@prisma/client';
+import { BookingStatus, QueueEntryStatus, SalonStatus } from '@prisma/client';
 import {
   SUBSCRIPTION_TRIAL_DAYS,
   decimalStringToPaise,
@@ -8,20 +8,14 @@ import {
   type SubscriptionState,
 } from '@barbercue/shared';
 import { PrismaService } from '../prisma/prisma.service';
-import { IdleGate } from '../common/idle-gate/idle-gate';
 import { SalonAccessService } from '../common/salon-access/salon-access.service';
 import { isSubscriptionLocked } from '../common/salon-access/subscription-lock';
+import { trialGate } from '../common/salon-access/trial-gate';
 import { payPurposeEnabled } from '../pay/pay-config';
 
 const DAY_MS = 86_400_000;
 const PACK_DAYS = 30;
 const MONTHLY_PLAN = { name: 'FastQue Monthly', priceMonthly: 499 };
-
-/**
- * Armed when a shop goes live. A live shop that gets its first service later starts its trial at
- * the next safety check, or as soon as its owner opens the subscription page.
- */
-export const trialGate = new IdleGate();
 
 @Injectable()
 export class SalonSubscriptionService {
@@ -31,8 +25,10 @@ export class SalonSubscriptionService {
   ) {}
 
   /**
-   * Starts the trial of every shop that is live and has a service, once. The "trialStartedAt is
-   * null" condition is part of the write, so repeats and races can never restart a trial.
+   * Starts the trial of every live shop that has completed its first service through FastQue, once
+   * (owner's rule, 28 Dec 2026: being online or having a service list does not start it). The
+   * "trialStartedAt is null" condition is part of the write, so repeats and races can never restart
+   * a trial.
    */
   async startDueTrials(salonId?: string): Promise<void> {
     const now = new Date();
@@ -41,7 +37,10 @@ export class SalonSubscriptionService {
         ...(salonId ? { id: salonId } : {}),
         trialStartedAt: null,
         status: SalonStatus.ACTIVE,
-        services: { some: {} },
+        OR: [
+          { queueEntries: { some: { status: QueueEntryStatus.COMPLETED } } },
+          { bookings: { some: { status: BookingStatus.COMPLETED } } },
+        ],
       },
       data: { trialStartedAt: now, trialEndsAt: new Date(now.getTime() + SUBSCRIPTION_TRIAL_DAYS * DAY_MS) },
     });

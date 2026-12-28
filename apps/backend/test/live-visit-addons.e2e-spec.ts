@@ -228,7 +228,18 @@ maybe('Live-visit add-on services, service buffer, notification expiry and join 
 
     it('is billed on the visit invoice and can no longer change once the visit is completed', async () => {
       const entry = (await entryOnBoard(ids.firstEntry))!;
+      // The free trial waits for the first completed service: live, with a price list and with a
+      // customer in the chair is not enough.
+      const trial = async () =>
+        (await api('get', `dashboard/salons/${ids.salon}/subscription`, tok.owner).expect(200)).body as {
+          state: string; trialStartedAt: string | null; daysLeft: number;
+        };
+      expect(await trial()).toMatchObject({ state: 'NOT_STARTED', trialStartedAt: null });
       await api('post', `dashboard/service-sessions/${entry.activeServiceSessionId}/complete`, tok.owner).expect(201);
+      const started = await trial();
+      expect(started).toMatchObject({ state: 'TRIAL', daysLeft: 45 });
+      // Looking again never moves it.
+      expect((await trial()).trialStartedAt).toBe(started.trialStartedAt);
       // The invoice is now made by itself; give the background handler a moment.
       let auto = 0;
       for (let i = 0; i < 60 && auto === 0; i++) {

@@ -36,7 +36,7 @@ export function SubscriptionStatusPanel({ salonId }: { salonId: string }) {
         <Text style={styles.title}>{`Your plan: ${STATE[data.state]}`}</Text>
         <Text style={styles.text}>{data.validUntil ? `${data.daysLeft} day(s) left, until ${day(data.validUntil)}` : 'No validity remaining'}</Text>
         {data.trialStartedAt && data.trialEndsAt && <Text style={styles.text}>{`Free trial: ${day(data.trialStartedAt)} to ${day(data.trialEndsAt)}`}</Text>}
-        {data.state === 'NOT_STARTED' && <Text style={styles.muted}>{`Your ${SUBSCRIPTION_TRIAL_DAYS} free days start when your shop is live and has its first service.`}</Text>}
+        {data.state === 'NOT_STARTED' && <Text style={styles.muted}>{`Your ${SUBSCRIPTION_TRIAL_DAYS} free days start when your shop completes its first service on FastQue.`}</Text>}
       </Card>
       <Card style={styles.card}>
         <Text style={styles.title}>Packs and payments</Text>
