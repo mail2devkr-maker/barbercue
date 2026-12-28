@@ -360,7 +360,7 @@ export const salonSearchQuerySchema = z
     shopName: z.string().trim().min(1).max(120).optional(),
     q: z.string().optional(),
     cursor: z.string().uuid().optional(),
-    limit: z.coerce.number().int().min(1).max(50).optional(),
+    limit: z.coerce.number().int().min(1).max(100).optional(),
     // "Near Me" (Phase 4) — the device's current position, from the browser/RN geolocation API, not
     // a paid geocoding service. Both-or-neither: a lone lat/lng is meaningless, so the service
     // ignores either one supplied without its pair rather than guessing 0 for the other.
@@ -372,6 +372,12 @@ export const salonSearchQuerySchema = z
     // NEAR_ME_RADII_KM's fallback boxes, since a hard cutoff should never need to exceed the widest
     // box the "no explicit radius" path already tries.
     radiusKm: z.coerce.number().positive().max(500).optional(),
+    // With lat/lng and no radius: also list the salons of the nearby cities that have not set their
+    // map location (after the others, distance null), so they are not lost from a distance list.
+    withUnpinned: z
+      .enum(["true", "false"])
+      .transform((value) => value === "true")
+      .optional(),
     // Price filter (Part 8/9) — independent of `service`/`q` text search: matches any salon with at
     // least one active Service priced in [priceMin, priceMax], regardless of what (if anything) the
     // text search matched. Both ends optional so a caller can give just a floor or just a ceiling.

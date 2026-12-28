@@ -771,6 +771,26 @@ describe('SalonsService', () => {
         expect(result.nextCursor).toBeNull();
       });
 
+      it('withUnpinned: salons of the nearby cities without a map pin follow the others', async () => {
+        const near = makeSalon({ id: 'near', cityId: 'near-city', lat: 12.9716, lng: 77.6412 });
+        const other = makeSalon({ id: 'other', cityId: 'far-city', lat: 13.5, lng: 78.5 }); // over 25 km away
+        const noPin = makeSalon({ id: 'no-pin', cityId: 'near-city', lat: null, lng: null });
+        prisma.salon.findMany.mockImplementation((args: { where: { AND?: unknown[] } }) =>
+          Promise.resolve(JSON.stringify(args.where).includes('"lat":null}') ? [noPin] : [other, near]),
+        );
+        const at = { lat: 12.9716, lng: 77.6412 };
+        const result = await service.search({ ...at, withUnpinned: true });
+        expect(result.items.map((s) => [s.id, s.distanceKm === null])).toEqual([
+          ['near', false],
+          ['other', false],
+          ['no-pin', true],
+        ]);
+        expect(JSON.stringify(prisma.salon.findMany.mock.calls.at(-1)![0].where)).toContain('"cityId":{"in":["near-city"]}');
+        // Not asked for, or a hard radius: exactly as before.
+        for (const q of [{}, { withUnpinned: true, radiusKm: 100 }])
+          expect((await service.search({ ...at, ...q })).items.some((s) => s.id === 'no-pin')).toBe(false);
+      });
+
       it('excludes salons with no coordinates rather than crashing or showing a fake 0', async () => {
         const noCoords = makeSalon({ id: 'no-coords', lat: null, lng: null });
         prisma.salon.findMany.mockResolvedValue([noCoords]);

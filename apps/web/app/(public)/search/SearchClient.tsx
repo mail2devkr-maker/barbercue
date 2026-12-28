@@ -7,13 +7,16 @@ import type {
   CityDto,
   CitySearchResultDto,
   PaginatedResult,
+  SalonListingDto,
   SalonListItemDto,
   SalonSearchSortOption,
 } from "@barbercue/shared";
 import { DISCOVERY_PATHS, formatPriceFilterLabel, popularServiceById } from "@barbercue/shared";
 import { SERVICE_CATEGORIES } from "../../../lib/editorial/manifest";
 import { SalonResultCard } from "../../../components/discovery/SalonResultCard";
-import { NonPartnerSalons } from "../../../components/salon-requests/NonPartnerSalons";
+import { NonPartnerCard } from "../../../components/salon-requests/NonPartnerCard";
+import { salonRequestsEnabled } from "../../../lib/dashboard-flags";
+import { mixByDistance, nonPartnerQuery } from "../../../lib/search-mix";
 import { MapPreviewCard } from "../../../components/customer-dashboard/MapPreviewCard";
 import { CompareTable, FiltersPanel, SortControl } from "../../../components/discovery/DiscoveryFilters";
 import {
@@ -44,6 +47,9 @@ const SalonMap = dynamic(() => import("../../../components/customer-dashboard/Sa
 
 /** Results per request in Map View (the API maximum) so a whole city's pins can show at once. */
 const MAP_PAGE_LIMIT = 50;
+/** With salons that have not joined in the list, every partner is asked for at once: the two are ordered together. */
+const MIX_LIMIT = 100;
+const CARDS_STEP = 20;
 
 // The filter sidebar sits below the fixed site header (152px, see landing.module.css .siteHeaderSpacer).
 
@@ -113,6 +119,9 @@ export default function SearchClient({
   // actually has salons, never from a global catalogue full of cities with no results.
   const [salonCities, setSalonCities] = useState<CityDto[] | null>(initialCities ?? null);
   const [results, setResults] = useState<SalonListItemDto[]>(initialResults ?? []);
+  // Salons that have not joined FastQue, in the same list (owner, 29 Dec): nearest first, each card says which it is.
+  const [others, setOthers] = useState<SalonListingDto[]>([]);
+  const [cardsShown, setCardsShown] = useState(CARDS_STEP);
   const [loading, setLoading] = useState(initialResults === undefined);
   const lastReportedSearch = useRef<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -300,10 +309,13 @@ export default function SearchClient({
   }, [initialCities]);
 
   useEffect(() => {
+    // The first page came with the document: it is only replaced when the visitor's position is known.
+    let onlyWithPosition = false;
     if (skipInitialServerResultsFetch.current) {
       skipInitialServerResultsFetch.current = false;
       if (searchParams.size === 0 && retryKey === 0 && !favoritesGate && !mapView) {
-        return;
+        if (!salonRequestsEnabled()) return;
+        onlyWithPosition = true;
       }
     }
     // city/countryCode already arrive as real slugs/codes here (from CitySearchField's own
@@ -316,16 +328,20 @@ export default function SearchClient({
     // ALREADY granted location (never prompted here), the API also gets the visitor's position, so
     // that city's shops come back nearest first with distances (shops without a map pin follow).
     // Not for a map-area search: there the visible map box is the filter.
-    const needsViewer = params.has("city") && !params.has("lat") && !params.has("minLat") && !favoritesGate;
+    const mix = salonRequestsEnabled() && !mapView && !params.has("minLat") && !favoritesGate && !favoriteKey;
+    const needsViewer = (params.has("city") || mix) && !params.has("lat") && !params.has("minLat") && !favoritesGate;
+    if (mix) params.set("limit", String(MIX_LIMIT));
     (needsViewer ? silentBrowserPosition() : Promise.resolve(null))
       .then((viewer) => {
-        if (cancelled) return undefined;
+        if (cancelled || (onlyWithPosition && !viewer)) return undefined;
         if (viewer) {
           params.set("lat", String(viewer.lat));
           params.set("lng", String(viewer.lng));
         }
+        if (mix && params.has("lat")) params.set("withUnpinned", "true");
         if (favoritesGate) {
           setResults([]);
+          setOthers([]);
           setHasMore(false);
           setError(null);
           setLoading(favoritesGate === "wait");
@@ -333,16 +349,30 @@ export default function SearchClient({
         }
         setLoading(true);
         setError(null);
-        return fetch(`${API_BASE_URL}/${DISCOVERY_PATHS.salons}?${params.toString()}`);
-      })
-      .then((response) => {
-        if (!response) return undefined;
-        if (!response.ok) throw new Error(`Search failed with ${response.status}`);
-        return response.json() as Promise<PaginatedResult<SalonListItemDto>>;
+        const partners = (query: URLSearchParams) =>
+          fetch(`${API_BASE_URL}/${DISCOVERY_PATHS.salons}?${query.toString()}`).then((response) => {
+            if (!response.ok) throw new Error(`Search failed with ${response.status}`);
+            return response.json() as Promise<PaginatedResult<SalonListItemDto>>;
+          });
+        const otherQuery = mix ? nonPartnerQuery(params) : null;
+        return Promise.all([
+          partners(params),
+          // The partner list never fails because of these.
+          otherQuery ? apiFetch<SalonListingDto[]>(`salon-requests/salons?${otherQuery}`).catch(() => []) : [],
+        ]).then(([page, more]) => {
+          // Nothing near a visitor who did not ask for "near me": the whole list, as without a position.
+          if (viewer && !params.has("city") && page.items.length === 0 && more.length === 0) {
+            for (const key of ["lat", "lng", "withUnpinned"]) params.delete(key);
+            return partners(params).then((all) => ({ ...all, more }));
+          }
+          return { ...page, more };
+        });
       })
       .then((data) => {
         if (!cancelled && data) {
           setResults(data.items);
+          setOthers(data.more);
+          setCardsShown(CARDS_STEP);
           setHasMore(data.nextCursor !== null);
           setNextCursor(data.nextCursor);
           setLoadMoreError(false);
@@ -417,6 +447,12 @@ export default function SearchClient({
   }, [selectedId, mapView]);
 
   const shownResults = useMemo(() => withViewerDistance(results, viewer), [results, viewer]);
+  // Price and rating sorts are about facts only partners have: the others follow them.
+  const cards = useMemo(
+    () => mixByDistance(shownResults, others, discovery.sort === "relevance" || discovery.sort === "distance"),
+    [shownResults, others, discovery.sort],
+  );
+  const cardsLeft = cards.length > cardsShown;
   const selectedSalon = selectedId ? results.find((salon) => salon.id === selectedId) ?? null : null;
 
   function handleSubmit(event?: React.FormEvent, explicitShop?: string, explicitService?: string) {
@@ -651,7 +687,7 @@ export default function SearchClient({
                 ? "Salons unavailable"
                 : (
                   <>
-                    {results.length}{hasMore ? "+" : ""} {results.length === 1 ? "salon" : "salons"} found
+                    {cards.length}{hasMore ? "+" : ""} {cards.length === 1 ? "salon" : "salons"} found
                     {comparedService && <> for <span className={styles.heroAccent}>{comparedService.label}</span></>}
                   </>
                 )}
@@ -721,7 +757,7 @@ export default function SearchClient({
           </div>
         )}
 
-        {!loading && !error && !favoritesGate && results.length === 0 && (
+        {!loading && !error && !favoritesGate && cards.length === 0 && (
           <div className={styles.stateCard}>
             <span className={styles.stateIcon} aria-hidden="true">⌖</span>
             <h2>No shops match that search yet</h2>
@@ -749,28 +785,42 @@ export default function SearchClient({
         {!loading && !error && results.length > 0 && view === "compare" && comparedService && (
           <CompareTable salons={shownResults} serviceLabel={comparedService.label} />
         )}
-        {!loading && !error && results.length > 0 && view === "cards" && (
+        {!loading && !error && cards.length > 0 && view === "cards" && (
           <div className={styles.cardList}>
-            {shownResults.map((salon) =>
-              mapView ? (
-                <div
-                  key={salon.id}
-                  id={`result-${salon.id}`}
-                  className={`${styles.mapResult} ${selectedId === salon.id ? styles.mapResultSelected : ""}`}
-                  onClickCapture={() => selectFromList(salon.id)}
-                  onFocusCapture={() => selectFromList(salon.id)}
-                >
-                  <MapPreviewCard salon={salon} />
-                </div>
-              ) : (
-                <SalonResultCard key={salon.id} salon={salon} styleName={styleName} />
-              ),
-            )}
+            {mapView
+              ? shownResults.map((salon) => (
+                  <div
+                    key={salon.id}
+                    id={`result-${salon.id}`}
+                    className={`${styles.mapResult} ${selectedId === salon.id ? styles.mapResultSelected : ""}`}
+                    onClickCapture={() => selectFromList(salon.id)}
+                    onFocusCapture={() => selectFromList(salon.id)}
+                  >
+                    <MapPreviewCard salon={salon} />
+                  </div>
+                ))
+              : cards
+                  .slice(0, cardsShown)
+                  .map((card) =>
+                    card.partner ? (
+                      <SalonResultCard key={card.salon.id} salon={card.salon} styleName={styleName} partnerLabel={salonRequestsEnabled()} />
+                    ) : (
+                      <NonPartnerCard key={card.salon.id} salon={card.salon} />
+                    ),
+                  )}
           </div>
         )}
-        {!loading && !error && !mapView && hasMore && nextCursor && results.length > 0 && (
+        {!loading && !error && !mapView && view === "cards" && (cardsLeft || (hasMore && nextCursor)) && (
           <div className={styles.stateCard}>
-            <Button type="button" variant="secondary" onClick={() => void loadMore()} disabled={loadingMore}>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                setCardsShown(cardsShown + CARDS_STEP);
+                if (!cardsLeft) void loadMore();
+              }}
+              disabled={loadingMore}
+            >
               {loadingMore ? "Loading…" : "Load more salons"}
             </Button>
             {loadMoreError && <p role="alert">We couldn’t load more salons. Please try again.</p>}
@@ -780,9 +830,6 @@ export default function SearchClient({
           <p className={styles.availabilityNote}>These shops have not set their map location yet, so distance cannot be shown.</p>
         )}
         {!loading && !error && results.length > 0 && <p className={styles.availabilityNote}>Real availability appears when you book.{nearMeActive || viewer ? " Distances are straight-line from your location, not driving distance." : ""}</p>}
-        {!loading && !error && !mapView && !hasMore && !discovery.favoritesOnly && (
-          <NonPartnerSalons lat={searchParams.get("lat")} lng={searchParams.get("lng")} city={searchParams.get("city") ? salonCities?.find((c) => c.slug === searchParams.get("city"))?.name : null} q={searchParams.get("shopName")} />
-        )}
       </section>
       {mapView && (
         <aside className={styles.mapColumn} aria-label="Map">

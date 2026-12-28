@@ -134,7 +134,7 @@ function OffersDialog({ salon, onClose }: { salon: SalonListItemDto; onClose: ()
   );
 }
 
-export function SalonResultCard({ salon, styleName }: { salon: SalonListItemDto; styleName?: string }) {
+export function SalonResultCard({ salon, styleName, partnerLabel = false }: { salon: SalonListItemDto; styleName?: string; partnerLabel?: boolean }) {
   const [photo, setPhoto] = useState(0);
   const [offersOpen, setOffersOpen] = useState(false);
   // Gallery viewer (the same one as the salon profile page), opened from a thumbnail.
@@ -221,6 +221,7 @@ export function SalonResultCard({ salon, styleName }: { salon: SalonListItemDto;
         <p className={styles.address}>{salon.addressLine}</p>
         {salon.distanceKm !== null && <p className={styles.distance}>{formatDistance(salon.distanceKm, salon.countryCode)} away</p>}
         <div className={styles.chips}>
+          {partnerLabel && <span className={`${styles.typeChip} ${styles.partnerChip}`}>Partner salon</span>}
           {salon.salonType && salon.salonTypeConfirmed && (
             <span className={styles.typeChip}>{SALON_TYPE_LABELS[salon.salonType]}</span>
           )}
