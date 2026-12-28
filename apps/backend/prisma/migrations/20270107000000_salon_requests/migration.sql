@@ -59,7 +59,7 @@ CREATE INDEX "sr_requests_listingId_idx" ON "sr_requests"("listingId");
 CREATE INDEX "sr_calls_listingId_createdAt_idx" ON "sr_calls"("listingId", "createdAt");
 CREATE INDEX "sr_calls_requestId_idx" ON "sr_calls"("requestId");
 -- One open request per customer and salon, also when two arrive together.
-CREATE UNIQUE INDEX "sr_requests_one_open" ON "sr_requests"("customerId", "listingId") WHERE "status" IN ('ASKING', 'OTHER_TIME');
+CREATE UNIQUE INDEX "sr_requests_one_open" ON "sr_requests"("customerId", "listingId") WHERE "status" = 'ASKING' OR "status" = 'OTHER_TIME';
 
 ALTER TABLE "sr_listings" ADD CONSTRAINT "sr_listings_prospectId_fkey" FOREIGN KEY ("prospectId") REFERENCES "li_prospects"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 ALTER TABLE "sr_requests" ADD CONSTRAINT "sr_requests_listingId_fkey" FOREIGN KEY ("listingId") REFERENCES "sr_listings"("id") ON DELETE SET NULL ON UPDATE CASCADE;
