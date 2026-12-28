@@ -9,6 +9,7 @@ import {
   Role,
   SessionAudience,
   UserStatus,
+  type CityDto,
   type SalonAlternativesDto,
   type SalonDeskDto,
   type SalonListingDto,
@@ -156,6 +157,53 @@ maybe('Salons that have not joined FastQue (e2e, disposable database)', () => {
   });
   afterAll(async () => {
     await app?.close();
+  });
+
+  it('finds the closest salon among thousands, and offers its city', async () => {
+    const big = `Bigtown ${run}`;
+    await db.city.create({
+      data: {
+        name: big,
+        slug: `bigtown-${run}`,
+        countryCode: 'IN',
+        state: 'Test',
+        country: 'India',
+      },
+    });
+    const row = (name: string, i: number, lat: number) => ({
+      name,
+      nameKey: name.toLowerCase(),
+      brandKey: name.toLowerCase(),
+      category: 'UNISEX_SALON',
+      phone: `+9188${String(i).padStart(8, '0')}`,
+      city: big,
+      lat,
+      lng: 60,
+    });
+    // 2,100 salons whose names come first, all about 11 km away; the nearest one comes last by name.
+    await db.liProspect.createMany({
+      data: [
+        ...Array.from({ length: 2100 }, (_, i) =>
+          row(`Aa${i} Salon ${run}`, i, -40.1 - i * 0.00001),
+        ),
+        row(`Zz Salon ${run}`, 9000, -40.001),
+      ],
+    });
+    const near = await listings('lat=-40&lng=60&limit=200');
+    expect(near).toHaveLength(200);
+    expect(near[0].name).toBe(`Zz Salon ${run}`);
+    expect(near[1].name).toBe(`Aa0 Salon ${run}`);
+    expect(
+      (await listings('lat=-40&lng=60&radiusKm=5&limit=200')).map(
+        (s) => s.name,
+      ),
+    ).toEqual([`Zz Salon ${run}`]);
+    const cities = body<CityDto[]>(
+      await api('get', 'salon-requests/cities').expect(200),
+    ).map((c) => c.name);
+    expect(cities).toContain(big);
+    // Askville has fewer than 20.
+    expect(cities).not.toContain(city);
   });
 
   it('answers only the right people, and nobody while it is switched off', async () => {

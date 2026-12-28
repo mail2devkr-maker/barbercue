@@ -1,5 +1,5 @@
-import type { SalonListItemDto, SalonListingDto } from "../index";
-import { mixByDistance, nonPartnerQuery } from "../search-mix";
+import type { CityDto, SalonListItemDto, SalonListingDto } from "../index";
+import { mixByDistance, mixCities, nonPartnerQuery } from "../search-mix";
 
 const p = (id: string, distanceKm: number | null) => ({ id, distanceKm }) as SalonListItemDto;
 const o = (id: string, distanceKm: number | null) => ({ id, distanceKm }) as SalonListingDto;
@@ -23,5 +23,9 @@ describe("one search list with salons that have not joined", () => {
     expect(nonPartnerQuery(new URLSearchParams("lat=1&lng=2&radiusKm=5"))).toBe("lat=1&lng=2&radiusKm=5&limit=200");
     expect(nonPartnerQuery(new URLSearchParams("city=noida&minRating=4"))).toBeNull();
     expect(nonPartnerQuery(new URLSearchParams("service=haircut"))).toBeNull();
+  });
+  it("offers each city once, A to Z", () => {
+    const c = (id: string, name: string) => ({ id, name }) as CityDto;
+    expect(mixCities([c("1", "Noida"), c("2", "Delhi")], [c("2", "Delhi"), c("3", "Gurugram")]).map((x) => x.name)).toEqual(["Delhi", "Gurugram", "Noida"]);
   });
 });

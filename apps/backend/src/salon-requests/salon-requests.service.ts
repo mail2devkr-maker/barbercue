@@ -13,6 +13,7 @@ import {
   looksLikeSalon,
   salonCallsOpen,
   salonTimeProblem,
+  type CityDto,
   type SalonAlternativesDto,
   type SalonCheckInput,
   type SalonDeskCheckDto,
@@ -61,6 +62,12 @@ const digits = (phone: string | null) =>
 /** Two entries of one outlet: same brand and number, almost the same place. */
 const DOUBLE_KM = 0.3;
 const ALTERNATIVES_KM = 10;
+/** How far "near me" looks when no distance is chosen. */
+const NEAR_KM = 33;
+/** So many of the nearest are read in full; doubles and other shops are taken out afterwards. */
+const NEAR_READ = 1200;
+/** A city is offered in the city list once it has this many salons. */
+const CITY_MIN = 20;
 
 const istText = (d: Date) =>
   d.toLocaleString('en-IN', {
@@ -115,31 +122,37 @@ export class SalonRequestsService {
   async listings(q: SalonListingsQuery): Promise<SalonListingDto[]> {
     const near = q.lat !== undefined && q.lng !== undefined;
     if (!near && !q.city && !q.q) return [];
+    const at = near ? { lat: q.lat!, lng: q.lng! } : null;
+    const reach = Math.min(q.radiusKm ?? NEAR_KM, NEAR_KM);
+    const dLat = reach / 110;
+    const dLng = at
+      ? reach / (111 * Math.max(Math.cos((at.lat * Math.PI) / 180), 0.1))
+      : 0;
+    const where: Prisma.LiProspectWhereInput = {
+      ...NOT_HIDDEN,
+      ...(q.city
+        ? { city: { equals: q.city, mode: 'insensitive' as const } }
+        : {}),
+      ...(q.q
+        ? { name: { contains: q.q, mode: 'insensitive' as const } }
+        : {}),
+      // In a chosen city every salon counts, however far the customer is from it.
+      ...(at && !q.city
+        ? {
+            lat: { gte: at.lat - dLat, lte: at.lat + dLat },
+            lng: { gte: at.lng - dLng, lte: at.lng + dLng },
+          }
+        : {}),
+    };
     const [rows, partners] = await Promise.all([
       this.prisma.liProspect.findMany({
-        where: {
-          ...NOT_HIDDEN,
-          ...(q.city
-            ? { city: { equals: q.city, mode: 'insensitive' as const } }
-            : {}),
-          ...(q.q
-            ? { name: { contains: q.q, mode: 'insensitive' as const } }
-            : {}),
-          // In a chosen city every salon counts, however far the customer is from it.
-          ...(near && !q.city
-            ? {
-                lat: { gte: q.lat! - 0.3, lte: q.lat! + 0.3 },
-                lng: { gte: q.lng! - 0.35, lte: q.lng! + 0.35 },
-              }
-            : {}),
-        },
+        where: at ? { id: { in: await this.nearest(where, at) } } : where,
         include: leadInclude,
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
         take: 2000,
       }),
       this.partnerPhones(),
     ]);
-    const at = near ? { lat: q.lat!, lng: q.lng! } : null;
     const seen = new Map<string, LeadRow[]>();
     const out: SalonListingDto[] = [];
     for (const p of rows) {
@@ -159,6 +172,63 @@ export class SalonRequestsService {
           (x.distanceKm ?? 1e9) <= q.radiusKm,
       )
       .slice(0, q.limit);
+  }
+
+  /** The ids of the closest salons. A big region holds thousands, so only their places are read first. */
+  private async nearest(
+    where: Prisma.LiProspectWhereInput,
+    at: { lat: number; lng: number },
+  ): Promise<string[]> {
+    const spots = await this.prisma.liProspect.findMany({
+      where,
+      select: { id: true, lat: true, lng: true },
+    });
+    return spots
+      .map((s) => ({
+        id: s.id,
+        km:
+          s.lat === null || s.lng === null
+            ? Infinity
+            : haversineDistanceKm(at.lat, at.lng, s.lat, s.lng),
+      }))
+      .sort((a, b) => (a.km === b.km ? 0 : a.km - b.km))
+      .slice(0, NEAR_READ)
+      .map((s) => s.id);
+  }
+
+  /** Cities with enough of these salons to choose them in the city list, also without a partner there. */
+  async cities(): Promise<CityDto[]> {
+    const counts = await this.prisma.liProspect.groupBy({
+      by: ['city'],
+      where: { ...NOT_HIDDEN, city: { not: null } },
+      _count: { _all: true },
+    });
+    const names = counts
+      .filter((c) => c._count._all >= CITY_MIN)
+      .map((c) => c.city!);
+    if (!names.length) return [];
+    const found = await this.prisma.city.findMany({
+      where: { countryCode: 'IN', name: { in: names } },
+      orderBy: [{ name: 'asc' }, { slug: 'asc' }],
+    });
+    // Two Indian cities can share a name: the main one has the plain address name.
+    const plain = (name: string) => name.toLowerCase().replace(/ /g, '-');
+    return names
+      .map(
+        (n) =>
+          found.find((c) => c.name === n && c.slug === plain(n)) ??
+          found.find((c) => c.name === n),
+      )
+      .filter((c) => c !== undefined)
+      .map((c) => ({
+        id: c.id,
+        name: c.name,
+        slug: c.slug,
+        countryCode: c.countryCode,
+        regionCode: c.regionCode,
+        state: c.state,
+        country: c.country,
+      }));
   }
 
   async listing(id: string): Promise<SalonListingDto> {

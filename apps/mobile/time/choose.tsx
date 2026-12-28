@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
-import { DISCOVERY_PATHS, POPULAR_SERVICES, type CityDto, type ServiceSuggestionDto } from '@barbercue/shared';
+import { DISCOVERY_PATHS, POPULAR_SERVICES, mixCities, type CityDto, type ServiceSuggestionDto } from '@barbercue/shared';
 import { apiFetch } from '../lib/api';
 import { resolveHomeLocation } from '../lib/home-location';
 import { filterCities, setLocationChoice, type LocationChoice } from '../lib/location-choice';
@@ -82,8 +82,9 @@ export function WhereSheet({ open, now, onClose }: { open: boolean; now: Locatio
     if (cityList) return undefined;
     let gone = false;
     setFailed(false);
-    apiFetch<CityDto[]>(DISCOVERY_PATHS.cities)
-      .then((r) => { cityList = Array.isArray(r) ? r : []; if (!gone) setCities(cityList); })
+    // Also the cities where only salons outside FastQue are listed.
+    Promise.all([apiFetch<CityDto[]>(DISCOVERY_PATHS.cities), apiFetch<CityDto[]>('salon-requests/cities').catch(() => [])])
+      .then(([r, more]) => { cityList = mixCities(Array.isArray(r) ? r : [], Array.isArray(more) ? more : []); if (!gone) setCities(cityList); })
       .catch(() => { if (!gone) setFailed(true); });
     return () => { gone = true; };
   }, [open]);
