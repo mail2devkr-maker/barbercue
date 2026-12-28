@@ -775,7 +775,7 @@ describe('SalonsService', () => {
         const near = makeSalon({ id: 'near', cityId: 'near-city', lat: 12.9716, lng: 77.6412 });
         const other = makeSalon({ id: 'other', cityId: 'far-city', lat: 13.5, lng: 78.5 }); // over 25 km away
         const noPin = makeSalon({ id: 'no-pin', cityId: 'near-city', lat: null, lng: null });
-        prisma.salon.findMany.mockImplementation((args: { where: { AND?: unknown[] } }) =>
+        prisma.salon.findMany.mockImplementation((args) =>
           Promise.resolve(JSON.stringify(args.where).includes('"lat":null}') ? [noPin] : [other, near]),
         );
         const at = { lat: 12.9716, lng: 77.6412 };
@@ -785,7 +785,7 @@ describe('SalonsService', () => {
           ['other', false],
           ['no-pin', true],
         ]);
-        expect(JSON.stringify(prisma.salon.findMany.mock.calls.at(-1)![0].where)).toContain('"cityId":{"in":["near-city"]}');
+        expect(JSON.stringify(prisma.salon.findMany.mock.calls.slice(-1)[0][0].where)).toContain('"cityId":{"in":["near-city"]}');
         // Not asked for, or a hard radius: exactly as before.
         for (const q of [{}, { withUnpinned: true, radiusKm: 100 }])
           expect((await service.search({ ...at, ...q })).items.some((s) => s.id === 'no-pin')).toBe(false);
