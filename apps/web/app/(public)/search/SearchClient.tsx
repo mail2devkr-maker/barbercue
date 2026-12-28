@@ -11,12 +11,11 @@ import type {
   SalonListItemDto,
   SalonSearchSortOption,
 } from "@barbercue/shared";
-import { DISCOVERY_PATHS, formatPriceFilterLabel, popularServiceById } from "@barbercue/shared";
+import { DISCOVERY_PATHS, formatPriceFilterLabel, mixByDistance, nonPartnerQuery, popularServiceById } from "@barbercue/shared";
 import { SERVICE_CATEGORIES } from "../../../lib/editorial/manifest";
 import { SalonResultCard } from "../../../components/discovery/SalonResultCard";
 import { NonPartnerCard } from "../../../components/salon-requests/NonPartnerCard";
 import { salonRequestsEnabled } from "../../../lib/dashboard-flags";
-import { mixByDistance, nonPartnerQuery } from "../../../lib/search-mix";
 import { MapPreviewCard } from "../../../components/customer-dashboard/MapPreviewCard";
 import { CompareTable, FiltersPanel, SortControl } from "../../../components/discovery/DiscoveryFilters";
 import {

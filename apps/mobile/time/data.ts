@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import {
-  DISCOVERY_PATHS, FAVORITES_PATHS, QUEUE_ENTRIES_PATH, Role, formatMoney, haversineDistanceKm, withViewerDistance,
-  type PaginatedResult, type QueueEntryDetailDto, type SalonListItemDto, type SalonTypeFilter,
+  DISCOVERY_PATHS, FAVORITES_PATHS, QUEUE_ENTRIES_PATH, Role, formatMoney, haversineDistanceKm, nonPartnerQuery, withViewerDistance,
+  type PaginatedResult, type QueueEntryDetailDto, type SalonListItemDto, type SalonListingDto, type SalonTypeFilter,
 } from '@barbercue/shared';
 import { ApiError, apiFetch } from '../lib/api';
 import { useAuth } from '../lib/auth-context';
@@ -50,7 +50,8 @@ export interface Wish {
 }
 const LIMIT = 50;
 
-export async function findSalons(wish: Wish, place: LocationChoice | null): Promise<SalonListItemDto[]> {
+/** `all`: up to 100, also the salons of nearby cities that are not on the map. */
+export async function findSalons(wish: Wish, place: LocationChoice | null, all = false): Promise<SalonListItemDto[]> {
   const coords = place?.kind === 'gps' ? place.coords : null;
   const viewer = coords ? null : await getViewerCoordinatesIfAllowed();
   const built = buildDiscoveryQuery({
@@ -58,7 +59,7 @@ export async function findSalons(wish: Wish, place: LocationChoice | null): Prom
     filters: { ...DEFAULT_DISCOVERY_FILTERS, shopName: wish.shopName ?? null, popularService: wish.popular ?? null, salonType: wish.salonType ?? null, priceMax: wish.priceMax ?? null, minRating: wish.minRating ?? null },
   });
   if (built.kind !== 'search') return [];
-  const query = `${built.query}&sort=wait&limit=${LIMIT}${wish.offersOnly ? '&offersOnly=true' : ''}`;
+  const query = `${built.query}&sort=wait&limit=${all ? LIMIT * 2 : LIMIT}${all && coords ? '&withUnpinned=true' : ''}${wish.offersOnly ? '&offersOnly=true' : ''}`;
   const search = async (q: string) => (await apiFetch<PaginatedResult<SalonListItemDto>>(`${DISCOVERY_PATHS.salons}?${q}`)).items;
   let found = withViewerDistance(await search(query), viewer);
   if (coords) {
@@ -69,9 +70,25 @@ export async function findSalons(wish: Wish, place: LocationChoice | null): Prom
   return soonestFirst(found);
 }
 
+export interface Around { partners: SalonListItemDto[]; others: SalonListingDto[] }
+/** The same search with the salons that have not joined. Those failing never hides the partners. */
+export async function findAround(wish: Wish, place: LocationChoice | null): Promise<Around> {
+  const others = async (): Promise<SalonListingDto[]> => {
+    const at = place?.kind === 'gps' ? place.coords : await getViewerCoordinatesIfAllowed();
+    const asked: Record<string, unknown> = {
+      city: place?.kind === 'city' ? place.city.slug : null, lat: at?.lat, lng: at?.lng, shopName: wish.shopName,
+      salonType: wish.salonType, priceMax: wish.priceMax, minRating: wish.minRating, offersOnly: wish.offersOnly,
+    };
+    const query = nonPartnerQuery({ get: (key) => (asked[key] ? String(asked[key]) : null) });
+    return query ? apiFetch<SalonListingDto[]>(`salon-requests/salons?${query}`) : [];
+  };
+  const [partners, rest] = await Promise.all([findSalons(wish, place, true), others().catch(() => [])]);
+  return { partners, others: Array.isArray(rest) ? rest : [] };
+}
+
 /** Asks again whenever the wish, the place or the screen's focus changes; an older answer never wins. */
-export function useSalons(wish: Wish, place: LocationChoice | null, ready: boolean) {
-  const [list, setList] = useState<Load<SalonListItemDto[]>>({ state: 'loading' });
+function useFound<Found>(find: (wish: Wish, place: LocationChoice | null) => Promise<Found>, wish: Wish, place: LocationChoice | null, ready: boolean) {
+  const [list, setList] = useState<Load<Found>>({ state: 'loading' });
   const [refreshing, setRefreshing] = useState(false);
   const turn = useRef(0);
   const shown = useRef('');
@@ -81,13 +98,13 @@ export function useSalons(wish: Wish, place: LocationChoice | null, ready: boole
     const [w, p] = JSON.parse(key) as [Wish, LocationChoice | null];
     if (shown.current !== key) setList({ state: 'loading' });
     try {
-      const data = await findSalons(w, p);
+      const data = await find(w, p);
       if (mine === turn.current) { shown.current = key; setList({ state: 'ready', data }); }
     } catch (e) {
       // A list that is already on the screen stays when only the refresh failed.
       if (mine === turn.current && shown.current !== key) setList({ state: 'error', message: said(e) });
     }
-  }, [key]);
+  }, [key, find]);
   useFocusEffect(useCallback(() => {
     if (!ready) return undefined;
     void load();
@@ -97,6 +114,9 @@ export function useSalons(wish: Wish, place: LocationChoice | null, ready: boole
   const refresh = useCallback(() => { setRefreshing(true); void load().finally(() => setRefreshing(false)); }, [load]);
   return { list, refresh, refreshing };
 }
+const findPartners = (wish: Wish, place: LocationChoice | null) => findSalons(wish, place);
+export const useSalons = (wish: Wish, place: LocationChoice | null, ready: boolean) => useFound(findPartners, wish, place, ready);
+export const useAround = (wish: Wish, place: LocationChoice | null, ready: boolean) => useFound(findAround, wish, place, ready);
 
 export const salonHref = (s: Pick<SalonListItemDto, 'countryCode' | 'citySlug' | 'slug'>): string => `/${s.countryCode.toLowerCase()}/${s.citySlug}/${encodeURIComponent(s.slug)}`;
 export const flowHref = (flow: 'book' | 'queue', s: Pick<SalonListItemDto, 'countryCode' | 'citySlug' | 'slug'>, more: Record<string, string | null | undefined> = {}): string => {

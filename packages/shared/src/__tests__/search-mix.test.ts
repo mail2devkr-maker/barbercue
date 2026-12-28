@@ -1,4 +1,4 @@
-import type { SalonListItemDto, SalonListingDto } from "@barbercue/shared";
+import type { SalonListItemDto, SalonListingDto } from "../index";
 import { mixByDistance, nonPartnerQuery } from "../search-mix";
 
 const p = (id: string, distanceKm: number | null) => ({ id, distanceKm }) as SalonListItemDto;
@@ -19,7 +19,7 @@ describe("one search list with salons that have not joined", () => {
     expect(ids([p("P9", 9), p("P1", 1)], [o("a", 0)], false)).toEqual(["P9", "P1", "a"]);
   });
   it("asks for the same place, and not at all when a filter needs facts we do not have", () => {
-    expect(nonPartnerQuery(new URLSearchParams("city=greater-noida&shopName=looks&sort=distance"))).toBe("city=greater+noida&q=looks&limit=200");
+    expect(nonPartnerQuery(new URLSearchParams("city=greater-noida&shopName=looks&sort=distance"))).toBe("city=greater%20noida&q=looks&limit=200");
     expect(nonPartnerQuery(new URLSearchParams("lat=1&lng=2&radiusKm=5"))).toBe("lat=1&lng=2&radiusKm=5&limit=200");
     expect(nonPartnerQuery(new URLSearchParams("city=noida&minRating=4"))).toBeNull();
     expect(nonPartnerQuery(new URLSearchParams("service=haircut"))).toBeNull();

@@ -1,28 +1,30 @@
-import type { SalonListItemDto, SalonListingDto } from "@barbercue/shared";
+import type { SalonListingDto } from './salon-requests';
+import type { SalonListItemDto } from './types';
 
 export type SearchCard = { partner: true; salon: SalonListItemDto } | { partner: false; salon: SalonListingDto };
 
 /** Filters about facts we only have for partners: with one of them, no other salon can be shown honestly. */
-const PARTNER_ONLY = ["priceMin", "priceMax", "salonType", "minRating", "openNow", "offersOnly", "maxWaitMinutes", "q", "locality"];
+const PARTNER_ONLY = ['priceMin', 'priceMax', 'salonType', 'minRating', 'openNow', 'offersOnly', 'maxWaitMinutes', 'q', 'locality'];
 /** Partner cities whose other salons are listed under another name. */
-const OTHER_NAME: Record<string, string> = { "new-delhi": "Delhi", "gautam-buddha-nagar": "Noida" };
+const OTHER_NAME: Record<string, string> = { 'new-delhi': 'Delhi', 'gautam-buddha-nagar': 'Noida' };
 
 /** The same search for salons that have not joined, or null when there is nothing to ask. */
-export function nonPartnerQuery(params: URLSearchParams): string | null {
+export function nonPartnerQuery(params: { get(key: string): string | null }): string | null {
   if (PARTNER_ONLY.some((key) => params.get(key))) return null;
-  const out = new URLSearchParams();
-  const city = params.get("city");
-  if (city) out.set("city", OTHER_NAME[city] ?? city.replace(/-/g, " "));
-  if (params.get("lat") && params.get("lng")) {
-    out.set("lat", params.get("lat")!);
-    out.set("lng", params.get("lng")!);
-    if (params.get("radiusKm")) out.set("radiusKm", params.get("radiusKm")!);
+  const out: string[] = [];
+  const add = (key: string, value: string) => out.push(`${key}=${encodeURIComponent(value)}`);
+  const city = params.get('city');
+  if (city) add('city', OTHER_NAME[city] ?? city.replace(/-/g, ' '));
+  if (params.get('lat') && params.get('lng')) {
+    add('lat', params.get('lat')!);
+    add('lng', params.get('lng')!);
+    if (params.get('radiusKm')) add('radiusKm', params.get('radiusKm')!);
   }
-  const name = params.get("shopName");
-  if (name) out.set("q", name.slice(0, 80));
-  if (!out.size) return null;
-  out.set("limit", "200");
-  return out.toString();
+  const name = params.get('shopName');
+  if (name) add('q', name.slice(0, 80));
+  if (!out.length) return null;
+  add('limit', '200');
+  return out.join('&');
 }
 
 /**

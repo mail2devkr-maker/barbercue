@@ -1,14 +1,14 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Linking, View } from 'react-native';
 import * as Location from 'expo-location';
 import { useRoute, type RouteProp } from '@react-navigation/native';
-import type { SalonTypeFilter } from '@barbercue/shared';
+import { mixByDistance, type SalonTypeFilter } from '@barbercue/shared';
 import { useAuth } from '../lib/auth-context';
 import { getViewerCoordinatesIfAllowed } from '../lib/nearby-city-fallback';
 import type { TimeParams } from '../lib/time-routes';
-import { Stop } from './cards';
+import { AskStop, Stop } from './cards';
 import { WhatSheet, WhereSheet, wishText, type When } from './choose';
-import { money, usePlace, useSalons, type Wish } from './data';
+import { money, useAround, usePlace, type Wish } from './data';
 import { useGo } from './go';
 import { Icon } from './icons';
 import { SIDE, useLook } from './look';
@@ -20,7 +20,9 @@ import { useSay } from './say';
 type Extra = Pick<Wish, 'salonType' | 'priceMax' | 'minRating' | 'offersOnly'>;
 const PRICES = [200, 300, 500, 1000, 2000] as const;
 
-/** Who is free, on a line of time: at the top now, farther down later. */
+const PAGE = 20;
+
+/** Every salon, nearest first; or by wait, with the soonest chair at the top. */
 export default function Explore() {
   const { say, mid, hi } = useSay();
   const look = useLook();
@@ -31,17 +33,25 @@ export default function Explore() {
   const [what, setWhat] = useState<Pick<Wish, 'popular' | 'text' | 'shopName'>>({ popular: params?.popularService ?? null, text: params?.service ?? null, shopName: params?.shopName ?? null });
   const [extra, setExtra] = useState<Extra>({});
   const [when, setWhen] = useState<When>(params?.when ?? 'now');
+  const [byWait, setByWait] = useState(false);
+  const [shown, setShown] = useState(PAGE);
   const [sheet, setSheet] = useState<'what' | 'where' | 'more' | null>(null);
   // A link from elsewhere can name a city; the choice made on this phone comes first.
   const linked = useMemo(() => (params?.city ? ({ kind: 'city', city: { id: params.city, name: params.city.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()), slug: params.city, countryCode: params.countryCode ?? 'IN', state: '' } } as const) : null), [params?.city, params?.countryCode]);
   const [own, setOwn] = useState(!linked);
   const at = own ? place : linked;
   const atName = own ? label : linked!.city.name;
-  const { list, refresh, refreshing } = useSalons({ ...what, ...extra }, at, known);
+  const { list, refresh, refreshing } = useAround({ ...what, ...extra }, at, known);
   const later = when === 'later';
-  const salons = (list.state === 'ready' ? list.data : []).filter((s) => !later || !s.bookingsPaused);
+  const salons = (list.state === 'ready' ? list.data.partners : []).filter((s) => !later || !s.bookingsPaused);
+  const others = list.state === 'ready' ? list.data.others : [];
+  const near = byWait ? salons : [...salons].sort((a, b) => (a.distanceKm ?? 1e6) - (b.distanceKm ?? 1e6));
+  const cards = mixByDistance(near, others, !byWait);
+  // Another search starts at the top again; a refresh of the same one keeps what is open.
+  const asked = JSON.stringify([what, extra, at, byWait]);
+  useEffect(() => setShown(PAGE), [asked]);
   const free = salons.filter((s) => momentOf(s).kind === 'now' && (momentOf(s) as { minutes: number }).minutes <= 0).length;
-  const rupees = list.state !== 'ready' || list.data.every((s) => s.currency === 'INR' || s.currency === null);
+  const rupees = list.state !== 'ready' || list.data.partners.every((s) => s.currency === 'INR' || s.currency === null);
   const change = (next: Extra) => setExtra((now) => ({ ...now, ...next }));
   const spot = { key: 'where', text: atName ?? say('any city', 'किसी भी शहर'), label: say('Place. Change', 'जगह। बदलें'), onPress: () => setSheet('where') };
   const service = { key: 'what', text: hi ? wishText(what, mid) : wishText(what, say, true), label: say('Service. Change', 'सर्विस। बदलें'), onPress: () => setSheet('what') };
@@ -60,19 +70,21 @@ export default function Explore() {
       <Strip style={{ paddingTop: 14, paddingBottom: 20 }}>
         <Chip title={say('Right now', 'अभी')} on={!later} onPress={() => setWhen('now')} />
         <Chip title={say('Another time', 'बाद में')} on={later} onPress={() => setWhen('later')} />
+        <Chip title={say('Shortest wait', 'सबसे कम इंतज़ार')} on={byWait} onPress={() => setByWait(!byWait)} />
         <Chip title={say('Offers', 'ऑफ़र')} on={Boolean(extra.offersOnly)} onPress={() => change({ offersOnly: !extra.offersOnly })} />
         <Chip title={say('For women', 'महिलाओं के लिए')} on={extra.salonType === 'LADIES'} onPress={() => change({ salonType: extra.salonType === 'LADIES' ? null : 'LADIES' })} />
         {rupees ? <Chip title={say('Under ₹300', '₹300 तक')} on={extra.priceMax === 300} onPress={() => change({ priceMax: extra.priceMax === 300 ? null : 300 })} /> : null}
       </Strip>
-      {salons.some((s) => s.distanceKm === null && s.lat !== null && s.lng !== null) ? <HowFar onAllowed={refresh} /> : null}
+      {salons.some((s) => s.distanceKm === null && s.lat !== null && s.lng !== null) || others.some((s) => s.distanceKm === null) ? <HowFar onAllowed={refresh} /> : null}
       <View style={{ paddingLeft: 8, paddingRight: SIDE }}>
         {list.state === 'loading' ? [0, 1, 2, 3].map((i) => <Row key={i} style={{ gap: 14, height: 142, alignItems: 'flex-start', paddingLeft: 24 }}><Ghost style={{ width: 38, height: 32, borderRadius: 10 }} /><Ghost style={{ width: 4, height: 142, borderRadius: 0 }} /><Ghost style={{ width: 92, height: 122 }} /><View style={{ flex: 1, gap: 8 }}><Ghost style={{ height: 20, borderRadius: 8 }} /><Ghost style={{ height: 16, width: '60%', borderRadius: 8 }} /></View></Row>)
           : list.state === 'error' ? <Quiet style={{ marginLeft: SIDE - 8 }} title={say('The salons could not be loaded', 'सैलून लोड नहीं हो सके')} text={list.message ?? undefined} action={say('Try again', 'फिर कोशिश करें')} onPress={refresh} />
-            : !salons.length ? <Quiet style={{ marginLeft: SIDE - 8 }} title={say('No salon matches this', 'इससे कोई सैलून नहीं मिला')} text={say('Change the service, the place or a filter.', 'सर्विस, जगह या फ़िल्टर बदलें।')} action={say('Show all salons', 'सारे सैलून दिखाएँ')} onPress={() => { setExtra({}); setWhat({}); }} />
-              : salons.map((s, i) => <Stop key={s.id} salon={s} later={later} last={i === salons.length - 1} />)}
+            : !cards.length ? <Quiet style={{ marginLeft: SIDE - 8 }} title={say('No salon matches this', 'इससे कोई सैलून नहीं मिला')} text={say('Change the service, the place or a filter.', 'सर्विस, जगह या फ़िल्टर बदलें।')} action={say('Show all salons', 'सारे सैलून दिखाएँ')} onPress={() => { setExtra({}); setWhat({}); }} />
+              : cards.slice(0, shown).map((c, i) => { const last = i === Math.min(shown, cards.length) - 1; return c.partner ? <Stop key={c.salon.id} salon={c.salon} later={later} last={last} plain={!byWait} /> : <AskStop key={c.salon.id} salon={c.salon} last={last} />; })}
       </View>
-      {salons.length ? <Tap role="link" onPress={() => go(everything)} label={say('Map, comparison and all filters', 'मैप, तुलना और सारे फ़िल्टर')} style={{ minHeight: 56, justifyContent: 'center', paddingHorizontal: SIDE }}><T size={17} weight={700} color={look.pink}>{say('Map, comparison and all filters', 'मैप, तुलना और सारे फ़िल्टर')}</T></Tap> : null}
-      <View accessibilityLiveRegion="polite" accessible accessibilityLabel={list.state === 'ready' ? say(`${salons.length} salons, ${free} free now`, `${salons.length} सैलून, ${free} अभी खाली`) : ''} style={{ height: 1 }} />
+      {cards.length > shown ? <Go plain title={say('More salons', 'और सैलून')} onPress={() => setShown(shown + PAGE)} style={{ marginHorizontal: SIDE, marginTop: 4, marginBottom: 8 }} /> : null}
+      {cards.length ? <Tap role="link" onPress={() => go(everything)} label={say('Map, comparison and all filters', 'मैप, तुलना और सारे फ़िल्टर')} style={{ minHeight: 56, justifyContent: 'center', paddingHorizontal: SIDE }}><T size={17} weight={700} color={look.pink}>{say('Map, comparison and all filters', 'मैप, तुलना और सारे फ़िल्टर')}</T></Tap> : null}
+      <View accessibilityLiveRegion="polite" accessible accessibilityLabel={list.state === 'ready' ? say(`${cards.length} salons, ${free} free now`, `${cards.length} सैलून, ${free} अभी खाली`) : ''} style={{ height: 1 }} />
 
       <WhatSheet open={sheet === 'what'} now={what} onClose={() => setSheet(null)} onPick={setWhat} />
       <WhereSheet open={sheet === 'where'} now={at} onClose={() => { setSheet(null); setOwn(true); }} />

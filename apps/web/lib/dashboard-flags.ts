@@ -118,7 +118,7 @@ export function conciergeEnabled(env: string | undefined = process.env.NEXT_PUBL
 export function salonDeskEnabled(env: string | undefined = process.env.NEXT_PUBLIC_SALON_DESK_ENABLED): boolean {
   return env === "true";
 }
-/** The customers' side: "More salons nearby" and "Ask for a time". Keep OFF until the backend also runs with
+/** The customers' side: non-partner salons in search and "Ask for a time". Keep OFF until the backend also runs with
  *  SALON_REQUESTS_PUBLIC_ENABLED=true. */
 export function salonRequestsEnabled(env: string | undefined = process.env.NEXT_PUBLIC_SALON_REQUESTS_ENABLED): boolean {
   return env === "true";
