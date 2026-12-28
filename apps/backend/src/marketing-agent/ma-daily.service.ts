@@ -18,7 +18,7 @@ import { MaJobsService } from './ma-jobs.service';
 import { MaLibraryService } from './ma-library.service';
 import { MaPublishService } from './ma-publish.service';
 import { MaStudioService } from './ma-studio.service';
-import { marketingOn } from './ma-support';
+import { marketingLive, marketingOn } from './ma-support';
 
 const HOUR = 3_600_000;
 /** 6:00 in India. */
@@ -40,8 +40,14 @@ export class MaDailyService implements OnModuleInit, OnApplicationBootstrap {
   ) {}
 
   onModuleInit() {
-    this.jobs.on<{ day: string }>('DAILY', async () => {
+    this.jobs.on<{ day: string }>('DAILY', async ({ day }) => {
       await this.next();
+      if (!marketingLive())
+        await this.jobs.add({
+          kind: 'LEADS',
+          key: `leads:${day}`,
+          payload: {},
+        });
       await this.run();
     });
     this.jobs.on<Record<string, never>>('HOURLY', async () => {
@@ -72,6 +78,8 @@ export class MaDailyService implements OnModuleInit, OnApplicationBootstrap {
       payload: { day },
       runAt: morning(day),
     });
+    // Nothing is online in draft mode, so there is no reason to wake the database every hour.
+    if (!marketingLive()) return;
     const h = Math.floor(now.getTime() / HOUR) + 1;
     await this.jobs.add({
       kind: 'HOURLY',

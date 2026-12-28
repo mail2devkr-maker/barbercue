@@ -15,7 +15,9 @@ All names are in `apps/backend/.env.example` (search for "AI Marketing Agent"). 
 | `MARKETING_VOICE_DIR`                                             | Folder `kokoro-multi-lang-v1_0` from the sherpa-onnx "tts-models" release (about 350 MB)                                                                                                                                        |
 | `MARKETING_LISTEN_DIR`                                            | Folder `sherpa-onnx-whisper-small` from the "asr-models" release (about 610 MB to download, 1.3 GB unpacked; only the two `int8` files and the token list are used, about 375 MB). Without it, speech is checked by length only |
 
-On Railway the two folders belong on a volume. FFmpeg must be added to the image. **Not tested on Railway yet.**
+On Railway the voice is unpacked into the image by the build command (`/app/.voice`), so no volume is needed; FFmpeg comes from `RAILPACK_DEPLOY_APT_PACKAGES`.
+
+While `MARKETING_AGENT_LIVE_ENABLED` is off, the agent wakes once a day at 6:00 and not every hour, so the database can sleep.
 
 ## Accounts (FastQue has to get them)
 
