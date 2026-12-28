@@ -18,6 +18,7 @@ export const siteEnv = {
     NEXT_PUBLIC_FASTQUE_WHATSAPP: '+919650841437',
     NEXT_PUBLIC_GOOGLE_CLIENT_ID: '871155185690-bcl6bu22nphvg85hklflag78sqfp7khv.apps.googleusercontent.com',
     NEXT_PUBLIC_GROWTH_AI_ENABLED: 'true',
+    NEXT_PUBLIC_SALON_REQUESTS_ENABLED: 'true',
     NEXT_PUBLIC_WORK_MARKETPLACE_ENABLED: 'true',
     // The app does not measure visits: no cookies, no question about them.
     NEXT_PUBLIC_VISITOR_INTEL_ENABLED: undefined,

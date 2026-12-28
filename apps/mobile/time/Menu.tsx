@@ -86,6 +86,7 @@ export default function Menu() {
         <Title style={group}>{say('Your visits', 'आपकी विज़िट')}</Title>
         <Line title={say('Live turn', 'लाइव बारी')} onPress={() => go('/account/live-queue')} />
         <Line title={say('Bookings', 'बुकिंग')} onPress={() => go('/account/bookings')} />
+        <Line title={say('Salon requests', 'सैलून से माँगे गए समय')} onPress={() => go('/account/salon-requests')} />
         <Line title={say('Packages', 'पैकेज')} onPress={() => go('/account/packages')} />
         <Line title={say('Invoices', 'बिल')} onPress={() => go('/account/invoices')} />
         <Line title={say('Reviews', 'रिव्यू')} onPress={() => go('/account/reviews')} />
