@@ -376,7 +376,9 @@ maybe('Salons that have not joined FastQue (e2e, disposable database)', () => {
       'sales',
     ).expect(200);
     expect(
-      body<{ items: Array<{ phone: string }> }>(hidden).items[0].phone,
+      body<{ items: Array<{ name: string; phone: string }> }>(
+        hidden,
+      ).items.find((x) => x.name.startsWith('Beta'))?.phone,
     ).toBe('');
   });
 
