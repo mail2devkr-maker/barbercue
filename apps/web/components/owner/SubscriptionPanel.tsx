@@ -28,7 +28,7 @@ export function SubscriptionPanel({ salonId }: { salonId: string }) {
 
   return (
     <>
-      <PageHead title="Subscription" sub={`${SUBSCRIPTION_TRIAL_DAYS} days free from the day your shop is live with its first service, then monthly packs.`} />
+      <PageHead title="Subscription" sub={`${SUBSCRIPTION_TRIAL_DAYS} days free from the day your shop completes its first service on FastQue, then monthly packs.`} />
       {error && <Banner tone="error">{error}</Banner>}
       {!data && !error && <p>Loading…</p>}
       {data && (
@@ -41,7 +41,7 @@ export function SubscriptionPanel({ salonId }: { salonId: string }) {
             {data.trialStartedAt && data.trialEndsAt && (
               <p>Free trial: {day(data.trialStartedAt)} to {day(data.trialEndsAt)}</p>
             )}
-            {data.state === "NOT_STARTED" && <p>The free trial starts when your shop is live and has its first service.</p>}
+            {data.state === "NOT_STARTED" && <p>The free trial has not started. It starts when your shop completes its first service on FastQue.</p>}
           </Card>
           <Card title="Buy a pack" sub="A new pack starts after your current trial or pack ends.">
             {!data.paymentsEnabled && <Banner tone="info">Online payment is not open yet.</Banner>}

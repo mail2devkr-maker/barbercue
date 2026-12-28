@@ -28,11 +28,11 @@ describe('subscription lock', () => {
     expect(await isSubscriptionLocked(db(trialEndsAt, paidNow) as never, 's1')).toBe(locked);
   });
 
-  it('starts a 45-day trial only for a live shop with a service that has none', async () => {
+  it('starts a 45-day trial only for a live shop that has completed a service and never had a trial', async () => {
     const prisma = db(null, false);
     await new SalonSubscriptionService(prisma as never, {} as never).startDueTrials('s1');
     const [[arg]] = prisma.salon.updateMany.mock.calls as unknown as [[{ where: unknown; data: { trialStartedAt: Date; trialEndsAt: Date } }]];
-    expect(arg.where).toEqual({ id: 's1', trialStartedAt: null, status: 'ACTIVE', services: { some: {} } });
+    expect(arg.where).toEqual({ id: 's1', trialStartedAt: null, status: 'ACTIVE', OR: [{ queueEntries: { some: { status: 'COMPLETED' } } }, { bookings: { some: { status: 'COMPLETED' } } }] });
     expect(arg.data.trialEndsAt.getTime() - arg.data.trialStartedAt.getTime()).toBe(45 * DAY);
   });
 });

@@ -50,6 +50,7 @@ import {
   queueClosureMessage,
   type QueueClosureFields,
 } from '../common/queue-closure';
+import { trialGate } from '../common/salon-access/trial-gate';
 import { SalonAccessService } from '../common/salon-access/salon-access.service';
 import { AvailabilityService } from '../bookings/availability.service';
 import { ReservationService } from '../bookings/reservation.service';
@@ -2891,6 +2892,7 @@ export class QueueService {
       );
       await finish([]);
     }
+    trialGate.arm(); // the shop's first completed service starts its free trial
     await this.logAdminQueueAction(
       actor,
       userId,
