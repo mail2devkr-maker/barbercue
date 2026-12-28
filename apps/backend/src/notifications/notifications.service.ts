@@ -106,6 +106,8 @@ const TYPE_CATEGORY: Record<NotificationType, NotificationCategory> = {
   'tip.dispute': NotificationCategory.BOOKING_UPDATES,
   'concierge.handover': NotificationCategory.BOOKING_UPDATES,
   'concierge.update': NotificationCategory.BOOKING_UPDATES,
+  'salon_request.update': NotificationCategory.BOOKING_UPDATES,
+  'salon_request.new': NotificationCategory.BOOKING_UPDATES,
 };
 
 // ---------- Auto-expiry (live-visit add-on mission, 17 Nov 2026) ----------

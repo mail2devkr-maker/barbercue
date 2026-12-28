@@ -743,6 +743,7 @@ model User {
   // AI Style Gallery (8 Dec): looks the customer brought back from Google AI Mode.
   styleLooks     StyleLook[]
   videoStudioJobs VideoStudioJob[]
+  salonRequests SrRequest[]
 
   @@map("users")
 }
@@ -11767,6 +11768,7 @@ model LiProspect {
   inbound    LiInbound[]
   duplicateA LiDuplicate[] @relation("LiDupA")
   duplicateB LiDuplicate[] @relation("LiDupB")
+  requestListing SrListing?
 
   @@index([status, score, fit])
   @@index([status, fit])
@@ -13600,4 +13602,77 @@ model MkEvent {
   @@index([createdAt])
   @@index([refId, createdAt])
   @@map("mk_events")
+}
+
+// ---------- Salons that have not joined FastQue (docs/salon-requests/) ----------
+
+/// Status: TO_CHECK (not agreed yet), LISTED (the salon said yes on the phone), HIDDEN.
+/// Name, phone and address stay on the lead, so erasing a lead removes its listing too.
+model SrListing {
+  id             String     @id @default(uuid()) @db.Uuid
+  prospectId     String     @unique @db.Uuid
+  prospect       LiProspect @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  status         String     @default("TO_CHECK") @db.VarChar(10)
+  openMinute     Int?
+  closeMinute    Int?
+  closedDays     Int[]      @default([])
+  priceNote      String?    @db.VarChar(300)
+  agreedAt       DateTime?  @db.Timestamptz(6)
+  noCalls        Boolean    @default(false)
+  removalAskedAt DateTime?  @db.Timestamptz(6)
+  removalReason  String?    @db.VarChar(300)
+  createdAt      DateTime   @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime   @updatedAt @db.Timestamptz(6)
+
+  requests SrRequest[]
+  calls    SrCall[]
+
+  @@index([status])
+  @@map("sr_listings")
+}
+
+/// Status: ASKING, OTHER_TIME (the salon offered one), CONFIRMED, DECLINED, NO_REPLY, CANCELLED.
+/// The migration also holds a partial unique index: one open request per customer and salon.
+model SrRequest {
+  id         String     @id @default(uuid()) @db.Uuid
+  listingId  String?    @db.Uuid
+  listing    SrListing? @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  salonName  String     @db.VarChar(200)
+  salonArea  String?    @db.VarChar(200)
+  customerId String
+  customer   User       @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  service    String     @db.VarChar(120)
+  note       String?    @db.VarChar(300)
+  wantedAt   DateTime   @db.Timestamptz(6)
+  otherTime  DateTime?  @db.Timestamptz(6)
+  status     String     @default("ASKING") @db.VarChar(12)
+  calls      Int        @default(0)
+  priceNote  String?    @db.VarChar(120)
+  tellSalon  Boolean    @default(false)
+  answeredAt DateTime?  @db.Timestamptz(6)
+  createdAt  DateTime   @default(now()) @db.Timestamptz(6)
+  updatedAt  DateTime   @updatedAt @db.Timestamptz(6)
+
+  callLog SrCall[]
+
+  @@index([customerId, createdAt])
+  @@index([status, wantedAt])
+  @@index([listingId])
+  @@map("sr_requests")
+}
+
+model SrCall {
+  id          String     @id @default(uuid()) @db.Uuid
+  listingId   String     @db.Uuid
+  listing     SrListing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  requestId   String?    @db.Uuid
+  request     SrRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  outcome     String     @db.VarChar(12)
+  note        String?    @db.VarChar(500)
+  actorUserId String
+  createdAt   DateTime   @default(now()) @db.Timestamptz(6)
+
+  @@index([listingId, createdAt])
+  @@index([requestId])
+  @@map("sr_calls")
 }

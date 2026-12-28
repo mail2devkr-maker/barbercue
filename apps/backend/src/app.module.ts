@@ -53,6 +53,7 @@ import { ShopModule } from './shop/shop.module';
 import { CommerceModule } from './commerce/commerce.module';
 import { GrowthModule } from './growth/growth.module';
 import { LeadIntelModule } from './lead-intel/lead-intel.module';
+import { SalonRequestsModule } from './salon-requests/salon-requests.module';
 import { OnboardingModule } from './onboarding/onboarding.module';
 import { CrmModule } from './crm/crm.module';
 import { FieldTrackingModule } from './field-tracking/field-tracking.module';
@@ -113,6 +114,7 @@ import { ProfessionalCommitmentsModule } from './common/professional-commitments
     CommerceModule,
     GrowthModule,
     LeadIntelModule,
+    SalonRequestsModule,
     SalonsModule,
     RealtimeModule,
     PremiumModule,

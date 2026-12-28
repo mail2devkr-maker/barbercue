@@ -1,0 +1,164 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Header,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import { z } from 'zod';
+import {
+  ADMIN_PATHS,
+  Role,
+  SALON_LISTING_STATUSES,
+  salonCheckSchema,
+  salonListingsQuerySchema,
+  salonRemovalSchema,
+  salonRequestCallSchema,
+  salonRequestCreateSchema,
+  type AuthenticatedUser,
+  type SalonCheckInput,
+  type SalonListingsQuery,
+  type SalonRequestCallInput,
+  type SalonRequestCreateInput,
+} from '@barbercue/shared';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { Public } from '../auth/decorators/public.decorator';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
+import { SalonRequestsService } from './salon-requests.service';
+import {
+  SalonDeskGuard,
+  SalonRequestsPublicGuard,
+  type DeskRequest,
+} from './sr-support';
+
+const pipe = (s: z.ZodTypeAny) => new ZodValidationPipe(s);
+const uuid = new ParseUUIDPipe();
+const checksQuery = z
+  .object({
+    status: z.enum(SALON_LISTING_STATUSES).default('TO_CHECK'),
+    city: z.string().trim().max(80).optional(),
+    locality: z.string().trim().max(120).optional(),
+    page: z.coerce.number().int().min(1).max(1000).default(1),
+  })
+  .strict();
+
+/** Customers: salons that agreed to be shown, and the customer's own requests. */
+@Controller('salon-requests')
+@UseGuards(SalonRequestsPublicGuard)
+export class SalonRequestsController {
+  constructor(private readonly requests: SalonRequestsService) {}
+
+  @Public()
+  @Get('salons')
+  listings(@Query(pipe(salonListingsQuerySchema)) q: SalonListingsQuery) {
+    return this.requests.listings(q);
+  }
+
+  @Public()
+  @Get('salons/:id')
+  listing(@Param('id', uuid) id: string) {
+    return this.requests.listing(id);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 3, ttl: 3_600_000 } })
+  @Post('salons/:id/remove')
+  @HttpCode(HttpStatus.OK)
+  remove(
+    @Param('id', uuid) id: string,
+    @Body(pipe(salonRemovalSchema)) b: { reason: string | null },
+  ) {
+    return this.requests.askRemoval(id, b.reason);
+  }
+
+  @Get()
+  @Roles(Role.CUSTOMER)
+  @Header('Cache-Control', 'private, no-store')
+  mine(@CurrentUser() u: AuthenticatedUser) {
+    return this.requests.mine(u.id);
+  }
+
+  @Post()
+  @Roles(Role.CUSTOMER)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  create(
+    @CurrentUser() u: AuthenticatedUser,
+    @Body(pipe(salonRequestCreateSchema)) b: SalonRequestCreateInput,
+  ) {
+    return this.requests.create(u.id, b);
+  }
+
+  @Post(':id/accept')
+  @Roles(Role.CUSTOMER)
+  @HttpCode(HttpStatus.OK)
+  accept(@CurrentUser() u: AuthenticatedUser, @Param('id', uuid) id: string) {
+    return this.requests.acceptOtherTime(u.id, id);
+  }
+
+  @Post(':id/cancel')
+  @Roles(Role.CUSTOMER)
+  @HttpCode(HttpStatus.OK)
+  cancel(@CurrentUser() u: AuthenticatedUser, @Param('id', uuid) id: string) {
+    return this.requests.cancel(u.id, id);
+  }
+}
+
+/** The team's calling screen. It dials nobody: a person calls from their own phone. */
+@Controller(`${ADMIN_PATHS.admin}/salon-desk`)
+@Roles(
+  Role.PLATFORM_ADMIN,
+  Role.CO_FOUNDER,
+  Role.SALES_ADMIN,
+  Role.PLATFORM_VIEWER,
+)
+@UseGuards(SalonDeskGuard)
+export class SalonDeskController {
+  constructor(private readonly requests: SalonRequestsService) {}
+
+  @Get()
+  @Header('Cache-Control', 'private, no-store')
+  desk(@Req() req: DeskRequest) {
+    return this.requests.desk(req.deskActor!.manage);
+  }
+
+  @Get('salons')
+  @Header('Cache-Control', 'private, no-store')
+  checks(@Query(pipe(checksQuery)) q: z.infer<typeof checksQuery>) {
+    return this.requests.checks(q.status, q);
+  }
+
+  @Post('salons/:prospectId/check')
+  @HttpCode(HttpStatus.OK)
+  check(
+    @Req() req: DeskRequest,
+    @Param('prospectId', uuid) id: string,
+    @Body(pipe(salonCheckSchema)) b: SalonCheckInput,
+  ) {
+    return this.requests.recordCheck(id, b, req.deskActor!.userId);
+  }
+
+  @Post('requests/:id/call')
+  @HttpCode(HttpStatus.OK)
+  call(
+    @Req() req: DeskRequest,
+    @Param('id', uuid) id: string,
+    @Body(pipe(salonRequestCallSchema)) b: SalonRequestCallInput,
+  ) {
+    return this.requests.recordCall(id, b, req.deskActor!.userId);
+  }
+
+  @Post('requests/:id/told')
+  @HttpCode(HttpStatus.OK)
+  told(@Param('id', uuid) id: string) {
+    return this.requests.salonTold(id);
+  }
+}

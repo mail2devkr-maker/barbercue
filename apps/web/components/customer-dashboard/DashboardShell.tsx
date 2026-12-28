@@ -4,7 +4,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCustomerPrefs } from "../../lib/customer-preferences";
-import { connectLinksEnabledFlag, giftCardsEnabled, homeServicesLinksEnabled, marketplacePublicLinksEnabled, tipsLinksEnabled } from "../../lib/dashboard-flags";
+import { connectLinksEnabledFlag, giftCardsEnabled, homeServicesLinksEnabled, marketplacePublicLinksEnabled, salonRequestsEnabled, tipsLinksEnabled } from "../../lib/dashboard-flags";
 import { DashIcon, type IconName } from "./icons";
 import { payLinksEnabled } from "../../lib/pay";
 import { BrandLockup } from "../ui/BrandLockup";
@@ -30,6 +30,7 @@ export const PRIMARY_NAV: NavItem[] = [
   ...(connectLinksEnabledFlag() ? [{ href: "/account/messages", label: "Messages", icon: "chat" } satisfies NavItem] : []),
   ...(connectLinksEnabledFlag() && process.env.NEXT_PUBLIC_CONNECT_RECRUITMENT_ENABLED === "true" ? [{ href: "/account/recruitment", label: "Work & Jobs", icon: "sparkle", also: ["/jobs"] } satisfies NavItem] : []),
   ...(homeServicesLinksEnabled() ? [{ href: "/account/home-services", label: "Home Services", icon: "home" } satisfies NavItem] : []),
+  ...(salonRequestsEnabled() ? [{ href: "/account/salon-requests", label: "Salon requests", icon: "calendar" } satisfies NavItem] : []),
   ...(marketplacePublicLinksEnabled() ? [{ href: "/account/shop", label: "Marketplace", icon: "sparkle" } satisfies NavItem] : []),
   { href: "/account/favorites", label: "My Favourites", icon: "heart" },
   { href: "/account/rewards", label: "Rewards & Gifts", icon: "gift", also: ["/account/credits"] },
@@ -61,6 +62,7 @@ const MORE_NAV: NavItem[] = [
   ...(connectLinksEnabledFlag() ? [{ href: "/account/messages", label: "Messages", icon: "chat" } satisfies NavItem] : []),
   ...(connectLinksEnabledFlag() && process.env.NEXT_PUBLIC_CONNECT_RECRUITMENT_ENABLED === "true" ? [{ href: "/account/recruitment", label: "Work & Jobs", icon: "sparkle", also: ["/jobs"] } satisfies NavItem] : []),
   ...(homeServicesLinksEnabled() ? [{ href: "/account/home-services", label: "Home Services", icon: "home" } satisfies NavItem] : []),
+  ...(salonRequestsEnabled() ? [{ href: "/account/salon-requests", label: "Salon requests", icon: "calendar" } satisfies NavItem] : []),
   ...(marketplacePublicLinksEnabled() ? [{ href: "/account/shop", label: "Marketplace", icon: "sparkle" } satisfies NavItem] : []),
   { href: "/account/rewards", label: "Rewards & Gifts", icon: "gift" },
   { href: "/account/reviews", label: "My Reviews", icon: "star" },

@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { NOTIFICATION_PATHS } from "@barbercue/shared";
-import type { NotificationDto } from "@barbercue/shared";
+import { NOTIFICATION_PATHS, notificationTypeLabel } from "@barbercue/shared";
+import type { Language, NotificationDto } from "@barbercue/shared";
 import { apiFetch } from "../../lib/api";
 import { notificationHref } from "../../lib/notification-links";
 import styles from "./notification-bell.module.css";
 import { setVisibleInterval } from "../../lib/visible-interval";
+import { useSiteLanguage } from "../../lib/site-language/use-site-language";
 
 const POLL_INTERVAL_MS = 60_000;
 
@@ -81,6 +82,7 @@ export function timeAgo(iso: string): string {
  * items, leaving the other notifications unread for the owner/admin dashboards.
  */
 export function NotificationBell({ onlyTypes }: { onlyTypes?: (type: string) => boolean } = {}) {
+  const { language } = useSiteLanguage();
   const [open, setOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [items, setItems] = useState<NotificationDto[] | null>(null);
@@ -222,6 +224,8 @@ export function NotificationBell({ onlyTypes }: { onlyTypes?: (type: string) => 
           {items === null && <p style={{ padding: 14, fontSize: 13, color: "var(--bc-muted)" }}>Loading…</p>}
           {items?.length === 0 && <p style={{ padding: 14, fontSize: 13, color: "var(--bc-muted)" }}>No notifications yet.</p>}
           {items?.map((n) => {
+            // These notices say themselves which salon and what happened.
+            const own = n.type.startsWith("salon_request.") ? n.payload : null;
             const content = (
               <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
                 {!n.readAt && (
@@ -229,11 +233,12 @@ export function NotificationBell({ onlyTypes }: { onlyTypes?: (type: string) => 
                 )}
                 <div>
                   <div style={{ fontSize: 13, fontWeight: n.readAt ? 500 : 700, color: "var(--bc-ink)" }}>
-                    {TYPE_LABEL[n.type] ?? n.type}
+                    {typeof own?.title === "string" ? own.title : (TYPE_LABEL[n.type] ?? notificationTypeLabel(language as Language, n.type))}
                   </div>
                   {(n.type === "shop.offer" || n.type === "shop.win_back" || n.type === "shop.package" || n.type === "booking.time_open") && typeof n.payload?.serviceName === "string" && (
                     <div style={{ fontSize: 12, color: "var(--bc-ink)" }}>{n.payload.serviceName}</div>
                   )}
+                  {typeof own?.body === "string" && <div style={{ fontSize: 12, color: "var(--bc-ink)" }}>{own.body}</div>}
                   <div style={{ fontSize: 11, color: "var(--bc-muted)", marginTop: 2 }}>{timeAgo(n.createdAt)}</div>
                 </div>
               </div>

@@ -1,0 +1,748 @@
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import { Cron } from '@nestjs/schedule';
+import { Prisma, type SrListing, type SrRequest } from '@prisma/client';
+import {
+  NotificationCategory,
+  Role,
+  SALON_REQUEST_CATEGORIES,
+  SALON_REQUEST_MAX_CALLS,
+  SALON_REQUEST_MAX_OPEN,
+  SALON_REQUEST_OPEN,
+  SALON_TIME_PROBLEMS,
+  haversineDistanceKm,
+  salonCallsOpen,
+  salonTimeProblem,
+  type SalonCheckInput,
+  type SalonDeskCheckDto,
+  type SalonDeskDto,
+  type SalonDeskRequestDto,
+  type SalonListingDto,
+  type SalonListingStatus,
+  type SalonListingsQuery,
+  type SalonRequestCallInput,
+  type SalonRequestCreateInput,
+  type SalonRequestDto,
+  type SalonRequestStatus,
+} from '@barbercue/shared';
+import { IdleGate } from '../common/idle-gate/idle-gate';
+import { NotificationDeliveryService } from '../notifications/notification-delivery.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { srDeskOn, srFail } from './sr-support';
+
+const OPEN = [...SALON_REQUEST_OPEN];
+const DESK_LINK = '/dashboard/admin/salon-desk';
+const MINE_LINK = '/account/salon-requests';
+
+/** A lead that may be phoned or shown: right kind of business, has a number, not on FastQue already. */
+const USABLE: Prisma.LiProspectWhereInput = {
+  category: { in: [...SALON_REQUEST_CATEGORIES] },
+  status: { in: ['NEW', 'REVIEWED', 'IN_CRM'] },
+  matchedSalonId: null,
+  phone: { not: null },
+};
+const listingInclude = {
+  prospect: true,
+} satisfies Prisma.SrListingInclude;
+type ListingRow = Prisma.SrListingGetPayload<{
+  include: typeof listingInclude;
+}>;
+
+const istText = (d: Date) =>
+  d.toLocaleString('en-IN', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: 'Asia/Kolkata',
+  });
+const area = (p: { locality: string | null; city: string | null }) =>
+  [p.locality, p.city].filter(Boolean).join(', ').slice(0, 200) || null;
+const hours = (
+  l: Pick<SrListing, 'openMinute' | 'closeMinute' | 'closedDays'> | null,
+) => ({
+  openMinute: l?.openMinute ?? null,
+  closeMinute: l?.closeMinute ?? null,
+  closedDays: l?.closedDays ?? [],
+});
+
+export const requestDto = (r: SrRequest): SalonRequestDto => ({
+  id: r.id,
+  listingId: r.listingId,
+  salonName: r.salonName,
+  salonArea: r.salonArea,
+  service: r.service,
+  wantedAt: r.wantedAt.toISOString(),
+  otherTime: r.otherTime?.toISOString() ?? null,
+  status: r.status as SalonRequestStatus,
+  priceNote: r.priceNote,
+  createdAt: r.createdAt.toISOString(),
+});
+
+/**
+ * Customers ask for a time at a salon that has not joined FastQue; a person phones the salon and
+ * records the answer. Nothing is ever confirmed without the salon's yes.
+ */
+@Injectable()
+export class SalonRequestsService {
+  private readonly logger = new Logger(SalonRequestsService.name);
+  private readonly gate = new IdleGate();
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notify: NotificationDeliveryService,
+  ) {}
+
+  // ---------- Customers ----------
+
+  /** Salons that agreed on the phone. The phone number is never sent to customers. */
+  async listings(q: SalonListingsQuery): Promise<SalonListingDto[]> {
+    const near = q.lat !== undefined && q.lng !== undefined;
+    const rows = await this.prisma.srListing.findMany({
+      where: {
+        status: 'LISTED',
+        prospect: {
+          ...USABLE,
+          ...(q.city
+            ? { city: { equals: q.city, mode: 'insensitive' as const } }
+            : {}),
+          ...(q.q
+            ? { name: { contains: q.q, mode: 'insensitive' as const } }
+            : {}),
+          ...(near
+            ? {
+                lat: { gte: q.lat! - 0.3, lte: q.lat! + 0.3 },
+                lng: { gte: q.lng! - 0.35, lte: q.lng! + 0.35 },
+              }
+            : {}),
+        },
+      },
+      include: listingInclude,
+      orderBy: { prospect: { name: 'asc' } },
+      take: near ? 1000 : q.limit,
+    });
+    const at = near ? { lat: q.lat!, lng: q.lng! } : null;
+    const out = rows.map((r) => this.listingDto(r, at));
+    if (near) out.sort((a, b) => (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9));
+    return out.slice(0, q.limit);
+  }
+
+  async listing(id: string): Promise<SalonListingDto> {
+    return this.listingDto(await this.shown(id), null);
+  }
+
+  /** The salon (or someone for it) asks to be taken off: hidden at once, and the team is told. */
+  async askRemoval(id: string, reason: string | null): Promise<{ ok: true }> {
+    const row = await this.shown(id);
+    await this.prisma.srListing.update({
+      where: { id },
+      data: {
+        status: 'HIDDEN',
+        removalAskedAt: new Date(),
+        removalReason: reason,
+      },
+    });
+    await this.tellTeam(
+      `removal:${id}:${Date.now()}`,
+      `${row.prospect.name} asked to be removed`,
+      'It is hidden now. Please call the salon to check.',
+    );
+    return { ok: true };
+  }
+
+  async create(
+    customerId: string,
+    b: SalonRequestCreateInput,
+    now = new Date(),
+  ): Promise<SalonRequestDto> {
+    const l = await this.shown(b.listingId);
+    const wantedAt = new Date(b.wantedAt);
+    const problem = salonTimeProblem(wantedAt, now, hours(l));
+    if (problem) throw srFail(problem, SALON_TIME_PROBLEMS[problem]);
+    const row = await this.prisma
+      .$transaction(async (tx) => {
+        // The customer's own row is locked, so requests sent together are counted one after another.
+        await tx.$queryRaw`SELECT "id" FROM "users" WHERE "id" = ${customerId} FOR UPDATE`;
+        const open = await tx.srRequest.count({
+          where: { customerId, status: { in: OPEN }, wantedAt: { gt: now } },
+        });
+        if (open >= SALON_REQUEST_MAX_OPEN)
+          throw srFail(
+            'TOO_MANY',
+            `You already have ${SALON_REQUEST_MAX_OPEN} open requests. Please wait for an answer or cancel one.`,
+            HttpStatus.CONFLICT,
+          );
+        return tx.srRequest.create({
+          data: {
+            listingId: l.id,
+            salonName: l.prospect.name,
+            salonArea: area(l.prospect),
+            customerId,
+            service: b.service,
+            note: b.note,
+            wantedAt,
+          },
+        });
+      })
+      .catch((e: unknown) => {
+        if (
+          e instanceof Prisma.PrismaClientKnownRequestError &&
+          e.code === 'P2002'
+        )
+          throw srFail(
+            'ALREADY_ASKED',
+            'You already have an open request at this salon.',
+            HttpStatus.CONFLICT,
+          );
+        throw e;
+      });
+    this.gate.arm(wantedAt);
+    await this.tellTeam(
+      `new:${row.id}`,
+      `Call ${row.salonName}`,
+      `${row.service}, ${istText(wantedAt)}`,
+    );
+    return requestDto(row);
+  }
+
+  async mine(customerId: string): Promise<SalonRequestDto[]> {
+    await this.closeOverdue();
+    const rows = await this.prisma.srRequest.findMany({
+      where: { customerId },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+    });
+    return rows.map(requestDto);
+  }
+
+  /** Accepting another time asks the salon once more: only its own yes confirms the visit. */
+  async acceptOtherTime(
+    customerId: string,
+    id: string,
+    now = new Date(),
+  ): Promise<SalonRequestDto> {
+    const r = await this.own(customerId, id);
+    if (r.status !== 'OTHER_TIME' || !r.otherTime || r.otherTime <= now)
+      throw srFail(
+        'NOT_OPEN',
+        'This time can no longer be accepted.',
+        HttpStatus.CONFLICT,
+      );
+    await this.move(r, ['OTHER_TIME'], {
+      status: 'ASKING',
+      wantedAt: r.otherTime,
+      otherTime: null,
+      calls: 0,
+    });
+    this.gate.arm(r.otherTime);
+    await this.tellTeam(
+      `accepted:${id}:${r.otherTime.getTime()}`,
+      `Call ${r.salonName}`,
+      `The customer accepts ${istText(r.otherTime)} for ${r.service}. Please confirm it with the salon.`,
+    );
+    return requestDto(await this.own(customerId, id));
+  }
+
+  async cancel(
+    customerId: string,
+    id: string,
+    now = new Date(),
+  ): Promise<SalonRequestDto> {
+    const r = await this.own(customerId, id);
+    if (r.status === 'CANCELLED') return requestDto(r);
+    const confirmed = r.status === 'CONFIRMED';
+    if (!confirmed && !OPEN.includes(r.status as SalonRequestStatus))
+      throw srFail('NOT_OPEN', 'This request is closed.', HttpStatus.CONFLICT);
+    if (r.wantedAt <= now)
+      throw srFail(
+        'PAST',
+        'The time of this visit has passed.',
+        HttpStatus.CONFLICT,
+      );
+    // A salon that already said yes, or is holding another time, has to be told.
+    const tellSalon = confirmed || r.status === 'OTHER_TIME';
+    await this.move(r, [r.status as SalonRequestStatus], {
+      status: 'CANCELLED',
+      tellSalon,
+    });
+    if (tellSalon)
+      await this.tellTeam(
+        `cancelled:${id}`,
+        `Tell ${r.salonName}: cancelled`,
+        `${r.service}, ${istText(r.wantedAt)}`,
+      );
+    return requestDto(await this.own(customerId, id));
+  }
+
+  // ---------- The team's calling screen ----------
+
+  async desk(canCall: boolean, now = new Date()): Promise<SalonDeskDto> {
+    await this.closeOverdue(now);
+    const [rows, listed, hidden, toCheck, asking, confirmed, notDone] =
+      await Promise.all([
+        this.prisma.srRequest.findMany({
+          where: {
+            OR: [
+              { status: { in: ['ASKING', 'OTHER_TIME'] } },
+              { status: 'CONFIRMED', wantedAt: { gt: now } },
+              { tellSalon: true, wantedAt: { gt: now } },
+            ],
+          },
+          include: {
+            listing: { include: listingInclude },
+            customer: { select: { profile: { select: { displayName: true } } } },
+          },
+          orderBy: { wantedAt: 'asc' },
+          take: 200,
+        }),
+        this.prisma.srListing.count({ where: { status: 'LISTED' } }),
+        this.prisma.srListing.count({ where: { status: 'HIDDEN' } }),
+        this.prisma.liProspect.count({ where: this.toCheck() }),
+        this.prisma.srRequest.count({ where: { status: { in: OPEN } } }),
+        this.prisma.srRequest.count({ where: { status: 'CONFIRMED' } }),
+        this.prisma.srRequest.count({
+          where: { status: { in: ['DECLINED', 'NO_REPLY'] } },
+        }),
+      ]);
+    return {
+      canCall,
+      callsOpen: salonCallsOpen(now),
+      counts: { toCheck, listed, hidden, asking, confirmed, notDone },
+      requests: rows.map(
+        (r): SalonDeskRequestDto => ({
+          ...requestDto(r),
+          phone: r.listing?.noCalls
+            ? null
+            : (r.listing?.prospect.phone ?? null),
+          customerName:
+            r.customer.profile?.displayName?.trim().split(/\s+/)[0] || null,
+          note: r.note,
+          calls: r.calls,
+          tellSalon: r.tellSalon,
+        }),
+      ),
+    };
+  }
+
+  /** Salons for the first call. Removal requests come first, then those called least. */
+  async checks(
+    status: SalonListingStatus,
+    q: { city?: string; locality?: string; page: number },
+  ): Promise<{ items: SalonDeskCheckDto[]; total: number }> {
+    const where: Prisma.LiProspectWhereInput = {
+      ...(status === 'TO_CHECK'
+        ? this.toCheck()
+        : { requestListing: { status } }),
+      ...(q.city
+        ? { city: { equals: q.city, mode: 'insensitive' as const } }
+        : {}),
+      ...(q.locality
+        ? { locality: { contains: q.locality, mode: 'insensitive' as const } }
+        : {}),
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.liProspect.findMany({
+        where,
+        include: {
+          requestListing: {
+            include: {
+              calls: { orderBy: { createdAt: 'desc' }, take: 1 },
+              _count: { select: { calls: true } },
+            },
+          },
+        },
+        orderBy: [
+          {
+            requestListing: {
+              removalAskedAt: { sort: 'desc', nulls: 'last' },
+            },
+          },
+          { fit: 'desc' },
+          { id: 'asc' },
+        ],
+        skip: (q.page - 1) * 25,
+        take: 25,
+      }),
+      this.prisma.liProspect.count({ where }),
+    ]);
+    return {
+      total,
+      items: rows.map((p) => {
+        const l = p.requestListing;
+        return {
+          prospectId: p.id,
+          name: p.name,
+          category: p.category,
+          phone: l?.noCalls ? '' : (p.phone ?? ''),
+          addressLine: p.addressLine,
+          locality: p.locality,
+          city: p.city,
+          calls: l?._count.calls ?? 0,
+          lastOutcome: l?.calls[0]?.outcome ?? null,
+          lastCallAt: l?.calls[0]?.createdAt.toISOString() ?? null,
+          removalAsked: l?.removalAskedAt
+            ? (l.removalReason ?? 'No reason given')
+            : null,
+          status: (l?.status ?? 'TO_CHECK') as SalonListingStatus,
+          hours: hours(l),
+          priceNote: l?.priceNote ?? null,
+        };
+      }),
+    };
+  }
+
+  /** Result of the call that asks a salon whether it may be shown. */
+  async recordCheck(
+    prospectId: string,
+    b: SalonCheckInput,
+    actorUserId: string,
+    now = new Date(),
+  ): Promise<{ status: SalonListingStatus }> {
+    const p = await this.prisma.liProspect.findFirst({
+      where: { id: prospectId, ...USABLE },
+      include: { requestListing: true },
+    });
+    if (!p)
+      throw srFail('NOT_FOUND', 'Salon not found.', HttpStatus.NOT_FOUND);
+    if (p.requestListing?.noCalls)
+      throw srFail(
+        'NO_CALLS',
+        'This salon asked never to be called.',
+        HttpStatus.CONFLICT,
+      );
+    const yes = b.outcome === 'YES';
+    const data = yes
+      ? {
+          status: 'LISTED',
+          openMinute: b.openMinute,
+          closeMinute: b.closeMinute,
+          closedDays: [...new Set(b.closedDays)].sort(),
+          priceNote: b.priceNote,
+          agreedAt: now,
+          removalAskedAt: null,
+          removalReason: null,
+        }
+      : b.outcome === 'NO_ANSWER'
+        ? {}
+        : {
+            status: 'HIDDEN',
+            removalAskedAt: null,
+            removalReason: null,
+            noCalls: b.outcome === 'DO_NOT_CALL',
+          };
+    const row = await this.prisma.$transaction(async (tx) => {
+      const l = await tx.srListing.upsert({
+        where: { prospectId },
+        create: { prospectId, ...data },
+        update: data,
+      });
+      await tx.srCall.create({
+        data: {
+          listingId: l.id,
+          outcome: b.outcome,
+          note: b.note,
+          actorUserId,
+        },
+      });
+      return l;
+    });
+    if (row.status === 'HIDDEN' && b.outcome !== 'NO_ANSWER')
+      await this.closeForHidden(row.id);
+    return { status: row.status as SalonListingStatus };
+  }
+
+  /** Result of a call about one customer's request. */
+  async recordCall(
+    id: string,
+    b: SalonRequestCallInput,
+    actorUserId: string,
+    now = new Date(),
+  ): Promise<SalonRequestDto> {
+    const r = await this.prisma.srRequest.findUnique({ where: { id } });
+    if (!r)
+      throw srFail('NOT_FOUND', 'Request not found.', HttpStatus.NOT_FOUND);
+    if (
+      r.status !== 'ASKING' ||
+      r.wantedAt <= now ||
+      r.wantedAt.getTime() !== Date.parse(b.askedAt)
+    )
+      throw srFail(
+        'CHANGED',
+        'This request has changed. Please look at it again.',
+        HttpStatus.CONFLICT,
+      );
+    const otherTime = b.otherTime ? new Date(b.otherTime) : null;
+    if (otherTime && otherTime <= now)
+      throw srFail('PAST', 'The other time must be in the future.');
+    const calls = r.calls + 1;
+    const status: SalonRequestStatus =
+      b.outcome === 'YES'
+        ? 'CONFIRMED'
+        : b.outcome === 'OTHER_TIME'
+          ? 'OTHER_TIME'
+          : b.outcome === 'NO_ANSWER'
+            ? calls >= SALON_REQUEST_MAX_CALLS
+              ? 'NO_REPLY'
+              : 'ASKING'
+            : 'DECLINED';
+    await this.move(r, ['ASKING'], {
+      status,
+      calls,
+      otherTime,
+      // A price told in an earlier call stays unless a new one is given.
+      ...(b.priceNote ? { priceNote: b.priceNote } : {}),
+      ...(status === 'ASKING' ? {} : { answeredAt: now }),
+    });
+    if (r.listingId) {
+      await this.prisma.srCall.create({
+        data: {
+          listingId: r.listingId,
+          requestId: id,
+          outcome: b.outcome,
+          note: b.note,
+          actorUserId,
+        },
+      });
+      if (b.outcome === 'CLOSED_DOWN' || b.outcome === 'DO_NOT_CALL') {
+        await this.prisma.srListing.update({
+          where: { id: r.listingId },
+          data: {
+            status: 'HIDDEN',
+            noCalls: b.outcome === 'DO_NOT_CALL',
+            removalAskedAt: null,
+            removalReason: null,
+          },
+        });
+        await this.closeForHidden(r.listingId);
+      }
+    }
+    const after = await this.prisma.srRequest.findUniqueOrThrow({
+      where: { id },
+    });
+    if (status !== 'ASKING') await this.tellCustomer(after);
+    return requestDto(after);
+  }
+
+  async salonTold(id: string): Promise<{ ok: true }> {
+    await this.prisma.srRequest.updateMany({
+      where: { id, tellSalon: true },
+      data: { tellSalon: false },
+    });
+    return { ok: true };
+  }
+
+  // ---------- Requests nobody could answer in time ----------
+
+  @Cron('*/10 * * * *')
+  async tick(): Promise<void> {
+    if (!srDeskOn()) return;
+    await this.gate.run(async () => {
+      await this.closeOverdue();
+      const next = await this.prisma.srRequest.findFirst({
+        where: { status: { in: OPEN } },
+        orderBy: { wantedAt: 'asc' },
+        select: { wantedAt: true },
+      });
+      return next?.wantedAt ?? null;
+    });
+  }
+
+  async closeOverdue(now = new Date()): Promise<number> {
+    const rows = await this.prisma.srRequest.findMany({
+      where: { status: { in: OPEN }, wantedAt: { lte: now } },
+      take: 200,
+    });
+    return this.closeUnanswered(rows, 'NO_REPLY');
+  }
+
+  /** The salon left the list: customers still waiting for it are told. */
+  private async closeForHidden(listingId: string): Promise<void> {
+    const rows = await this.prisma.srRequest.findMany({
+      where: { listingId, status: { in: OPEN } },
+    });
+    await this.closeUnanswered(rows, 'DECLINED');
+  }
+
+  private async closeUnanswered(
+    rows: SrRequest[],
+    status: SalonRequestStatus,
+  ): Promise<number> {
+    let done = 0;
+    for (const r of rows) {
+      const { count } = await this.prisma.srRequest.updateMany({
+        where: { id: r.id, status: r.status, wantedAt: r.wantedAt },
+        data: { status, answeredAt: new Date() },
+      });
+      if (!count) continue;
+      done++;
+      await this.tellCustomer({ ...r, status });
+    }
+    return done;
+  }
+
+  // ---------- Helpers ----------
+
+  private toCheck(): Prisma.LiProspectWhereInput {
+    return {
+      ...USABLE,
+      OR: [
+        { requestListing: null },
+        { requestListing: { status: 'TO_CHECK' } },
+        { requestListing: { removalAskedAt: { not: null } } },
+      ],
+    };
+  }
+
+  private async shown(id: string): Promise<ListingRow> {
+    const row = await this.prisma.srListing.findFirst({
+      where: { id, status: 'LISTED', prospect: USABLE },
+      include: listingInclude,
+    });
+    if (!row)
+      throw srFail(
+        'NOT_FOUND',
+        'This salon is not listed any more.',
+        HttpStatus.NOT_FOUND,
+      );
+    return row;
+  }
+
+  private async own(customerId: string, id: string): Promise<SrRequest> {
+    const r = await this.prisma.srRequest.findFirst({
+      where: { id, customerId },
+    });
+    if (!r)
+      throw srFail('NOT_FOUND', 'Request not found.', HttpStatus.NOT_FOUND);
+    return r;
+  }
+
+  /** Changes a request only if nobody else changed it meanwhile. */
+  private async move(
+    r: SrRequest,
+    from: SalonRequestStatus[],
+    data: Prisma.SrRequestUpdateManyMutationInput,
+  ): Promise<void> {
+    const { count } = await this.prisma.srRequest.updateMany({
+      where: {
+        id: r.id,
+        status: { in: from },
+        wantedAt: r.wantedAt,
+        calls: r.calls,
+      },
+      data,
+    });
+    if (!count)
+      throw srFail(
+        'CHANGED',
+        'This request has changed. Please look at it again.',
+        HttpStatus.CONFLICT,
+      );
+  }
+
+  private listingDto(
+    r: ListingRow,
+    at: { lat: number; lng: number } | null,
+  ): SalonListingDto {
+    const p = r.prospect;
+    return {
+      id: r.id,
+      name: p.name,
+      category: p.category,
+      addressLine: p.addressLine,
+      locality: p.locality,
+      city: p.city,
+      lat: p.lat,
+      lng: p.lng,
+      distanceKm:
+        at && p.lat !== null && p.lng !== null
+          ? Math.round(
+              haversineDistanceKm(at.lat, at.lng, p.lat, p.lng) * 10,
+            ) / 10
+          : null,
+      hours: hours(r),
+      priceNote: r.priceNote,
+    };
+  }
+
+  private async tellCustomer(r: SrRequest): Promise<void> {
+    const time = istText(r.status === 'OTHER_TIME' ? r.otherTime! : r.wantedAt);
+    const words: Partial<Record<SalonRequestStatus, [string, string]>> = {
+      CONFIRMED: [
+        `${r.salonName} said yes`,
+        `${r.service}, ${time}.${r.priceNote ? ` Price told by the salon: ${r.priceNote}` : ''}`,
+      ],
+      OTHER_TIME: [
+        `${r.salonName} offers another time`,
+        `${time}. Open the request to accept or cancel.`,
+      ],
+      DECLINED: [
+        `${r.salonName} cannot take this visit`,
+        'Please choose another salon. FastQue partner salons confirm at once.',
+      ],
+      NO_REPLY: [
+        `We could not reach ${r.salonName}`,
+        'Your visit is not booked. FastQue partner salons confirm at once.',
+      ],
+    };
+    const w = words[r.status as SalonRequestStatus];
+    if (!w) return;
+    await this.deliver(
+      r.customerId,
+      `salon_request.update:${r.id}:${r.status}:${r.wantedAt.getTime()}:${r.otherTime?.getTime() ?? 0}`,
+      'salon_request.update',
+      MINE_LINK,
+      w,
+      { requestId: r.id },
+    );
+  }
+
+  private async tellTeam(key: string, title: string, body: string) {
+    const team = await this.prisma.userRole.findMany({
+      where: {
+        salonId: null,
+        role: { in: [Role.PLATFORM_ADMIN, Role.CO_FOUNDER, Role.SALES_ADMIN] },
+        user: { status: 'ACTIVE' },
+      },
+      select: { userId: true },
+      distinct: ['userId'],
+    });
+    for (const { userId } of team)
+      await this.deliver(
+        userId,
+        `salon_request.new:${key}:${userId}`,
+        'salon_request.new',
+        DESK_LINK,
+        [title, body],
+        {},
+      );
+  }
+
+  private async deliver(
+    userId: string,
+    dedupeKey: string,
+    type: 'salon_request.update' | 'salon_request.new',
+    deepLink: string,
+    [title, body]: [string, string],
+    extra: Record<string, string>,
+  ): Promise<void> {
+    await this.notify
+      .deliverToUser({
+        dedupeKey,
+        userId,
+        type,
+        inAppPayload: { title, body, message: `${title}. ${body}`, ...extra },
+        deepLink,
+        push: {
+          title,
+          body,
+          data: { type, deepLink, ...extra },
+          category: NotificationCategory.BOOKING_UPDATES,
+        },
+      })
+      .catch((e: unknown) =>
+        this.logger.warn(
+          `Notice not sent: ${e instanceof Error ? e.message : 'unknown error'}`,
+        ),
+      );
+  }
+}

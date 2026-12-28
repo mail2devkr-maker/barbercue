@@ -2838,6 +2838,8 @@ const enNotificationTypeLabels: NotificationTypeLabels = {
   'tip.dispute': 'Your tip question',
   'concierge.handover': 'A customer needs a person',
   'concierge.update': 'Update in your salon chat',
+  'salon_request.update': 'Update on your salon request',
+  'salon_request.new': 'A customer asks for a time',
 
   'commerce.order.updated': 'Your FastQue order was updated',
   'commerce.return.updated': 'Your return was updated',
@@ -2923,6 +2925,8 @@ const hiNotificationTypeLabels: NotificationTypeLabels = {
   'tip.dispute': 'टिप के बारे में आपका सवाल',
   'concierge.handover': 'एक ग्राहक को व्यक्ति से बात करनी है',
   'concierge.update': 'आपकी सैलून चैट में अपडेट',
+  'salon_request.update': 'आपकी सैलून रिक्वेस्ट पर अपडेट',
+  'salon_request.new': 'एक ग्राहक ने समय माँगा है',
 
   'commerce.order.updated': 'आपका FastQue ऑर्डर अपडेट हुआ',
   'commerce.return.updated': 'आपकी वापसी अपडेट हुई',

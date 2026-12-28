@@ -1758,6 +1758,9 @@ export const NOTIFICATION_TYPES = [
   // an opened time for the customer. No message text or customer detail in the push.
   "concierge.handover",
   "concierge.update",
+  // Salons that have not joined FastQue (docs/salon-requests/): an answer for the customer, a new request for the team.
+  "salon_request.update",
+  "salon_request.new",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -1794,6 +1797,7 @@ const CUSTOMER_ACTIVITY_TYPES: ReadonlySet<NotificationType> = new Set<Notificat
   "tip.refunded",
   "tip.reminder",
   "concierge.update",
+  "salon_request.update",
 ]);
 
 export function isCustomerActivityType(type: string): boolean {
