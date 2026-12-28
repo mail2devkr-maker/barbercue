@@ -13,6 +13,7 @@ import type {
 import { DISCOVERY_PATHS, formatPriceFilterLabel, popularServiceById } from "@barbercue/shared";
 import { SERVICE_CATEGORIES } from "../../../lib/editorial/manifest";
 import { SalonResultCard } from "../../../components/discovery/SalonResultCard";
+import { NonPartnerSalons } from "../../../components/salon-requests/NonPartnerSalons";
 import { MapPreviewCard } from "../../../components/customer-dashboard/MapPreviewCard";
 import { CompareTable, FiltersPanel, SortControl } from "../../../components/discovery/DiscoveryFilters";
 import {
@@ -779,6 +780,9 @@ export default function SearchClient({
           <p className={styles.availabilityNote}>These shops have not set their map location yet, so distance cannot be shown.</p>
         )}
         {!loading && !error && results.length > 0 && <p className={styles.availabilityNote}>Real availability appears when you book.{nearMeActive || viewer ? " Distances are straight-line from your location, not driving distance." : ""}</p>}
+        {!loading && !error && !mapView && !hasMore && !discovery.favoritesOnly && (
+          <NonPartnerSalons lat={searchParams.get("lat")} lng={searchParams.get("lng")} city={searchParams.get("city") ? salonCities?.find((c) => c.slug === searchParams.get("city"))?.name : null} q={searchParams.get("shopName")} />
+        )}
       </section>
       {mapView && (
         <aside className={styles.mapColumn} aria-label="Map">

@@ -1,7 +1,7 @@
 import { Role } from "@barbercue/shared";
 import type { IconName } from "../../owner/icons";
 import { canOpenAdminPath } from "../../../lib/admin-route-access";
-import { conciergeEnabled, connectLinksEnabledFlag, directCommerceLinksEnabled, growthAiLinksEnabled, homeServicesLinksEnabled, leadIntelLinksEnabled, marketingAgentEnabled, payLinksEnabled, salesAgentEnabled, tipsLinksEnabled, visitorIntelEnabled, workMarketplaceLinksEnabled } from "../../../lib/dashboard-flags";
+import { conciergeEnabled, connectLinksEnabledFlag, directCommerceLinksEnabled, growthAiLinksEnabled, homeServicesLinksEnabled, leadIntelLinksEnabled, marketingAgentEnabled, payLinksEnabled, salesAgentEnabled, salonDeskEnabled, tipsLinksEnabled, visitorIntelEnabled, workMarketplaceLinksEnabled } from "../../../lib/dashboard-flags";
 import { ADMIN_HOME_TABS } from "../../home/admin-home-tabs";
 import { fieldTrackingEnabled, talentLinksEnabled } from "../../../lib/dashboard-flags";
 
@@ -98,6 +98,7 @@ export const VISITOR_INTEL_TABS: ReadonlyArray<readonly [string, string]> = [
 const COMMERCE = "/dashboard/admin/commerce";
 const GROWTH = "/dashboard/admin/growth";
 const LEADS = "/dashboard/admin/lead-intelligence";
+const SALON_DESK = "/dashboard/admin/salon-desk";
 const SALES_AGENT = "/dashboard/admin/sales-agent";
 const MARKETING = "/dashboard/admin/marketing-agent";
 const COMMERCE_TABS: ReadonlyArray<readonly [string, string]> = [
@@ -221,6 +222,7 @@ export const ADMIN_NAV_ITEMS: ReadonlyArray<AdminNavItem> = [
         { id: "lead-intelligence-control", label: "Lead Agent Control", group: "SALES" as const, href: LEADS, query: "tab=control", status: "live" as const },
       ]
     : []),
+  ...(salonDeskEnabled() ? [{ id: "salon-desk", label: "Salon Calls", group: "SALES" as const, href: SALON_DESK, status: "live" as const }] : []),
 
   ...(salesAgentEnabled()
     ? [

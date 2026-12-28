@@ -1,0 +1,398 @@
+import { randomUUID } from 'crypto';
+import { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { ThrottlerStorage } from '@nestjs/throttler';
+import request from 'supertest';
+import type { App } from 'supertest/types';
+import {
+  earliestSalonRequest,
+  Role,
+  SessionAudience,
+  UserStatus,
+  type SalonAlternativesDto,
+  type SalonDeskDto,
+  type SalonListingDto,
+  type SalonRequestDto,
+} from '@barbercue/shared';
+import { AppModule } from '../src/app.module';
+import { TokenService } from '../src/auth/services/token.service';
+import { AllExceptionsFilter } from '../src/common/filters/all-exceptions.filter';
+import { PrismaService } from '../src/prisma/prisma.service';
+import { SalonRequestsService } from '../src/salon-requests/salon-requests.service';
+
+process.env.JWT_ACCESS_SECRET ??= 'salon-requests-e2e-only-jwt-secret';
+process.env.TOTP_ENCRYPTION_KEY ??= 'salon-requests-e2e-only-secret';
+
+// Runs only on a disposable local database, never a shared one.
+const LOCAL = /@(127\.0\.0\.1|localhost)[:/]/.test(
+  process.env.DATABASE_URL ?? '',
+);
+const maybe = LOCAL ? describe : describe.skip;
+const run = randomUUID().slice(0, 6);
+const city = `Askville ${run}`;
+
+maybe('Salons that have not joined FastQue (e2e, disposable database)', () => {
+  let app: INestApplication<App>;
+  let db: PrismaService;
+  let service: SalonRequestsService;
+  const tok: Record<string, string> = {};
+  const uid: Record<string, string> = {};
+  const lead: Record<string, string> = {};
+
+  const api = (
+    method: 'get' | 'post',
+    path: string,
+    who?: string,
+    body?: object,
+  ) => {
+    const r = request(app.getHttpServer())[method](`/api/v1/${path}`);
+    if (who) r.set('Authorization', `Bearer ${tok[who]}`);
+    return body ? r.send(body) : r;
+  };
+  const body = <T>(r: request.Response) => r.body as T;
+  const code = (r: request.Response) =>
+    (r.body as { error: { code: string } }).error.code;
+  const check = (name: string, outcome: string, extra = {}) =>
+    api('post', `admin/salon-desk/salons/${lead[name]}/check`, 'sales', {
+      outcome,
+      ...extra,
+    });
+  const listings = async (q = `city=${encodeURIComponent(city)}`) =>
+    body<SalonListingDto[]>(
+      await api('get', `salon-requests/salons?${q}`).expect(200),
+    );
+  const idOf = (name: string) => lead[name];
+  /** A time that may be asked for, `h` hours after the earliest one. */
+  const at = (h = 1) =>
+    new Date(
+      Math.ceil(earliestSalonRequest(new Date()).getTime() / 60_000) * 60_000 +
+        h * 3_600_000,
+    ).toISOString();
+  const ask = (who: string, name: string, wantedAt = at()) =>
+    api('post', 'salon-requests', who, {
+      listingId: idOf(name),
+      service: 'Haircut',
+      wantedAt,
+    });
+  const answer = (r: SalonRequestDto, outcome: string, extra = {}) =>
+    api('post', `admin/salon-desk/requests/${r.id}/call`, 'sales', {
+      outcome,
+      askedAt: r.wantedAt,
+      ...extra,
+    });
+  const notices = (who: string, type: string) =>
+    db.notification.count({ where: { userId: uid[who], type } });
+
+  beforeAll(async () => {
+    process.env.SALON_REQUESTS_ENABLED = 'true';
+    process.env.SALON_REQUESTS_PUBLIC_ENABLED = 'true';
+    const ref = await Test.createTestingModule({
+      imports: [AppModule],
+    })
+      // The request limits would count all customers of this file as one address.
+      .overrideProvider(ThrottlerStorage)
+      .useValue({
+        increment: () =>
+          Promise.resolve({
+            totalHits: 1,
+            timeToExpire: 60,
+            isBlocked: false,
+            timeToBlockExpire: 0,
+          }),
+      })
+      .compile();
+    app = ref.createNestApplication();
+    app.setGlobalPrefix('api/v1');
+    app.useGlobalFilters(new AllExceptionsFilter());
+    await app.init();
+    db = app.get(PrismaService);
+    service = app.get(SalonRequestsService);
+    const tokens = app.get(TokenService);
+    const user = async (l: string, role: Role, audience: SessionAudience) => {
+      const u = await db.user.create({
+        data: {
+          email: `sr-${run}-${l}@example.test`,
+          status: UserStatus.ACTIVE,
+          roles: { create: { role } },
+        },
+      });
+      uid[l] = u.id;
+      tok[l] = tokens.signAccessToken(u.id, [role], audience);
+    };
+    await user('sales', Role.SALES_ADMIN, SessionAudience.ADMIN);
+    await user('viewer', Role.PLATFORM_VIEWER, SessionAudience.ADMIN);
+    await user('owner', Role.SALON_OWNER, SessionAudience.STAFF);
+    for (const c of ['ann', 'bob', 'cat'])
+      await user(c, Role.CUSTOMER, SessionAudience.CUSTOMER);
+    await db.userProfile.create({
+      data: { userId: uid.ann, displayName: 'Ann Testperson' },
+    });
+    const digits = String(Date.now()).slice(-7);
+    const add = async (name: string, n: number, o = {}) => {
+      const p = await db.liProspect.create({
+        data: {
+          name: `${name} Salon ${run}`,
+          nameKey: `${name} ${run}`.toLowerCase(),
+          brandKey: `${name} ${run}`.toLowerCase(),
+          category: 'UNISEX_SALON',
+          phone: `+9197${digits}${n}`,
+          city,
+          locality: `Sector ${n}`,
+          lat: 12 + n * 0.01,
+          lng: 95,
+          ...o,
+        },
+      });
+      lead[name] = p.id;
+    };
+    await add('Alpha', 1);
+    await add('Beta', 2);
+    await add('Gamma', 3);
+    await add('Spa', 4, { category: 'SPA' });
+    await add('Member', 5, { status: 'EXISTING_SALON' });
+    await add('Silent', 6, { phone: null });
+    await add('Doctor', 7, { name: `Dr. Doctor Skin Clinic ${run}` });
+    await add('Glow', 8, { name: `Glow Place ${run}` });
+  });
+  afterAll(async () => {
+    await app?.close();
+  });
+
+  it('answers only the right people, and nobody while it is switched off', async () => {
+    await api('get', 'admin/salon-desk').expect(401);
+    await api('get', 'admin/salon-desk', 'owner').expect(403);
+    await api('get', 'admin/salon-desk', 'ann').expect(403);
+    const seen = body<SalonDeskDto>(
+      await api('get', 'admin/salon-desk', 'viewer').expect(200),
+    );
+    expect(seen.canCall).toBe(false);
+    await api(
+      'post',
+      `admin/salon-desk/salons/${lead.Alpha}/check`,
+      'viewer',
+      { outcome: 'YES' },
+    ).expect(403);
+    await api('get', 'salon-requests').expect(401);
+    process.env.SALON_REQUESTS_PUBLIC_ENABLED = 'false';
+    await api('get', 'salon-requests/salons').expect(404);
+    await api('get', 'admin/salon-desk', 'sales').expect(200);
+    process.env.SALON_REQUESTS_ENABLED = 'false';
+    process.env.SALON_REQUESTS_PUBLIC_ENABLED = 'true';
+    await api('get', 'admin/salon-desk', 'sales').expect(404);
+    await api('get', 'salon-requests/salons').expect(404);
+    process.env.SALON_REQUESTS_ENABLED = 'true';
+  });
+
+  it('shows salons without a first call, never a spa, a partner, a clinic or a phone number', async () => {
+    const names = async (q?: string) =>
+      (await listings(q)).map((x) => x.name.split(' ')[0]);
+    expect(await names()).toEqual(['Alpha', 'Beta', 'Gamma']);
+    expect(JSON.stringify(await listings())).not.toContain('+91');
+    // Without a place or a name nothing is listed.
+    expect(await listings('limit=5')).toEqual([]);
+    for (const n of ['Spa', 'Member', 'Silent']) {
+      await check(n, 'YES').expect(404);
+      await api('get', `salon-requests/salons/${lead[n]}`).expect(404);
+    }
+    await api('get', `salon-requests/salons/${lead.Doctor}`).expect(404);
+    // The team can show a salon whose name does not say so, and add what it told.
+    await check('Glow', 'YES', { priceNote: 'Haircut 150' }).expect(200);
+    const glow = (await listings()).find((x) => x.name.startsWith('Glow'));
+    expect(glow?.priceNote).toBe('Haircut 150');
+    await check('Glow', 'REFUSED').expect(200);
+    await check('Alpha', 'NO_ANSWER').expect(200);
+    expect(await names()).toEqual(['Alpha', 'Beta', 'Gamma']);
+    const near = await listings('lat=12.03&lng=95&limit=2');
+    expect(near.map((x) => x.name.split(' ')[0])).toEqual(['Gamma', 'Beta']);
+    expect(near[0].distanceKm).toBe(0);
+    // The same outlet listed twice is shown once.
+    const beta = await db.liProspect.findUniqueOrThrow({
+      where: { id: lead.Beta },
+    });
+    const twin = await db.liProspect.create({
+      data: {
+        name: beta.name,
+        nameKey: beta.nameKey,
+        brandKey: beta.brandKey,
+        category: beta.category,
+        phone: beta.phone,
+        city,
+        lat: beta.lat! + 0.0005,
+        lng: beta.lng,
+      },
+    });
+    expect(await names()).toEqual(['Alpha', 'Beta', 'Gamma']);
+    await db.liProspect.delete({ where: { id: twin.id } });
+  });
+
+  it('confirms a visit only on the salon’s yes, and tells everyone', async () => {
+    const early = await ask('ann', 'Alpha', new Date().toISOString());
+    expect([early.status, code(early)]).toEqual([
+      400,
+      'SALON_REQUEST_TOO_SOON',
+    ]);
+    const r = body<SalonRequestDto>(await ask('ann', 'Alpha').then((x) => x));
+    expect(r.status).toBe('ASKING');
+    expect(await notices('sales', 'salon_request.new')).toBe(1);
+    const twice = await ask('ann', 'Alpha');
+    expect([twice.status, code(twice)]).toEqual([
+      409,
+      'SALON_REQUEST_ALREADY_ASKED',
+    ]);
+    const desk = body<SalonDeskDto>(
+      await api('get', 'admin/salon-desk', 'sales').expect(200),
+    );
+    const row = desk.requests.find((x) => x.id === r.id)!;
+    expect(row.customerName).toBe('Ann');
+    expect(row.phone).toMatch(/^\+91/);
+    expect(JSON.stringify(row)).not.toContain('Testperson');
+    // An answer about a different time does not count.
+    const stale = await answer({ ...r, wantedAt: at(5) }, 'YES');
+    expect([stale.status, code(stale)]).toEqual([409, 'SALON_REQUEST_CHANGED']);
+    const done = body<SalonRequestDto>(
+      await answer(r, 'YES', { priceNote: '150' }).expect(200),
+    );
+    expect([done.status, done.priceNote]).toEqual(['CONFIRMED', '150']);
+    expect(await notices('ann', 'salon_request.update')).toBe(1);
+    await answer(r, 'REFUSED').expect(409);
+    // Cancelling it asks the team to tell the salon.
+    await api('post', `salon-requests/${r.id}/cancel`, 'bob').expect(404);
+    await api('post', `salon-requests/${r.id}/cancel`, 'ann').expect(200);
+    const told = async () =>
+      body<SalonDeskDto>(
+        await api('get', 'admin/salon-desk', 'sales'),
+      ).requests.some((x) => x.id === r.id && x.tellSalon);
+    expect(await told()).toBe(true);
+    await api('post', `admin/salon-desk/requests/${r.id}/told`, 'sales').expect(
+      200,
+    );
+    expect(await told()).toBe(false);
+  });
+
+  it('asks the salon again after the customer accepts another time', async () => {
+    const r = body<SalonRequestDto>(await ask('bob', 'Alpha'));
+    const otherTime = at(4);
+    const offered = body<SalonRequestDto>(
+      await answer(r, 'OTHER_TIME', { otherTime }).expect(200),
+    );
+    expect([offered.status, offered.otherTime]).toEqual([
+      'OTHER_TIME',
+      otherTime,
+    ]);
+    const again = body<SalonRequestDto>(
+      await api('post', `salon-requests/${r.id}/accept`, 'bob').expect(200),
+    );
+    expect([again.status, again.wantedAt, again.otherTime]).toEqual([
+      'ASKING',
+      otherTime,
+      null,
+    ]);
+    await api('post', `salon-requests/${r.id}/accept`, 'bob').expect(409);
+    expect(
+      body<SalonRequestDto>(await answer(again, 'YES').expect(200)).status,
+    ).toBe('CONFIRMED');
+    expect(await notices('bob', 'salon_request.update')).toBe(2);
+  });
+
+  it('stops after two unanswered calls, and closes requests whose time has come', async () => {
+    const r = body<SalonRequestDto>(await ask('cat', 'Alpha'));
+    expect(
+      body<SalonRequestDto>(await answer(r, 'NO_ANSWER').expect(200)).status,
+    ).toBe('ASKING');
+    expect(await notices('cat', 'salon_request.update')).toBe(0);
+    expect(
+      body<SalonRequestDto>(await answer(r, 'NO_ANSWER').expect(200)).status,
+    ).toBe('NO_REPLY');
+    expect(await notices('cat', 'salon_request.update')).toBe(1);
+    // Other salons nearby are offered, never the same one, and only to the customer who asked.
+    const other = body<SalonAlternativesDto>(
+      await api('get', `salon-requests/${r.id}/alternatives`, 'cat').expect(
+        200,
+      ),
+    );
+    expect(other.others.map((x) => x.name.split(' ')[0])).toEqual([
+      'Beta',
+      'Gamma',
+    ]);
+    await api('get', `salon-requests/${r.id}/alternatives`, 'bob').expect(404);
+    const late = body<SalonRequestDto>(await ask('cat', 'Alpha'));
+    expect(
+      await service.closeOverdue(new Date(Date.parse(late.wantedAt) + 1)),
+    ).toBeGreaterThan(0);
+    const mine = body<SalonRequestDto[]>(
+      await api('get', 'salon-requests', 'cat').expect(200),
+    );
+    expect(mine.find((x) => x.id === late.id)?.status).toBe('NO_REPLY');
+  });
+
+  it('keeps one open request per salon and three in all when they arrive together', async () => {
+    const same = await Promise.all([
+      ask('ann', 'Beta'),
+      ask('ann', 'Beta'),
+      ask('ann', 'Beta'),
+    ]);
+    expect(same.map((x) => x.status).sort()).toEqual([201, 409, 409]);
+    await ask('ann', 'Alpha');
+    const last = await ask('ann', 'Gamma');
+    expect(last.status).toBe(201);
+    await db.liProspect.update({
+      where: { id: lead.Silent },
+      data: { phone: '+919700000001' },
+    });
+    const over = await ask('ann', 'Silent');
+    expect([over.status, code(over)]).toEqual([409, 'SALON_REQUEST_TOO_MANY']);
+  });
+
+  it('hides a salon that never wants calls, and tells the customers who wait for it', async () => {
+    const r = body<SalonRequestDto>(await ask('bob', 'Beta'));
+    await answer(r, 'DO_NOT_CALL').expect(200);
+    const anns = body<SalonRequestDto[]>(
+      await api('get', 'salon-requests', 'ann').expect(200),
+    );
+    expect(anns.find((x) => x.salonName.startsWith('Beta'))?.status).toBe(
+      'DECLINED',
+    );
+    expect((await listings()).some((x) => x.name.startsWith('Beta'))).toBe(
+      false,
+    );
+    const no = await check('Beta', 'YES');
+    expect([no.status, code(no)]).toEqual([409, 'SALON_REQUEST_NO_CALLS']);
+    const hidden = await api(
+      'get',
+      `admin/salon-desk/salons?status=HIDDEN&city=${encodeURIComponent(city)}`,
+      'sales',
+    ).expect(200);
+    expect(
+      body<{ items: Array<{ phone: string }> }>(hidden).items[0].phone,
+    ).toBe('');
+  });
+
+  it('takes a salon off at once when it asks on its page', async () => {
+    const id = idOf('Gamma');
+    await api('post', `salon-requests/salons/${id}/remove`, undefined, {
+      reason: 'Not interested',
+    }).expect(200);
+    await api('get', `salon-requests/salons/${id}`).expect(404);
+    const todo = body<{
+      items: Array<{ name: string; removalAsked: string | null }>;
+    }>(
+      await api(
+        'get',
+        `admin/salon-desk/salons?city=${encodeURIComponent(city)}`,
+        'sales',
+      ).expect(200),
+    );
+    expect(todo.items[0].removalAsked).toBe('Not interested');
+    await check('Gamma', 'REFUSED').expect(200);
+  });
+
+  it('hides a salon as soon as it joins FastQue', async () => {
+    await db.liProspect.update({
+      where: { id: lead.Alpha },
+      data: { status: 'EXISTING_SALON' },
+    });
+    expect((await listings()).some((x) => x.name.startsWith('Alpha'))).toBe(
+      false,
+    );
+  });
+});

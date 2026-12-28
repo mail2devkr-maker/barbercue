@@ -7,6 +7,7 @@ import { NotificationBell } from '../NotificationBell';
 import { apiFetch } from '../../../lib/api';
 
 jest.mock('../../../lib/api', () => ({ apiFetch: jest.fn() }));
+jest.mock('../../../lib/site-language/use-site-language', () => ({ useSiteLanguage: () => ({ language: 'EN' }) }));
 jest.mock('../../../lib/visible-interval', () => ({ setVisibleInterval: () => () => {} }));
 jest.mock('next/link', () => ({
   __esModule: true,
@@ -75,4 +76,20 @@ test('customer dashboard layout fixes stay in place', () => {
   const card = read('components/discovery/salon-result-card.module.css');
   expect(card).not.toMatch(/@media \(min-width: (720|1520)px\)/);
   expect(card).toMatch(/@container \(min-width: 700px\)/);
+});
+
+test('a notice about a salon request says which salon and what happened; other new kinds never show a raw code', async () => {
+  const at = { readAt: null, createdAt: new Date().toISOString(), deepLink: '/account/salon-requests' };
+  apiFetch.mockImplementation(async (url) => (String(url).includes('unread') ? { count: 2 } : { items: [
+    { ...at, id: 'r', type: 'salon_request.update', payload: { title: 'Alpha Salon said yes', body: 'Haircut, 5:30 pm' } },
+    { ...at, id: 't', type: 'tip.paid', payload: null },
+  ], nextCursor: null }));
+  let r;
+  await act(async () => { r = TestRenderer.create(<NotificationBell />); });
+  await flush();
+  await act(async () => { r.root.findAllByType('button')[0].props.onClick(); });
+  await flush();
+  expect(text(r)).toContain('Alpha Salon said yes');
+  expect(text(r)).toContain('Haircut, 5:30 pm');
+  expect(text(r)).not.toContain('tip.paid');
 });

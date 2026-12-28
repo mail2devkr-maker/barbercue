@@ -61,6 +61,7 @@ describe('AuthService', () => {
     notificationPreference: { deleteMany: jest.Mock };
     salonCustomerInvite: { deleteMany: jest.Mock };
     slotWait: { deleteMany: jest.Mock };
+    srRequest: { deleteMany: jest.Mock };
     cgMessage: { findMany: jest.Mock };
     cgConversation: { deleteMany: jest.Mock };
     cgWaLink: { deleteMany: jest.Mock };
@@ -158,6 +159,7 @@ describe('AuthService', () => {
       notificationPreference: { deleteMany: jest.fn() },
       salonCustomerInvite: { deleteMany: jest.fn() },
       slotWait: { deleteMany: jest.fn() },
+      srRequest: { deleteMany: jest.fn() },
       cgMessage: { findMany: jest.fn().mockResolvedValue([]) },
       cgConversation: { deleteMany: jest.fn() },
       cgWaLink: { deleteMany: jest.fn() },
