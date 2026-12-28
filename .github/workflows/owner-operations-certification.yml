@@ -252,9 +252,15 @@ jobs:
         run: |
           export JWT_ACCESS_SECRET="$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")"
           export TOTP_ENCRYPTION_KEY="$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")"
-          # All suites share one process; the default heap ran out when the Talent suites joined.
-          NODE_OPTIONS=--max-old-space-size=6144 npx jest --config ./test/jest-e2e.json --runInBand --ci --json --outputFile="$RUNNER_TEMP/backend-e2e.json" || true
-          node ../../scripts/ci/jest-baseline-compare.js "$RUNNER_TEMP/backend-e2e.json" ../../docs/owner-operations/baseline/backend-e2e-legacy.json backend-e2e
+          # Memory grows with every suite in a process (6 GB ran out on 28 Dec), so the suites run in
+          # two halves, each in its own process. Every suite still runs, and a crash still fails here.
+          failed=0
+          for half in 1 2; do
+            report="$RUNNER_TEMP/backend-e2e-$half.json"
+            NODE_OPTIONS=--max-old-space-size=6144 npx jest --config ./test/jest-e2e.json --runInBand --ci --shard="$half/2" --json --outputFile="$report" || true
+            node ../../scripts/ci/jest-baseline-compare.js "$report" ../../docs/owner-operations/baseline/backend-e2e-legacy.json "backend-e2e $half/2" || failed=1
+          done
+          exit $failed
       - name: Synthetic backup and restore - full data, schema and financial guards
         working-directory: apps/backend
         env:
