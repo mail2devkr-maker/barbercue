@@ -12,6 +12,7 @@ import {
 } from "@barbercue/shared";
 import { ApiError, apiFetch } from "../../../../../lib/api";
 import { ADMIN_ONBOARDING } from "../../../../../lib/onboarding";
+import { ownerLinkNote } from "../../../../../components/admin/onboarding-format";
 import { LinkButton } from "../../../../../components/ui/Button";
 import styles from "../admin.module.css";
 import local from "./onboarding-admin.module.css";
@@ -148,7 +149,8 @@ export default function AdminOnboardingQueuePage() {
                   <td>{item.ownerName ?? "—"}<small>{item.ownerPhone ?? ""}</small></td>
                   <td>{item.employee.fullName}<small>{item.employee.employeeCode}</small></td>
                   <td>{when(item.submittedAt)}</td>
-                  <td><span className={styles.status}>{ONBOARDING_STATUS_LABELS[item.status]}</span></td>
+                  <td><span className={styles.status}>{ONBOARDING_STATUS_LABELS[item.status]}</span>
+                    {ownerLinkNote(item.ownerLink) && <small className={local.warn}>{ownerLinkNote(item.ownerLink)}</small>}</td>
                   <td>{item.serviceCount}</td>
                   <td>{item.photoCount}</td>
                   <td>{when(item.updatedAt)}</td>
