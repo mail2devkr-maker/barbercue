@@ -205,6 +205,19 @@ maybe('Salons that have not joined FastQue (e2e, disposable database)', () => {
     const near = await listings('lat=12.03&lng=95&limit=2');
     expect(near.map((x) => x.name.split(' ')[0])).toEqual(['Gamma', 'Beta']);
     expect(near[0].distanceKm).toBe(0);
+    const names3 = async (q: string) =>
+      (await listings(q)).map((x) => x.name.split(' ')[0]);
+    expect(await names3('lat=12.03&lng=95&radiusKm=1.5')).toEqual([
+      'Gamma',
+      'Beta',
+    ]);
+    // In a chosen city nothing is left out for a customer who is far from it.
+    const here = `city=${encodeURIComponent(city)}`;
+    expect(await names3(`${here}&lat=28.6&lng=77.4`)).toEqual([
+      'Gamma',
+      'Beta',
+      'Alpha',
+    ]);
     // The same outlet listed twice is shown once.
     const beta = await db.liProspect.findUniqueOrThrow({
       where: { id: lead.Beta },

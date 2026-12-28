@@ -199,6 +199,7 @@ a.mediaLink {
   font-size: 0.75rem;
   font-weight: 700;
 }
+.partnerChip { background: #dcf1e3; border-color: transparent; color: #1d5c34; }
 
 .typeUnknown {
   color: var(--fq-text-faint);

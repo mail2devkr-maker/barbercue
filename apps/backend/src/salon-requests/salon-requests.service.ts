@@ -125,7 +125,8 @@ export class SalonRequestsService {
           ...(q.q
             ? { name: { contains: q.q, mode: 'insensitive' as const } }
             : {}),
-          ...(near
+          // In a chosen city every salon counts, however far the customer is from it.
+          ...(near && !q.city
             ? {
                 lat: { gte: q.lat! - 0.3, lte: q.lat! + 0.3 },
                 lng: { gte: q.lng! - 0.35, lte: q.lng! + 0.35 },
@@ -150,7 +151,14 @@ export class SalonRequestsService {
       out.push(this.listingDto(p, at));
     }
     if (near) out.sort((a, b) => (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9));
-    return out.slice(0, q.limit);
+    return out
+      .filter(
+        (x) =>
+          !near ||
+          q.radiusKm === undefined ||
+          (x.distanceKm ?? 1e9) <= q.radiusKm,
+      )
+      .slice(0, q.limit);
   }
 
   async listing(id: string): Promise<SalonListingDto> {

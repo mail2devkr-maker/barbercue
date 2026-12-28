@@ -104,6 +104,8 @@ export const salonListingsQuerySchema = z
     lng: z.coerce.number().min(-180).max(180).optional(),
     city: text(80).optional(),
     q: text(80).optional(),
+    /** Only with lat and lng. */
+    radiusKm: z.coerce.number().positive().max(500).optional(),
     limit: z.coerce.number().int().min(1).max(200).default(10),
   })
   .strict();

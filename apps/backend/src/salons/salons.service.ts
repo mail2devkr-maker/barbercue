@@ -778,6 +778,36 @@ export class SalonsService {
             a.item.id.localeCompare(b.item.id),
         )
         .map((w) => w.item);
+      if (query.withUnpinned && query.radiusKm === undefined) {
+        const cityIds = [
+          ...new Set(
+            candidates
+              .filter(
+                (s) =>
+                  haversineDistanceKm(from.lat, from.lng, s.lat!, s.lng!) <=
+                  NEAR_ME_RADII_KM[0],
+              )
+              .map((s) => s.cityId),
+          ),
+        ];
+        const unpinned = cityIds.length
+          ? await this.prisma.salon.findMany({
+              where: {
+                AND: [
+                  where,
+                  { cityId: { in: cityIds } },
+                  { OR: [{ lat: null }, { lng: null }] },
+                ],
+              },
+              orderBy: { name: 'asc' },
+              take: NEAR_ME_CANDIDATE_CAP,
+              include: listInclude,
+            })
+          : [];
+        sorted.push(
+          ...keepOpen(await this.toListItems(unpinned, from, selected)),
+        );
+      }
       // Within the distance-sorted, radius-filtered set, price/rating sorts re-rank (stable, so
       // equal values stay nearest-first).
       return {
