@@ -10,6 +10,7 @@ import {
   salonKindsText,
   onboardingServiceKey,
   onboardingServiceRowSchema,
+  ownerLinkState,
   type OnboardingCompletenessInput,
 } from '../onboarding';
 
@@ -178,5 +179,23 @@ describe('helpers', () => {
     expect(onboardingBucketFor('RESUBMITTED')).toBe('pending');
     expect(onboardingBucketFor('OWNER_INVITED')).toBe('approved');
     expect(onboardingBucketFor('ACTIVE')).toBe('activated');
+  });
+});
+
+describe('ownerLinkState', () => {
+  const now = new Date('2026-12-28T12:00:00Z');
+  const link = (status: string, expiresAt: string) => ({ status, expiresAt: new Date(expiresAt) });
+
+  it('says when no link ever reached the owner', () => {
+    expect(ownerLinkState([], now)).toBe('NOT_SENT');
+    expect(ownerLinkState([link('DELIVERY_UNAVAILABLE', '2026-12-30T00:00:00Z')], now)).toBe('NOT_SENT');
+  });
+  it('says when the link has run out', () => {
+    expect(ownerLinkState([link('PENDING', '2026-12-28T12:00:00Z')], now)).toBe('RUN_OUT');
+  });
+  it('a replaced link does not count, a newer working one does', () => {
+    const old = link('REVOKED', '2026-12-30T00:00:00Z');
+    expect(ownerLinkState([old, link('PENDING', '2026-12-27T00:00:00Z')], now)).toBe('RUN_OUT');
+    expect(ownerLinkState([link('SENT', '2026-12-27T00:00:00Z'), link('PENDING', '2026-12-29T00:00:00Z')], now)).toBe('WORKING');
   });
 });

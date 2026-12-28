@@ -20,7 +20,9 @@ import {
   type OnboardingCorrectionInput,
   type OnboardingServiceCorrectionInput,
   onboardingServiceKey,
+  ownerLinkState,
   type OnboardingDuplicateDto,
+  type OnboardingListItemDto,
   type OnboardingRejectInput,
   type OnboardingRequestChangesInput,
 } from '@barbercue/shared';
@@ -86,6 +88,12 @@ const POST_APPROVAL_SALON_TYPE = {
   UNISEX: SalonType.UNISEX,
 } as const;
 
+const WAITING_FOR_OWNER: readonly string[] = [
+  'APPROVED',
+  'OWNER_INVITED',
+  'AWAITING_OWNER_ACTIVATION',
+];
+
 @Injectable()
 export class AdminOnboardingService {
   constructor(
@@ -132,7 +140,36 @@ export class AdminOnboardingService {
     } else {
       total = await this.prisma.salonOnboardingApplication.count({ where });
     }
-    return { items, total, page: query.page, pageSize: query.pageSize };
+    return {
+      items: await this.withOwnerLinks(items),
+      total,
+      page: query.page,
+      pageSize: query.pageSize,
+    };
+  }
+
+  /** Says on each approved shop that waits for its owner whether the set-up link still works. */
+  private async withOwnerLinks(
+    items: OnboardingListItemDto[],
+  ): Promise<OnboardingListItemDto[]> {
+    const waiting = items
+      .filter((i) => WAITING_FOR_OWNER.includes(i.status))
+      .map((i) => i.id);
+    if (waiting.length === 0) return items;
+    const invitations = await this.prisma.salonOnboardingInvitation.findMany({
+      where: { applicationId: { in: waiting } },
+      select: { applicationId: true, status: true, expiresAt: true },
+    });
+    return items.map((i) =>
+      waiting.includes(i.id)
+        ? {
+            ...i,
+            ownerLink: ownerLinkState(
+              invitations.filter((v) => v.applicationId === i.id),
+            ),
+          }
+        : i,
+    );
   }
 
   private listWhere(

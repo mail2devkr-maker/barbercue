@@ -1083,12 +1083,31 @@ maybe('Salon onboarding workflow (e2e, disposable local database)', () => {
     expect(expired.status).toBe(400);
     expect(expired.body.error.code).toBe('RESET_TOKEN_EXPIRED');
 
+    // The review list says so, and stops saying it once a new link is made.
+    const linkInList = async () =>
+      (
+        (
+          await api(
+            'get',
+            `admin/onboarding-applications?q=${run}&pageSize=100`,
+            tok.admin,
+          )
+        ).body.items as { id: string; ownerLink?: string }[]
+      ).find((i) => i.id === ids.main)?.ownerLink;
+    expect(await linkInList()).toBe('WORKING');
+    await prisma.salonOnboardingInvitation.updateMany({
+      where: { applicationId: ids.main },
+      data: { expiresAt: new Date(Date.now() - 60_000) },
+    });
+    expect(await linkInList()).toBe('RUN_OUT');
+
     await skipSmsCooldown();
     await api(
       'post',
       `admin/onboarding-applications/${ids.main}/invitation/resend`,
       tok.admin,
     ).expect(201);
+    expect(await linkInList()).toBe('WORKING');
     const fresh = mailer.lastToken(ownerEmail);
     const ok = await api('post', 'auth/reset-password').send({
       token: fresh,

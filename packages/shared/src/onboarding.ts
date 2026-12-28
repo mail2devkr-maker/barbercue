@@ -1102,7 +1102,24 @@ export interface AdminOnboardingApplicationDto extends OnboardingApplicationDto 
   canDecide: boolean;
 }
 
+/**
+ * Where an approved shop's owner stands with the set-up link: never handed over, still working, or run out.
+ * A run-out link looks the same as a working one to the owner, so somebody has to send a new one.
+ */
+export type OwnerLinkState = 'NOT_SENT' | 'WORKING' | 'RUN_OUT';
+
+export function ownerLinkState(
+  invitations: readonly { status: string; expiresAt: Date }[],
+  now: Date = new Date(),
+): OwnerLinkState {
+  const usable = invitations.filter((i) => !['REVOKED', 'DELIVERY_UNAVAILABLE', 'FAILED'].includes(i.status));
+  if (usable.length === 0) return 'NOT_SENT';
+  return usable.some((i) => i.expiresAt.getTime() > now.getTime()) ? 'WORKING' : 'RUN_OUT';
+}
+
 export interface OnboardingListItemDto {
+  /** Admin list only, and only while an approved shop waits for its owner. */
+  ownerLink?: OwnerLinkState;
   id: string;
   reference: string;
   salonName: string;
