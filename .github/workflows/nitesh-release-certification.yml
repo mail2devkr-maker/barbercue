@@ -14,6 +14,8 @@ on:
       # Dependency-only (lockfile) changes must run the same gate.
       - 'package-lock.json'
       - '.github/workflows/nitesh-release-certification.yml'
+      # A change to the big certification run alone needs these required checks too.
+      - '.github/workflows/owner-operations-certification.yml'
   push:
     branches:
       - 'integration/nitesh-admin-discovery-*'
