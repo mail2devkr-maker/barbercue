@@ -10,8 +10,10 @@ import {
   SALON_REQUEST_OPEN,
   SALON_TIME_PROBLEMS,
   haversineDistanceKm,
+  looksLikeSalon,
   salonCallsOpen,
   salonTimeProblem,
+  type SalonAlternativesDto,
   type SalonCheckInput,
   type SalonDeskCheckDto,
   type SalonDeskDto,
@@ -27,6 +29,7 @@ import {
 import { IdleGate } from '../common/idle-gate/idle-gate';
 import { NotificationDeliveryService } from '../notifications/notification-delivery.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { SalonsService } from '../salons/salons.service';
 import { srDeskOn, srFail } from './sr-support';
 
 const OPEN = [...SALON_REQUEST_OPEN];
@@ -40,12 +43,24 @@ const USABLE: Prisma.LiProspectWhereInput = {
   matchedSalonId: null,
   phone: { not: null },
 };
-const listingInclude = {
-  prospect: true,
-} satisfies Prisma.SrListingInclude;
-type ListingRow = Prisma.SrListingGetPayload<{
-  include: typeof listingInclude;
-}>;
+const leadInclude = {
+  requestListing: true,
+} satisfies Prisma.LiProspectInclude;
+type LeadRow = Prisma.LiProspectGetPayload<{ include: typeof leadInclude }>;
+/** Shown unless the salon refused, asked to be removed, or the number was wrong. */
+const NOT_HIDDEN: Prisma.LiProspectWhereInput = {
+  ...USABLE,
+  OR: [
+    { requestListing: null },
+    { requestListing: { status: { not: 'HIDDEN' } } },
+  ],
+};
+/** The last ten digits, the same however the number was typed. */
+const digits = (phone: string | null) =>
+  (phone ?? '').replace(/\D/g, '').slice(-10);
+/** Two entries of one outlet: same brand and number, almost the same place. */
+const DOUBLE_KM = 0.3;
+const ALTERNATIVES_KM = 10;
 
 const istText = (d: Date) =>
   d.toLocaleString('en-IN', {
@@ -68,7 +83,6 @@ const hours = (
 
 export const requestDto = (r: SrRequest): SalonRequestDto => ({
   id: r.id,
-  listingId: r.listingId,
   salonName: r.salonName,
   salonArea: r.salonArea,
   service: r.service,
@@ -80,7 +94,8 @@ export const requestDto = (r: SrRequest): SalonRequestDto => ({
 });
 
 /**
- * Customers ask for a time at a salon that has not joined FastQue; a person phones the salon and
+ * Customers ask for a time at a salon that has not joined FastQue, as they would by phoning it
+ * themselves; a person from the team phones the salon and
  * records the answer. Nothing is ever confirmed without the salon's yes.
  */
 @Injectable()
@@ -91,18 +106,19 @@ export class SalonRequestsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notify: NotificationDeliveryService,
+    private readonly salons: SalonsService,
   ) {}
 
   // ---------- Customers ----------
 
-  /** Salons that agreed on the phone. The phone number is never sent to customers. */
+  /** Salons near a place, in a city or by name. The phone number is never sent to customers. */
   async listings(q: SalonListingsQuery): Promise<SalonListingDto[]> {
     const near = q.lat !== undefined && q.lng !== undefined;
-    const rows = await this.prisma.srListing.findMany({
-      where: {
-        status: 'LISTED',
-        prospect: {
-          ...USABLE,
+    if (!near && !q.city && !q.q) return [];
+    const [rows, partners] = await Promise.all([
+      this.prisma.liProspect.findMany({
+        where: {
+          ...NOT_HIDDEN,
           ...(q.city
             ? { city: { equals: q.city, mode: 'insensitive' as const } }
             : {}),
@@ -116,13 +132,23 @@ export class SalonRequestsService {
               }
             : {}),
         },
-      },
-      include: listingInclude,
-      orderBy: { prospect: { name: 'asc' } },
-      take: near ? 1000 : q.limit,
-    });
+        include: leadInclude,
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+        take: 2000,
+      }),
+      this.partnerPhones(),
+    ]);
     const at = near ? { lat: q.lat!, lng: q.lng! } : null;
-    const out = rows.map((r) => this.listingDto(r, at));
+    const seen = new Map<string, LeadRow[]>();
+    const out: SalonListingDto[] = [];
+    for (const p of rows) {
+      if (!this.fits(p, partners)) continue;
+      const key = `${p.brandKey}:${digits(p.phone)}`;
+      const twins = seen.get(key) ?? [];
+      if (twins.some((o) => this.sameSpot(o, p))) continue;
+      seen.set(key, [...twins, p]);
+      out.push(this.listingDto(p, at));
+    }
     if (near) out.sort((a, b) => (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9));
     return out.slice(0, q.limit);
   }
@@ -131,20 +157,61 @@ export class SalonRequestsService {
     return this.listingDto(await this.shown(id), null);
   }
 
+  /** Other salons for a request that did not work out: partners first, they confirm at once. */
+  async alternatives(
+    customerId: string,
+    id: string,
+  ): Promise<SalonAlternativesDto> {
+    const r = await this.own(customerId, id);
+    const lead = r.listingId
+      ? (
+          await this.prisma.srListing.findUnique({
+            where: { id: r.listingId },
+            include: { prospect: true },
+          })
+        )?.prospect
+      : null;
+    if (!lead || lead.lat === null || lead.lng === null)
+      return { partners: [], others: [] };
+    const at = { lat: lead.lat, lng: lead.lng };
+    const [partners, others] = await Promise.all([
+      this.salons.search({ ...at, radiusKm: ALTERNATIVES_KM, limit: 3 }),
+      this.listings({ ...at, limit: 6 }),
+    ]);
+    return {
+      partners: partners.items.map((p) => ({
+        id: p.id,
+        name: p.name,
+        slug: p.slug,
+        citySlug: p.citySlug,
+        countryCode: p.countryCode,
+        area: p.addressLine || null,
+        distanceKm: p.distanceKm,
+      })),
+      others: others
+        .filter(
+          (o) => o.id !== lead.id && (o.distanceKm ?? 1e9) <= ALTERNATIVES_KM,
+        )
+        .slice(0, 3),
+    };
+  }
+
   /** The salon (or someone for it) asks to be taken off: hidden at once, and the team is told. */
   async askRemoval(id: string, reason: string | null): Promise<{ ok: true }> {
     const row = await this.shown(id);
-    await this.prisma.srListing.update({
-      where: { id },
-      data: {
-        status: 'HIDDEN',
-        removalAskedAt: new Date(),
-        removalReason: reason,
-      },
+    const data = {
+      status: 'HIDDEN',
+      removalAskedAt: new Date(),
+      removalReason: reason,
+    };
+    await this.prisma.srListing.upsert({
+      where: { prospectId: id },
+      create: { prospectId: id, ...data },
+      update: data,
     });
     await this.tellTeam(
       `removal:${id}:${Date.now()}`,
-      `${row.prospect.name} asked to be removed`,
+      `${row.name} asked to be removed`,
       'It is hidden now. Please call the salon to check.',
     );
     return { ok: true };
@@ -155,9 +222,13 @@ export class SalonRequestsService {
     b: SalonRequestCreateInput,
     now = new Date(),
   ): Promise<SalonRequestDto> {
-    const l = await this.shown(b.listingId);
+    const lead = await this.shown(b.listingId);
     const wantedAt = new Date(b.wantedAt);
-    const problem = salonTimeProblem(wantedAt, now, hours(l));
+    const problem = salonTimeProblem(
+      wantedAt,
+      now,
+      hours(lead.requestListing),
+    );
     if (problem) throw srFail(problem, SALON_TIME_PROBLEMS[problem]);
     const row = await this.prisma
       .$transaction(async (tx) => {
@@ -172,11 +243,16 @@ export class SalonRequestsService {
             `You already have ${SALON_REQUEST_MAX_OPEN} open requests. Please wait for an answer or cancel one.`,
             HttpStatus.CONFLICT,
           );
+        const l = await tx.srListing.upsert({
+          where: { prospectId: lead.id },
+          create: { prospectId: lead.id },
+          update: {},
+        });
         return tx.srRequest.create({
           data: {
             listingId: l.id,
-            salonName: l.prospect.name,
-            salonArea: area(l.prospect),
+            salonName: lead.name,
+            salonArea: area(lead),
             customerId,
             service: b.service,
             note: b.note,
@@ -278,7 +354,7 @@ export class SalonRequestsService {
 
   async desk(canCall: boolean, now = new Date()): Promise<SalonDeskDto> {
     await this.closeOverdue(now);
-    const [rows, listed, hidden, toCheck, asking, confirmed, notDone] =
+    const [rows, leads, partners, hidden, toCheck, asking, confirmed, notDone] =
       await Promise.all([
         this.prisma.srRequest.findMany({
           where: {
@@ -289,13 +365,17 @@ export class SalonRequestsService {
             ],
           },
           include: {
-            listing: { include: listingInclude },
+            listing: { include: { prospect: true } },
             customer: { select: { profile: { select: { displayName: true } } } },
           },
           orderBy: { wantedAt: 'asc' },
           take: 200,
         }),
-        this.prisma.srListing.count({ where: { status: 'LISTED' } }),
+        this.prisma.liProspect.findMany({
+          where: NOT_HIDDEN,
+          include: leadInclude,
+        }),
+        this.partnerPhones(),
         this.prisma.srListing.count({ where: { status: 'HIDDEN' } }),
         this.prisma.liProspect.count({ where: this.toCheck() }),
         this.prisma.srRequest.count({ where: { status: { in: OPEN } } }),
@@ -307,7 +387,14 @@ export class SalonRequestsService {
     return {
       canCall,
       callsOpen: salonCallsOpen(now),
-      counts: { toCheck, listed, hidden, asking, confirmed, notDone },
+      counts: {
+        toCheck,
+        shown: leads.filter((p) => this.fits(p, partners)).length,
+        hidden,
+        asking,
+        confirmed,
+        notDone,
+      },
       requests: rows.map(
         (r): SalonDeskRequestDto => ({
           ...requestDto(r),
@@ -391,7 +478,7 @@ export class SalonRequestsService {
     };
   }
 
-  /** Result of the call that asks a salon whether it may be shown. */
+  /** Result of a call that checks a salon's details, or asks whether it may stay shown. */
   async recordCheck(
     prospectId: string,
     b: SalonCheckInput,
@@ -593,12 +680,35 @@ export class SalonRequestsService {
     };
   }
 
-  private async shown(id: string): Promise<ListingRow> {
-    const row = await this.prisma.srListing.findFirst({
-      where: { id, status: 'LISTED', prospect: USABLE },
-      include: listingInclude,
+  /** The numbers of salons already on FastQue: they are never offered as non-partners. */
+  private async partnerPhones(): Promise<Set<string>> {
+    const rows = await this.prisma.salon.findMany({
+      where: { status: 'ACTIVE', phone: { not: null } },
+      select: { phone: true },
     });
-    if (!row)
+    return new Set(rows.map((x) => digits(x.phone)).filter((x) => x.length > 9));
+  }
+
+  /** A salon the team checked by phone counts whatever its name says. */
+  private fits(p: LeadRow, partners: Set<string>): boolean {
+    return (
+      !partners.has(digits(p.phone)) &&
+      (p.requestListing?.status === 'LISTED' || looksLikeSalon(p.name))
+    );
+  }
+
+  private sameSpot(a: LeadRow, b: LeadRow): boolean {
+    if (a.lat === null || a.lng === null || b.lat === null || b.lng === null)
+      return a.addressLine === b.addressLine;
+    return haversineDistanceKm(a.lat, a.lng, b.lat, b.lng) <= DOUBLE_KM;
+  }
+
+  private async shown(id: string): Promise<LeadRow> {
+    const row = await this.prisma.liProspect.findFirst({
+      where: { id, ...NOT_HIDDEN },
+      include: leadInclude,
+    });
+    if (!row || !this.fits(row, await this.partnerPhones()))
       throw srFail(
         'NOT_FOUND',
         'This salon is not listed any more.',
@@ -640,12 +750,11 @@ export class SalonRequestsService {
   }
 
   private listingDto(
-    r: ListingRow,
+    p: LeadRow,
     at: { lat: number; lng: number } | null,
   ): SalonListingDto {
-    const p = r.prospect;
     return {
-      id: r.id,
+      id: p.id,
       name: p.name,
       category: p.category,
       addressLine: p.addressLine,
@@ -659,8 +768,8 @@ export class SalonRequestsService {
               haversineDistanceKm(at.lat, at.lng, p.lat, p.lng) * 10,
             ) / 10
           : null,
-      hours: hours(r),
-      priceNote: r.priceNote,
+      hours: hours(p.requestListing),
+      priceNote: p.requestListing?.priceNote ?? null,
     };
   }
 
@@ -677,11 +786,11 @@ export class SalonRequestsService {
       ],
       DECLINED: [
         `${r.salonName} cannot take this visit`,
-        'Please choose another salon. FastQue partner salons confirm at once.',
+        'Open the request to see other salons nearby.',
       ],
       NO_REPLY: [
         `We could not reach ${r.salonName}`,
-        'Your visit is not booked. FastQue partner salons confirm at once.',
+        'Your visit is not booked. Open the request to see other salons nearby.',
       ],
     };
     const w = words[r.status as SalonRequestStatus];

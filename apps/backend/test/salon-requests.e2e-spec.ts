@@ -9,6 +9,7 @@ import {
   Role,
   SessionAudience,
   UserStatus,
+  type SalonAlternativesDto,
   type SalonDeskDto,
   type SalonListingDto,
   type SalonRequestDto,
@@ -60,21 +61,16 @@ maybe('Salons that have not joined FastQue (e2e, disposable database)', () => {
     body<SalonListingDto[]>(
       await api('get', `salon-requests/salons?${q}`).expect(200),
     );
-  const idOf = async (name: string) =>
-    (
-      await db.srListing.findUniqueOrThrow({
-        where: { prospectId: lead[name] },
-      })
-    ).id;
+  const idOf = (name: string) => lead[name];
   /** A time that may be asked for, `h` hours after the earliest one. */
   const at = (h = 1) =>
     new Date(
       Math.ceil(earliestSalonRequest(new Date()).getTime() / 60_000) * 60_000 +
         h * 3_600_000,
     ).toISOString();
-  const ask = async (who: string, name: string, wantedAt = at()) =>
+  const ask = (who: string, name: string, wantedAt = at()) =>
     api('post', 'salon-requests', who, {
-      listingId: await idOf(name),
+      listingId: idOf(name),
       service: 'Haircut',
       wantedAt,
     });
@@ -135,7 +131,7 @@ maybe('Salons that have not joined FastQue (e2e, disposable database)', () => {
     const add = async (name: string, n: number, o = {}) => {
       const p = await db.liProspect.create({
         data: {
-          name: `${name} ${run}`,
+          name: `${name} Salon ${run}`,
           nameKey: `${name} ${run}`.toLowerCase(),
           brandKey: `${name} ${run}`.toLowerCase(),
           category: 'UNISEX_SALON',
@@ -155,6 +151,8 @@ maybe('Salons that have not joined FastQue (e2e, disposable database)', () => {
     await add('Spa', 4, { category: 'SPA' });
     await add('Member', 5, { status: 'EXISTING_SALON' });
     await add('Silent', 6, { phone: null });
+    await add('Doctor', 7, { name: `Dr. Doctor Skin Clinic ${run}` });
+    await add('Glow', 8, { name: `Glow Place ${run}` });
   });
   afterAll(async () => {
     await app?.close();
@@ -185,33 +183,46 @@ maybe('Salons that have not joined FastQue (e2e, disposable database)', () => {
     process.env.SALON_REQUESTS_ENABLED = 'true';
   });
 
-  it('shows a salon only after it said yes, never a spa, a partner or its phone number', async () => {
-    expect(await listings()).toEqual([]);
-    for (const n of ['Spa', 'Member', 'Silent'])
+  it('shows salons without a first call, never a spa, a partner, a clinic or a phone number', async () => {
+    const names = async (q?: string) =>
+      (await listings(q)).map((x) => x.name.split(' ')[0]);
+    expect(await names()).toEqual(['Alpha', 'Beta', 'Gamma']);
+    expect(JSON.stringify(await listings())).not.toContain('+91');
+    // Without a place or a name nothing is listed.
+    expect(await listings('limit=5')).toEqual([]);
+    for (const n of ['Spa', 'Member', 'Silent']) {
       await check(n, 'YES').expect(404);
+      await api('get', `salon-requests/salons/${lead[n]}`).expect(404);
+    }
+    await api('get', `salon-requests/salons/${lead.Doctor}`).expect(404);
+    // The team can show a salon whose name does not say so, and add what it told.
+    await check('Glow', 'YES', { priceNote: 'Haircut 150' }).expect(200);
+    const glow = (await listings()).find((x) => x.name.startsWith('Glow'));
+    expect(glow?.priceNote).toBe('Haircut 150');
+    await check('Glow', 'REFUSED').expect(200);
     await check('Alpha', 'NO_ANSWER').expect(200);
-    expect(await listings()).toEqual([]);
-    await check('Alpha', 'YES', { priceNote: 'Haircut 150' }).expect(200);
-    await check('Beta', 'YES').expect(200);
-    await check('Gamma', 'YES').expect(200);
-    const all = await listings();
-    expect(all.map((x) => x.name.split(' ')[0])).toEqual([
-      'Alpha',
-      'Beta',
-      'Gamma',
-    ]);
-    expect(JSON.stringify(all)).not.toContain('+91');
+    expect(await names()).toEqual(['Alpha', 'Beta', 'Gamma']);
     const near = await listings('lat=12.03&lng=95&limit=2');
     expect(near.map((x) => x.name.split(' ')[0])).toEqual(['Gamma', 'Beta']);
     expect(near[0].distanceKm).toBe(0);
-    const todo = body<{ total: number }>(
-      await api(
-        'get',
-        `admin/salon-desk/salons?city=${encodeURIComponent(city)}`,
-        'sales',
-      ).expect(200),
-    );
-    expect(todo.total).toBe(0);
+    // The same outlet listed twice is shown once.
+    const beta = await db.liProspect.findUniqueOrThrow({
+      where: { id: lead.Beta },
+    });
+    const twin = await db.liProspect.create({
+      data: {
+        name: beta.name,
+        nameKey: beta.nameKey,
+        brandKey: beta.brandKey,
+        category: beta.category,
+        phone: beta.phone,
+        city,
+        lat: beta.lat! + 0.0005,
+        lng: beta.lng,
+      },
+    });
+    expect(await names()).toEqual(['Alpha', 'Beta', 'Gamma']);
+    await db.liProspect.delete({ where: { id: twin.id } });
   });
 
   it('confirms a visit only on the salon’s yes, and tells everyone', async () => {
@@ -293,6 +304,17 @@ maybe('Salons that have not joined FastQue (e2e, disposable database)', () => {
       body<SalonRequestDto>(await answer(r, 'NO_ANSWER').expect(200)).status,
     ).toBe('NO_REPLY');
     expect(await notices('cat', 'salon_request.update')).toBe(1);
+    // Other salons nearby are offered, never the same one, and only to the customer who asked.
+    const other = body<SalonAlternativesDto>(
+      await api('get', `salon-requests/${r.id}/alternatives`, 'cat').expect(
+        200,
+      ),
+    );
+    expect(other.others.map((x) => x.name.split(' ')[0])).toEqual([
+      'Beta',
+      'Gamma',
+    ]);
+    await api('get', `salon-requests/${r.id}/alternatives`, 'bob').expect(404);
     const late = body<SalonRequestDto>(await ask('cat', 'Alpha'));
     expect(
       await service.closeOverdue(new Date(Date.parse(late.wantedAt) + 1)),
@@ -317,7 +339,6 @@ maybe('Salons that have not joined FastQue (e2e, disposable database)', () => {
       where: { id: lead.Silent },
       data: { phone: '+919700000001' },
     });
-    await check('Silent', 'YES').expect(200);
     const over = await ask('ann', 'Silent');
     expect([over.status, code(over)]).toEqual([409, 'SALON_REQUEST_TOO_MANY']);
   });
@@ -347,7 +368,7 @@ maybe('Salons that have not joined FastQue (e2e, disposable database)', () => {
   });
 
   it('takes a salon off at once when it asks on its page', async () => {
-    const id = await idOf('Gamma');
+    const id = idOf('Gamma');
     await api('post', `salon-requests/salons/${id}/remove`, undefined, {
       reason: 'Not interested',
     }).expect(200);

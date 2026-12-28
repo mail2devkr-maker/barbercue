@@ -8,10 +8,23 @@ import { z } from 'zod';
 /** Which listed businesses may appear. No spas (owner's decision, 28 Dec 2026). */
 export const SALON_REQUEST_CATEGORIES = ['UNISEX_SALON', 'BEAUTY_SALON', 'BARBER', 'NAIL_SALON'] as const;
 
+const SALON_WORD = /salon|saloon|parlou?r|parlaur|barber|unisex|hair ?(cut|dress|styl)/i;
+const BEAUTY_WORD = /make ?-?over|make ?-?up|\bhair|\bnail|\blash|beauty|\blooks?\b|scissor|\bcut\b|kenchi|geetanjali|habib|toni ?(&|and) ?guy|naturals|lakme|glam|mehndi|\bgroom/i;
+const NEVER = /\bdr\b|doctor|clinic|hospital|surger|pa?ediatric|dental|dermatolog|fertility|motorcycle|propert|boutique|private limited|pvt|\boyo\b|training institute|transplant|\bwig|raw hair/i;
+const NOT_ALONE = /academy|training|institute|cosmetics|products|health ?care|home services|\bgym|gym$|\bspa\b|massage|slimming|on wheels/i;
+/**
+ * The lists of businesses also hold doctors, academies and shops filed as salons. A customer sees only
+ * a name that reads like a salon; the team can still show any other one after a call.
+ */
+export function looksLikeSalon(name: string): boolean {
+  if (NEVER.test(name)) return false;
+  return SALON_WORD.test(name) || (BEAUTY_WORD.test(name) && !NOT_ALONE.test(name));
+}
+
 export const SALON_LISTING_STATUSES = ['TO_CHECK', 'LISTED', 'HIDDEN'] as const;
 export type SalonListingStatus = (typeof SALON_LISTING_STATUSES)[number];
 
-/** What the team can record after the first call that asks a salon whether it may be shown. */
+/** What the team can record after calling a salon to check its details (not needed before it is shown). */
 export const SALON_CHECK_OUTCOMES = {
   YES: 'Yes, show my salon',
   REFUSED: 'Does not want to be shown',
@@ -91,13 +104,13 @@ export const salonListingsQuerySchema = z
     lng: z.coerce.number().min(-180).max(180).optional(),
     city: text(80).optional(),
     q: text(80).optional(),
-    limit: z.coerce.number().int().min(1).max(30).default(10),
+    limit: z.coerce.number().int().min(1).max(200).default(10),
   })
   .strict();
 export type SalonListingsQuery = z.infer<typeof salonListingsQuerySchema>;
 
 export const salonRequestCreateSchema = z
-  .object({ listingId: z.string().uuid(), service: text(120).min(2), wantedAt: z.string().datetime(), note: optional(300) })
+  .object({ /** SalonListingDto.id */ listingId: z.string().uuid(), service: text(120).min(2), wantedAt: z.string().datetime(), note: optional(300) })
   .strict();
 export type SalonRequestCreateInput = z.infer<typeof salonRequestCreateSchema>;
 
@@ -144,9 +157,14 @@ export interface SalonListingDto {
   priceNote: string | null;
 }
 
+/** Offered when a salon cannot take the visit: partners first, then others that can be asked the same way. */
+export interface SalonAlternativesDto {
+  partners: Array<{ id: string; name: string; slug: string; citySlug: string; countryCode: string; area: string | null; distanceKm: number | null }>;
+  others: SalonListingDto[];
+}
+
 export interface SalonRequestDto {
   id: string;
-  listingId: string | null;
   salonName: string;
   salonArea: string | null;
   service: string;
@@ -187,6 +205,6 @@ export interface SalonDeskRequestDto extends SalonRequestDto {
 export interface SalonDeskDto {
   canCall: boolean;
   callsOpen: boolean;
-  counts: { toCheck: number; listed: number; hidden: number; asking: number; confirmed: number; notDone: number };
+  counts: { toCheck: number; shown: number; hidden: number; asking: number; confirmed: number; notDone: number };
   requests: SalonDeskRequestDto[];
 }

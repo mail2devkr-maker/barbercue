@@ -46,14 +46,14 @@ export function SalonDesk() {
     }, 60_000);
     return () => clearInterval(t);
   }, [load]);
-  const tabs = [["requests", "Customer requests"], ["TO_CHECK", "Salons to call"], ["LISTED", "Shown to customers"], ["HIDDEN", "Not shown"]] as const;
+  const tabs = [["requests", "Customer requests"], ["TO_CHECK", "Details not checked"], ["LISTED", "Details checked"], ["HIDDEN", "Not shown"]] as const;
   return (
     <main className={ui.grid} aria-labelledby="sd-title">
       <div className={ui.pageHead}>
         <div>
           <div className={ui.eyebrow}>Sales</div>
           <h1 id="sd-title" className={ui.pageTitle}>Salon Calls</h1>
-          <p className={ui.pageSub}>Call salons that have not joined FastQue: first to ask if we may show them, then for each customer who wants a time. Tap a number to call from your phone.</p>
+          <p className={ui.pageSub}>When a customer asks for a time at a salon that has not joined FastQue, call the salon and record its answer. Tap a number to call from your phone.</p>
         </div>
       </div>
       {!d ? (error ? <Problem text={error} /> : <Loading />) : (
@@ -63,8 +63,8 @@ export function SalonDesk() {
           <div className={ui.statGrid}>
             <Stat label="Waiting for an answer" value={num(d.counts.asking)} />
             <Stat label="Confirmed by salons" value={num(d.counts.confirmed)} hint={`${num(d.counts.notDone)} not possible`} />
-            <Stat label="Shown to customers" value={num(d.counts.listed)} />
-            <Stat label="Salons to call" value={num(d.counts.toCheck)} />
+            <Stat label="Shown to customers" value={num(d.counts.shown)} />
+            <Stat label="Details not checked" value={num(d.counts.toCheck)} />
           </div>
           <div className={s.tabs} role="tablist" aria-label="Salon call lists">
             {tabs.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={`${inv.tab} ${tab === id ? inv.tabOn : ""}`} onClick={() => setTab(id)}>{label}</button>)}
@@ -121,7 +121,7 @@ function RequestRow({ r, canCall, reload }: { r: SalonDeskRequestDto; canCall: b
       )}
       {r.status === "ASKING" && (
         <>
-          <Script>नमस्ते, मैं FastQue से बोल रहा/रही हूँ। हमारे एक ग्राहक{r.customerName ? `, ${r.customerName},` : ""} आपके यहाँ {spokenTime(r.wantedAt)} {r.service} के लिए आना चाहते हैं। क्या उस समय जगह है? दाम कितना लगेगा?</Script>
+          <Script>नमस्ते, मैं FastQue से बोल रहा/रही हूँ। हमारे एक ग्राहक{r.customerName ? `, ${r.customerName},` : ""} आपके यहाँ {spokenTime(r.wantedAt)} {r.service} के लिए आना चाहते हैं। क्या उस समय जगह है? हाँ हो तो मैं बुकिंग पक्की कर देता/देती हूँ। दाम कितना लगेगा?</Script>
           <p className={ui.hint}><span>Calls made:</span> <span translate="no">{r.calls} / {SALON_REQUEST_MAX_CALLS}</span></p>
           {canCall && (
             <form className={s.form} onSubmit={save}>
@@ -160,13 +160,14 @@ function Salons({ status, canCall, reload }: { status: SalonListingStatus; canCa
     setF({ city: String(d.get("city") ?? "").trim(), locality: String(d.get("locality") ?? "").trim() });
   };
   return (
-    <Card title={status === "TO_CHECK" ? "Salons to call" : status === "LISTED" ? "Shown to customers" : "Not shown"}>
+    <Card title={status === "TO_CHECK" ? "Details not checked" : status === "LISTED" ? "Details checked" : "Not shown"}>
       <form className={s.form} onSubmit={find}>
         <label>City<input name="city" maxLength={80} /></label>
         <label>Area or sector<input name="locality" maxLength={120} /></label>
         <button type="submit" className={btn}>Show</button>
       </form>
-      {status === "TO_CHECK" && <Script>नमस्ते, मैं FastQue से बोल रहा/रही हूँ। हम ग्राहकों को उनके आसपास के सलून दिखाते हैं। क्या हम आपका सलून अपनी वेबसाइट पर दिखा सकते हैं? कोई ग्राहक समय माँगे तो हम आपको फ़ोन करके पूछेंगे। इसका कोई पैसा नहीं है। आपका सलून कितने बजे खुलता और बंद होता है? किस दिन छुट्टी रहती है?</Script>}
+      {status === "TO_CHECK" && <p className={ui.hint}>These calls are optional. They add opening hours and prices, and a salon that refuses is not shown any more.</p>}
+      {status === "TO_CHECK" && <Script>नमस्ते, मैं FastQue से बोल रहा/रही हूँ। हम ग्राहकों को उनके आसपास के सलून दिखाते हैं, आपका सलून भी। कोई ग्राहक समय माँगे तो हम आपको फ़ोन करके पूछेंगे। इसका कोई पैसा नहीं है। आपका सलून कितने बजे खुलता और बंद होता है? किस दिन छुट्टी रहती है? आप नहीं चाहते तो हम आपका सलून हटा देंगे।</Script>}
       <Problem text={error} />
       {!data && !error && <Loading />}
       {data?.items.length === 0 && <p className={ui.hint}>No salons here.</p>}

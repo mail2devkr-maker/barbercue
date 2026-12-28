@@ -51,7 +51,7 @@ const checksQuery = z
   })
   .strict();
 
-/** Customers: salons that agreed to be shown, and the customer's own requests. */
+/** Customers: salons that have not joined, and the customer's own requests. */
 @Controller('salon-requests')
 @UseGuards(SalonRequestsPublicGuard)
 export class SalonRequestsController {
@@ -95,6 +95,16 @@ export class SalonRequestsController {
     @Body(pipe(salonRequestCreateSchema)) b: SalonRequestCreateInput,
   ) {
     return this.requests.create(u.id, b);
+  }
+
+  @Get(':id/alternatives')
+  @Roles(Role.CUSTOMER)
+  @Header('Cache-Control', 'private, no-store')
+  alternatives(
+    @CurrentUser() u: AuthenticatedUser,
+    @Param('id', uuid) id: string,
+  ) {
+    return this.requests.alternatives(u.id, id);
   }
 
   @Post(':id/accept')

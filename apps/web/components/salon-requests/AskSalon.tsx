@@ -48,6 +48,8 @@ function AskForm({ salon }: { salon: SalonListingDto }) {
   const [error, setError] = useState<string | null>(null);
   const [first] = useState(() => toIst(earliestSalonRequest(new Date())));
   const [last] = useState(() => toIst(new Date(Date.now() + SALON_REQUEST_DAYS_AHEAD * 86_400_000)));
+  // Coming from a salon that could not take the visit, the service is kept.
+  const [service] = useState(() => new URLSearchParams(window.location.search).get("service")?.slice(0, 120) ?? "");
   if (!user) return <div className={s.row}><Link className={`${s.link} ${s.main}`} href={`/login?next=${encodeURIComponent(path)}`}>Sign in to ask for a time</Link></div>;
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -69,7 +71,7 @@ function AskForm({ salon }: { salon: SalonListingDto }) {
   };
   return (
     <form className={form.form} onSubmit={(e) => void submit(e)}>
-      <label className={form.wide}>Which service?<input name="service" list="np-services" required minLength={2} maxLength={120} autoComplete="off" /></label>
+      <label className={form.wide}>Which service?<input name="service" list="np-services" defaultValue={service} required minLength={2} maxLength={120} autoComplete="off" /></label>
       <datalist id="np-services">{SERVICES.map((x) => <option key={x} value={x} />)}</datalist>
       <label>Day<input name="date" type="date" required min={first[0]} max={last[0]} defaultValue={first[0]} /></label>
       <label>Time<input name="time" type="time" required step={900} /></label>

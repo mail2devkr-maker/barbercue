@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { SalonRequestDto } from "@barbercue/shared";
+import type { SalonAlternativesDto, SalonRequestDto } from "@barbercue/shared";
 import { apiFetch } from "../../lib/api";
 import { salonRequestsEnabled } from "../../lib/dashboard-flags";
 import { REQUEST_STATUS, visitTime } from "../../lib/salon-requests";
@@ -41,14 +41,41 @@ export function MySalonRequests() {
             {r.otherTime && <p><strong>Offered time:</strong> <strong translate="no">{visitTime(r.otherTime)}</strong></p>}
             {r.priceNote && <p><span>Price told by the salon:</span> <span translate="no">{r.priceNote}</span></p>}
             <p className={s.muted}>{st.help}</p>
+            {(r.status === "DECLINED" || r.status === "NO_REPLY") && <Alternatives r={r} />}
             <div className={s.row}>
               {r.status === "OTHER_TIME" && ahead && <button type="button" className={`${s.link} ${s.main}`} disabled={busy} onClick={() => void act(r, "accept")}>Accept this time</button>}
               {(r.status === "ASKING" || r.status === "OTHER_TIME" || r.status === "CONFIRMED") && ahead && <button type="button" className={s.link} disabled={busy} onClick={() => void act(r, "cancel")}>Cancel request</button>}
-              {(r.status === "DECLINED" || r.status === "NO_REPLY") && <Link className={s.link} href="/search">Choose another salon</Link>}
+              {(r.status === "DECLINED" || r.status === "NO_REPLY") && <Link className={s.link} href="/search">Search more salons</Link>}
             </div>
           </article>
         );
       })}
     </main>
+  );
+}
+
+/** Other salons nearby for a request that did not work out: partners first, then others FastQue can phone. */
+function Alternatives({ r }: { r: SalonRequestDto }) {
+  const { data } = useApi<SalonAlternativesDto>(`salon-requests/${r.id}/alternatives`);
+  if (!data || !(data.partners.length + data.others.length)) return null;
+  const far = (km: number | null) => (km === null ? "" : `${km} km`);
+  return (
+    <div className={s.others}>
+      <strong>Other salons nearby</strong>
+      <ul>
+        {data.partners.map((x) => (
+          <li key={x.id}>
+            <div><span translate="no">{x.name}</span> <span className={`${s.tag} ${s.ok}`}>FastQue partner</span><p className={s.muted} translate="no">{far(x.distanceKm)}</p></div>
+            <Link className={`${s.link} ${s.main}`} href={`/${x.countryCode.toLowerCase()}/${x.citySlug}/${x.slug}`}>Book now</Link>
+          </li>
+        ))}
+        {data.others.map((x) => (
+          <li key={x.id}>
+            <div><span translate="no">{x.name}</span><p className={s.muted} translate="no">{[x.locality, x.city, far(x.distanceKm)].filter(Boolean).join(" · ")}</p></div>
+            <Link className={s.link} href={`/ask-salon/${x.id}?service=${encodeURIComponent(r.service)}`}>Ask for a time</Link>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

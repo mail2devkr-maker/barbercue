@@ -1,9 +1,15 @@
-import { earliestSalonRequest, salonCallsOpen, salonCheckSchema, salonRequestCallSchema, salonTimeProblem } from '../salon-requests';
+import { earliestSalonRequest, looksLikeSalon, salonCallsOpen, salonCheckSchema, salonRequestCallSchema, salonTimeProblem } from '../salon-requests';
 
 const ist = (s: string) => new Date(`${s}:00+05:30`);
 const any = { openMinute: null, closeMinute: null, closedDays: [] };
 
 describe('salon requests', () => {
+  it('shows customers only names that read like a salon', () => {
+    const yes = ['Looks Salon', 'Malik Unisex Salon & Academy', 'Seema Beauty Parlour', 'Geetanjali Studio', 'Jawed Habib Noida Sec-76', 'Nail Glory', 'Cut & Style', 'Kashish Makeovers', 'LOOKS Mall Of India', 'Body Spa and Salon'];
+    const no = ['Dr. Tushar Agrawal | Best Pediatrician & Child Specialist', 'Ayush academy', 'Gearshift Motorcycles', 'OYO 10806 Sector 50', 'Dermalinksclinic', 'Jamia Nagar Okhla Properties', 'Tempus Beauty Academy', 'Mahi Boutique', 'Star Hair Wig Centre', 'Regenix Hair Transplant & Skin Center', 'Tyagi Exports', 'AOS products private limited'];
+    expect(yes.filter((n) => !looksLikeSalon(n))).toEqual([]);
+    expect(no.filter(looksLikeSalon)).toEqual([]);
+  });
   it('calls salons from 10 AM to 7 PM in India', () => {
     expect(['2027-01-05T09:59', '2027-01-05T10:00', '2027-01-05T18:59', '2027-01-05T19:00'].map((t) => salonCallsOpen(ist(t)))).toEqual([false, true, true, false]);
   });
