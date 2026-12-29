@@ -9,6 +9,15 @@ export const clock = (minute: number) => {
 export const closedDayNames = (h: SalonHours) => h.closedDays.map((d) => DAYS[d]);
 export const visitTime = (iso: string) =>
   new Date(iso).toLocaleString("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" });
+const hourText = (iso: string, lang = "en-IN") => new Date(iso).toLocaleString(lang, { hour: "numeric", minute: "2-digit", ...(lang === "hi-IN" ? { dayPeriod: "short" as const } : {}), timeZone: "Asia/Kolkata" });
+/** "Tue, 5 Jan, 4:00 pm – 6:00 pm", or one exact time. */
+export const visitSpan = (r: { wantedAt: string; wantedUntil: string | null }) => visitTime(r.wantedAt) + (r.wantedUntil ? ` – ${hourText(r.wantedUntil)}` : "");
+/** "मंगलवार, 5 जनवरी, शाम 4:00 बजे से शाम 6:00 बजे के बीच" */
+export const spokenSpan = (r: { wantedAt: string; wantedUntil: string | null }) => (r.wantedUntil ? `${spokenTime(r.wantedAt)} से ${hourText(r.wantedUntil, "hi-IN")} के बीच` : spokenTime(r.wantedAt));
+export const rupees = (n: number, from = false) => `${from ? "from " : ""}₹${n.toLocaleString("en-IN")}`;
+/** Google Maps shows visitors' photos of the salon; FastQue does not copy them. */
+export const photosUrl = (x: { name: string; addressLine: string | null; city: string | null }) =>
+  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([x.name, x.addressLine ?? x.city].filter(Boolean).join(", "))}`;
 /** The same time as it is said on the phone, in Hindi. */
 export const spokenTime = (iso: string) =>
   new Date(iso).toLocaleString("hi-IN", { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit", dayPeriod: "short", timeZone: "Asia/Kolkata" });

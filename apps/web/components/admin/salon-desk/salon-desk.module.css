@@ -14,3 +14,4 @@
 .days { display: flex; flex-wrap: wrap; gap: 4px 12px; border: 1px solid var(--bc-border); border-radius: 10px; padding: 6px 12px; }
 .days label { display: flex; flex: none; gap: 6px; align-items: center; min-height: 32px; font-weight: 400; }
 .choices button { min-height: 42px; max-width: 100%; white-space: normal; text-align: start; }
+.menu { grid-column: 1 / -1; }

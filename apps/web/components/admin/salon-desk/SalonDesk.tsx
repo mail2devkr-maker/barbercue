@@ -15,7 +15,7 @@ import {
   type SalonRequestOutcome,
 } from "@barbercue/shared";
 import { apiFetch } from "../../../lib/api";
-import { fromIst, placeText, spokenTime, toIst, toMinute, visitTime } from "../../../lib/salon-requests";
+import { fromIst, placeText, rupees, spokenSpan, toIst, toMinute, visitSpan, visitTime } from "../../../lib/salon-requests";
 import { useApi, useRun, when } from "../../../lib/use-api";
 import ui from "../../owner/owner.module.css";
 import c from "../commerce/admin-commerce.module.css";
@@ -96,8 +96,9 @@ function RequestRow({ r, canCall, reload }: { r: SalonDeskRequestDto; canCall: b
     const f = new FormData(e.currentTarget);
     const t = (k: string) => String(f.get(k) ?? "").trim();
     void run(async () => {
+      const visitAt = outcome === "YES" && r.wantedUntil && t("exact") ? fromIst(toIst(new Date(r.wantedAt))[0], t("exact")) : null;
       const otherTime = outcome === "OTHER_TIME" ? fromIst(t("date"), t("time")) : null;
-      await send(`requests/${r.id}/call`, { outcome, askedAt: r.wantedAt, otherTime, priceNote: t("price") || null, note: t("note") || null }).finally(reload);
+      await send(`requests/${r.id}/call`, { outcome, askedAt: r.wantedAt, otherTime, visitAt, priceNote: t("price") || null, note: t("note") || null }).finally(reload);
     });
   };
   return (
@@ -106,27 +107,30 @@ function RequestRow({ r, canCall, reload }: { r: SalonDeskRequestDto; canCall: b
         <div>
           <strong translate="no">{r.salonName}</strong>
           <p className={ui.hint} translate="no">{r.salonArea}</p>
-          <p><strong translate="no">{r.service} · {visitTime(r.wantedAt)}</strong></p>
+          <p><strong translate="no">{r.service} · {visitSpan(r)}</strong></p>
           <p className={ui.hint}><span>Customer:</span> <span translate="no">{[r.customerName ?? "—", r.note].filter(Boolean).join(" · ")}</span></p>
+          {r.customerPhone && <p><span>Tell the customer:</span> <a className={s.phone} href={`tel:${r.customerPhone}`} translate="no">{r.customerPhone}</a> <span className={ui.hint}>Do not give this number to the salon.</span></p>}
+          {r.listPrice !== null && <p><span>Price on the list:</span> <span>{rupees(r.listPrice, r.listPriceFrom)}</span></p>}
           {r.otherTime && <p><span>Offered time:</span> <span translate="no">{visitTime(r.otherTime)}</span></p>}
-          {r.priceNote && <p><span>Price told by the salon:</span> <span translate="no">{r.priceNote}</span></p>}
+          {r.priceNote && <p><span>Price told by the salon:</span> <span translate="no">{/^\d+$/.test(r.priceNote) ? rupees(Number(r.priceNote), false) : r.priceNote}</span></p>}
         </div>
         <Phone n={r.phone} />
       </div>
       {r.tellSalon && (
         <>
-          <Script>नमस्ते, मैं FastQue से बोल रहा/रही हूँ। {r.customerName ?? "हमारे ग्राहक"} की {spokenTime(r.wantedAt)} वाली {r.service} की विज़िट रद्द हो गई है। आपको बताने के लिए फ़ोन किया, धन्यवाद।</Script>
+          <Script>नमस्ते, मैं FastQue से बोल रहा/रही हूँ। {first1(r) ?? "हमारे ग्राहक"} की {spokenSpan(r)} वाली {r.service} की विज़िट रद्द हो गई है। आपको बताने के लिए फ़ोन किया, धन्यवाद।</Script>
           {canCall && <button type="button" className={btnMain} disabled={busy} onClick={() => void run(async () => { await send(`requests/${r.id}/told`).finally(reload); })}>The salon knows</button>}
         </>
       )}
       {r.status === "ASKING" && (
         <>
-          <Script>नमस्ते, मैं FastQue से बोल रहा/रही हूँ। हमारे एक ग्राहक{r.customerName ? `, ${r.customerName},` : ""} आपके यहाँ {spokenTime(r.wantedAt)} {r.service} के लिए आना चाहते हैं। क्या उस समय जगह है? हाँ हो तो मैं बुकिंग पक्की कर देता/देती हूँ। दाम कितना लगेगा?</Script>
+          <Script>नमस्ते, मैं FastQue से बोल रहा/रही हूँ। हमारे एक ग्राहक{first1(r) ? `, ${first1(r)},` : ""} आपके यहाँ {spokenSpan(r)} {r.service} के लिए आना चाहते हैं। क्या आप यह सर्विस दे पाएँगे? ठीक कितने बजे आएँ? {r.listPrice !== null ? `दाम ₹${r.listPrice.toLocaleString("en-IN")} ${r.listPriceFrom ? "से शुरू है न? पूरा कितना लगेगा?" : "ही लगेगा न?"}` : "दाम कितना लगेगा?"}</Script>
           <p className={ui.hint}><span>Calls made:</span> <span translate="no">{r.calls} / {SALON_REQUEST_MAX_CALLS}</span></p>
           {canCall && (
             <form className={s.form} onSubmit={save}>
               <Choices all={SALON_REQUEST_OUTCOMES} value={outcome} onPick={setOutcome} />
               {outcome === "OTHER_TIME" && <><label>Day<input name="date" type="date" required min={first} defaultValue={toIst(new Date(r.wantedAt))[0]} /></label><label>Time<input name="time" type="time" required step={300} /></label></>}
+              {outcome === "YES" && r.wantedUntil && <label>Exact time the salon gave<input name="exact" type="time" step={300} min={toIst(new Date(r.wantedAt))[1]} max={toIst(new Date(r.wantedUntil))[1]} /></label>}
               {(outcome === "YES" || outcome === "OTHER_TIME") && <label>Price the salon told<input name="price" maxLength={120} /></label>}
               {outcome && <label>Note for the team<input name="note" maxLength={500} /></label>}
               {outcome && <button type="submit" className={btnMain} disabled={busy}>Save and tell the customer</button>}
@@ -138,6 +142,9 @@ function RequestRow({ r, canCall, reload }: { r: SalonDeskRequestDto; canCall: b
     </li>
   );
 }
+
+/** The salon hears the first name only. */
+const first1 = (r: SalonDeskRequestDto) => r.customerName?.trim().split(/\s+/)[0] ?? null;
 
 function Choices<T extends string>({ all, value, onPick }: { all: Record<T, string>; value: T | ""; onPick: (v: T) => void }) {
   return (
@@ -167,7 +174,7 @@ function Salons({ status, canCall, reload }: { status: SalonListingStatus; canCa
         <button type="submit" className={btn}>Show</button>
       </form>
       {status === "TO_CHECK" && <p className={ui.hint}>These calls are optional. They add opening hours and prices, and a salon that refuses is not shown any more.</p>}
-      {status === "TO_CHECK" && <Script>नमस्ते, मैं FastQue से बोल रहा/रही हूँ। हम ग्राहकों को उनके आसपास के सलून दिखाते हैं, आपका सलून भी। कोई ग्राहक समय माँगे तो हम आपको फ़ोन करके पूछेंगे। इसका कोई पैसा नहीं है। आपका सलून कितने बजे खुलता और बंद होता है? किस दिन छुट्टी रहती है? आप नहीं चाहते तो हम आपका सलून हटा देंगे।</Script>}
+      {status === "TO_CHECK" && <Script>नमस्ते, मैं FastQue से बोल रहा/रही हूँ। हम ग्राहकों को उनके आसपास के सलून दिखाते हैं, आपका सलून भी। कोई ग्राहक समय माँगे तो हम आपको फ़ोन करके पूछेंगे। इसका कोई पैसा नहीं है। आपका सलून कितने बजे खुलता और बंद होता है? किस दिन छुट्टी रहती है? हेयरकट, शेव, फ़ेशियल जैसी सर्विस के दाम क्या हैं? आप नहीं चाहते तो हम आपका सलून हटा देंगे।</Script>}
       <Problem text={error} />
       {!data && !error && <Loading />}
       {data?.items.length === 0 && <p className={ui.hint}>No salons here.</p>}
@@ -192,7 +199,7 @@ function SalonRow({ x, canCall, reload }: { x: SalonDeskCheckDto; canCall: boole
     const f = new FormData(e.currentTarget);
     const t = (k: string) => String(f.get(k) ?? "").trim();
     void run(async () => {
-      await send(`salons/${x.prospectId}/check`, { outcome, openMinute: toMinute(t("open")), closeMinute: toMinute(t("close")), closedDays: f.getAll("day").map(Number), priceNote: t("price") || null, note: t("note") || null });
+      await send(`salons/${x.prospectId}/check`, { outcome, openMinute: toMinute(t("open")), closeMinute: toMinute(t("close")), closedDays: f.getAll("day").map(Number), priceNote: t("price") || null, menu: t("menu") || null, note: t("note") || null });
       setOpen(false);
       setOutcome("");
       await reload();
@@ -220,6 +227,7 @@ function SalonRow({ x, canCall, reload }: { x: SalonDeskCheckDto; canCall: boole
               <label>Closes at<input name="close" type="time" defaultValue={time(x.hours.closeMinute)} /></label>
               <fieldset className={s.days}><legend>Closed on</legend>{DAYS.map((d, i) => <label key={d}><input type="checkbox" name="day" value={i} defaultChecked={x.hours.closedDays.includes(i)} /> <span>{d}</span></label>)}</fieldset>
               <label>Prices, for example Haircut ₹150<input name="price" maxLength={300} defaultValue={x.priceNote ?? ""} /></label>
+              <label className={s.menu}>Services and prices, one on each line<textarea name="menu" rows={5} maxLength={12000} placeholder={"Haircut 150\nFacial from 799"} /></label>
             </>
           )}
           {outcome && <label>Note for the team<input name="note" maxLength={500} /></label>}

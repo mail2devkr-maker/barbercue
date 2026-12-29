@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { SalonAlternativesDto, SalonRequestDto } from "@barbercue/shared";
 import { apiFetch } from "../../lib/api";
 import { salonRequestsEnabled } from "../../lib/dashboard-flags";
-import { REQUEST_STATUS, visitTime } from "../../lib/salon-requests";
+import { REQUEST_STATUS, rupees, visitSpan, visitTime } from "../../lib/salon-requests";
 import { useApi, useRun } from "../../lib/use-api";
 import s from "./salon-requests.module.css";
 
@@ -37,9 +37,10 @@ export function MySalonRequests() {
           <article key={r.id} className={s.card}>
             <span className={`${s.tag} ${s[st.tone]}`}>{st.label}</span>
             <h3 translate="no">{r.salonName}</h3>
-            <p className={s.muted} translate="no">{[r.service, visitTime(r.wantedAt), r.salonArea].filter(Boolean).join(" · ")}</p>
+            <p className={s.muted} translate="no">{[r.service, visitSpan(r), r.salonArea].filter(Boolean).join(" · ")}</p>
             {r.otherTime && <p><strong>Offered time:</strong> <strong translate="no">{visitTime(r.otherTime)}</strong></p>}
-            {r.priceNote && <p><span>Price told by the salon:</span> <span translate="no">{r.priceNote}</span></p>}
+            {r.listPrice !== null && !r.priceNote && <p><span>Price on the salon&apos;s list:</span> <span>{rupees(r.listPrice, r.listPriceFrom)}</span></p>}
+            {r.priceNote && <p><span>Price told by the salon:</span> <span translate="no">{/^\d+$/.test(r.priceNote) ? rupees(Number(r.priceNote), false) : r.priceNote}</span></p>}
             <p className={s.muted}>{st.help}</p>
             {(r.status === "DECLINED" || r.status === "NO_REPLY") && <Alternatives r={r} />}
             <div className={s.row}>
