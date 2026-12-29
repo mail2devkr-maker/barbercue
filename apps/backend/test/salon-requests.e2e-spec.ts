@@ -69,11 +69,14 @@ maybe('Salons that have not joined FastQue (e2e, disposable database)', () => {
       Math.ceil(earliestSalonRequest(new Date()).getTime() / 60_000) * 60_000 +
         h * 3_600_000,
     ).toISOString();
-  const ask = (who: string, name: string, wantedAt = at()) =>
+  const ask = (who: string, name: string, wantedAt = at(), extra = {}) =>
     api('post', 'salon-requests', who, {
       listingId: idOf(name),
       service: 'Haircut',
       wantedAt,
+      customerName: `${who[0].toUpperCase()}${who.slice(1)} Testperson`,
+      customerPhone: '98765 43210',
+      ...extra,
     });
   const answer = (r: SalonRequestDto, outcome: string, extra = {}) =>
     api('post', `admin/salon-desk/requests/${r.id}/call`, 'sales', {
@@ -304,9 +307,11 @@ maybe('Salons that have not joined FastQue (e2e, disposable database)', () => {
       await api('get', 'admin/salon-desk', 'sales').expect(200),
     );
     const row = desk.requests.find((x) => x.id === r.id)!;
-    expect(row.customerName).toBe('Ann');
+    expect([row.customerName, row.customerPhone]).toEqual([
+      'Ann Testperson',
+      '+919876543210',
+    ]);
     expect(row.phone).toMatch(/^\+91/);
-    expect(JSON.stringify(row)).not.toContain('Testperson');
     // An answer about a different time does not count.
     const stale = await answer({ ...r, wantedAt: at(5) }, 'YES');
     expect([stale.status, code(stale)]).toEqual([409, 'SALON_REQUEST_CHANGED']);
@@ -328,6 +333,90 @@ maybe('Salons that have not joined FastQue (e2e, disposable database)', () => {
       200,
     );
     expect(await told()).toBe(false);
+  });
+
+  it('takes services with prices, a span of time, a name and a number', async () => {
+    const page = async () =>
+      body<SalonListingDto>(
+        await api('get', `salon-requests/salons/${lead.Gamma}`).expect(200),
+      );
+    expect([(await page()).menu, (await page()).minPrice]).toEqual([[], null]);
+    await check('Gamma', 'YES', {
+      menu: 'Haircut 150\nFacial from ₹1,799/-\nnothing here\nHaircut 200',
+    }).expect(200);
+    const menu = (await page()).menu!;
+    expect(menu.map((m) => [m.name, m.price, m.from])).toEqual([
+      ['Haircut', 150, false],
+      ['Facial', 1799, true],
+    ]);
+    expect((await listings()).map((x) => x.minPrice)).toContain(150);
+    const from = at(1);
+    const plus = (h: number) =>
+      new Date(Date.parse(from) + h * 3_600_000).toISOString();
+    const send = (extra: object) => ask('cat', 'Gamma', from, extra);
+    // A salon with a list needs a choice from that list, and a real mobile number.
+    expect(code(await send({}))).toBe('SALON_REQUEST_SERVICE');
+    expect(code(await send({ serviceIds: [randomUUID()] }))).toBe(
+      'SALON_REQUEST_SERVICE',
+    );
+    await send({ serviceIds: [menu[0].id], customerPhone: '12345' }).expect(
+      400,
+    );
+    expect(
+      code(await send({ serviceIds: [menu[0].id], wantedUntil: plus(9) })),
+    ).toBe('SALON_REQUEST_WINDOW');
+    // The span may not run past midnight, so the end is taken only when it stays on the day.
+    const day = (iso: string) =>
+      new Date(Date.parse(iso) + 330 * 60_000).toISOString().slice(0, 10);
+    const wantedUntil = day(plus(2)) === day(from) ? plus(2) : null;
+    const r = body<SalonRequestDto>(
+      await send({
+        serviceIds: menu.map((m) => m.id),
+        service: 'Free',
+        wantedUntil,
+      }).expect(201),
+    );
+    expect([
+      r.service,
+      r.listPrice,
+      r.listPriceFrom,
+      r.wantedUntil,
+    ]).toEqual([
+      'Haircut, Facial',
+      1949,
+      true,
+      wantedUntil,
+    ]);
+    const outside = await answer(r, 'YES', { visitAt: plus(5) });
+    expect(code(outside)).toBe('SALON_REQUEST_WINDOW');
+    const exact = wantedUntil ? plus(1) : from;
+    const done = body<SalonRequestDto>(
+      await answer(r, 'YES', { visitAt: exact }).expect(200),
+    );
+    expect([done.status, done.wantedAt, done.wantedUntil]).toEqual([
+      'CONFIRMED',
+      exact,
+      null,
+    ]);
+    await db.srService.deleteMany({ where: { prospectId: lead.Gamma } });
+    await db.notification.deleteMany({ where: { userId: uid.cat } });
+  });
+
+  it('never shows a salon of another country', async () => {
+    await db.liProspect.update({
+      where: { id: lead.Silent },
+      data: { phone: '+447506782422' },
+    });
+    await api('get', `salon-requests/salons/${lead.Silent}`).expect(404);
+    await db.liProspect.update({
+      where: { id: lead.Silent },
+      data: { phone: '+919700000001', addressLine: 'USA' },
+    });
+    await api('get', `salon-requests/salons/${lead.Silent}`).expect(404);
+    await db.liProspect.update({
+      where: { id: lead.Silent },
+      data: { phone: null, addressLine: null },
+    });
   });
 
   it('asks the salon again after the customer accepts another time', async () => {

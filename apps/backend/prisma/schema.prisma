@@ -11769,6 +11769,8 @@ model LiProspect {
   duplicateA LiDuplicate[] @relation("LiDupA")
   duplicateB LiDuplicate[] @relation("LiDupB")
   requestListing SrListing?
+  googlePlace    SrGooglePlace?
+  menu SrService[]
 
   @@index([status, score, fit])
   @@index([status, fit])
@@ -13631,6 +13633,42 @@ model SrListing {
   @@map("sr_listings")
 }
 
+/// A service and price a salon that has not joined shows on its own website, or told us by phone.
+model SrService {
+  id         String     @id @default(uuid()) @db.Uuid
+  prospectId String     @db.Uuid
+  prospect   LiProspect @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  name       String     @db.VarChar(120)
+  groupName  String?    @db.VarChar(60)
+  price      Int
+  priceFrom  Boolean    @default(false)
+  position   Int        @default(0)
+  source     String?    @db.VarChar(300)
+  checkedAt  DateTime   @default(now()) @db.Timestamptz(6)
+
+  @@index([prospectId, position])
+  @@map("sr_services")
+}
+
+/// Google's id of a salon that has not joined, the only thing Google lets others keep. Null: not found.
+model SrGooglePlace {
+  prospectId String     @id @db.Uuid
+  prospect   LiProspect @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  placeId    String?    @db.VarChar(300)
+  checkedAt  DateTime   @default(now()) @db.Timestamptz(6)
+
+  @@map("sr_google_places")
+}
+
+/// Calls made to Google on one day in India, so that the free amount is never passed.
+model SrGoogleUse {
+  day      DateTime @id @db.Date
+  photos   Int      @default(0)
+  searches Int      @default(0)
+
+  @@map("sr_google_use")
+}
+
 /// Status: ASKING, OTHER_TIME (the salon offered one), CONFIRMED, DECLINED, NO_REPLY, CANCELLED.
 /// The migration also holds a partial unique index: one open request per customer and salon.
 model SrRequest {
@@ -13641,9 +13679,14 @@ model SrRequest {
   salonArea  String?    @db.VarChar(200)
   customerId String
   customer   User       @relation(fields: [customerId], references: [id], onDelete: Cascade)
-  service    String     @db.VarChar(120)
+  service    String     @db.VarChar(400)
   note       String?    @db.VarChar(300)
   wantedAt   DateTime   @db.Timestamptz(6)
+  wantedUntil   DateTime? @db.Timestamptz(6)
+  listPrice     Int?
+  listPriceFrom Boolean   @default(false)
+  customerName  String?   @db.VarChar(80)
+  customerPhone String?   @db.VarChar(20)
   otherTime  DateTime?  @db.Timestamptz(6)
   status     String     @default("ASKING") @db.VarChar(12)
   calls      Int        @default(0)

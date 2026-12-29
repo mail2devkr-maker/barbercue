@@ -4,7 +4,7 @@ import Link from "next/link";
 import type { SalonAlternativesDto, SalonRequestDto } from "@barbercue/shared";
 import { apiFetch } from "../../lib/api";
 import { salonRequestsEnabled } from "../../lib/dashboard-flags";
-import { REQUEST_STATUS, visitTime } from "../../lib/salon-requests";
+import { REQUEST_STATUS, rupees, visitSpan, visitTime } from "../../lib/salon-requests";
 import { useApi, useRun } from "../../lib/use-api";
 import s from "./salon-requests.module.css";
 
@@ -25,11 +25,10 @@ export function MySalonRequests() {
   return (
     <main className={s.page}>
       <h1>Salon requests</h1>
-      <p className={s.muted}>Times you asked for at salons that are not FastQue partners yet. We call salons from 10 AM to 7 PM.</p>
       {error && <p className={s.error} role="alert">{error}</p>}
       {message && !message.ok && <p className={s.error} role="alert">{message.text}</p>}
       {!data && !error && <p role="status">Loading…</p>}
-      {data?.length === 0 && <div className={s.card}><p>You have not asked for a time yet.</p><Link className={s.link} href="/search">Search salons</Link></div>}
+      {data?.length === 0 && <div className={s.card}><p>No booking requests yet.</p><Link className={s.link} href="/search">Search salons</Link></div>}
       {data?.map((r) => {
         const st = REQUEST_STATUS[r.status];
         const ahead = new Date(r.otherTime ?? r.wantedAt).getTime() > Date.now();
@@ -37,10 +36,11 @@ export function MySalonRequests() {
           <article key={r.id} className={s.card}>
             <span className={`${s.tag} ${s[st.tone]}`}>{st.label}</span>
             <h3 translate="no">{r.salonName}</h3>
-            <p className={s.muted} translate="no">{[r.service, visitTime(r.wantedAt), r.salonArea].filter(Boolean).join(" · ")}</p>
+            <p className={s.muted} translate="no">{[r.service, visitSpan(r), r.salonArea].filter(Boolean).join(" · ")}</p>
             {r.otherTime && <p><strong>Offered time:</strong> <strong translate="no">{visitTime(r.otherTime)}</strong></p>}
-            {r.priceNote && <p><span>Price told by the salon:</span> <span translate="no">{r.priceNote}</span></p>}
-            <p className={s.muted}>{st.help}</p>
+            {r.listPrice !== null && !r.priceNote && <p><span>Price:</span> <span>{rupees(r.listPrice, r.listPriceFrom)}</span></p>}
+            {r.priceNote && <p><span>Price:</span> <span translate="no">{/^\d+$/.test(r.priceNote) ? rupees(Number(r.priceNote), false) : r.priceNote}</span></p>}
+            {st.help && <p className={s.muted}>{st.help}</p>}
             {(r.status === "DECLINED" || r.status === "NO_REPLY") && <Alternatives r={r} />}
             <div className={s.row}>
               {r.status === "OTHER_TIME" && ahead && <button type="button" className={`${s.link} ${s.main}`} disabled={busy} onClick={() => void act(r, "accept")}>Accept this time</button>}
@@ -54,7 +54,7 @@ export function MySalonRequests() {
   );
 }
 
-/** Other salons nearby for a request that did not work out: partners first, then others FastQue can phone. */
+/** Other salons nearby for a request that did not work out: partners first. */
 function Alternatives({ r }: { r: SalonRequestDto }) {
   const { data } = useApi<SalonAlternativesDto>(`salon-requests/${r.id}/alternatives`);
   if (!data || !(data.partners.length + data.others.length)) return null;
@@ -72,7 +72,7 @@ function Alternatives({ r }: { r: SalonRequestDto }) {
         {data.others.map((x) => (
           <li key={x.id}>
             <div><span translate="no">{x.name}</span><p className={s.muted} translate="no">{[x.locality, x.city, far(x.distanceKm)].filter(Boolean).join(" · ")}</p></div>
-            <Link className={s.link} href={`/ask-salon/${x.id}?service=${encodeURIComponent(r.service)}`}>Ask for a time</Link>
+            <Link className={s.link} href={`/ask-salon/${x.id}?service=${encodeURIComponent(r.service)}`}>Request booking</Link>
           </li>
         ))}
       </ul>

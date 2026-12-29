@@ -34,6 +34,7 @@ import { Public } from '../auth/decorators/public.decorator';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { SalonRequestsService } from './salon-requests.service';
+import { SrGooglePhotosService } from './sr-google-photos.service';
 import {
   SalonDeskGuard,
   SalonRequestsPublicGuard,
@@ -55,7 +56,10 @@ const checksQuery = z
 @Controller('salon-requests')
 @UseGuards(SalonRequestsPublicGuard)
 export class SalonRequestsController {
-  constructor(private readonly requests: SalonRequestsService) {}
+  constructor(
+    private readonly requests: SalonRequestsService,
+    private readonly google: SrGooglePhotosService,
+  ) {}
 
   @Public()
   @Get('salons')
@@ -73,6 +77,14 @@ export class SalonRequestsController {
   @Get('salons/:id')
   listing(@Param('id', uuid) id: string) {
     return this.requests.listing(id);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @Get('salons/:id/photos')
+  @Header('Cache-Control', 'no-store')
+  photos(@Param('id', uuid) id: string, @Query('more') more?: string) {
+    return this.google.photos(id, more === '1');
   }
 
   @Public()

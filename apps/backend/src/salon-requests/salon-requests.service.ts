@@ -9,10 +9,15 @@ import {
   SALON_REQUEST_MAX_OPEN,
   SALON_REQUEST_OPEN,
   SALON_TIME_PROBLEMS,
+  SALON_WINDOW_TEXT,
   haversineDistanceKm,
+  addressAbroad,
+  indianPhone,
   looksLikeSalon,
+  parseSalonMenu,
   salonCallsOpen,
   salonTimeProblem,
+  salonWindowProblem,
   type CityDto,
   type SalonAlternativesDto,
   type SalonCheckInput,
@@ -46,6 +51,7 @@ const USABLE: Prisma.LiProspectWhereInput = {
 };
 const leadInclude = {
   requestListing: true,
+  menu: { orderBy: [{ position: 'asc' as const }, { name: 'asc' as const }] },
 } satisfies Prisma.LiProspectInclude;
 type LeadRow = Prisma.LiProspectGetPayload<{ include: typeof leadInclude }>;
 /** Shown unless the salon refused, asked to be removed, or the number was wrong. */
@@ -78,6 +84,27 @@ const istText = (d: Date) =>
     minute: '2-digit',
     timeZone: 'Asia/Kolkata',
   });
+/** "Tue, 5 Jan, 4:00 pm to 6:00 pm", or one exact time. */
+const whenText = (r: Pick<SrRequest, 'wantedAt' | 'wantedUntil'>) =>
+  istText(r.wantedAt) +
+  (r.wantedUntil
+    ? ` to ${r.wantedUntil.toLocaleString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' })}`
+    : '');
+const flat = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, '');
+/** The street, area, city and PIN code, each once: "Street Number 2" alone says nothing about where it is. */
+export const fullAddress = (p: {
+  addressLine: string | null;
+  locality: string | null;
+  city: string | null;
+  postalCode: string | null;
+}): string => {
+  const parts: string[] = [];
+  for (const x of [p.addressLine, p.locality, p.city, p.postalCode]) {
+    const v = x?.trim().replace(/[\s,]+$/, '');
+    if (v && !flat(parts.join('')).includes(flat(v) || v)) parts.push(v);
+  }
+  return parts.join(', ');
+};
 const area = (p: { locality: string | null; city: string | null }) =>
   [p.locality, p.city].filter(Boolean).join(', ').slice(0, 200) || null;
 const hours = (
@@ -94,6 +121,9 @@ export const requestDto = (r: SrRequest): SalonRequestDto => ({
   salonArea: r.salonArea,
   service: r.service,
   wantedAt: r.wantedAt.toISOString(),
+  wantedUntil: r.wantedUntil?.toISOString() ?? null,
+  listPrice: r.listPrice,
+  listPriceFrom: r.listPriceFrom,
   otherTime: r.otherTime?.toISOString() ?? null,
   status: r.status as SalonRequestStatus,
   priceNote: r.priceNote,
@@ -232,7 +262,18 @@ export class SalonRequestsService {
   }
 
   async listing(id: string): Promise<SalonListingDto> {
-    return this.listingDto(await this.shown(id), null);
+    const p = await this.shown(id);
+    return {
+      ...this.listingDto(p, null),
+      menu: p.menu.map((m) => ({
+        id: m.id,
+        name: m.name,
+        group: m.groupName,
+        price: m.price,
+        from: m.priceFrom,
+      })),
+      menuCheckedAt: p.menu[0]?.checkedAt.toISOString() ?? null,
+    };
   }
 
   /** Other salons for a request that did not work out: partners first, they confirm at once. */
@@ -308,6 +349,29 @@ export class SalonRequestsService {
       hours(lead.requestListing),
     );
     if (problem) throw srFail(problem, SALON_TIME_PROBLEMS[problem]);
+    const wantedUntil = b.wantedUntil ? new Date(b.wantedUntil) : null;
+    const span =
+      wantedUntil &&
+      salonWindowProblem(wantedAt, wantedUntil, hours(lead.requestListing));
+    if (span)
+      throw srFail(
+        span,
+        span === 'WINDOW' ? SALON_WINDOW_TEXT : SALON_TIME_PROBLEMS[span],
+      );
+    // Names and prices are always read here, never taken from the customer's screen.
+    const ids = [...new Set(b.serviceIds)];
+    const chosen = ids.map((id) => lead.menu.find((m) => m.id === id));
+    if (chosen.some((m) => !m) || (lead.menu.length > 0 && !chosen.length))
+      throw srFail(
+        'SERVICE',
+        'Please choose the service again: the price list of this salon has changed.',
+        HttpStatus.CONFLICT,
+      );
+    const service = chosen.length
+      ? chosen.map((m) => m!.name).join(', ')
+      : b.service!;
+    if (service.length > 400)
+      throw srFail('SERVICE', 'Please choose fewer services.');
     const row = await this.prisma
       .$transaction(async (tx) => {
         // The customer's own row is locked, so requests sent together are counted one after another.
@@ -332,9 +396,16 @@ export class SalonRequestsService {
             salonName: lead.name,
             salonArea: area(lead),
             customerId,
-            service: b.service,
+            service,
+            listPrice: chosen.length
+              ? chosen.reduce((n, m) => n + m!.price, 0)
+              : null,
+            listPriceFrom: chosen.some((m) => m!.priceFrom),
             note: b.note,
             wantedAt,
+            wantedUntil,
+            customerName: b.customerName,
+            customerPhone: b.customerPhone,
           },
         });
       })
@@ -354,7 +425,7 @@ export class SalonRequestsService {
     await this.tellTeam(
       `new:${row.id}`,
       `Call ${row.salonName}`,
-      `${row.service}, ${istText(wantedAt)}`,
+      `${row.service}, ${whenText(row)}`,
     );
     return requestDto(row);
   }
@@ -385,6 +456,7 @@ export class SalonRequestsService {
     await this.move(r, ['OTHER_TIME'], {
       status: 'ASKING',
       wantedAt: r.otherTime,
+      wantedUntil: null,
       otherTime: null,
       calls: 0,
     });
@@ -423,7 +495,7 @@ export class SalonRequestsService {
       await this.tellTeam(
         `cancelled:${id}`,
         `Tell ${r.salonName}: cancelled`,
-        `${r.service}, ${istText(r.wantedAt)}`,
+        `${r.service}, ${whenText(r)}`,
       );
     return requestDto(await this.own(customerId, id));
   }
@@ -478,9 +550,12 @@ export class SalonRequestsService {
           ...requestDto(r),
           phone: r.listing?.noCalls
             ? null
-            : (r.listing?.prospect.phone ?? null),
+            : indianPhone(r.listing?.prospect.phone),
           customerName:
-            r.customer.profile?.displayName?.trim().split(/\s+/)[0] || null,
+            r.customerName ||
+            r.customer.profile?.displayName?.trim().split(/\s+/)[0] ||
+            null,
+          customerPhone: r.customerPhone,
           note: r.note,
           calls: r.calls,
           tellSalon: r.tellSalon,
@@ -538,7 +613,7 @@ export class SalonRequestsService {
           prospectId: p.id,
           name: p.name,
           category: p.category,
-          phone: l?.noCalls ? '' : (p.phone ?? ''),
+          phone: l?.noCalls ? '' : (indianPhone(p.phone) ?? ''),
           addressLine: p.addressLine,
           locality: p.locality,
           city: p.city,
@@ -609,6 +684,21 @@ export class SalonRequestsService {
           actorUserId,
         },
       });
+      const menu = yes ? parseSalonMenu(b.menu) : [];
+      if (menu.length) {
+        await tx.srService.deleteMany({ where: { prospectId } });
+        await tx.srService.createMany({
+          data: menu.map((m, position) => ({
+            prospectId,
+            name: m.name,
+            price: m.price,
+            priceFrom: m.from,
+            position,
+            source: 'Told by the salon on the phone',
+            checkedAt: now,
+          })),
+        });
+      }
       return l;
     });
     if (row.status === 'HIDDEN' && b.outcome !== 'NO_ANSWER')
@@ -639,6 +729,15 @@ export class SalonRequestsService {
     const otherTime = b.otherTime ? new Date(b.otherTime) : null;
     if (otherTime && otherTime <= now)
       throw srFail('PAST', 'The other time must be in the future.');
+    const visitAt = b.visitAt ? new Date(b.visitAt) : null;
+    if (
+      visitAt &&
+      (visitAt < r.wantedAt || visitAt > (r.wantedUntil ?? r.wantedAt))
+    )
+      throw srFail(
+        'WINDOW',
+        'This time is outside what the customer asked for. Record it as another time.',
+      );
     const calls = r.calls + 1;
     const status: SalonRequestStatus =
       b.outcome === 'YES'
@@ -654,6 +753,7 @@ export class SalonRequestsService {
       status,
       calls,
       otherTime,
+      ...(visitAt ? { wantedAt: visitAt, wantedUntil: null } : {}),
       // A price told in an earlier call stays unless a new one is given.
       ...(b.priceNote ? { priceNote: b.priceNote } : {}),
       ...(status === 'ASKING' ? {} : { answeredAt: now }),
@@ -770,8 +870,10 @@ export class SalonRequestsService {
   /** A salon the team checked by phone counts whatever its name says. */
   private fits(p: LeadRow, partners: Set<string>): boolean {
     return (
+      indianPhone(p.phone) !== null &&
       !partners.has(digits(p.phone)) &&
-      (p.requestListing?.status === 'LISTED' || looksLikeSalon(p.name))
+      (p.requestListing?.status === 'LISTED' ||
+        (looksLikeSalon(p.name) && !addressAbroad(p.addressLine)))
     );
   }
 
@@ -835,7 +937,7 @@ export class SalonRequestsService {
       id: p.id,
       name: p.name,
       category: p.category,
-      addressLine: p.addressLine,
+      addressLine: fullAddress(p),
       locality: p.locality,
       city: p.city,
       lat: p.lat,
@@ -848,27 +950,28 @@ export class SalonRequestsService {
           : null,
       hours: hours(p.requestListing),
       priceNote: p.requestListing?.priceNote ?? null,
+      minPrice: p.menu.length ? Math.min(...p.menu.map((m) => m.price)) : null,
     };
   }
 
   private async tellCustomer(r: SrRequest): Promise<void> {
-    const time = istText(r.status === 'OTHER_TIME' ? r.otherTime! : r.wantedAt);
+    const time = r.status === 'OTHER_TIME' ? istText(r.otherTime!) : whenText(r);
     const words: Partial<Record<SalonRequestStatus, [string, string]>> = {
       CONFIRMED: [
-        `${r.salonName} said yes`,
-        `${r.service}, ${time}.${r.priceNote ? ` Price told by the salon: ${r.priceNote}` : ''}`,
+        `Booking confirmed: ${r.salonName}`,
+        `${r.service}, ${time}.${r.priceNote ? ` Price: ${r.priceNote}` : ''}`,
       ],
       OTHER_TIME: [
         `${r.salonName} offers another time`,
         `${time}. Open the request to accept or cancel.`,
       ],
       DECLINED: [
-        `${r.salonName} cannot take this visit`,
+        `${r.salonName} is not available`,
         'Open the request to see other salons nearby.',
       ],
       NO_REPLY: [
-        `We could not reach ${r.salonName}`,
-        'Your visit is not booked. Open the request to see other salons nearby.',
+        `${r.salonName} is not available`,
+        'Open the request to see other salons nearby.',
       ],
     };
     const w = words[r.status as SalonRequestStatus];

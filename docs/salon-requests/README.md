@@ -25,7 +25,17 @@ Somebody has to call from 10 AM to 7 PM before the customers' side is opened: ev
 - At most two unanswered calls for one request, then the customer is told it is not booked.
 - "Never call us" is permanent: the number disappears from the screen.
 - A salon can take itself off on its page; it is hidden at once and comes first in the calling list.
-- The salon hears only the first name, service, time and note. Customers never see the salon's number.
+- A customer picks services with prices from the salon's own list (`sr_services`: read from its website or told
+  on the phone, one "Haircut 150" per line in the check form), gives a span of half an hour to four hours, a name
+  and a mobile number. Without a list the page says that the price comes with the confirmation.
+- The salon hears only the first name, service, time and note, never the customer's number. The team uses that
+  number to tell the answer. Customers never see the salon's number.
+- Photos come from Google's Places API when a customer opens the salon's page (`SALON_REQUESTS_GOOGLE_PHOTOS` and
+  `GOOGLE_PLACES_API_KEY`), with author and "Google Maps". Google allows only its place id to be kept
+  (`sr_google_places`), so photos are never stored. `sr_google_use` keeps a day below India's free amount.
+  Without them the page links to Google Maps.
+- Customers see only "Request booking", "Waiting for confirmation" and "Confirmed", not how it is done.
+- A salon with a foreign number, or an address in another country, is never shown.
 - Accepting another time asks the salon once more. Cancelling a confirmed visit asks the team to tell the salon.
 - Pages are not for search engines.
 
