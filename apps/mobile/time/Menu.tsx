@@ -6,6 +6,7 @@ import { apiFetch } from '../lib/api';
 import { useAuth } from '../lib/auth-context';
 import { isCreditsEnabled } from '../lib/feature-flags';
 import { useAssistantEnabled } from '../lib/use-assistant-enabled';
+import { useHasSalonRequests } from '../lib/use-has-salon-requests';
 import { useLanguage } from '../lib/language-context';
 import { useThemeChoice, type ThemeChoice } from '../lib/theme-mode';
 import { useBack, useGo } from './go';
@@ -63,6 +64,7 @@ export default function Menu() {
   const look = useLook();
   const go = useGo();
   const assistant = useAssistantEnabled();
+  const requests = useHasSalonRequests();
   const { user, logout, status } = useAuth();
   // Signed out: this screen has nothing left to say.
   useEffect(() => { if (status === 'unauthenticated') go('/'); }, [status, go]);
@@ -86,7 +88,7 @@ export default function Menu() {
         <Title style={group}>{say('Your visits', 'आपकी विज़िट')}</Title>
         <Line title={say('Live turn', 'लाइव बारी')} onPress={() => go('/account/live-queue')} />
         <Line title={say('Bookings', 'बुकिंग')} onPress={() => go('/account/bookings')} />
-        <Line title={say('Salon requests', 'सैलून रिक्वेस्ट')} onPress={() => go('/account/salon-requests')} />
+        {requests ? <Line title={say('Salon requests', 'सैलून रिक्वेस्ट')} onPress={() => go('/account/salon-requests')} /> : null}
         <Line title={say('Packages', 'पैकेज')} onPress={() => go('/account/packages')} />
         <Line title={say('Invoices', 'बिल')} onPress={() => go('/account/invoices')} />
         <Line title={say('Reviews', 'रिव्यू')} onPress={() => go('/account/reviews')} />
