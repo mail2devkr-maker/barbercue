@@ -31,6 +31,7 @@ import {
   type SalonRequestCreateInput,
   type SalonRequestDto,
   type SalonRequestStatus,
+  SALON_WHATSAPP,
 } from '@barbercue/shared';
 import { IdleGate } from '../common/idle-gate/idle-gate';
 import { NotificationDeliveryService } from '../notifications/notification-delivery.service';
@@ -591,6 +592,7 @@ export class SalonRequestsService {
       locality?: string;
       name?: string;
       photos?: string;
+      whatsapp?: string;
       page: number;
     },
   ): Promise<{ items: SalonDeskCheckDto[]; total: number }> {
@@ -608,6 +610,18 @@ export class SalonRequestsService {
         ? { name: { contains: q.name, mode: 'insensitive' as const } }
         : {}),
       ...(q.photos ? { ownPhotos: { some: {} } } : {}),
+      ...(q.whatsapp
+        ? {
+            AND: {
+              OR: [
+                { requestListing: null },
+                {
+                  requestListing: { calls: { none: { outcome: SALON_WHATSAPP } } },
+                },
+              ],
+            },
+          }
+        : {}),
     };
     const [rows, total, partners] = await Promise.all([
       this.prisma.liProspect.findMany({
@@ -616,8 +630,16 @@ export class SalonRequestsService {
           ownPhotos: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
           requestListing: {
             include: {
-              calls: { orderBy: { createdAt: 'desc' }, take: 1 },
-              _count: { select: { calls: true } },
+              calls: {
+                where: { outcome: { not: SALON_WHATSAPP } },
+                orderBy: { createdAt: 'desc' },
+                take: 1,
+              },
+              _count: {
+                select: {
+                  calls: { where: { outcome: { not: SALON_WHATSAPP } } },
+                },
+              },
             },
           },
         },
@@ -636,6 +658,9 @@ export class SalonRequestsService {
       this.prisma.liProspect.count({ where }),
       this.partnerPhones(),
     ]);
+    const messages = await this.messages(
+      rows.flatMap((p) => (p.requestListing ? [p.requestListing.id] : [])),
+    );
     return {
       total,
       items: rows.map((p) => {
@@ -657,6 +682,7 @@ export class SalonRequestsService {
           status: (l?.status ?? 'TO_CHECK') as SalonListingStatus,
           hours: hours(l),
           priceNote: l?.priceNote ?? null,
+          whatsapp: (l && messages.get(l.id)) ?? null,
           photos: p.ownPhotos.map((x) => ({ id: x.id, url: x.url })),
           live:
             p.ownPhotos.length > 0 &&
@@ -665,6 +691,62 @@ export class SalonRequestsService {
         };
       }),
     };
+  }
+
+  /** The last WhatsApp message opened for each of these salons. */
+  private async messages(
+    listingIds: string[],
+  ): Promise<Map<string, { at: string; by: string | null }>> {
+    const rows = await this.prisma.srCall.findMany({
+      where: { listingId: { in: listingIds }, outcome: SALON_WHATSAPP },
+      orderBy: { createdAt: 'desc' },
+      distinct: ['listingId'],
+    });
+    const people = await this.prisma.user.findMany({
+      where: { id: { in: rows.map((r) => r.actorUserId) } },
+      select: { id: true, profile: { select: { displayName: true } } },
+    });
+    const names = new Map(people.map((u) => [u.id, u.profile?.displayName]));
+    return new Map(
+      rows.map((r) => [
+        r.listingId,
+        {
+          at: r.createdAt.toISOString(),
+          by: names.get(r.actorUserId) ?? null,
+        },
+      ]),
+    );
+  }
+
+  /**
+   * Somebody of the team opened the ready WhatsApp message for a salon. We send nothing ourselves: the
+   * person presses Send in their own WhatsApp. This only keeps two people from writing to the same salon.
+   */
+  async recordWhatsApp(
+    prospectId: string,
+    actorUserId: string,
+  ): Promise<{ ok: true }> {
+    const p = await this.prisma.liProspect.findFirst({
+      where: { id: prospectId, ...USABLE },
+      include: { requestListing: true },
+    });
+    if (!p)
+      throw srFail('NOT_FOUND', 'Salon not found.', HttpStatus.NOT_FOUND);
+    if (p.requestListing?.noCalls || p.requestListing?.status === 'HIDDEN')
+      throw srFail(
+        'NO_MESSAGES',
+        'This salon does not want to hear from us.',
+        HttpStatus.CONFLICT,
+      );
+    const l = await this.prisma.srListing.upsert({
+      where: { prospectId },
+      create: { prospectId },
+      update: {},
+    });
+    await this.prisma.srCall.create({
+      data: { listingId: l.id, outcome: SALON_WHATSAPP, actorUserId },
+    });
+    return { ok: true };
   }
 
   /** Result of a call that checks a salon's details, or asks whether it may stay shown. */

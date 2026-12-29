@@ -81,6 +81,8 @@ const checksQuery = z
     name: z.string().trim().max(120).optional(),
     /** "1": only salons with a real photo. */
     photos: z.enum(['1']).optional(),
+    /** "0": only salons that got no WhatsApp message yet. */
+    whatsapp: z.enum(['0']).optional(),
     page: z.coerce.number().int().min(1).max(1000).default(1),
   })
   .strict();
@@ -245,6 +247,15 @@ export class SalonDeskController {
     @Body(pipe(salonCheckSchema)) b: SalonCheckInput,
   ) {
     return this.requests.recordCheck(id, b, req.deskActor!.userId);
+  }
+
+  @Post('salons/:prospectId/whatsapp')
+  @HttpCode(HttpStatus.OK)
+  whatsapp(
+    @Req() req: DeskRequest,
+    @Param('prospectId', uuid) id: string,
+  ) {
+    return this.requests.recordWhatsApp(id, req.deskActor!.userId);
   }
 
   @Post('requests/:id/call')

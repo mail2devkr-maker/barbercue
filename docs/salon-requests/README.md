@@ -33,6 +33,9 @@ Somebody has to call from 10 AM to 7 PM before the customers' side is opened: ev
 - Customers see only salons with a real photo (`sr_photos`; owner's decision, 29 Dec 2026). The team adds up to ten
   on the Salon Calls page and says whether the salon sent them or our team took them. Photos copied from Google or
   other websites are not allowed. They are deleted when the salon refuses to be shown.
+- Salon Calls has a WhatsApp button for salons with a mobile number that did not refuse. It opens a ready message in the
+  caller's own WhatsApp; the person presses Send, nothing is sent by FastQue. Who opened it and when is kept as an
+  `sr_calls` row with outcome WHATSAPP, which does not count as a call.
 - A salon without its own photos can have Google's, from Google's Places API when a customer opens the salon's page (`SALON_REQUESTS_GOOGLE_PHOTOS` and
   `GOOGLE_PLACES_API_KEY`), with author and "Google Maps". Google allows only its place id to be kept
   (`sr_google_places`), so photos are never stored. `sr_google_use` keeps a day below India's free amount.

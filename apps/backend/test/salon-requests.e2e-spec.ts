@@ -757,6 +757,47 @@ maybe('Salons that have not joined FastQue (e2e, disposable database)', () => {
     await send('sales', shop).expect(409);
   });
 
+  it('remembers who opened a WhatsApp message, without counting it as a call', async () => {
+    const p = await db.liProspect.create({
+      data: {
+        name: `Chat Salon ${run}`,
+        nameKey: `chat ${run}`,
+        brandKey: `chat ${run}`,
+        category: 'UNISEX_SALON',
+        phone: `+9177${String(Date.now()).slice(-8)}`,
+        city,
+      },
+    });
+    const find = async (extra = '') =>
+      body<{ items: SalonDeskCheckDto[] }>(
+        await api(
+          'get',
+          `admin/salon-desk/salons?name=${encodeURIComponent(`Chat Salon ${run}`)}${extra}`,
+          'sales',
+        ).expect(200),
+      ).items;
+    const open = (who: string) =>
+      api('post', `admin/salon-desk/salons/${p.id}/whatsapp`, who);
+    const call = (outcome: string) =>
+      api('post', `admin/salon-desk/salons/${p.id}/check`, 'sales', {
+        outcome,
+      }).expect(200);
+    expect(await find('&whatsapp=0')).toHaveLength(1);
+    await open('viewer').expect(403);
+    await open('ann').expect(403);
+    await call('NO_ANSWER');
+    expect((await find('&whatsapp=0'))[0].whatsapp).toBeNull();
+    await open('sales').expect(200);
+    expect((await find())[0]).toMatchObject({
+      calls: 1,
+      lastOutcome: 'NO_ANSWER',
+      whatsapp: { at: expect.any(String) as string },
+    });
+    expect(await find('&whatsapp=0')).toEqual([]);
+    await call('REFUSED');
+    await open('sales').expect(409);
+  });
+
   it('hides a salon as soon as it joins FastQue', async () => {
     await db.liProspect.update({
       where: { id: lead.Alpha },
