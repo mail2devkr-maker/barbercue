@@ -64,6 +64,12 @@ export class SalonRequestsController {
   }
 
   @Public()
+  @Get('cities')
+  cities() {
+    return this.requests.cities();
+  }
+
+  @Public()
   @Get('salons/:id')
   listing(@Param('id', uuid) id: string) {
     return this.requests.listing(id);

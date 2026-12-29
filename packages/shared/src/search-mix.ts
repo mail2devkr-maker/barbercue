@@ -1,5 +1,5 @@
 import type { SalonListingDto } from './salon-requests';
-import type { SalonListItemDto } from './types';
+import type { CityDto, SalonListItemDto } from './types';
 
 export type SearchCard = { partner: true; salon: SalonListItemDto } | { partner: false; salon: SalonListingDto };
 
@@ -50,4 +50,10 @@ export function mixByDistance(partners: SalonListItemDto[], others: SalonListing
     if (i % 2 === 1 && next < unknown.length) out.push(unknown[next++]);
   });
   return [...out, ...unknown.slice(next)];
+}
+
+/** The city list of the search: partner cities and the cities of the other salons, each once, A to Z. */
+export function mixCities(partners: CityDto[], others: CityDto[]): CityDto[] {
+  const known = new Set(partners.map((c) => c.id));
+  return [...partners, ...others.filter((c) => !known.has(c.id))].sort((a, b) => a.name.localeCompare(b.name));
 }

@@ -11,7 +11,7 @@ import type {
   SalonListItemDto,
   SalonSearchSortOption,
 } from "@barbercue/shared";
-import { DISCOVERY_PATHS, formatPriceFilterLabel, mixByDistance, nonPartnerQuery, popularServiceById } from "@barbercue/shared";
+import { DISCOVERY_PATHS, formatPriceFilterLabel, mixByDistance, mixCities, nonPartnerQuery, popularServiceById } from "@barbercue/shared";
 import { SERVICE_CATEGORIES } from "../../../lib/editorial/manifest";
 import { SalonResultCard } from "../../../components/discovery/SalonResultCard";
 import { NonPartnerCard } from "../../../components/salon-requests/NonPartnerCard";
@@ -306,6 +306,23 @@ export default function SearchClient({
       })
       .catch(() => setSalonCities([]));
   }, [initialCities]);
+
+  // Cities where only salons outside FastQue are listed can be chosen too.
+  const citiesReady = salonCities !== null;
+  useEffect(() => {
+    if (!citiesReady || !salonRequestsEnabled()) return;
+    let gone = false;
+    apiFetch<CityDto[]>("salon-requests/cities")
+      .then((more) => {
+        if (gone) return;
+        setSalonCities((now) => mixCities(now ?? [], more));
+        const slug = new URLSearchParams(window.location.search).get("city");
+        const linked = more.find((c) => c.slug === slug);
+        if (linked) setSelectedCity((now) => now ?? { id: linked.id, name: linked.name, slug: linked.slug, countryCode: linked.countryCode, region: null });
+      })
+      .catch(() => undefined);
+    return () => { gone = true; };
+  }, [citiesReady]);
 
   useEffect(() => {
     // The first page came with the document: it is only replaced when the visitor's position is known.
