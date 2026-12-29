@@ -21,6 +21,10 @@ export const srDeskOn = () => process.env.SALON_REQUESTS_ENABLED === 'true';
 export const srPublicOn = () =>
   srDeskOn() && process.env.SALON_REQUESTS_PUBLIC_ENABLED === 'true';
 
+/** The information pages for people who come from Google. They do not need the customers' side. */
+export const srInfoOn = () =>
+  srDeskOn() && process.env.SALON_INFO_PAGES_ENABLED === 'true';
+
 export type DeskRequest = Request & {
   user?: AuthenticatedUser;
   deskActor?: CrmActor;
@@ -66,6 +70,15 @@ export class SalonDeskOnGuard implements CanActivate {
 export class SalonRequestsPublicGuard implements CanActivate {
   canActivate(): boolean {
     if (!srPublicOn())
+      throw srFail('DISABLED', 'Not available.', HttpStatus.NOT_FOUND);
+    return true;
+  }
+}
+
+@Injectable()
+export class SalonInfoGuard implements CanActivate {
+  canActivate(): boolean {
+    if (!srInfoOn())
       throw srFail('DISABLED', 'Not available.', HttpStatus.NOT_FOUND);
     return true;
   }

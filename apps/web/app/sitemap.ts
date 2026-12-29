@@ -1,9 +1,9 @@
 import type { MetadataRoute } from "next";
-import { DISCOVERY_PATHS } from "@barbercue/shared";
-import type { CityDto, LocalityDto, PaginatedResult, SalonListItemDto } from "@barbercue/shared";
+import { DISCOVERY_PATHS, SALON_INFO_PATH } from "@barbercue/shared";
+import type { CityDto, LocalityDto, PaginatedResult, SalonInfoCardDto, SalonListItemDto } from "@barbercue/shared";
 import { fetchDiscovery } from "../lib/discovery-api";
 import { SITE_URL } from "../lib/seo";
-import { marketplacePublicLinksEnabled } from "../lib/dashboard-flags";
+import { marketplacePublicLinksEnabled, salonInfoEnabled } from "../lib/dashboard-flags";
 import { SEO_SERVICES } from "../lib/seo-services";
 import { isDelhiNcrCity } from "../lib/seo-region";
 
@@ -164,6 +164,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   // Region hub: listed only when it shows at least one real shop (same rule as city pages).
   if (ncrHasShops) entries.push({ url: `${SITE_URL}/delhi-ncr`, changeFrequency: "daily", priority: 0.8 });
+
+  // Salons that have not joined: information pages for people who look for them on Google.
+  if (salonInfoEnabled()) {
+    try {
+      for (const s of await fetchDiscovery<SalonInfoCardDto[]>(SALON_INFO_PATH, revalidate))
+        entries.push({ url: `${SITE_URL}/${SALON_INFO_PATH}/${s.slug}`, lastModified: s.checkedAt, changeFrequency: "monthly", priority: 0.4 });
+    } catch (err) {
+      console.error("[sitemap] salon information pages skipped", err);
+    }
+  }
 
   if (entries.length > MAX_URLS) {
     console.error(`[sitemap] ${entries.length} URLs is near Google's 50,000 limit; split into a sitemap index`);

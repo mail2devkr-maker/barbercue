@@ -18,9 +18,12 @@ import {
   type SalonAlternativesDto,
   type SalonDeskCheckDto,
   type SalonDeskDto,
+  type SalonInfoCardDto,
+  type SalonInfoDto,
   type SalonListingDto,
   type SalonPhotosDto,
   type SalonRequestDto,
+  type SearchVisitsDto,
 } from '@barbercue/shared';
 import { AppModule } from '../src/app.module';
 import { TokenService } from '../src/auth/services/token.service';
@@ -159,6 +162,7 @@ maybe('Salons that have not joined FastQue (e2e, disposable database)', () => {
     };
     await user('sales', Role.SALES_ADMIN, SessionAudience.ADMIN);
     await user('viewer', Role.PLATFORM_VIEWER, SessionAudience.ADMIN);
+    await user('boss', Role.CO_FOUNDER, SessionAudience.ADMIN);
     await user('owner', Role.SALON_OWNER, SessionAudience.STAFF);
     for (const c of ['ann', 'bob', 'cat'])
       await user(c, Role.CUSTOMER, SessionAudience.CUSTOMER);
@@ -796,6 +800,114 @@ maybe('Salons that have not joined FastQue (e2e, disposable database)', () => {
     expect(await find('&whatsapp=0')).toEqual([]);
     await call('REFUSED');
     await open('sales').expect(409);
+  });
+
+  it('gives Google an honest page for a salon with a price list, without the customers’ side', async () => {
+    const add = (name: string, services: number, o = {}) =>
+      db.liProspect.create({
+        data: {
+          name: `${name} ${run}`,
+          nameKey: `${name} ${run}`.toLowerCase(),
+          brandKey: `${name} ${run}`.toLowerCase(),
+          category: 'UNISEX_SALON',
+          phone: `+9177${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`,
+          city: 'Infoville',
+          locality: 'Sector 9',
+          lat: 13.5,
+          lng: 95,
+          menu: {
+            create: Array.from({ length: services }, (_, i) => ({
+              name: `Haircut ${i}`,
+              price: 150 + i,
+              position: i,
+              source: 'https://salon.example.test/prices',
+            })),
+          },
+          ...o,
+        },
+      });
+    const [rose, lily] = [await add('Rose Salon', 4), await add('Lily Salon', 3)];
+    const few = await add('Few Salon', 2);
+    const spa = await add('Calm Spa', 5, { category: 'SPA' });
+    const member = await add('Joined Salon', 5, { status: 'EXISTING_SALON' });
+    const ids = async () =>
+      body<SalonInfoCardDto[]>(await api('get', 'salon-info').expect(200)).map(
+        (x) => x.id,
+      );
+    delete process.env.SALON_INFO_PAGES_ENABLED;
+    await api('get', 'salon-info').expect(404);
+    process.env.SALON_INFO_PAGES_ENABLED = 'true';
+    // The pages do not need the customers' side, or a photo.
+    process.env.SALON_REQUESTS_PUBLIC_ENABLED = 'false';
+    try {
+      const shown = await ids();
+      expect(shown).toEqual(expect.arrayContaining([rose.id, lily.id]));
+      for (const p of [few, spa, member]) expect(shown).not.toContain(p.id);
+      const card = body<SalonInfoCardDto[]>(
+        await api('get', 'salon-info').expect(200),
+      ).find((x) => x.id === rose.id)!;
+      expect(card.slug).toMatch(/^rose-salon-[a-z0-9-]*infoville-[0-9a-f]{8}$/);
+      const res = await api('get', `salon-info/${card.slug}`).expect(200);
+      const page = body<SalonInfoDto>(res);
+      expect(page).toMatchObject({ services: 4, minPrice: 150 });
+      expect(page.menu.map((m) => m.price)).toEqual([150, 151, 152, 153]);
+      expect(page.others.map((o) => o.id)).toEqual([lily.id]);
+      expect(res.text).not.toContain(rose.phone!.slice(-10));
+      expect(res.text).not.toContain('salon.example.test');
+      // An older name in the address still finds the salon; a wrong end does not.
+      await api('get', `salon-info/old-name-${rose.id.slice(0, 8)}`).expect(200);
+      await api('get', 'salon-info/rose-salon-00000000').expect(404);
+      await api('get', 'salon-info/rose').expect(404);
+      // The salon does not want its page: it is gone at once, and the team is told.
+      await api('post', `salon-info/${card.slug}/remove`, undefined, {
+        reason: null,
+      }).expect(200);
+      expect(await ids()).not.toContain(rose.id);
+      await api('get', `salon-info/${card.slug}`).expect(404);
+      const asked = await db.srListing.findUnique({
+        where: { prospectId: rose.id },
+      });
+      expect(asked?.removalAskedAt).toBeTruthy();
+      await api('get', 'salon-requests/salons?city=Infoville').expect(404);
+    } finally {
+      process.env.SALON_REQUESTS_PUBLIC_ENABLED = 'true';
+      delete process.env.SALON_INFO_PAGES_ENABLED;
+    }
+  });
+
+  it('counts visits from Google for each page, without the visitor, and only for the team', async () => {
+    const path = `/salon-info/visit-${run}`;
+    const chrome = 'Mozilla/5.0 (Linux; Android 14) Chrome/142.0 Mobile Safari/537.36';
+    const visit = (o: object, agent = chrome) =>
+      api('post', 'site-metrics/search-visits', undefined, {
+        engine: 'GOOGLE',
+        path,
+        ...o,
+      }).set('User-Agent', agent);
+    await Promise.all([1, 2, 3].map(() => visit({}).expect(204)));
+    await visit({ path: `${path}?q=secret#x` }).expect(204);
+    await visit({ engine: 'GOOGLE_ADS' }).expect(204);
+    await visit({}, 'Googlebot/2.1').expect(204);
+    await visit({ path: `/dashboard/${run}` }).expect(204);
+    await visit({ engine: 'ELSE' }).expect(400);
+    await visit({ visitorId: 'x' }).expect(400);
+    const rows = await db.searchVisit.findMany({
+      where: { path: { contains: run } },
+      orderBy: { engine: 'asc' },
+    });
+    expect(rows.map((r) => [r.engine, r.path, r.visits])).toEqual([
+      ['GOOGLE', path, 4],
+      ['GOOGLE_ADS', path, 1],
+    ]);
+    await api('get', 'site-metrics/search-visits').expect(401);
+    await api('get', 'site-metrics/search-visits', 'ann').expect(403);
+    const report = body<SearchVisitsDto>(
+      await api('get', 'site-metrics/search-visits?days=7', 'boss').expect(200),
+    );
+    expect(report.byDay).toHaveLength(7);
+    expect(report.today).toBeGreaterThanOrEqual(5);
+    expect(report.week).toBe(report.total);
+    expect(report.pages).toContainEqual({ path, visits: 5 });
   });
 
   it('hides a salon as soon as it joins FastQue', async () => {

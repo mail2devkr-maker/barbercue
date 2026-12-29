@@ -52,14 +52,14 @@ const USABLE: Prisma.LiProspectWhereInput = {
   matchedSalonId: null,
   phone: { not: null },
 };
-const leadInclude = {
+export const leadInclude = {
   requestListing: true,
   ownPhotos: { orderBy: [{ createdAt: 'asc' as const }, { id: 'asc' as const }] },
   menu: { orderBy: [{ position: 'asc' as const }, { name: 'asc' as const }] },
 } satisfies Prisma.LiProspectInclude;
-type LeadRow = Prisma.LiProspectGetPayload<{ include: typeof leadInclude }>;
+export type LeadRow = Prisma.LiProspectGetPayload<{ include: typeof leadInclude }>;
 /** Shown unless the salon refused, asked to be removed, or the number was wrong. */
-const NOT_HIDDEN: Prisma.LiProspectWhereInput = {
+export const NOT_HIDDEN: Prisma.LiProspectWhereInput = {
   ...USABLE,
   OR: [
     { requestListing: null },
@@ -114,9 +114,9 @@ export const fullAddress = (p: {
   }
   return parts.join(', ');
 };
-const area = (p: { locality: string | null; city: string | null }) =>
+export const area = (p: { locality: string | null; city: string | null }) =>
   [p.locality, p.city].filter(Boolean).join(', ').slice(0, 200) || null;
-const hours = (
+export const hours = (
   l: Pick<SrListing, 'openMinute' | 'closeMinute' | 'closedDays'> | null,
 ) => ({
   openMinute: l?.openMinute ?? null,
@@ -327,8 +327,12 @@ export class SalonRequestsService {
   }
 
   /** The salon (or someone for it) asks to be taken off: hidden at once, and the team is told. */
-  async askRemoval(id: string, reason: string | null): Promise<{ ok: true }> {
-    const row = await this.shown(id);
+  async askRemoval(
+    id: string,
+    reason: string | null,
+    where: Prisma.LiProspectWhereInput = SHOWN,
+  ): Promise<{ ok: true }> {
+    const row = await this.shown(id, where);
     const data = {
       status: 'HIDDEN',
       removalAskedAt: new Date(),
@@ -986,7 +990,7 @@ export class SalonRequestsService {
   }
 
   /** The numbers of salons already on FastQue: they are never offered as non-partners. */
-  private async partnerPhones(): Promise<Set<string>> {
+  async partnerPhones(): Promise<Set<string>> {
     const rows = await this.prisma.salon.findMany({
       where: { status: 'ACTIVE', phone: { not: null } },
       select: { phone: true },
@@ -995,7 +999,7 @@ export class SalonRequestsService {
   }
 
   /** A salon the team checked by phone counts whatever its name says. */
-  private fits(
+  fits(
     p: Pick<LeadRow, 'name' | 'phone' | 'addressLine' | 'requestListing'>,
     partners: Set<string>,
   ): boolean {
@@ -1013,9 +1017,12 @@ export class SalonRequestsService {
     return haversineDistanceKm(a.lat, a.lng, b.lat, b.lng) <= DOUBLE_KM;
   }
 
-  private async shown(id: string): Promise<LeadRow> {
+  private async shown(
+    id: string,
+    where: Prisma.LiProspectWhereInput = SHOWN,
+  ): Promise<LeadRow> {
     const row = await this.prisma.liProspect.findFirst({
-      where: { id, ...SHOWN },
+      where: { id, ...where },
       include: leadInclude,
     });
     if (!row || !this.fits(row, await this.partnerPhones()))

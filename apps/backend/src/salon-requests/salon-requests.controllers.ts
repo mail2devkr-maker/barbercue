@@ -23,6 +23,7 @@ import { z } from 'zod';
 import {
   ADMIN_PATHS,
   Role,
+  SALON_INFO_PATH,
   SALON_LISTING_STATUSES,
   salonCheckSchema,
   salonListingsQuerySchema,
@@ -45,10 +46,12 @@ import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { SalonRequestsService } from './salon-requests.service';
 import { SrGooglePhotosService } from './sr-google-photos.service';
 import { SrHooterService } from './sr-hooter.service';
+import { SrInfoService } from './sr-info.service';
 import { SrPhotosService } from './sr-photos.service';
 import {
   SalonDeskGuard,
   SalonDeskOnGuard,
+  SalonInfoGuard,
   SalonRequestsPublicGuard,
   type DeskRequest,
 } from './sr-support';
@@ -86,6 +89,36 @@ const checksQuery = z
     page: z.coerce.number().int().min(1).max(1000).default(1),
   })
   .strict();
+
+/** Information pages for people who come from Google. */
+@Controller(SALON_INFO_PATH)
+@UseGuards(SalonInfoGuard)
+export class SalonInfoController {
+  constructor(private readonly info: SrInfoService) {}
+
+  @Public()
+  @Get()
+  list() {
+    return this.info.list();
+  }
+
+  @Public()
+  @Get(':slug')
+  page(@Param('slug') slug: string) {
+    return this.info.page(slug);
+  }
+
+  @Public()
+  @Throttle({ default: { limit: 3, ttl: 3_600_000 } })
+  @Post(':slug/remove')
+  @HttpCode(HttpStatus.OK)
+  remove(
+    @Param('slug') slug: string,
+    @Body(pipe(salonRemovalSchema)) b: { reason: string | null },
+  ) {
+    return this.info.askRemoval(slug, b.reason);
+  }
+}
 
 /** Customers: salons that have not joined, and the customer's own requests. */
 @Controller('salon-requests')

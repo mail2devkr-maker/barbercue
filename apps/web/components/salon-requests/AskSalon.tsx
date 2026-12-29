@@ -9,6 +9,7 @@ import { useAuth } from "../../lib/auth-context";
 import { errText, useApi } from "../../lib/use-api";
 import { clock, closedDayNames, directionsUrl, fromIst, photosUrl, rupees, toIst } from "../../lib/salon-requests";
 import form from "../discovery/salon-enquiry.module.css";
+import { RemoveSalon } from "./RemoveSalon";
 import s from "./salon-requests.module.css";
 
 const SERVICES = ["Haircut", "Beard trim or shave", "Hair colour", "Hair spa", "Facial", "Waxing", "Manicure or pedicure", "Bridal or party makeup"];
@@ -35,7 +36,7 @@ export function AskSalon({ id }: { id: string }) {
       <details>
         <summary>Is this your salon?</summary>
         <div className={s.row}><Link className={s.link} href="/owner/register">Register it on FastQue</Link></div>
-        <Remove id={id} />
+        <RemoveSalon path={`salon-requests/salons/${encodeURIComponent(id)}/remove`} />
       </details>
       <p><small translate="no">Map data © OpenStreetMap contributors</small></p>
     </main>
@@ -148,31 +149,5 @@ function PickServices({ menu, picked, onChange }: { menu: SalonMenuItemDto[]; pi
       )}
       <p className={s.muted}>The final price is shown when the booking is confirmed.</p>
     </div>
-  );
-}
-
-function Remove({ id }: { id: string }) {
-  const [state, setState] = useState<"idle" | "busy" | "done">("idle");
-  const [error, setError] = useState<string | null>(null);
-  if (state === "done") return <p role="status">Thank you. The salon is not shown any more.</p>;
-  const send = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const reason = String(new FormData(e.currentTarget).get("reason") ?? "").trim() || null;
-    setState("busy");
-    setError(null);
-    try {
-      await apiFetch(`salon-requests/salons/${encodeURIComponent(id)}/remove`, { method: "POST", body: JSON.stringify({ reason }) });
-      setState("done");
-    } catch (x) {
-      setError(errText(x));
-      setState("idle");
-    }
-  };
-  return (
-    <form className={form.form} onSubmit={(e) => void send(e)}>
-      <label className={form.wide}>Do not want to be shown? Tell us why (optional)<input name="reason" maxLength={300} /></label>
-      {error && <p className={s.error} role="alert">{error}</p>}
-      <div className={s.row}><button type="submit" disabled={state === "busy"}>Remove this salon</button></div>
-    </form>
   );
 }
