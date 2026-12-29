@@ -36,6 +36,7 @@ import { IdleGate } from '../common/idle-gate/idle-gate';
 import { NotificationDeliveryService } from '../notifications/notification-delivery.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { SalonsService } from '../salons/salons.service';
+import { SrHooterService } from './sr-hooter.service';
 import { srDeskOn, srFail } from './sr-support';
 
 const OPEN = [...SALON_REQUEST_OPEN];
@@ -143,6 +144,7 @@ export class SalonRequestsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notify: NotificationDeliveryService,
+    private readonly hooter: SrHooterService,
     private readonly salons: SalonsService,
   ) {}
 
@@ -422,6 +424,7 @@ export class SalonRequestsService {
         throw e;
       });
     this.gate.arm(wantedAt);
+    this.hooter.changed();
     await this.tellTeam(
       `new:${row.id}`,
       `Call ${row.salonName}`,
@@ -459,8 +462,14 @@ export class SalonRequestsService {
       wantedUntil: null,
       otherTime: null,
       calls: 0,
+      // Whoever is free calls again.
+      takenById: null,
+      takenByName: null,
+      takenHooterId: null,
+      takenAt: null,
     });
     this.gate.arm(r.otherTime);
+    this.hooter.changed();
     await this.tellTeam(
       `accepted:${id}:${r.otherTime.getTime()}`,
       `Call ${r.salonName}`,
@@ -559,6 +568,8 @@ export class SalonRequestsService {
           note: r.note,
           calls: r.calls,
           tellSalon: r.tellSalon,
+          takenBy: r.takenByName,
+          takenAt: r.takenAt?.toISOString() ?? null,
         }),
       ),
     };
@@ -757,6 +768,8 @@ export class SalonRequestsService {
       // A price told in an earlier call stays unless a new one is given.
       ...(b.priceNote ? { priceNote: b.priceNote } : {}),
       ...(status === 'ASKING' ? {} : { answeredAt: now }),
+      // Called straight from this screen: nobody's hooter has to sound for it any more.
+      ...(r.takenAt ? {} : await this.hooter.takenBy(id, actorUserId, now)),
     });
     if (r.listingId) {
       await this.prisma.srCall.create({

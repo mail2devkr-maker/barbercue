@@ -744,6 +744,7 @@ model User {
   styleLooks     StyleLook[]
   videoStudioJobs VideoStudioJob[]
   salonRequests SrRequest[]
+  bookingHooters SrHooter[]
 
   @@map("users")
 }
@@ -13693,15 +13694,48 @@ model SrRequest {
   priceNote  String?    @db.VarChar(120)
   tellSalon  Boolean    @default(false)
   answeredAt DateTime?  @db.Timestamptz(6)
+  takenById   String?
+  takenByName String?   @db.VarChar(60)
+  /// The laptop, because one person may have several; empty when the call was recorded on the page.
+  takenHooterId String? @db.Uuid
+  takenAt     DateTime? @db.Timestamptz(6)
   createdAt  DateTime   @default(now()) @db.Timestamptz(6)
   updatedAt  DateTime   @updatedAt @db.Timestamptz(6)
 
   callLog SrCall[]
+  takes   SrTake[]
 
   @@index([customerId, createdAt])
   @@index([status, wantedAt])
   @@index([listingId])
   @@map("sr_requests")
+}
+
+/// A caller's laptop with the booking hooter. Only the hash of its code is kept.
+model SrHooter {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String   @db.VarChar(60)
+  codeHash  String   @unique @db.Char(64)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([userId])
+  @@map("sr_hooters")
+}
+
+/// Who pressed OK on the hooter for a booking, and who gave it back.
+model SrTake {
+  id        String    @id @default(uuid()) @db.Uuid
+  requestId String    @db.Uuid
+  request   SrRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  userId    String
+  name      String    @db.VarChar(60)
+  action    String    @db.VarChar(10)
+  createdAt DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([requestId, createdAt])
+  @@map("sr_takes")
 }
 
 model SrCall {

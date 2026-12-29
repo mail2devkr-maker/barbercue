@@ -10,6 +10,9 @@ import {
   SessionAudience,
   UserStatus,
   type CityDto,
+  type HooterDto,
+  type HooterStateDto,
+  type HooterTakeDto,
   type SalonAlternativesDto,
   type SalonDeskDto,
   type SalonListingDto,
@@ -536,6 +539,108 @@ maybe('Salons that have not joined FastQue (e2e, disposable database)', () => {
     );
     expect(todo.items[0].removalAsked).toBe('Not interested');
     await check('Gamma', 'REFUSED').expect(200);
+  });
+
+  it('sounds on every laptop until the first person takes the booking', async () => {
+    const add = async (name: string) =>
+      body<{ code: string }>(
+        await api('post', 'admin/salon-desk/hooters', 'sales', {
+          name,
+        }).expect(201),
+      ).code;
+    await api('post', 'admin/salon-desk/hooters', 'viewer', {
+      name: 'Viewer',
+    }).expect(403);
+    await api('post', 'admin/salon-desk/hooters', 'ann', {
+      name: 'Ann',
+    }).expect(403);
+    const [one, two] = [await add(`Rita ${run}`), await add(`Sam ${run}`)];
+    const laptop = (c: string, path = '', method: 'get' | 'post' = 'get') =>
+      request(app.getHttpServer())
+        [method](`/api/v1/salon-hooter${path}`)
+        .set('x-hooter-code', c);
+    await laptop('').expect(401);
+    await laptop(`FQH-${'0'.repeat(40)}`).expect(401);
+    const mine = async (c: string, id: string) =>
+      body<HooterStateDto>(await laptop(c).expect(200)).bookings.some(
+        (b) => b.id === id,
+      );
+    // Both have asked before the booking comes: it must still reach them at once.
+    await laptop(one).expect(200);
+    await laptop(two).expect(200);
+    await db.srRequest.updateMany({
+      where: { customerId: uid.bob, status: { in: ['ASKING', 'OTHER_TIME'] } },
+      data: { status: 'CANCELLED' },
+    });
+    const r = body<SalonRequestDto>(await ask('bob', 'Alpha').expect(201));
+    const shown = await laptop(one).expect(200);
+    expect(shown.text).toContain(r.id);
+    expect(shown.text).not.toContain('+91');
+    expect(await mine(two, r.id)).toBe(true);
+    // Two OKs at the same moment: one person gets the numbers, the other hears the name.
+    const got = (
+      await Promise.all(
+        [one, two].map((c) => laptop(c, `/${r.id}/take`, 'post').expect(200)),
+      )
+    ).map((x) => body<HooterTakeDto>(x));
+    expect(got.filter((x) => x.mine)).toHaveLength(1);
+    const w = got.findIndex((x) => x.mine);
+    const [win, lose] = w === 0 ? [one, two] : [two, one];
+    const name = `${w === 0 ? 'Rita' : 'Sam'} ${run}`;
+    expect(got[w].booking).toMatchObject({
+      customerPhone: '+919876543210',
+      customerName: 'Bob Testperson',
+    });
+    expect(got[w].booking!.salonPhone).toMatch(/^\+9197/);
+    expect(got[1 - w]).toEqual({ mine: false, takenBy: name, booking: null });
+    const after = body<HooterStateDto>(await laptop(lose).expect(200));
+    expect(after.bookings.some((b) => b.id === r.id)).toBe(false);
+    expect(after.taken[r.id]).toBe(name);
+    // OK pressed again after a lost answer; the desk and the log know who took it.
+    expect(
+      body<HooterTakeDto>(await laptop(win, `/${r.id}/take`, 'post')).mine,
+    ).toBe(true);
+    const row = async () =>
+      body<SalonDeskDto>(
+        await api('get', 'admin/salon-desk', 'sales').expect(200),
+      ).requests.find((x) => x.id === r.id)!;
+    expect((await row()).takenBy).toBe(name);
+    // Only the laptop that took it can give it back, though one account made both codes; then it sounds for all.
+    await laptop(lose, `/${r.id}/give-back`, 'post').expect(200, { ok: false });
+    await laptop(win, `/${r.id}/give-back`, 'post').expect(200, { ok: true });
+    expect(await mine(lose, r.id)).toBe(true);
+    expect(
+      (
+        await db.srTake.findMany({
+          where: { requestId: r.id },
+          orderBy: { createdAt: 'asc' },
+        })
+      ).map((x) => x.action),
+    ).toEqual(['TAKEN', 'GIVEN_BACK']);
+    // A call recorded on the page stops the hooters as well.
+    await answer(r, 'NO_ANSWER').expect(200);
+    expect(await mine(lose, r.id)).toBe(false);
+    expect((await row()).takenBy).toBe('FastQue team');
+    // A removed laptop, and one whose person may no longer call, get nothing.
+    const list = body<HooterDto[]>(
+      await api('get', 'admin/salon-desk/hooters', 'sales').expect(200),
+    );
+    expect(JSON.stringify(list)).not.toContain('FQH-');
+    const gone = list.find((x) => x.name === `Rita ${run}`)!;
+    await request(app.getHttpServer())
+      .delete(`/api/v1/admin/salon-desk/hooters/${gone.id}`)
+      .set('Authorization', `Bearer ${tok.sales}`)
+      .expect(200);
+    await laptop(one).expect(401);
+    await db.userRole.deleteMany({ where: { userId: uid.sales } });
+    try {
+      await laptop(two, `/${r.id}/take`, 'post').expect(401);
+    } finally {
+      await db.userRole.create({
+        data: { userId: uid.sales, role: Role.SALES_ADMIN },
+      });
+    }
+    await api('post', `salon-requests/${r.id}/cancel`, 'bob').expect(200);
   });
 
   it('hides a salon as soon as it joins FastQue', async () => {
