@@ -10,6 +10,12 @@ describe('salon requests', () => {
     expect(yes.filter((n) => !looksLikeSalon(n))).toEqual([]);
     expect(no.filter(looksLikeSalon)).toEqual([]);
   });
+  it('knows salon chains and other spellings, but no academy or shop', () => {
+    const yes = ['Truefitt & Hill India', 'B Blunt Mini', 'DBlunt', 'Green Trends', 'Headmasters Vasant Vihar', 'Rawls.Golfcourse', 'NOITRE Noida', 'Marco Aldany India', 'Affinity Express', 'Ivoryroom - Sector 18', 'Grace N Blonds', 'Sunny Barbar Shop', 'SuperKuts Pitampura', 'Cutandstyle_sector14', 'The Pasithea Spalon', 'NishNails', 'The_Hair_Empire', 'thehaircabinofficial', 'Tony & Guy Saket'];
+    const no = ['Blossom Nail Studio & Academy', 'Shiv Shakti Arts Laser cutting', 'Bombay Shaving Company', 'The Chemist24', 'Natural Hair patch/wig kanpur', 'VLCC'];
+    expect(yes.filter((n) => !looksLikeSalon(n))).toEqual([]);
+    expect(no.filter(looksLikeSalon)).toEqual([]);
+  });
   it('repairs Indian numbers and refuses those of other countries', () => {
     expect(['+919548263317', '09548263317', '9548263317', '+19899846261', '+1204319922', '+911123362012'].map(indianPhone)).toEqual(['+919548263317', '+919548263317', '+919548263317', '+919899846261', '+911204319922', '+911123362012']);
     expect(['+18005085830', '+9118001234567'].map(indianPhone)).toEqual(['18005085830', '18001234567']);

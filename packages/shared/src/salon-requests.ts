@@ -9,7 +9,9 @@ import { z } from 'zod';
 export const SALON_REQUEST_CATEGORIES = ['UNISEX_SALON', 'BEAUTY_SALON', 'BARBER', 'NAIL_SALON'] as const;
 
 const SALON_WORD = /salon|saloon|parlou?r|parlaur|barber|unisex|hair ?(cut|dress|styl)/i;
-const BEAUTY_WORD = /make ?-?over|make ?-?up|\bhair|\bnail|\blash|beauty|\blooks?\b|scissor|\bcut\b|kenchi|geetanjali|habib|toni ?(&|and) ?guy|naturals|lakme|glam|mehndi|\bgroom/i;
+const BEAUTY_WORD = /make ?-?over|make ?-?up|\bhair|\bnail|\blash|beauty|\blooks?\b|scissor|\bcut\b|kenchi|geetanjali|habib|ton[iy] ?(&|and) ?guy|naturals|lakme|glam|mehndi|\bgroom/i;
+/** Salon chains of Delhi NCR, and names that say it in another way or in one word. */
+const SALON_NAME = /truefitt|[bd] ?blunt|green trends|head ?master|rawls|noi ?tre|dessange|franck provost|rossano ferretti|marco aldany|bella madonna|affinity|ivory ?room|grace ?(&|n|and) ?blonds|barbar|\b(super)?[ck]uts\b|cutandstyle|cut2cut|spalo+n|nails|hair ?cabin|_hair_|\bsnip\b|\bshave\b|under the dryer|studio11/i;
 const NEVER = /\bdr\b|doctor|clinic|hospital|surger|pa?ediatric|dental|dermatolog|fertility|motorcycle|propert|boutique|private limited|pvt|\boyo\b|training institute|transplant|\bwig|raw hair/i;
 const NOT_ALONE = /academy|training|institute|cosmetics|products|health ?care|home services|\bgym|gym$|\bspa\b|massage|slimming|on wheels/i;
 /**
@@ -18,7 +20,7 @@ const NOT_ALONE = /academy|training|institute|cosmetics|products|health ?care|ho
  */
 export function looksLikeSalon(name: string): boolean {
   if (NEVER.test(name)) return false;
-  return SALON_WORD.test(name) || (BEAUTY_WORD.test(name) && !NOT_ALONE.test(name));
+  return SALON_WORD.test(name) || ((BEAUTY_WORD.test(name) || SALON_NAME.test(name)) && !NOT_ALONE.test(name));
 }
 
 /**
