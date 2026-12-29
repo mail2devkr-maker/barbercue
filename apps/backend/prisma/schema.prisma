@@ -11772,6 +11772,7 @@ model LiProspect {
   requestListing SrListing?
   googlePlace    SrGooglePlace?
   menu SrService[]
+  ownPhotos SrPhoto[]
 
   @@index([status, score, fit])
   @@index([status, fit])
@@ -13649,6 +13650,22 @@ model SrService {
 
   @@index([prospectId, position])
   @@map("sr_services")
+}
+
+/// A real photo of a salon that has not joined. Source: SALON (it sent the photo and agreed) or TEAM (we took it).
+model SrPhoto {
+  id         String     @id @default(uuid()) @db.Uuid
+  prospectId String     @db.Uuid
+  prospect   LiProspect @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  url        String     @db.VarChar(500)
+  width      Int
+  height     Int
+  source     String     @db.VarChar(10)
+  addedById  String
+  createdAt  DateTime   @default(now()) @db.Timestamptz(6)
+
+  @@index([prospectId, createdAt])
+  @@map("sr_photos")
 }
 
 /// Google's id of a salon that has not joined, the only thing Google lets others keep. Null: not found.

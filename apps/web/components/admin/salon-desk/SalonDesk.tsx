@@ -4,6 +4,8 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import {
   LEAD_BUSINESS_CATEGORIES,
   SALON_CHECK_OUTCOMES,
+  SALON_OWN_PHOTOS_MAX,
+  SALON_OWN_PHOTO_SOURCES,
   SALON_REQUEST_MAX_CALLS,
   SALON_REQUEST_OUTCOMES,
   type HooterDto,
@@ -13,6 +15,7 @@ import {
   type SalonDeskDto,
   type SalonDeskRequestDto,
   type SalonListingStatus,
+  type SalonOwnPhotoSource,
   type SalonRequestOutcome,
 } from "@barbercue/shared";
 import { apiFetch } from "../../../lib/api";
@@ -204,24 +207,28 @@ function Choices<T extends string>({ all, value, onPick }: { all: Record<T, stri
 }
 
 function Salons({ status, canCall, reload }: { status: SalonListingStatus; canCall: boolean; reload: () => Promise<void> }) {
-  const [f, setF] = useState({ city: "", locality: "" });
+  const [f, setF] = useState({ name: "", city: "", locality: "", photos: "" });
   const [page, setPage] = useState(1);
-  const q = new URLSearchParams({ status, page: String(page), ...(f.city ? { city: f.city } : {}), ...(f.locality ? { locality: f.locality } : {}) });
+  const q = new URLSearchParams({ status, page: String(page), ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)) });
   const { data, error, load } = useApi<{ items: SalonDeskCheckDto[]; total: number }>(`${API}/salons?${q}`);
   const again = async () => { await Promise.all([load(), reload()]); };
   const find = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const d = new FormData(e.currentTarget);
     setPage(1);
-    setF({ city: String(d.get("city") ?? "").trim(), locality: String(d.get("locality") ?? "").trim() });
+    const t = (k: string) => String(d.get(k) ?? "").trim();
+    setF({ name: t("name"), city: t("city"), locality: t("locality"), photos: t("photos") });
   };
   return (
     <Card title={status === "TO_CHECK" ? "Details not checked" : status === "LISTED" ? "Details checked" : "Not shown"}>
       <form className={s.form} onSubmit={find}>
+        <label>Salon name<input name="name" maxLength={120} /></label>
         <label>City<input name="city" maxLength={80} /></label>
         <label>Area or sector<input name="locality" maxLength={120} /></label>
+        <label className={s.tick}><input type="checkbox" name="photos" value="1" /> <span>Only with photos</span></label>
         <button type="submit" className={btn}>Show</button>
       </form>
+      {status !== "HIDDEN" && <p className={ui.hint}>Customers see a salon only when it has a real photo here.</p>}
       {status === "TO_CHECK" && <p className={ui.hint}>These calls are optional. They add opening hours and prices, and a salon that refuses is not shown any more.</p>}
       {status === "TO_CHECK" && <Script>नमस्ते, मैं FastQue से बोल रहा/रही हूँ। हम ग्राहकों को उनके आसपास के सलून दिखाते हैं, आपका सलून भी। कोई ग्राहक समय माँगे तो हम आपको फ़ोन करके पूछेंगे। इसका कोई पैसा नहीं है। आपका सलून कितने बजे खुलता और बंद होता है? किस दिन छुट्टी रहती है? हेयरकट, शेव, फ़ेशियल जैसी सर्विस के दाम क्या हैं? आप नहीं चाहते तो हम आपका सलून हटा देंगे।</Script>}
       <Problem text={error} />
@@ -260,12 +267,14 @@ function SalonRow({ x, canCall, reload }: { x: SalonDeskCheckDto; canCall: boole
       <div className={s.head}>
         <div>
           <strong translate="no">{x.name}</strong> <span className={ui.hint}>{kind(x.category)}</span>
+          {x.status !== "HIDDEN" && <p className={x.live ? s.live : ui.hint}>{x.live ? "Customers can see this salon" : x.photos.length ? "Not shown: its name, number or address does not fit" : "Not shown to customers: no photo yet"}</p>}
           <p className={ui.hint} translate="no">{placeText(x)}</p>
           {x.lastOutcome && <p className={ui.hint}><span>Last call:</span> <span>{outcomeText(x.lastOutcome)}</span> <span translate="no">({when(x.lastCallAt)}, {x.calls})</span></p>}
           {x.removalAsked && <p className={c.error}><span>Asked to be removed:</span> <span translate="no">{x.removalAsked}</span></p>}
         </div>
         <Phone n={x.phone || null} />
       </div>
+      {x.status !== "HIDDEN" && <Photos x={x} canAdd={canCall} reload={reload} />}
       {canCall && x.phone && <button type="button" className={btn} aria-expanded={open} onClick={() => setOpen(!open)}>Record the call</button>}
       {open && (
         <form className={s.form} onSubmit={save}>
@@ -285,5 +294,80 @@ function SalonRow({ x, canCall, reload }: { x: SalonDeskCheckDto; canCall: boole
       )}
       {message && !message.ok && <p className={c.error} role="alert">{message.text}</p>}
     </li>
+  );
+}
+
+/** Made smaller in the browser, so that a big phone photo goes through quickly. The original goes when that fails. */
+async function smaller(file: File): Promise<Blob> {
+  try {
+    const b = await createImageBitmap(file);
+    const k = Math.min(1, 1600 / Math.max(b.width, b.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(b.width * k);
+    canvas.height = Math.round(b.height * k);
+    canvas.getContext("2d")!.drawImage(b, 0, 0, canvas.width, canvas.height);
+    return (await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/jpeg", 0.85))) ?? file;
+  } catch {
+    return file;
+  }
+}
+
+/** Real photos only: the person who adds them says where they are from. */
+function Photos({ x, canAdd, reload }: { x: SalonDeskCheckDto; canAdd: boolean; reload: () => Promise<void> }) {
+  const { busy, run, message } = useRun();
+  const [open, setOpen] = useState(false);
+  const [source, setSource] = useState<SalonOwnPhotoSource | "">("");
+  const [wrong, setWrong] = useState<string | null>(null);
+  const room = SALON_OWN_PHOTOS_MAX - x.photos.length;
+  const add = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const files = new FormData(e.currentTarget).getAll("photos").filter((f): f is File => f instanceof File && f.size > 0);
+    const missing = !source ? "Please say where the photos are from." : !files.length ? "Please choose a photo." : files.length > room ? `You can add ${room} more.` : null;
+    setWrong(missing);
+    if (missing) return;
+    void run(async () => {
+      try {
+        for (const f of files) {
+          const body = new FormData();
+          body.append("source", source);
+          body.append("photo", await smaller(f), "photo.jpg");
+          await apiFetch(`${API}/salons/${x.prospectId}/photos`, { method: "POST", body });
+        }
+        setOpen(false);
+      } finally {
+        await reload();
+      }
+    });
+  };
+  const remove = (id: string) => {
+    const last = x.photos.length === 1 ? " Customers will not see this salon any more." : "";
+    if (window.confirm(`Remove this photo?${last}`)) void run(async () => { await apiFetch(`${API}/photos/${id}`, { method: "DELETE" }); await reload(); });
+  };
+  return (
+    <>
+      {x.photos.length > 0 && (
+        <ul className={s.photos}>
+          {x.photos.map((p, i) => (
+            <li key={p.id}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={p.url} alt={`${x.name} ${i + 1}`} loading="lazy" />
+              {canAdd && <button type="button" className={btn} disabled={busy} onClick={() => remove(p.id)}>Remove</button>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {canAdd && room > 0 && <button type="button" className={btn} aria-expanded={open} onClick={() => setOpen(!open)}>Add photos</button>}
+      {open && canAdd && room > 0 && (
+        <form className={s.form} onSubmit={add}>
+          <div className={s.choices} role="group" aria-label="Where are the photos from?">
+            {(Object.keys(SALON_OWN_PHOTO_SOURCES) as SalonOwnPhotoSource[]).map((k) => <button key={k} type="button" aria-pressed={source === k} className={source === k ? btnMain : btn} onClick={() => setSource(k)}>{SALON_OWN_PHOTO_SOURCES[k]}</button>)}
+          </div>
+          <p className={`${ui.hint} ${s.wide}`}>Do not use photos from Google or other websites. The first photo is the cover: start with the front of the shop.</p>
+          <label>Photos<input type="file" name="photos" accept="image/jpeg,image/png,image/webp" multiple required /></label>
+          <button type="submit" className={btnMain} disabled={busy}>{busy ? "Saving…" : "Save photos"}</button>
+        </form>
+      )}
+      {(wrong ?? (message && !message.ok)) && <p className={c.error} role="alert">{wrong ?? message?.text}</p>}
+    </>
   );
 }

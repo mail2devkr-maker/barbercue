@@ -30,7 +30,10 @@ Somebody has to call from 10 AM to 7 PM before the customers' side is opened: ev
   and a mobile number. Without a list the page says that the price comes with the confirmation.
 - The salon hears only the first name, service, time and note, never the customer's number. The team uses that
   number to tell the answer. Customers never see the salon's number.
-- Photos come from Google's Places API when a customer opens the salon's page (`SALON_REQUESTS_GOOGLE_PHOTOS` and
+- Customers see only salons with a real photo (`sr_photos`; owner's decision, 29 Dec 2026). The team adds up to ten
+  on the Salon Calls page and says whether the salon sent them or our team took them. Photos copied from Google or
+  other websites are not allowed. They are deleted when the salon refuses to be shown.
+- A salon without its own photos can have Google's, from Google's Places API when a customer opens the salon's page (`SALON_REQUESTS_GOOGLE_PHOTOS` and
   `GOOGLE_PLACES_API_KEY`), with author and "Google Maps". Google allows only its place id to be kept
   (`sr_google_places`), so photos are never stored. `sr_google_use` keeps a day below India's free amount.
   Without them the page links to Google Maps.

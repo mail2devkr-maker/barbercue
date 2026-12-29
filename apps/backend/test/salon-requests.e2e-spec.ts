@@ -2,6 +2,8 @@ import { randomUUID } from 'crypto';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { ThrottlerStorage } from '@nestjs/throttler';
+import type { Prisma } from '@prisma/client';
+import sharp from 'sharp';
 import request from 'supertest';
 import type { App } from 'supertest/types';
 import {
@@ -14,14 +16,17 @@ import {
   type HooterStateDto,
   type HooterTakeDto,
   type SalonAlternativesDto,
+  type SalonDeskCheckDto,
   type SalonDeskDto,
   type SalonListingDto,
+  type SalonPhotosDto,
   type SalonRequestDto,
 } from '@barbercue/shared';
 import { AppModule } from '../src/app.module';
 import { TokenService } from '../src/auth/services/token.service';
 import { AllExceptionsFilter } from '../src/common/filters/all-exceptions.filter';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { ObjectStorageService } from '../src/storage/object-storage.service';
 import { SalonRequestsService } from '../src/salon-requests/salon-requests.service';
 
 process.env.JWT_ACCESS_SECRET ??= 'salon-requests-e2e-only-jwt-secret';
@@ -72,6 +77,7 @@ maybe('Salons that have not joined FastQue (e2e, disposable database)', () => {
       Math.ceil(earliestSalonRequest(new Date()).getTime() / 60_000) * 60_000 +
         h * 3_600_000,
     ).toISOString();
+  const files = new Map<string, Buffer>();
   const ask = (who: string, name: string, wantedAt = at(), extra = {}) =>
     api('post', 'salon-requests', who, {
       listingId: idOf(name),
@@ -81,6 +87,20 @@ maybe('Salons that have not joined FastQue (e2e, disposable database)', () => {
       customerPhone: '98765 43210',
       ...extra,
     });
+  /** Customers see only salons with a real photo: these get one. */
+  const withPhotos = async (where: Prisma.LiProspectWhereInput) => {
+    const rows = await db.liProspect.findMany({ where, select: { id: true } });
+    await db.srPhoto.createMany({
+      data: rows.map((p) => ({
+        prospectId: p.id,
+        url: `https://photos.example.test/seed-${p.id}.jpg`,
+        width: 800,
+        height: 600,
+        source: 'TEAM',
+        addedById: uid.sales,
+      })),
+    });
+  };
   const answer = (r: SalonRequestDto, outcome: string, extra = {}) =>
     api('post', `admin/salon-desk/requests/${r.id}/call`, 'sales', {
       outcome,
@@ -97,6 +117,17 @@ maybe('Salons that have not joined FastQue (e2e, disposable database)', () => {
       imports: [AppModule],
     })
       // The request limits would count all customers of this file as one address.
+      .overrideProvider(ObjectStorageService)
+      .useValue({
+        putPublicObject: (key: string, bytes: Buffer) => {
+          files.set(`https://photos.example.test/${key}`, bytes);
+          return Promise.resolve(`https://photos.example.test/${key}`);
+        },
+        deleteObject: (url: string) => {
+          files.delete(url);
+          return Promise.resolve();
+        },
+      })
       .overrideProvider(ThrottlerStorage)
       .useValue({
         increment: () =>
@@ -160,6 +191,7 @@ maybe('Salons that have not joined FastQue (e2e, disposable database)', () => {
     await add('Silent', 6, { phone: null });
     await add('Doctor', 7, { name: `Dr. Doctor Skin Clinic ${run}` });
     await add('Glow', 8, { name: `Glow Place ${run}` });
+    await withPhotos({ city });
   });
   afterAll(async () => {
     await app?.close();
@@ -195,6 +227,7 @@ maybe('Salons that have not joined FastQue (e2e, disposable database)', () => {
         row(`Zz Salon ${run}`, 9000, -40.001),
       ],
     });
+    await withPhotos({ city: big });
     const near = await listings('lat=-40&lng=60&limit=200');
     expect(near).toHaveLength(200);
     expect(near[0].name).toBe(`Zz Salon ${run}`);
@@ -208,7 +241,7 @@ maybe('Salons that have not joined FastQue (e2e, disposable database)', () => {
       await api('get', 'salon-requests/cities').expect(200),
     ).map((c) => c.name);
     expect(cities).toContain(big);
-    // Askville has fewer than 20.
+    // Askville is not in our list of cities.
     expect(cities).not.toContain(city);
   });
 
@@ -288,6 +321,7 @@ maybe('Salons that have not joined FastQue (e2e, disposable database)', () => {
         lng: beta.lng,
       },
     });
+    await withPhotos({ id: twin.id });
     expect(await names()).toEqual(['Alpha', 'Beta', 'Gamma']);
     await db.liProspect.delete({ where: { id: twin.id } });
   });
@@ -641,6 +675,86 @@ maybe('Salons that have not joined FastQue (e2e, disposable database)', () => {
       });
     }
     await api('post', `salon-requests/${r.id}/cancel`, 'bob').expect(200);
+  });
+
+  it('shows a salon only with a real photo, and cleans the photo first', async () => {
+    const p = await db.liProspect.create({
+      data: {
+        name: `Mirror Salon ${run}`,
+        nameKey: `mirror ${run}`,
+        brandKey: `mirror ${run}`,
+        category: 'UNISEX_SALON',
+        phone: `+9188${String(Date.now()).slice(-8)}`,
+        city,
+        lat: 12.5,
+        lng: 95,
+      },
+    });
+    const page = () => api('get', `salon-requests/salons/${p.id}`);
+    const row = async () =>
+      body<{ items: SalonDeskCheckDto[] }>(
+        await api(
+          'get',
+          `admin/salon-desk/salons?name=${encodeURIComponent(`Mirror Salon ${run}`)}`,
+          'sales',
+        ).expect(200),
+      ).items[0];
+    const send = (who: string, file: Buffer, source = 'SALON') =>
+      request(app.getHttpServer())
+        .post(`/api/v1/admin/salon-desk/salons/${p.id}/photos`)
+        .set('Authorization', `Bearer ${tok[who]}`)
+        .field('source', source)
+        .attach('photo', file, 'shop.jpg');
+    // The team still finds it; customers do not.
+    await page().expect(404);
+    expect(await row()).toMatchObject({ live: false, photos: [] });
+    const shop = await sharp({
+      create: { width: 2400, height: 1200, channels: 3, background: '#a03050' },
+    })
+      .withExif({ IFD0: { Copyright: 'secret-place' } })
+      .jpeg()
+      .toBuffer();
+    await send('viewer', shop).expect(403);
+    await send('ann', shop).expect(403);
+    await send('sales', shop, 'GOOGLE').expect(400);
+    await send('sales', Buffer.from('<svg onload="x()"/>')).expect(415);
+    expect(await db.srPhoto.count({ where: { prospectId: p.id } })).toBe(0);
+    const first = body<{ id: string; url: string }>(
+      await send('sales', shop).expect(201),
+    );
+    const kept = files.get(first.url)!;
+    expect(kept.includes('secret-place')).toBe(false);
+    expect((await sharp(kept).metadata()).width).toBe(1600);
+    expect(await row()).toMatchObject({ live: true, photos: [first] });
+    expect(body<SalonListingDto>(await page().expect(200)).coverPhotoUrl).toBe(
+      first.url,
+    );
+    expect(
+      body<SalonPhotosDto>(
+        await api('get', `salon-requests/salons/${p.id}/photos`).expect(200),
+      ),
+    ).toMatchObject({ own: true, more: 0, photos: [{ url: first.url }] });
+    // Ten at most, also when they come together.
+    const all = await Promise.all(
+      Array.from({ length: 11 }, () => send('sales', shop, 'TEAM')),
+    );
+    expect(all.filter((x) => x.status === 201)).toHaveLength(9);
+    expect(all.filter((x) => x.status === 409)).toHaveLength(2);
+    expect([...files.keys()].filter((k) => k.includes(p.id))).toHaveLength(10);
+    // Without photos it is gone for customers; a salon that refuses loses them.
+    await request(app.getHttpServer())
+      .delete(`/api/v1/admin/salon-desk/photos/${first.id}`)
+      .set('Authorization', `Bearer ${tok.sales}`)
+      .expect(200);
+    expect(files.has(first.url)).toBe(false);
+    await page().expect(200);
+    await api('post', `admin/salon-desk/salons/${p.id}/check`, 'sales', {
+      outcome: 'REFUSED',
+    }).expect(200);
+    await page().expect(404);
+    expect(await db.srPhoto.count({ where: { prospectId: p.id } })).toBe(0);
+    expect([...files.keys()].some((k) => k.includes(p.id))).toBe(false);
+    await send('sales', shop).expect(409);
   });
 
   it('hides a salon as soon as it joins FastQue', async () => {

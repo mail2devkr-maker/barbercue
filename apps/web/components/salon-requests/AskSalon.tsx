@@ -23,7 +23,7 @@ export function AskSalon({ id }: { id: string }) {
       <h1 translate="no">{x.name}</h1>
       <p className={s.muted} translate="no">{x.addressLine}</p>
       <div className={s.row}><a className={s.link} href={directionsUrl(x)} target="_blank" rel="noopener noreferrer">Directions</a></div>
-      <GooglePhotos salon={x} />
+      <Photos salon={x} />
       {(x.hours.openMinute !== null || closed.length > 0 || x.priceNote) && (
         <div className={s.muted}>
           {x.hours.openMinute !== null && x.hours.closeMinute !== null && <p><span>Open</span> <span translate="no">{clock(x.hours.openMinute)} – {clock(x.hours.closeMinute)}</span></p>}
@@ -42,8 +42,8 @@ export function AskSalon({ id }: { id: string }) {
   );
 }
 
-/** Photos from Google, each with its author. Without any, a link to the salon on Google Maps. */
-function GooglePhotos({ salon }: { salon: SalonListingDto }) {
+/** The salon's real photos, or Google's, each with its author. Without any, a link to the salon on Google Maps. */
+function Photos({ salon }: { salon: SalonListingDto }) {
   const [all, setAll] = useState(false);
   const path = `salon-requests/salons/${encodeURIComponent(salon.id)}/photos`;
   const first = useApi<SalonPhotosDto>(path);
@@ -57,17 +57,17 @@ function GooglePhotos({ salon }: { salon: SalonListingDto }) {
       <div className={s.strip}>
         {photos.map((p) => (
           <figure key={p.url}>
-            {/* Google's own address: the picture may not be stored or resized by us. */}
+            {/* From Google the picture may not be stored or resized by us. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={p.url} alt={salon.name} width={p.width ?? undefined} height={p.height ?? undefined} referrerPolicy="no-referrer" />
             {p.author && <figcaption><span>Photo:</span> {p.authorUrl ? <a href={p.authorUrl} target="_blank" rel="noopener noreferrer" translate="no">{p.author}</a> : <span translate="no">{p.author}</span>}</figcaption>}
           </figure>
         ))}
       </div>
-      <div className={s.row}>
+      {!first.data!.own && <div className={s.row}>
         {!all && first.data!.more > 0 && <button type="button" className={s.link} onClick={() => setAll(true)}>More photos</button>}
         <a className={s.google} href={link} target="_blank" rel="noopener noreferrer" translate="no">Google Maps</a>
-      </div>
+      </div>}
     </section>
   );
 }

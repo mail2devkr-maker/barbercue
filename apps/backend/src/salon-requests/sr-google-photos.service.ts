@@ -54,7 +54,7 @@ interface GooglePhoto {
 }
 
 /**
- * Photos of a salon, straight from Google at the moment a customer opens its page. Google's rules: only the
+ * Photos of a salon: its real ones when we have them, otherwise straight from Google at the moment a customer opens its page. Google's rules: only the
  * place id may be kept; photos are never stored, and each is shown with its author and "Google Maps".
  */
 @Injectable()
@@ -67,6 +67,24 @@ export class SrGooglePhotosService {
 
   async photos(prospectId: string, more: boolean): Promise<SalonPhotosDto> {
     const salon = await this.requests.listing(prospectId);
+    const own = await this.prisma.srPhoto.findMany({
+      where: { prospectId },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    });
+    if (own.length)
+      return {
+        photos: more
+          ? []
+          : own.map((p) => ({
+              url: p.url,
+              width: p.width,
+              height: p.height,
+              author: null,
+              authorUrl: null,
+            })),
+        more: 0,
+        own: true,
+      };
     if (!googlePhotosOn()) return NONE;
     try {
       const place = await this.place(salon);
