@@ -1305,10 +1305,10 @@ export class SalonsService {
     );
   }
 
-  /** GET salons/mine — every salon this user owns, for the dashboard's salon-picker landing page. */
+  /** GET salons/mine — every salon this user owns, for the dashboard's salon-picker landing page. A deleted one is left out. */
   async listOwned(ownerUserId: string): Promise<RegisterSalonResultDto[]> {
     const salons = await this.prisma.salon.findMany({
-      where: { ownerUserId },
+      where: { ownerUserId, deletedAt: null },
       orderBy: { name: 'asc' },
     });
     return salons.map((s) => ({
@@ -1338,6 +1338,7 @@ export class SalonsService {
       where: {
         userId,
         salonId: { not: null },
+        salon: { deletedAt: null },
         role: { in: [Role.SALON_STAFF, Role.SALON_OWNER] },
       },
       include: { salon: true },
