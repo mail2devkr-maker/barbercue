@@ -1,8 +1,10 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Header,
+  Headers,
   HttpCode,
   HttpStatus,
   Param,
@@ -35,14 +37,19 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { SalonRequestsService } from './salon-requests.service';
 import { SrGooglePhotosService } from './sr-google-photos.service';
+import { SrHooterService } from './sr-hooter.service';
 import {
   SalonDeskGuard,
+  SalonDeskOnGuard,
   SalonRequestsPublicGuard,
   type DeskRequest,
 } from './sr-support';
 
 const pipe = (s: z.ZodTypeAny) => new ZodValidationPipe(s);
 const uuid = new ParseUUIDPipe();
+const hooterName = z
+  .object({ name: z.string().trim().min(2).max(60) })
+  .strict();
 const checksQuery = z
   .object({
     status: z.enum(SALON_LISTING_STATUSES).default('TO_CHECK'),
@@ -150,7 +157,30 @@ export class SalonRequestsController {
 )
 @UseGuards(SalonDeskGuard)
 export class SalonDeskController {
-  constructor(private readonly requests: SalonRequestsService) {}
+  constructor(
+    private readonly requests: SalonRequestsService,
+    private readonly hooter: SrHooterService,
+  ) {}
+
+  @Get('hooters')
+  @Header('Cache-Control', 'private, no-store')
+  hooters() {
+    return this.hooter.list();
+  }
+
+  @Post('hooters')
+  @Header('Cache-Control', 'private, no-store')
+  addHooter(
+    @Req() req: DeskRequest,
+    @Body(pipe(hooterName)) b: { name: string },
+  ) {
+    return this.hooter.add(req.deskActor!.userId, b.name);
+  }
+
+  @Delete('hooters/:id')
+  removeHooter(@Param('id', uuid) id: string) {
+    return this.hooter.remove(id);
+  }
 
   @Get()
   @Header('Cache-Control', 'private, no-store')
@@ -188,5 +218,39 @@ export class SalonDeskController {
   @HttpCode(HttpStatus.OK)
   told(@Param('id', uuid) id: string) {
     return this.requests.salonTold(id);
+  }
+}
+
+/** The hooter on the callers' laptops. Each laptop signs in with its own code, in the header. */
+@Controller('salon-hooter')
+@Public()
+@Throttle({ default: { limit: 300, ttl: 60_000 } })
+@UseGuards(SalonDeskOnGuard)
+export class SalonHooterController {
+  constructor(private readonly hooter: SrHooterService) {}
+
+  @Get()
+  @Header('Cache-Control', 'no-store')
+  state(@Headers('x-hooter-code') code = '') {
+    return this.hooter.state(code);
+  }
+
+  @Post(':id/take')
+  @HttpCode(HttpStatus.OK)
+  @Header('Cache-Control', 'no-store')
+  take(
+    @Headers('x-hooter-code') code = '',
+    @Param('id', uuid) id: string,
+  ) {
+    return this.hooter.take(code, id);
+  }
+
+  @Post(':id/give-back')
+  @HttpCode(HttpStatus.OK)
+  giveBack(
+    @Headers('x-hooter-code') code = '',
+    @Param('id', uuid) id: string,
+  ) {
+    return this.hooter.giveBack(code, id);
   }
 }

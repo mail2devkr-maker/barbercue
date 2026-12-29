@@ -299,6 +299,31 @@ export interface SalonDeskRequestDto extends SalonRequestDto {
   calls: number;
   /** The customer cancelled a confirmed visit and the salon does not know yet. */
   tellSalon: boolean;
+  /** Who pressed OK on the booking hooter and calls the salon. */
+  takenBy: string | null;
+  takenAt: string | null;
+}
+
+/** A laptop with the booking hooter. */
+export interface HooterDto {
+  id: string;
+  name: string;
+  createdAt: string;
+  /** Since the server started, null when it has not asked. */
+  lastSeenAt: string | null;
+}
+/** What every hooter shows. The phone numbers come only to the person who takes the booking. */
+export type HooterBookingDto = Pick<SalonRequestDto, 'id' | 'salonName' | 'salonArea' | 'service' | 'wantedAt' | 'wantedUntil' | 'listPrice' | 'listPriceFrom'>;
+export interface HooterStateDto {
+  name: string;
+  bookings: HooterBookingDto[];
+  /** Request id to the name of the person who took it, for the last hour. */
+  taken: Record<string, string>;
+}
+export interface HooterTakeDto {
+  mine: boolean;
+  takenBy: string | null;
+  booking: (HooterBookingDto & { address: string | null; salonPhone: string | null; customerName: string | null; customerPhone: string | null; note: string | null }) | null;
 }
 
 export interface SalonDeskDto {

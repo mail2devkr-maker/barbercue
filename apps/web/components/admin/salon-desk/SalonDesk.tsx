@@ -6,6 +6,7 @@ import {
   SALON_CHECK_OUTCOMES,
   SALON_REQUEST_MAX_CALLS,
   SALON_REQUEST_OUTCOMES,
+  type HooterDto,
   type LeadBusinessCategory,
   type SalonCheckOutcome,
   type SalonDeskCheckDto,
@@ -69,7 +70,7 @@ export function SalonDesk() {
           <div className={s.tabs} role="tablist" aria-label="Salon call lists">
             {tabs.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={`${inv.tab} ${tab === id ? inv.tabOn : ""}`} onClick={() => setTab(id)}>{label}</button>)}
           </div>
-          {tab === "requests" ? <Requests d={d} reload={load} /> : <Salons key={tab} status={tab} canCall={d.canCall} reload={load} />}
+          {tab === "requests" ? <><Requests d={d} reload={load} />{d.canCall && <Hooters />}</> : <Salons key={tab} status={tab} canCall={d.canCall} reload={load} />}
         </>
       )}
     </main>
@@ -110,6 +111,7 @@ function RequestRow({ r, canCall, reload }: { r: SalonDeskRequestDto; canCall: b
           <p><strong translate="no">{r.service} · {visitSpan(r)}</strong></p>
           <p className={ui.hint}><span>Customer:</span> <span translate="no">{[r.customerName ?? "—", r.note].filter(Boolean).join(" · ")}</span></p>
           {r.customerPhone && <p><span>Tell the customer:</span> <a className={s.phone} href={`tel:${r.customerPhone}`} translate="no">{r.customerPhone}</a> <span className={ui.hint}>Do not give this number to the salon.</span></p>}
+          {r.takenBy && r.takenAt && <p><span>Taken by:</span> <strong translate="no">{r.takenBy} · {visitTime(r.takenAt)}</strong></p>}
           {r.listPrice !== null && <p><span>Price on the list:</span> <span>{rupees(r.listPrice, r.listPriceFrom)}</span></p>}
           {r.otherTime && <p><span>Offered time:</span> <span translate="no">{visitTime(r.otherTime)}</span></p>}
           {r.priceNote && <p><span>Price told by the salon:</span> <span translate="no">{/^\d+$/.test(r.priceNote) ? rupees(Number(r.priceNote), false) : r.priceNote}</span></p>}
@@ -140,6 +142,53 @@ function RequestRow({ r, canCall, reload }: { r: SalonDeskRequestDto; canCall: b
       )}
       {message && !message.ok && <p className={c.error} role="alert">{message.text}</p>}
     </li>
+  );
+}
+
+/** The laptops that sound for a new booking. Each has its own code, shown once. */
+function Hooters() {
+  const { data, error, load } = useApi<HooterDto[]>(`${API}/hooters`);
+  const { busy, run, message } = useRun();
+  const [code, setCode] = useState<string | null>(null);
+  const add = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const el = e.currentTarget;
+    const name = String(new FormData(el).get("name") ?? "").trim();
+    void run(async () => {
+      setCode((await apiFetch<{ code: string }>(`${API}/hooters`, { method: "POST", body: JSON.stringify({ name }) })).code);
+      el.reset();
+      await load();
+    });
+  };
+  const remove = (x: HooterDto) => {
+    if (window.confirm(`Remove ${x.name}? This laptop will not sound any more.`)) void run(async () => { await apiFetch(`${API}/hooters/${x.id}`, { method: "DELETE" }); await load(); });
+  };
+  return (
+    <Card title="Booking hooter">
+      <p className={ui.hint}>The hooter program sounds on every laptop below when a booking comes. The first person to press OK gets the phone numbers, and the other laptops stop.</p>
+      <form className={s.form} onSubmit={add}>
+        <label>Name of the person who calls<input name="name" required minLength={2} maxLength={60} autoComplete="off" /></label>
+        <button type="submit" className={btnMain} disabled={busy}>Make a code for this laptop</button>
+      </form>
+      {code && (
+        <div role="status">
+          <p>Copy this code into the hooter program. It is shown only once. Do not share it.</p>
+          <p className={s.head}><code translate="no">{code}</code> <button type="button" className={btn} onClick={() => void navigator.clipboard.writeText(code)}>Copy</button></p>
+        </div>
+      )}
+      <Problem text={error} />
+      {message && !message.ok && <p className={c.error} role="alert">{message.text}</p>}
+      <ul className={s.list}>
+        {data?.map((x) => (
+          <li key={x.id} className={s.item}>
+            <div className={s.head}>
+              <div><strong translate="no">{x.name}</strong><p className={ui.hint}>{x.lastSeenAt ? <><span>Last seen:</span> <span translate="no">{when(x.lastSeenAt)}</span></> : "Not seen yet"}</p></div>
+              <button type="button" className={btn} disabled={busy} onClick={() => remove(x)}>Remove</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
 

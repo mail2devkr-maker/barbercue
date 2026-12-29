@@ -54,6 +54,15 @@ export class SalonDeskGuard implements CanActivate {
 }
 
 @Injectable()
+export class SalonDeskOnGuard implements CanActivate {
+  canActivate(): boolean {
+    if (!srDeskOn())
+      throw srFail('DISABLED', 'Not available.', HttpStatus.NOT_FOUND);
+    return true;
+  }
+}
+
+@Injectable()
 export class SalonRequestsPublicGuard implements CanActivate {
   canActivate(): boolean {
     if (!srPublicOn())

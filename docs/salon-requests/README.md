@@ -37,6 +37,11 @@ Somebody has to call from 10 AM to 7 PM before the customers' side is opened: ev
 - Customers see only "Request booking", "Waiting for confirmation" and "Confirmed", not how it is done.
 - A salon with a foreign number, or an address in another country, is never shown.
 - Accepting another time asks the salon once more. Cancelling a confirmed visit asks the team to tell the salon.
+- Booking hooter: a small Windows program sounds on every caller's laptop when a booking comes. Each laptop has
+  its own code, made on the Salon Calls page (`sr_hooters`, only the hash is kept); it works only while that
+  person may record calls. The first OK takes the booking (`takenById`, logged in `sr_takes`) and gets both phone
+  numbers; the others see who took it and stop. While no booking waits the laptops are answered without the
+  database.
 - Pages are not for search engines.
 
 Who may use the calling screen: the same people as Lead Intelligence; a platform viewer can only look.
