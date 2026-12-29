@@ -187,6 +187,23 @@ describe('SalonActivationService', () => {
     expect(prisma.salon.update).not.toHaveBeenCalled();
   });
 
+  it('does not open a deleted shop again, for its owner or for an admin', async () => {
+    prisma.salon.findUnique.mockResolvedValue({
+      id: 'salon-1',
+      status: 'SUSPENDED',
+      deletedAt: new Date(),
+    });
+    await expect(
+      service.updateStatus('owner-1', 'salon-1', { status: 'ACTIVE' as never }),
+    ).rejects.toMatchObject({ code: 'SALON_NOT_FOUND' });
+    await expect(
+      service.updateStatusAsAdmin('admin-1', 'salon-1', {
+        status: 'ACTIVE' as never,
+      }),
+    ).rejects.toMatchObject({ code: 'SALON_NOT_FOUND' });
+    expect(prisma.salon.update).not.toHaveBeenCalled();
+  });
+
   it('requires three distinct valid photo URLs before first activation', async () => {
     prisma.photo.findMany.mockResolvedValueOnce([
       { url: 'https://photos.example/one.jpg?size=small' },

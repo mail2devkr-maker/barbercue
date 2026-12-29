@@ -71,7 +71,9 @@ export class SalonActivationService {
     const salon = await this.prisma.salon.findUnique({
       where: { id: salonId },
     });
-    if (!salon) {
+    // A deleted shop is suspended: opening it here would show it to customers again. Only the
+    // restore step of the deletion queue brings it back.
+    if (!salon || salon.deletedAt) {
       throw new AppException(
         BookingErrorCode.SALON_NOT_FOUND,
         'Salon not found.',
@@ -248,9 +250,10 @@ export class SalonActivationService {
         id: true,
         status: true,
         shopPhotoRequirementGrandfathered: true,
+        deletedAt: true,
       },
     });
-    if (!salon) {
+    if (!salon || salon.deletedAt) {
       throw new AppException(
         BookingErrorCode.SALON_NOT_FOUND,
         'Salon not found.',
