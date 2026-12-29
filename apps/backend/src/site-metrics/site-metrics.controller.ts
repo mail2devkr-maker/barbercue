@@ -12,9 +12,11 @@ import { Throttle } from '@nestjs/throttler';
 import {
   Role,
   SITE_METRICS_PATHS,
+  appPhoneSchema,
   searchVisitSchema,
   siteVisitSchema,
   webVitalsBatchSchema,
+  type AppPhoneInput,
   type SearchVisitInput,
   type SiteVisitInput,
   type WebVitalsBatchInput,
@@ -66,6 +68,23 @@ export class SiteMetricsController {
   @Get(SITE_METRICS_PATHS.searchVisits)
   searchVisits(@Query('days') days?: string) {
     return this.metrics.searchVisitsReport(Number(days) || 28);
+  }
+
+  /** The app was opened on a new phone: a daily count, nothing about the phone. */
+  @Public()
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post(SITE_METRICS_PATHS.appPhones)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async recordAppPhone(
+    @Body(new ZodValidationPipe(appPhoneSchema)) body: AppPhoneInput,
+  ): Promise<void> {
+    await this.metrics.recordAppPhone(body);
+  }
+
+  @Roles(Role.PLATFORM_ADMIN, Role.CO_FOUNDER)
+  @Get(SITE_METRICS_PATHS.appPhones)
+  appPhones() {
+    return this.metrics.appPhonesReport();
   }
 
   @Roles(Role.PLATFORM_ADMIN, Role.CO_FOUNDER)

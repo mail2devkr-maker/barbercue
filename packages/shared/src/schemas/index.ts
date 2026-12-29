@@ -1793,6 +1793,21 @@ export interface SearchVisitsDto {
   pages: Array<{ path: string; visits: number }>;
 }
 
+// POST site-metrics/app-phones: the app was opened for the first time on a phone (owner request, 29 Dec
+// 2026). Only a daily count for Android and iPhone is kept; nothing about the phone or its owner is sent.
+export const appPhoneSchema = z.object({ platform: z.enum(["android", "ios"]) }).strict();
+export type AppPhoneInput = z.infer<typeof appPhoneSchema>;
+export interface AppPhonesDto {
+  /** Counted since this day; null when nothing is counted yet. */
+  since: string | null;
+  android: number;
+  ios: number;
+  today: number;
+  week: number;
+  /** The last 28 days. */
+  byDay: Array<{ day: string; android: number; ios: number }>;
+}
+
 // POST dashboard/salons/:salonId/description/suggestions. Salon identity and catalog facts are
 // loaded by the backend after authorization; caller-supplied highlights are owner attestations.
 export const salonDescriptionSuggestionSchema = z

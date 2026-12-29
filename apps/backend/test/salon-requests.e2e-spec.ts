@@ -23,7 +23,8 @@ import {
   type SalonListingDto,
   type SalonPhotosDto,
   type SalonRequestDto,
-  type SearchVisitsDto,
+  type AppPhonesDto,
+  SearchVisitsDto,
 } from '@barbercue/shared';
 import { AppModule } from '../src/app.module';
 import { TokenService } from '../src/auth/services/token.service';
@@ -908,6 +909,27 @@ maybe('Salons that have not joined FastQue (e2e, disposable database)', () => {
     expect(report.today).toBeGreaterThanOrEqual(5);
     expect(report.week).toBe(report.total);
     expect(report.pages).toContainEqual({ path, visits: 5 });
+  });
+
+  it('counts the phones with the app, nothing else', async () => {
+    const opened = (b: object) =>
+      api('post', 'site-metrics/app-phones', undefined, b);
+    const total = async () =>
+      body<AppPhonesDto>(
+        await api('get', 'site-metrics/app-phones', 'boss').expect(200),
+      );
+    const before = await total();
+    await opened({ platform: 'android' }).expect(204);
+    await opened({ platform: 'ios' }).expect(204);
+    await opened({ platform: 'web' }).expect(400);
+    await opened({ platform: 'ios', phone: 'x' }).expect(400);
+    const after = await total();
+    expect(after.android).toBe(before.android + 1);
+    expect(after.ios).toBe(before.ios + 1);
+    expect(after.today).toBe(before.today + 2);
+    expect(after.byDay).toHaveLength(28);
+    await api('get', 'site-metrics/app-phones').expect(401);
+    await api('get', 'site-metrics/app-phones', 'ann').expect(403);
   });
 
   it('hides a salon as soon as it joins FastQue', async () => {
