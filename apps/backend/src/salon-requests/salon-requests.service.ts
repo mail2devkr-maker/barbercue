@@ -10,6 +10,8 @@ import {
   SALON_REQUEST_OPEN,
   SALON_TIME_PROBLEMS,
   haversineDistanceKm,
+  addressAbroad,
+  indianPhone,
   looksLikeSalon,
   salonCallsOpen,
   salonTimeProblem,
@@ -478,7 +480,7 @@ export class SalonRequestsService {
           ...requestDto(r),
           phone: r.listing?.noCalls
             ? null
-            : (r.listing?.prospect.phone ?? null),
+            : indianPhone(r.listing?.prospect.phone),
           customerName:
             r.customer.profile?.displayName?.trim().split(/\s+/)[0] || null,
           note: r.note,
@@ -538,7 +540,7 @@ export class SalonRequestsService {
           prospectId: p.id,
           name: p.name,
           category: p.category,
-          phone: l?.noCalls ? '' : (p.phone ?? ''),
+          phone: l?.noCalls ? '' : (indianPhone(p.phone) ?? ''),
           addressLine: p.addressLine,
           locality: p.locality,
           city: p.city,
@@ -770,8 +772,10 @@ export class SalonRequestsService {
   /** A salon the team checked by phone counts whatever its name says. */
   private fits(p: LeadRow, partners: Set<string>): boolean {
     return (
+      indianPhone(p.phone) !== null &&
       !partners.has(digits(p.phone)) &&
-      (p.requestListing?.status === 'LISTED' || looksLikeSalon(p.name))
+      (p.requestListing?.status === 'LISTED' ||
+        (looksLikeSalon(p.name) && !addressAbroad(p.addressLine)))
     );
   }
 

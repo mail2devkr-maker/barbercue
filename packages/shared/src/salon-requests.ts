@@ -21,6 +21,24 @@ export function looksLikeSalon(name: string): boolean {
   return SALON_WORD.test(name) || (BEAUTY_WORD.test(name) && !NOT_ALONE.test(name));
 }
 
+/**
+ * The number to dial in India, or null for a number of another country. The lists often leave out the 91
+ * or put +1 before an Indian mobile or toll-free number; those are repaired.
+ */
+export function indianPhone(phone: string | null | undefined): string | null {
+  const d = (phone ?? '').replace(/\D/g, '').replace(/^0+/, '');
+  if (/^(91)?18[06]0\d{6,7}$/.test(d)) return d.replace(/^91/, '');
+  if (/^91[1-9]\d{9}$/.test(d)) return `+${d}`;
+  if (/^[1-9]\d{9}$/.test(d)) return `+91${d}`;
+  return /^1[6-9]\d{9}$/.test(d) ? `+91${d.slice(1)}` : null;
+}
+
+const ABROAD = /^(usa|u\.s\.a?\.?|united states( of america)?|america|canada|uk|united kingdom|england|australia|uae|united arab emirates|dubai|saudi arabia|qatar|oman|kuwait|bahrain|pakistan|lahore|karachi|islamabad|nepal|kathmandu|bangladesh|dhaka|sri lanka|singapore|malaysia|philippines|portugal|nigeria|south africa)$/i;
+/** True when one whole part of the address is another country: "USA", not "beside California Burrito". */
+export function addressAbroad(address: string | null | undefined): boolean {
+  return (address ?? '').split(/[,\n|]/).some((x) => ABROAD.test(x.trim()));
+}
+
 export const SALON_LISTING_STATUSES = ['TO_CHECK', 'LISTED', 'HIDDEN'] as const;
 export type SalonListingStatus = (typeof SALON_LISTING_STATUSES)[number];
 

@@ -1,4 +1,4 @@
-import { earliestSalonRequest, looksLikeSalon, salonCallsOpen, salonCheckSchema, salonRequestCallSchema, salonTimeProblem } from '../salon-requests';
+import { addressAbroad, earliestSalonRequest, indianPhone, looksLikeSalon, salonCallsOpen, salonCheckSchema, salonRequestCallSchema, salonTimeProblem } from '../salon-requests';
 
 const ist = (s: string) => new Date(`${s}:00+05:30`);
 const any = { openMinute: null, closeMinute: null, closedDays: [] };
@@ -9,6 +9,15 @@ describe('salon requests', () => {
     const no = ['Dr. Tushar Agrawal | Best Pediatrician & Child Specialist', 'Ayush academy', 'Gearshift Motorcycles', 'OYO 10806 Sector 50', 'Dermalinksclinic', 'Jamia Nagar Okhla Properties', 'Tempus Beauty Academy', 'Mahi Boutique', 'Star Hair Wig Centre', 'Regenix Hair Transplant & Skin Center', 'Tyagi Exports', 'AOS products private limited'];
     expect(yes.filter((n) => !looksLikeSalon(n))).toEqual([]);
     expect(no.filter(looksLikeSalon)).toEqual([]);
+  });
+  it('repairs Indian numbers and refuses those of other countries', () => {
+    expect(['+919548263317', '09548263317', '9548263317', '+19899846261', '+1204319922', '+911123362012'].map(indianPhone)).toEqual(['+919548263317', '+919548263317', '+919548263317', '+919899846261', '+911204319922', '+911123362012']);
+    expect(['+18005085830', '+9118001234567'].map(indianPhone)).toEqual(['18005085830', '18001234567']);
+    expect(['+447506782422', '+351927792866', '+923057304518', '+966536033890', '+97757590633', '+94763823800', '+639531355129', '+12015550123', '+8861147061300', '', null].filter((x) => indianPhone(x))).toEqual([]);
+  });
+  it('knows an address in another country', () => {
+    expect(['USA', 'Al Mubarraz, Al Ahsa, Saudi Arabia\n', '5 Main Road, Lahore'].map(addressAbroad)).toEqual([true, true, true]);
+    expect(['Ground Floor, Elan Miracle Mall, beside California Burrito', 'Dlf Mall Of India', '7th Avenue, Gaur City-1', '', null].some(addressAbroad)).toBe(false);
   });
   it('calls salons from 10 AM to 7 PM in India', () => {
     expect(['2027-01-05T09:59', '2027-01-05T10:00', '2027-01-05T18:59', '2027-01-05T19:00'].map((t) => salonCallsOpen(ist(t)))).toEqual([false, true, true, false]);
