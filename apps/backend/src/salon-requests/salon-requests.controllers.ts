@@ -12,8 +12,12 @@ import {
   Post,
   Query,
   Req,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
 import { Throttle } from '@nestjs/throttler';
 import { z } from 'zod';
 import {
@@ -30,6 +34,9 @@ import {
   type SalonListingsQuery,
   type SalonRequestCallInput,
   type SalonRequestCreateInput,
+  SALON_OWN_PHOTO_SOURCES,
+  SALON_PHOTO_UPLOAD,
+  type SalonOwnPhotoSource,
 } from '@barbercue/shared';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { Public } from '../auth/decorators/public.decorator';
@@ -38,6 +45,7 @@ import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { SalonRequestsService } from './salon-requests.service';
 import { SrGooglePhotosService } from './sr-google-photos.service';
 import { SrHooterService } from './sr-hooter.service';
+import { SrPhotosService } from './sr-photos.service';
 import {
   SalonDeskGuard,
   SalonDeskOnGuard,
@@ -50,11 +58,29 @@ const uuid = new ParseUUIDPipe();
 const hooterName = z
   .object({ name: z.string().trim().min(2).max(60) })
   .strict();
+const photoSource = z
+  .object({
+    source: z.enum(
+      Object.keys(SALON_OWN_PHOTO_SOURCES) as [
+        SalonOwnPhotoSource,
+        ...SalonOwnPhotoSource[],
+      ],
+    ),
+  })
+  .strict();
+// One byte over the limit reaches the service, which answers in plain words.
+const photoFile = FileInterceptor('photo', {
+  storage: memoryStorage(),
+  limits: { fileSize: SALON_PHOTO_UPLOAD.maxBytes + 1, files: 1, fields: 2 },
+});
 const checksQuery = z
   .object({
     status: z.enum(SALON_LISTING_STATUSES).default('TO_CHECK'),
     city: z.string().trim().max(80).optional(),
     locality: z.string().trim().max(120).optional(),
+    name: z.string().trim().max(120).optional(),
+    /** "1": only salons with a real photo. */
+    photos: z.enum(['1']).optional(),
     page: z.coerce.number().int().min(1).max(1000).default(1),
   })
   .strict();
@@ -160,7 +186,24 @@ export class SalonDeskController {
   constructor(
     private readonly requests: SalonRequestsService,
     private readonly hooter: SrHooterService,
+    private readonly ownPhotos: SrPhotosService,
   ) {}
+
+  @Post('salons/:prospectId/photos')
+  @UseInterceptors(photoFile)
+  addPhoto(
+    @Req() req: DeskRequest,
+    @Param('prospectId', uuid) id: string,
+    @Body(pipe(photoSource)) b: { source: SalonOwnPhotoSource },
+    @UploadedFile() file: Express.Multer.File | undefined,
+  ) {
+    return this.ownPhotos.add(id, b.source, file, req.deskActor!.userId);
+  }
+
+  @Delete('photos/:id')
+  removePhoto(@Param('id', uuid) id: string) {
+    return this.ownPhotos.remove(id);
+  }
 
   @Get('hooters')
   @Header('Cache-Control', 'private, no-store')

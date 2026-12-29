@@ -215,6 +215,15 @@ export const salonRequestCallSchema = z
 export type SalonRequestCallInput = z.infer<typeof salonRequestCallSchema>;
 
 /** A photo as Google gives it now. It is shown with its author and "Google Maps", and never kept. */
+/** Who made a photo that our team adds. Photos from Google or other websites are not allowed. */
+export const SALON_OWN_PHOTO_SOURCES = {
+  SALON: 'The salon sent it and agrees to show it on FastQue',
+  TEAM: 'Our team took it',
+} as const;
+export type SalonOwnPhotoSource = keyof typeof SALON_OWN_PHOTO_SOURCES;
+export const SALON_OWN_PHOTOS_MAX = 10;
+export interface SalonDeskPhotoDto { id: string; url: string }
+
 export interface SalonPhotoDto {
   url: string;
   width: number | null;
@@ -226,6 +235,8 @@ export interface SalonPhotoDto {
 export interface SalonPhotosDto {
   photos: SalonPhotoDto[];
   more: number;
+  /** Real photos from the salon or our team, not from Google. */
+  own?: boolean;
 }
 
 export interface SalonListingDto {
@@ -240,6 +251,8 @@ export interface SalonListingDto {
   distanceKm: number | null;
   hours: SalonHours;
   priceNote: string | null;
+  /** Its first real photo. */
+  coverPhotoUrl: string | null;
   /** The lowest price on the salon's list, null when we have no list. */
   minPrice: number | null;
   /** The price list, only on the salon's own page. */
@@ -287,6 +300,9 @@ export interface SalonDeskCheckDto {
   status: SalonListingStatus;
   hours: SalonHours;
   priceNote: string | null;
+  photos: SalonDeskPhotoDto[];
+  /** Customers can see it. */
+  live: boolean;
 }
 
 export interface SalonDeskRequestDto extends SalonRequestDto {

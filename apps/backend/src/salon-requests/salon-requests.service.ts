@@ -37,6 +37,7 @@ import { NotificationDeliveryService } from '../notifications/notification-deliv
 import { PrismaService } from '../prisma/prisma.service';
 import { SalonsService } from '../salons/salons.service';
 import { SrHooterService } from './sr-hooter.service';
+import { SrPhotosService } from './sr-photos.service';
 import { srDeskOn, srFail } from './sr-support';
 
 const OPEN = [...SALON_REQUEST_OPEN];
@@ -52,6 +53,7 @@ const USABLE: Prisma.LiProspectWhereInput = {
 };
 const leadInclude = {
   requestListing: true,
+  ownPhotos: { orderBy: [{ createdAt: 'asc' as const }, { id: 'asc' as const }] },
   menu: { orderBy: [{ position: 'asc' as const }, { name: 'asc' as const }] },
 } satisfies Prisma.LiProspectInclude;
 type LeadRow = Prisma.LiProspectGetPayload<{ include: typeof leadInclude }>;
@@ -63,6 +65,11 @@ const NOT_HIDDEN: Prisma.LiProspectWhereInput = {
     { requestListing: { status: { not: 'HIDDEN' } } },
   ],
 };
+/** What customers may see: only salons with a real photo (owner's decision, 29 Dec 2026). */
+const SHOWN: Prisma.LiProspectWhereInput = {
+  ...NOT_HIDDEN,
+  ownPhotos: { some: {} },
+};
 /** The last ten digits, the same however the number was typed. */
 const digits = (phone: string | null) =>
   (phone ?? '').replace(/\D/g, '').slice(-10);
@@ -73,8 +80,8 @@ const ALTERNATIVES_KM = 10;
 const NEAR_KM = 33;
 /** So many of the nearest are read in full; doubles and other shops are taken out afterwards. */
 const NEAR_READ = 1200;
-/** A city is offered in the city list once it has this many salons. */
-const CITY_MIN = 20;
+/** A city is offered in the city list once it has this many salons with a photo. */
+const CITY_MIN = 1;
 
 const istText = (d: Date) =>
   d.toLocaleString('en-IN', {
@@ -146,6 +153,7 @@ export class SalonRequestsService {
     private readonly notify: NotificationDeliveryService,
     private readonly hooter: SrHooterService,
     private readonly salons: SalonsService,
+    private readonly ownPhotos: SrPhotosService,
   ) {}
 
   // ---------- Customers ----------
@@ -161,7 +169,7 @@ export class SalonRequestsService {
       ? reach / (111 * Math.max(Math.cos((at.lat * Math.PI) / 180), 0.1))
       : 0;
     const where: Prisma.LiProspectWhereInput = {
-      ...NOT_HIDDEN,
+      ...SHOWN,
       ...(q.city
         ? { city: { equals: q.city, mode: 'insensitive' as const } }
         : {}),
@@ -232,7 +240,7 @@ export class SalonRequestsService {
   async cities(): Promise<CityDto[]> {
     const counts = await this.prisma.liProspect.groupBy({
       by: ['city'],
-      where: { ...NOT_HIDDEN, city: { not: null } },
+      where: { ...SHOWN, city: { not: null } },
       _count: { _all: true },
     });
     const names = counts
@@ -531,7 +539,7 @@ export class SalonRequestsService {
           take: 200,
         }),
         this.prisma.liProspect.findMany({
-          where: NOT_HIDDEN,
+          where: SHOWN,
           include: leadInclude,
         }),
         this.partnerPhones(),
@@ -578,7 +586,13 @@ export class SalonRequestsService {
   /** Salons for the first call. Removal requests come first, then those called least. */
   async checks(
     status: SalonListingStatus,
-    q: { city?: string; locality?: string; page: number },
+    q: {
+      city?: string;
+      locality?: string;
+      name?: string;
+      photos?: string;
+      page: number;
+    },
   ): Promise<{ items: SalonDeskCheckDto[]; total: number }> {
     const where: Prisma.LiProspectWhereInput = {
       ...(status === 'TO_CHECK'
@@ -590,11 +604,16 @@ export class SalonRequestsService {
       ...(q.locality
         ? { locality: { contains: q.locality, mode: 'insensitive' as const } }
         : {}),
+      ...(q.name
+        ? { name: { contains: q.name, mode: 'insensitive' as const } }
+        : {}),
+      ...(q.photos ? { ownPhotos: { some: {} } } : {}),
     };
-    const [rows, total] = await Promise.all([
+    const [rows, total, partners] = await Promise.all([
       this.prisma.liProspect.findMany({
         where,
         include: {
+          ownPhotos: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
           requestListing: {
             include: {
               calls: { orderBy: { createdAt: 'desc' }, take: 1 },
@@ -615,6 +634,7 @@ export class SalonRequestsService {
         take: 25,
       }),
       this.prisma.liProspect.count({ where }),
+      this.partnerPhones(),
     ]);
     return {
       total,
@@ -637,6 +657,11 @@ export class SalonRequestsService {
           status: (l?.status ?? 'TO_CHECK') as SalonListingStatus,
           hours: hours(l),
           priceNote: l?.priceNote ?? null,
+          photos: p.ownPhotos.map((x) => ({ id: x.id, url: x.url })),
+          live:
+            p.ownPhotos.length > 0 &&
+            l?.status !== 'HIDDEN' &&
+            this.fits(p, partners),
         };
       }),
     };
@@ -712,8 +737,10 @@ export class SalonRequestsService {
       }
       return l;
     });
-    if (row.status === 'HIDDEN' && b.outcome !== 'NO_ANSWER')
+    if (row.status === 'HIDDEN' && b.outcome !== 'NO_ANSWER') {
       await this.closeForHidden(row.id);
+      await this.ownPhotos.removeAll(prospectId);
+    }
     return { status: row.status as SalonListingStatus };
   }
 
@@ -792,6 +819,11 @@ export class SalonRequestsService {
           },
         });
         await this.closeForHidden(r.listingId);
+        const l = await this.prisma.srListing.findUnique({
+          where: { id: r.listingId },
+          select: { prospectId: true },
+        });
+        if (l) await this.ownPhotos.removeAll(l.prospectId);
       }
     }
     const after = await this.prisma.srRequest.findUniqueOrThrow({
@@ -881,7 +913,10 @@ export class SalonRequestsService {
   }
 
   /** A salon the team checked by phone counts whatever its name says. */
-  private fits(p: LeadRow, partners: Set<string>): boolean {
+  private fits(
+    p: Pick<LeadRow, 'name' | 'phone' | 'addressLine' | 'requestListing'>,
+    partners: Set<string>,
+  ): boolean {
     return (
       indianPhone(p.phone) !== null &&
       !partners.has(digits(p.phone)) &&
@@ -898,7 +933,7 @@ export class SalonRequestsService {
 
   private async shown(id: string): Promise<LeadRow> {
     const row = await this.prisma.liProspect.findFirst({
-      where: { id, ...NOT_HIDDEN },
+      where: { id, ...SHOWN },
       include: leadInclude,
     });
     if (!row || !this.fits(row, await this.partnerPhones()))
@@ -963,6 +998,7 @@ export class SalonRequestsService {
           : null,
       hours: hours(p.requestListing),
       priceNote: p.requestListing?.priceNote ?? null,
+      coverPhotoUrl: p.ownPhotos[0]?.url ?? null,
       minPrice: p.menu.length ? Math.min(...p.menu.map((m) => m.price)) : null,
     };
   }

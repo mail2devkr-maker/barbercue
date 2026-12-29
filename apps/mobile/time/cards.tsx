@@ -106,7 +106,7 @@ export function AskStop({ salon, last }: { salon: SalonListingDto; last: boolean
         <View style={{ position: 'absolute', left: -8, top: 10, width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: look.mut, backgroundColor: look.bg }} />
       </View>
       <View style={{ flex: 1, flexDirection: 'row', gap: 12, paddingBottom: 18 }}>
-        <Photo url={null} name={salon.name} style={{ width: 92, height: 122, borderRadius: 18 }} />
+        <Photo url={salon.coverPhotoUrl ?? null} name={salon.name} style={{ width: 92, height: 122, borderRadius: 18 }} />
         <View style={{ flex: 1, paddingTop: 2 }}>
           <T size={18} weight={700} height={1.16} numberOfLines={2}>{salon.name}</T>
           <Kind partner={false} />

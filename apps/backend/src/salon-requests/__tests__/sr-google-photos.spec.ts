@@ -16,9 +16,11 @@ const SALON = {
 function setup(
   kept: { placeId: string | null; checkedAt: Date } | null,
   allowed = true,
+  own: object[] = [],
 ) {
   const upsert = jest.fn().mockResolvedValue({});
   const prisma = {
+    srPhoto: { findMany: jest.fn().mockResolvedValue(own) },
     srGooglePlace: { findUnique: jest.fn().mockResolvedValue(kept), upsert },
     $executeRaw: jest.fn().mockResolvedValue(allowed ? 1 : 0),
   } as unknown as PrismaService;
@@ -62,6 +64,19 @@ describe('Google photos of a salon', () => {
     global.fetch = real;
     delete process.env.SALON_REQUESTS_GOOGLE_PHOTOS;
     delete process.env.GOOGLE_PLACES_API_KEY;
+  });
+
+  it('shows the salon’s real photos and asks Google nothing', async () => {
+    const { service } = setup(null, true, [
+      { url: 'https://photos.example/own.jpg', width: 800, height: 600 },
+    ]);
+    const all = await service.photos('s1', false);
+    expect(all).toMatchObject({ own: true, more: 0 });
+    expect(all.photos.map((p) => p.url)).toEqual([
+      'https://photos.example/own.jpg',
+    ]);
+    expect((await service.photos('s1', true)).photos).toEqual([]);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('tells a namesake from another salon', () => {
