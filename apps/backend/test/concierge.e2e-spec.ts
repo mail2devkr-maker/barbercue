@@ -489,7 +489,8 @@ maybe('FastQue AI Concierge (real AppModule, disposable PostgreSQL)', () => {
     });
     it('puts what it could not answer on the owner list until it is answered or ignored', async () => {
       const list = async () => (await api('get', `concierge/salons/${ids.Main}`, 'owner')).body.unanswered as { id: string; question: string; times: number }[];
-      const q = `do you have a play corner for toddlers ${run}`;
+      // Split: a code of six digits would be taken for a phone number and kept off the list.
+      const q = `do you have a play corner for toddlers ${run.slice(0, 3)} ${run.slice(3)}`;
       script({ text: 'I do not know about that. Shall I ask a person?' });
       for (let i = 0; i < 2; i++) await tell(await open(ids.Main), { text: q });
       const row = (await list()).find((x) => x.question === q)!;
