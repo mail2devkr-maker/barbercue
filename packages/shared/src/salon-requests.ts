@@ -241,6 +241,34 @@ export interface SalonPhotosDto {
   own?: boolean;
 }
 
+/**
+ * Information pages for people who look for such a salon on Google (owner's decision, 29 Dec 2026). They say that
+ * the salon is not on FastQue, and offer partner salons nearby. Search and the app never show these salons.
+ */
+export const SALON_INFO_PATH = 'salon-info';
+/** A page needs enough of the salon's own price list to be useful. */
+export const SALON_INFO_MIN_SERVICES = 3;
+const slugPart = (v: string | null) => (v ?? '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+/** "geet-salon-noida-44a0170e": the end is the start of the salon's id. */
+export function salonInfoSlug(p: { id: string; name: string; city: string | null }): string {
+  const full = slugPart(p.name);
+  // Short, and never in the middle of a word.
+  const name = (full.length > 36 ? full.slice(0, 37).replace(/-[^-]*$/, '') : full).slice(0, 36);
+  const city = slugPart(p.city);
+  return [name || 'salon', name.endsWith(city) ? '' : city, p.id.slice(0, 8)].filter(Boolean).join('-');
+}
+export interface SalonInfoCardDto { id: string; slug: string; name: string; area: string | null; city: string | null; services: number; minPrice: number; checkedAt: string }
+export interface SalonInfoDto extends SalonInfoCardDto {
+  category: string;
+  addressLine: string;
+  hours: SalonHours;
+  menu: SalonMenuItemDto[];
+  /** Salons on FastQue that can be booked, nearest first. */
+  partners: Array<{ name: string; slug: string; citySlug: string; countryCode: string; area: string | null; distanceKm: number | null }>;
+  /** Further information pages nearby. */
+  others: SalonInfoCardDto[];
+}
+
 export interface SalonListingDto {
   id: string;
   name: string;

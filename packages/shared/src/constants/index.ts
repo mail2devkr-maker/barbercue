@@ -88,6 +88,7 @@ export const SITE_METRICS_PATHS = {
   siteMetrics: 'site-metrics',
   visit: 'visit',
   vitals: 'vitals',
+  searchVisits: 'search-visits',
 } as const;
 
 export const ADMIN_PATHS = {

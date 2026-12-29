@@ -11,6 +11,7 @@ import { SiteHeader } from "../components/layout/SiteHeader";
 import { CompactSiteFooter, SiteFooter } from "../components/layout/SiteFooter";
 import { HideOnOwnerShell } from "../components/layout/HideOnOwnerShell";
 import { SITE_URL } from "../lib/seo";
+import { SearchVisitCounter } from "../components/analytics/SearchVisitCounter";
 import { UniqueVisitorTracker } from "../components/analytics/UniqueVisitorTracker";
 import { MaintenanceOverlay } from "../components/layout/MaintenanceOverlay";
 import { Suspense } from "react";
@@ -73,6 +74,7 @@ export default function RootLayout({
       </head>
       <body>
         <UniqueVisitorTracker />
+        <SearchVisitCounter />
         <MetaPixel />
         <AuthProvider>
           <SiteLanguage />

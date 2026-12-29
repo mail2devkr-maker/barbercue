@@ -1761,6 +1761,38 @@ export const webVitalsBatchSchema = z.object({
 });
 export type WebVitalsBatchInput = z.infer<typeof webVitalsBatchSchema>;
 
+// POST site-metrics/search-visits: one more visit that came from a search engine (owner request, 29 Dec
+// 2026). Only a daily count for each page is kept; nothing about the visitor is sent or stored.
+export const SEARCH_ENGINES = ["GOOGLE", "GOOGLE_ADS", "BING", "OTHER"] as const;
+export type SearchEngine = (typeof SEARCH_ENGINES)[number];
+export const searchVisitSchema = z.object({ engine: z.enum(SEARCH_ENGINES), path: z.string().min(1).max(300) }).strict();
+export type SearchVisitInput = z.infer<typeof searchVisitSchema>;
+/** Which search engine a visit came from, read from the page that linked here, or null. */
+export function searchEngineOf(referrer: string, landing: string): SearchEngine | null {
+  let from: URL;
+  try {
+    from = new URL(referrer);
+  } catch {
+    return null;
+  }
+  const host = from.hostname.toLowerCase();
+  const google = /^(www\.|m\.)?google\.(com|co\.[a-z]{2}|com\.[a-z]{2}|[a-z]{2})$/.test(host) || (from.protocol === "android-app:" && host === "com.google.android.googlequicksearchbox");
+  if (google) return /[?&](gclid|gbraid|wbraid)=/.test(landing) ? "GOOGLE_ADS" : "GOOGLE";
+  if (/(^|\.)bing\.com$/.test(host)) return "BING";
+  return /(^|\.)(duckduckgo\.com|ecosia\.org|search\.yahoo\.com|search\.brave\.com|yandex\.(com|ru))$/.test(host) ? "OTHER" : null;
+}
+export interface SearchVisitsDto {
+  days: number;
+  today: number;
+  week: number;
+  total: number;
+  /** Counted since this day; null when nothing is counted yet. */
+  since: string | null;
+  byDay: Array<{ day: string; visits: number }>;
+  byEngine: Array<{ engine: SearchEngine; visits: number }>;
+  pages: Array<{ path: string; visits: number }>;
+}
+
 // POST dashboard/salons/:salonId/description/suggestions. Salon identity and catalog facts are
 // loaded by the backend after authorization; caller-supplied highlights are owner attestations.
 export const salonDescriptionSuggestionSchema = z

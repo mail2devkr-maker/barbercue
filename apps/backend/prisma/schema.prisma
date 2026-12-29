@@ -3694,6 +3694,17 @@ model WebVitalSample {
   @@map("web_vital_samples")
 }
 
+/// How many visits came from a search engine to one page on one day in India. Holds nothing about visitors.
+model SearchVisit {
+  day    DateTime @db.Date
+  engine String   @db.VarChar(12)
+  path   String   @db.VarChar(200)
+  visits Int      @default(0)
+
+  @@id([day, engine, path])
+  @@map("search_visits")
+}
+
 // AI Style Gallery (owner request, 8 Dec). A hair/beard look picture the customer made with Google
 // AI Mode on their own device and brought back into their account. Private: stored in private
 // object storage (never a public URL) and readable only by the customer, and by the staff of a

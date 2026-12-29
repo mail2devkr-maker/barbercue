@@ -4648,4 +4648,14 @@
 "This tip is already closed.":"यह टिप बंद हो चुकी है।",
 "This visit can no longer be tipped.":"इस विज़िट के लिए अब टिप नहीं दी जा सकती।",
 "You already asked about this tip. FastQue will answer.":"आप इस टिप के बारे में पूछ चुके हैं। FastQue जवाब देगा।",
-"My Tips Given":"मेरी दी हुई टिप"}
+"My Tips Given":"मेरी दी हुई टिप",
+"This salon is not on FastQue yet, so it cannot be booked here.":"यह सैलून अभी FastQue पर नहीं है, इसलिए यहाँ से बुक नहीं हो सकता।",
+"Salons nearby you can book":"पास के सैलून जो बुक हो सकते हैं",
+"Book a salon nearby":"पास का सैलून बुक करें",
+"Price list":"रेट लिस्ट",
+"Taken from the salon's own price list on":"सैलून की अपनी रेट लिस्ट से, तारीख़",
+"Prices can change; please check with the salon.":"दाम बदल सकते हैं; सैलून से पूछ लें।",
+"Joining is free. Customers can then book you online and see your live queue.":"जुड़ना मुफ़्त है। फिर ग्राहक आपको ऑनलाइन बुक कर सकते हैं और आपकी लाइव लाइन देख सकते हैं।",
+"Add your salon to FastQue":"अपना सैलून FastQue पर जोड़ें",
+"Do not want this page?":"यह पेज नहीं चाहिए?",
+"More price lists nearby":"पास की और रेट लिस्ट"}

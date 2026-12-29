@@ -12,8 +12,10 @@ import { Throttle } from '@nestjs/throttler';
 import {
   Role,
   SITE_METRICS_PATHS,
+  searchVisitSchema,
   siteVisitSchema,
   webVitalsBatchSchema,
+  type SearchVisitInput,
   type SiteVisitInput,
   type WebVitalsBatchInput,
 } from '@barbercue/shared';
@@ -46,6 +48,24 @@ export class SiteMetricsController {
     @Body(new ZodValidationPipe(webVitalsBatchSchema)) body: WebVitalsBatchInput,
   ): Promise<void> {
     await this.metrics.recordVitals(body, userAgent);
+  }
+
+  /** One more visit from a search engine: a daily count for each page, nothing about the visitor. */
+  @Public()
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Post(SITE_METRICS_PATHS.searchVisits)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async recordSearchVisit(
+    @Headers('user-agent') userAgent: string | undefined,
+    @Body(new ZodValidationPipe(searchVisitSchema)) body: SearchVisitInput,
+  ): Promise<void> {
+    await this.metrics.recordSearchVisit(body, userAgent);
+  }
+
+  @Roles(Role.PLATFORM_ADMIN, Role.CO_FOUNDER)
+  @Get(SITE_METRICS_PATHS.searchVisits)
+  searchVisits(@Query('days') days?: string) {
+    return this.metrics.searchVisitsReport(Number(days) || 28);
   }
 
   @Roles(Role.PLATFORM_ADMIN, Role.CO_FOUNDER)

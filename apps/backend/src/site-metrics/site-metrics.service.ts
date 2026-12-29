@@ -1,12 +1,23 @@
 import { Injectable } from '@nestjs/common';
 import { createHash } from 'node:crypto';
-import type { WebVitalsBatchInput } from '@barbercue/shared';
+import type {
+  SearchEngine,
+  SearchVisitInput,
+  SearchVisitsDto,
+  WebVitalsBatchInput,
+} from '@barbercue/shared';
 import { PrismaService } from '../prisma/prisma.service';
 
 // Deliberately conservative. We only reject obvious automated agents; a normal privacy-focused
 // browser still counts. This is not identity verification and must never be presented as one.
 const BOT_USER_AGENT =
   /bot|crawler|spider|crawling|headlesschrome|lighthouse|google-inspectiontool|facebookexternalhit|slurp|bingpreview|uptimerobot|monitor/i;
+
+const DAY_MS = 86_400_000;
+/** The day in India, as a date without a time. */
+const istDay = (now: Date) => new Date(new Date(now.getTime() + 330 * 60_000).toISOString().slice(0, 10));
+/** Pages of the team and of shop owners are not visits from a search. */
+const NOT_PUBLIC = /^\/(dashboard|employee|admin|owner|account|login|forgot-password|reset-password)(\/|$)/;
 
 @Injectable()
 export class SiteMetricsService {
@@ -37,6 +48,58 @@ export class SiteMetricsService {
       })),
     });
     return result.count;
+  }
+
+  /** Adds one to today's count (day in India) for this page and search engine. */
+  async recordSearchVisit(input: SearchVisitInput, userAgent?: string, now = new Date()): Promise<boolean> {
+    if (!userAgent || BOT_USER_AGENT.test(userAgent)) return false;
+    const path = normaliseVitalPath(input.path);
+    if (NOT_PUBLIC.test(path)) return false;
+    const key = { day: istDay(now), engine: input.engine, path };
+    await this.prisma.searchVisit.upsert({
+      where: { day_engine_path: key },
+      create: { ...key, visits: 1 },
+      update: { visits: { increment: 1 } },
+    });
+    return true;
+  }
+
+  /** Visits from search engines for the admin panel. Google ads are counted apart from Google. */
+  async searchVisitsReport(days: number, now = new Date()): Promise<SearchVisitsDto> {
+    const d = Math.min(Math.max(Math.trunc(days) || 28, 1), 90);
+    const today = istDay(now);
+    const from = new Date(today.getTime() - (d - 1) * DAY_MS);
+    const weekFrom = new Date(today.getTime() - 6 * DAY_MS);
+    const where = { day: { gte: from } };
+    const [byDay, byEngine, pages, first] = await Promise.all([
+      this.prisma.searchVisit.groupBy({ by: ['day'], where, _sum: { visits: true }, orderBy: { day: 'asc' } }),
+      this.prisma.searchVisit.groupBy({ by: ['engine'], where, _sum: { visits: true }, orderBy: { _sum: { visits: 'desc' } } }),
+      this.prisma.searchVisit.groupBy({
+        by: ['path'],
+        where,
+        _sum: { visits: true },
+        orderBy: [{ _sum: { visits: 'desc' } }, { path: 'asc' }],
+        take: 15,
+      }),
+      this.prisma.searchVisit.aggregate({ _min: { day: true } }),
+    ]);
+    const text = (x: Date) => x.toISOString().slice(0, 10);
+    const count = new Map(byDay.map((x) => [text(x.day), x._sum.visits ?? 0]));
+    const list = Array.from({ length: d }, (_, i) => {
+      const day = text(new Date(from.getTime() + i * DAY_MS));
+      return { day, visits: count.get(day) ?? 0 };
+    });
+    const sum = (rows: typeof list) => rows.reduce((n, x) => n + x.visits, 0);
+    return {
+      days: d,
+      today: count.get(text(today)) ?? 0,
+      week: sum(list.filter((x) => x.day >= text(weekFrom))),
+      total: sum(list),
+      since: first._min.day ? text(first._min.day) : null,
+      byDay: list,
+      byEngine: byEngine.map((x) => ({ engine: x.engine as SearchEngine, visits: x._sum.visits ?? 0 })),
+      pages: pages.map((x) => ({ path: x.path, visits: x._sum.visits ?? 0 })),
+    };
   }
 
   /**

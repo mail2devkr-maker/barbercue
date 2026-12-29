@@ -9,6 +9,7 @@ salon and records the answer. Only the salon's own yes confirms a visit. Nothing
 | --- | --- | --- |
 | `SALON_REQUESTS_ENABLED` | `NEXT_PUBLIC_SALON_DESK_ENABLED` | Admin > Sales > Salon Calls |
 | `SALON_REQUESTS_PUBLIC_ENABLED` (needs the first) | `NEXT_PUBLIC_SALON_REQUESTS_ENABLED` | "More salons nearby" in search, `/ask-salon/:id`, `/account/salon-requests` |
+| `SALON_INFO_PAGES_ENABLED` (needs the first) | `NEXT_PUBLIC_SALON_INFO_ENABLED` | `/salon-info/:slug` for people who come from Google |
 
 Somebody has to call from 10 AM to 7 PM before the customers' side is opened: every request needs a call.
 
@@ -48,7 +49,13 @@ Somebody has to call from 10 AM to 7 PM before the customers' side is opened: ev
   person may record calls. The first OK takes the booking (`takenById`, logged in `sr_takes`) and gets both phone
   numbers; the others see who took it and stop. While no booking waits the laptops are answered without the
   database.
-- Pages are not for search engines.
+- `/ask-salon` pages are not for search engines.
+- `/salon-info` pages are (owner's decision, 29 Dec 2026): one for each salon with at least three services on its own
+  price list. The page says that the salon is not on FastQue and cannot be booked, shows the price list with its date
+  and partner salons within 15 km, and never the phone number or a photo. Google and people get the same page. They are
+  in the sitemap, not in FastQue's search or app. The salon can take its page off there; it is gone within five minutes.
+- `search_visits` counts visits from Google and other search engines for each page and day, without anything about the
+  visitor (admin home, "Visits from Google and other search").
 
 Who may use the calling screen: the same people as Lead Intelligence; a platform viewer can only look.
 
