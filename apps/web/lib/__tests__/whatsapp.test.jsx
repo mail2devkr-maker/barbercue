@@ -3,6 +3,7 @@ import {
   bookingWhatsAppText,
   queueShareWhatsAppText,
   queueTurnWhatsAppText,
+  salonInviteWhatsAppText,
   shopChatWhatsAppText,
   whatsappLink,
   whatsappNumber,
@@ -53,5 +54,17 @@ describe("message text", () => {
     );
     expect(queueShareWhatsAppText({ tokenNumber: 7 })).toBe("I am in the FastQue Live Queue: token #7.");
     expect(shopChatWhatsAppText("Style Hub")).toContain("Hello Style Hub");
+  });
+});
+
+describe("the invitation for a salon that has not joined", () => {
+  it.each(["hi", "hinglish", "en"])("names the salon, asks for the same four things and offers a way out (%s)", (language) => {
+    const text = salonInviteWhatsAppText("Style*  Hub\nNoida", language);
+    expect(text).toContain("*Style Hub Noida*");
+    expect(text).toContain("https://fastque.com");
+    expect(text.match(/^[1-4]\. /gm)).toHaveLength(4);
+    expect(text).toMatch(/"(नहीं|Nahin|No)"/);
+    expect(text.length).toBeLessThan(700);
+    expect(new URL(whatsappLink(text, "+919876543210")).searchParams.get("text")).toBe(text);
   });
 });

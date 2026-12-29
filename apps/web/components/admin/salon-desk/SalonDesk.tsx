@@ -21,6 +21,7 @@ import {
 import { apiFetch } from "../../../lib/api";
 import { fromIst, placeText, rupees, spokenSpan, toIst, toMinute, visitSpan, visitTime } from "../../../lib/salon-requests";
 import { useApi, useRun, when } from "../../../lib/use-api";
+import { SALON_INVITE_LANGUAGES, salonInviteWhatsAppText, whatsappLink, type SalonInviteLanguage } from "../../../lib/whatsapp";
 import ui from "../../owner/owner.module.css";
 import c from "../commerce/admin-commerce.module.css";
 import inv from "../inventory/admin-inventory.module.css";
@@ -207,7 +208,8 @@ function Choices<T extends string>({ all, value, onPick }: { all: Record<T, stri
 }
 
 function Salons({ status, canCall, reload }: { status: SalonListingStatus; canCall: boolean; reload: () => Promise<void> }) {
-  const [f, setF] = useState({ name: "", city: "", locality: "", photos: "" });
+  const [f, setF] = useState({ name: "", city: "", locality: "", photos: "", whatsapp: "" });
+  const [language, setLanguage] = useState<SalonInviteLanguage>("hi");
   const [page, setPage] = useState(1);
   const q = new URLSearchParams({ status, page: String(page), ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)) });
   const { data, error, load } = useApi<{ items: SalonDeskCheckDto[]; total: number }>(`${API}/salons?${q}`);
@@ -217,7 +219,7 @@ function Salons({ status, canCall, reload }: { status: SalonListingStatus; canCa
     const d = new FormData(e.currentTarget);
     setPage(1);
     const t = (k: string) => String(d.get(k) ?? "").trim();
-    setF({ name: t("name"), city: t("city"), locality: t("locality"), photos: t("photos") });
+    setF({ name: t("name"), city: t("city"), locality: t("locality"), photos: t("photos"), whatsapp: t("whatsapp") });
   };
   return (
     <Card title={status === "TO_CHECK" ? "Details not checked" : status === "LISTED" ? "Details checked" : "Not shown"}>
@@ -226,15 +228,26 @@ function Salons({ status, canCall, reload }: { status: SalonListingStatus; canCa
         <label>City<input name="city" maxLength={80} /></label>
         <label>Area or sector<input name="locality" maxLength={120} /></label>
         <label className={s.tick}><input type="checkbox" name="photos" value="1" /> <span>Only with photos</span></label>
+        <label className={s.tick}><input type="checkbox" name="whatsapp" value="0" /> <span>No WhatsApp message yet</span></label>
         <button type="submit" className={btn}>Show</button>
       </form>
       {status !== "HIDDEN" && <p className={ui.hint}>Customers see a salon only when it has a real photo here.</p>}
+      {status !== "HIDDEN" && canCall && (
+        <details className={s.wide}>
+          <summary>WhatsApp message</summary>
+          <div className={s.choices} role="group" aria-label="Language of the message">
+            {(Object.keys(SALON_INVITE_LANGUAGES) as SalonInviteLanguage[]).map((k) => <button key={k} type="button" aria-pressed={language === k} className={language === k ? btnMain : btn} translate="no" onClick={() => setLanguage(k)}>{SALON_INVITE_LANGUAGES[k]}</button>)}
+          </div>
+          <p className={`${s.script} ${s.message}`} translate="no">{salonInviteWhatsAppText("Salon name", language)}</p>
+          <p className={ui.hint}>The WhatsApp button opens this message for the salon; you press Send. Call first and send it to salons that say yes: WhatsApp can block a number that writes to many strangers.</p>
+        </details>
+      )}
       {status === "TO_CHECK" && <p className={ui.hint}>These calls are optional. They add opening hours and prices, and a salon that refuses is not shown any more.</p>}
       {status === "TO_CHECK" && <Script>नमस्ते, मैं FastQue से बोल रहा/रही हूँ। हम ग्राहकों को उनके आसपास के सलून दिखाते हैं, आपका सलून भी। कोई ग्राहक समय माँगे तो हम आपको फ़ोन करके पूछेंगे। इसका कोई पैसा नहीं है। आपका सलून कितने बजे खुलता और बंद होता है? किस दिन छुट्टी रहती है? हेयरकट, शेव, फ़ेशियल जैसी सर्विस के दाम क्या हैं? आप नहीं चाहते तो हम आपका सलून हटा देंगे।</Script>}
       <Problem text={error} />
       {!data && !error && <Loading />}
       {data?.items.length === 0 && <p className={ui.hint}>No salons here.</p>}
-      <ul className={s.list}>{data?.items.map((x) => <SalonRow key={x.prospectId} x={x} canCall={canCall} reload={again} />)}</ul>
+      <ul className={s.list}>{data?.items.map((x) => <SalonRow key={x.prospectId} x={x} canCall={canCall} reload={again} language={language} />)}</ul>
       {data && data.total > 25 && (
         <div className={s.choices}>
           <button type="button" className={btn} disabled={page === 1} onClick={() => setPage(page - 1)}>Previous</button>
@@ -246,7 +259,7 @@ function Salons({ status, canCall, reload }: { status: SalonListingStatus; canCa
   );
 }
 
-function SalonRow({ x, canCall, reload }: { x: SalonDeskCheckDto; canCall: boolean; reload: () => Promise<void> }) {
+function SalonRow({ x, canCall, reload, language }: { x: SalonDeskCheckDto; canCall: boolean; reload: () => Promise<void>; language: SalonInviteLanguage }) {
   const { busy, run, message } = useRun();
   const [open, setOpen] = useState(false);
   const [outcome, setOutcome] = useState<SalonCheckOutcome | "">("");
@@ -270,10 +283,17 @@ function SalonRow({ x, canCall, reload }: { x: SalonDeskCheckDto; canCall: boole
           {x.status !== "HIDDEN" && <p className={x.live ? s.live : ui.hint}>{x.live ? "Customers can see this salon" : x.photos.length ? "Not shown: its name, number or address does not fit" : "Not shown to customers: no photo yet"}</p>}
           <p className={ui.hint} translate="no">{placeText(x)}</p>
           {x.lastOutcome && <p className={ui.hint}><span>Last call:</span> <span>{outcomeText(x.lastOutcome)}</span> <span translate="no">({when(x.lastCallAt)}, {x.calls})</span></p>}
+          {x.whatsapp && <p className={ui.hint}><span>WhatsApp message opened:</span> <span translate="no">{[x.whatsapp.by, when(x.whatsapp.at)].filter(Boolean).join(", ")}</span></p>}
           {x.removalAsked && <p className={c.error}><span>Asked to be removed:</span> <span translate="no">{x.removalAsked}</span></p>}
         </div>
         <Phone n={x.phone || null} />
       </div>
+      {canCall && x.status !== "HIDDEN" && x.phone && (
+        // Landlines have no WhatsApp.
+        /^\+91[6-9]/.test(x.phone)
+          ? <a className={`${btn} ${s.whatsapp}`} href={whatsappLink(salonInviteWhatsAppText(x.name, language), x.phone)} target="_blank" rel="noopener noreferrer" onClick={() => void run(async () => { await send(`salons/${x.prospectId}/whatsapp`); await reload(); })}>{x.whatsapp ? "WhatsApp again" : "WhatsApp message"}</a>
+          : <p className={ui.hint}>Not a mobile number: no WhatsApp</p>
+      )}
       {x.status !== "HIDDEN" && <Photos x={x} canAdd={canCall} reload={reload} />}
       {canCall && x.phone && <button type="button" className={btn} aria-expanded={open} onClick={() => setOpen(!open)}>Record the call</button>}
       {open && (

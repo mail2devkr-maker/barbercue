@@ -51,6 +51,8 @@ export const SALON_CHECK_OUTCOMES = {
   DO_NOT_CALL: 'Never call us',
 } as const;
 export type SalonCheckOutcome = keyof typeof SALON_CHECK_OUTCOMES;
+/** Kept next to the calls: somebody of the team opened the WhatsApp message for the salon. */
+export const SALON_WHATSAPP = 'WHATSAPP';
 
 /** What the team can record after a call about one customer's request. */
 export const SALON_REQUEST_OUTCOMES = {
@@ -300,6 +302,8 @@ export interface SalonDeskCheckDto {
   status: SalonListingStatus;
   hours: SalonHours;
   priceNote: string | null;
+  /** The last time somebody opened the WhatsApp message for this salon, and who. */
+  whatsapp: { at: string; by: string | null } | null;
   photos: SalonDeskPhotoDto[];
   /** Customers can see it. */
   live: boolean;

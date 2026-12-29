@@ -96,3 +96,52 @@ export function shopChatWhatsAppText(salonName?: string | null): string {
   const shop = salonName?.trim();
   return shop ? `Hello ${shop}, I found your shop on FastQue. ` : "Hello, I found your shop on FastQue. ";
 }
+
+export const SALON_INVITE_LANGUAGES = { hi: "हिंदी", hinglish: "Hinglish", en: "English" } as const;
+export type SalonInviteLanguage = keyof typeof SALON_INVITE_LANGUAGES;
+
+/** Our team → a salon that has not joined: who we are, what the salon gets, and what we need from it. */
+export function salonInviteWhatsAppText(salonName: string, language: SalonInviteLanguage): string {
+  const name = `*${salonName.replace(/[*\s]+/g, " ").trim()}*`;
+  if (language === "hi")
+    return `नमस्ते, हम *FastQue* (https://fastque.com) से हैं।
+
+FastQue पर ग्राहक आसपास का सलून ढूँढते हैं, इंतज़ार का समय देखते हैं और बुकिंग करते हैं। इससे आपको नए ग्राहक मिल सकते हैं, और बुकिंग व लाइन फ़ोन से ही संभलती है।
+
+${name} को जोड़ना मुफ़्त है। पहली सर्विस के बाद 45 दिन का फ़्री ट्रायल मिलता है।
+
+बस यह भेज दीजिए:
+1. कितनी कुर्सियाँ हैं
+2. कितना स्टाफ़ है
+3. सर्विस मेन्यू और दाम
+4. सलून की 4-5 फ़ोटो (एक बाहर की)
+
+इन्हें भेजकर आप FastQue पर अपना सलून और फ़ोटो दिखाने की इजाज़त देते हैं। आगे मैसेज नहीं चाहिए तो "नहीं" लिख दीजिए।`;
+  if (language === "hinglish")
+    return `Namaste, hum *FastQue* (https://fastque.com) se hain.
+
+FastQue par customers aas-paas ka salon dhoondhte hain, waiting time dekhte hain aur booking karte hain. Isse aapko naye customers mil sakte hain, aur booking aur line phone se hi manage hoti hai.
+
+${name} ko jodna free hai. Pehli service ke baad 45 din ka free trial milta hai.
+
+Bas yeh bhej dijiye:
+1. Kitni chairs hain
+2. Kitna staff hai
+3. Service menu aur rates
+4. Salon ki 4-5 photos (ek bahar ki)
+
+Inhe bhejkar aap FastQue par apna salon aur photos dikhane ki permission dete hain. Aage message nahin chahiye to "Nahin" likh dijiye.`;
+  return `Hello, we are from *FastQue* (https://fastque.com).
+
+On FastQue, customers find a salon nearby, see the waiting time and book. It can bring you new customers, and you manage bookings and the queue from your phone.
+
+Adding ${name} is free. After the first service you get a 45-day free trial.
+
+Please send us:
+1. How many chairs you have
+2. How many staff you have
+3. Your service menu with prices
+4. 4-5 photos of the salon (one from outside)
+
+By sending them you allow us to show your salon and photos on FastQue. If you do not want more messages, reply "No".`;
+}
