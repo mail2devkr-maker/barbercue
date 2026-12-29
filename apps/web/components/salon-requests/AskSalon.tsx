@@ -7,7 +7,7 @@ import { SALON_REQUEST_DAYS_AHEAD, SALON_SERVICES_MAX, SALON_TIME_PROBLEMS, SALO
 import { apiFetch } from "../../lib/api";
 import { useAuth } from "../../lib/auth-context";
 import { errText, useApi } from "../../lib/use-api";
-import { clock, closedDayNames, fromIst, photosUrl, rupees, toIst } from "../../lib/salon-requests";
+import { clock, closedDayNames, directionsUrl, fromIst, photosUrl, rupees, toIst } from "../../lib/salon-requests";
 import form from "../discovery/salon-enquiry.module.css";
 import s from "./salon-requests.module.css";
 
@@ -22,6 +22,7 @@ export function AskSalon({ id }: { id: string }) {
     <main className={s.page}>
       <h1 translate="no">{x.name}</h1>
       <p className={s.muted} translate="no">{x.addressLine}</p>
+      <div className={s.row}><a className={s.link} href={directionsUrl(x)} target="_blank" rel="noopener noreferrer">Directions</a></div>
       <GooglePhotos salon={x} />
       {(x.hours.openMinute !== null || closed.length > 0 || x.priceNote) && (
         <div className={s.muted}>

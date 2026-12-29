@@ -18,6 +18,9 @@ export const rupees = (n: number, from = false) => `${from ? "from " : ""}₹${n
 /** The salon on Google Maps, with its photos. */
 export const photosUrl = (x: { name: string; addressLine: string | null; city: string | null }) =>
   `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([x.name, x.addressLine ?? x.city].filter(Boolean).join(", "))}`;
+/** Opens the way to the salon in the customer's own Google Maps, from where they are. */
+export const directionsUrl = (x: { name: string; addressLine: string | null; city: string | null; lat: number | null; lng: number | null }) =>
+  `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(x.lat !== null && x.lng !== null ? `${x.lat},${x.lng}` : [x.name, x.addressLine ?? x.city].filter(Boolean).join(", "))}`;
 /** The same time as it is said on the phone, in Hindi. */
 export const spokenTime = (iso: string) =>
   new Date(iso).toLocaleString("hi-IN", { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit", dayPeriod: "short", timeZone: "Asia/Kolkata" });

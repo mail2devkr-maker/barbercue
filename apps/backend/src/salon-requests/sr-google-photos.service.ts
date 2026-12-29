@@ -6,7 +6,8 @@ import { SalonRequestsService } from './salon-requests.service';
 const API = 'https://places.googleapis.com/v1/';
 /** One photo when the page opens, the next ones only when the customer asks for them. */
 const FIRST = 1;
-const MORE = 4;
+/** Google gives ten at most. */
+const MORE = 9;
 const LOOK_AGAIN_MS = 30 * 86_400_000;
 /** About 400 m each way: the salon itself, not a namesake elsewhere. */
 const BOX = 0.004;
