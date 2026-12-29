@@ -13644,6 +13644,8 @@ model SrListing {
   priceNote      String?    @db.VarChar(300)
   agreedAt       DateTime?  @db.Timestamptz(6)
   noCalls        Boolean    @default(false)
+  /// From the all-India list: only admins and co-founders ever see it, customers never.
+  teamOnly       Boolean    @default(false)
   removalAskedAt DateTime?  @db.Timestamptz(6)
   removalReason  String?    @db.VarChar(300)
   createdAt      DateTime   @default(now()) @db.Timestamptz(6)
@@ -13760,6 +13762,27 @@ model SrHooter {
 
   @@index([userId])
   @@map("sr_hooters")
+}
+
+/// Salons all over India from open business lists, for admins and co-founders only. No customer query reads this
+/// table. A salon the team works on moves to li_prospects with sr_listings.teamOnly (docs/salon-requests/).
+model SrIndiaSalon {
+  /// The id in the open list, so loading a list again adds nothing twice.
+  id          String  @id @db.Uuid
+  name        String  @db.VarChar(200)
+  category    String  @db.VarChar(20)
+  phone       String  @db.VarChar(20)
+  addressLine String? @db.VarChar(300)
+  city        String? @db.VarChar(80)
+  state       String? @db.VarChar(40)
+  postalCode  String? @db.VarChar(6)
+  lat         Float   @db.Real
+  lng         Float   @db.Real
+  /// Which load brought it, so that one load can be taken back.
+  batch       String  @db.VarChar(20)
+
+  @@index([state, city])
+  @@map("sr_india_salons")
 }
 
 /// Who pressed OK on the hooter for a booking, and who gave it back.

@@ -59,6 +59,20 @@ Somebody has to call from 10 AM to 7 PM before the customers' side is opened: ev
 
 Who may use the calling screen: the same people as Lead Intelligence; a platform viewer can only look.
 
+## All India, for admins and co-founders only
+
+Salon Calls has the list "All India": salons from open business lists (Overture Maps, OpenStreetMap) that have an
+Indian phone number (owner's decision, 30 Dec 2026). Customers, guests, Google and the rest of the team never see it.
+
+- The list is its own table (`sr_india_salons`). No search, city list, public page, app screen, sitemap, lead score,
+  sales or marketing agent reads it. It is loaded once from a file, not by the daily lead runs.
+- When an admin or co-founder records a call, opens a WhatsApp message or adds a photo, the salon moves to the leads
+  with `sr_listings.teamOnly`. It then stands in the other lists of Salon Calls, for admins and co-founders only, and
+  everything for customers leaves such salons out, also with a photo, a price list or a yes on the phone.
+- A salon whose number joins FastQue is not offered any more. Erasing a lead also takes its number out of this list.
+- `batch` says from which file a salon came. `DELETE FROM "sr_india_salons" WHERE "batch" = '...'` undoes one load;
+  `rollback-india-salons.sql` undoes the whole feature.
+
 ## Not included
 
 Automatic or AI calls, Exotel, SMS or WhatsApp, payments, and the mobile app's own screens.

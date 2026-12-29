@@ -82,6 +82,10 @@ export class LiReportsService {
     const statuses = q.status?.split(',').filter((s) => s in LEAD_STATUSES);
     const and: Prisma.LiProspectWhereInput[] = [
       { status: { in: statuses?.length ? statuses : [...LEAD_OPEN_STATUSES] } },
+      // Salons of the all-India list belong to Salon Calls, for admins and co-founders only.
+      {
+        OR: [{ requestListing: null }, { requestListing: { teamOnly: false } }],
+      },
     ];
     if (q.q) {
       const contains = { contains: q.q, mode: 'insensitive' as const };

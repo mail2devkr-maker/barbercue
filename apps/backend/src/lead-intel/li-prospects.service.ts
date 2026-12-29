@@ -1647,10 +1647,12 @@ export class LiProspectsService {
     });
     if (!p) throw missing();
     const ids = [id, ...p.mergedFrom.map((m) => m.id)];
+    const phones = [p.phone, ...p.otherPhones].filter((x): x is string => !!x);
     const hashes = [
-      ...[p.phone, ...p.otherPhones]
-        .filter((x): x is string => !!x)
-        .map((x) => ({ kind: 'phone', keyHash: suppressionHash('phone', x) })),
+      ...phones.map((x) => ({
+        kind: 'phone',
+        keyHash: suppressionHash('phone', x),
+      })),
       ...p.evidence.map((e) => ({
         kind: 'listing',
         keyHash: suppressionHash('listing', `${e.source}:${e.externalId}`),
@@ -1664,6 +1666,7 @@ export class LiProspectsService {
       this.prisma.liSignal.deleteMany({ where: { prospectId: { in: ids } } }),
       this.prisma.liInbound.deleteMany({ where: { prospectId: { in: ids } } }),
       this.prisma.liProspect.deleteMany({ where: { id: { in: ids } } }),
+      this.prisma.srIndiaSalon.deleteMany({ where: { phone: { in: phones } } }),
       this.prisma.liEvent.create({
         data: {
           type: 'ERASED',

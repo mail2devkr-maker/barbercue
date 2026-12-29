@@ -62,12 +62,16 @@ type Entry = Pick<
   LeadRow,
   'phone' | 'brandKey' | 'addressLine' | 'lat' | 'lng'
 >;
-/** Shown unless the salon refused, asked to be removed, or the number was wrong. */
+/** Not from the all-India list, which only admins and co-founders may see. */
+export const NOT_TEAM_ONLY = {
+  OR: [{ requestListing: null }, { requestListing: { teamOnly: false } }],
+} satisfies Prisma.LiProspectWhereInput;
+/** Shown unless the salon refused, asked to be removed, the number was wrong, or it is for the team only. */
 export const NOT_HIDDEN: Prisma.LiProspectWhereInput = {
   ...USABLE,
   OR: [
     { requestListing: null },
-    { requestListing: { status: { not: 'HIDDEN' } } },
+    { requestListing: { status: { not: 'HIDDEN' }, teamOnly: false } },
   ],
 };
 /** What customers may see: only salons with a real photo (owner's decision, 29 Dec 2026). */
@@ -535,7 +539,12 @@ export class SalonRequestsService {
 
   // ---------- The team's calling screen ----------
 
-  async desk(canCall: boolean, now = new Date()): Promise<SalonDeskDto> {
+  /** `allIndia`: an admin or co-founder, who also sees the salons that are for the team only. */
+  async desk(
+    canCall: boolean,
+    allIndia: boolean,
+    now = new Date(),
+  ): Promise<SalonDeskDto> {
     await this.closeOverdue(now);
     const [rows, leads, partners, hidden, toCheck, asking, confirmed, notDone] =
       await Promise.all([
@@ -559,8 +568,14 @@ export class SalonRequestsService {
           include: leadInclude,
         }),
         this.partnerPhones(),
-        this.prisma.srListing.count({ where: { status: 'HIDDEN' } }),
-        this.toCheck().then((where) => this.prisma.liProspect.count({ where })),
+        this.prisma.srListing.count({
+          where: { status: 'HIDDEN', ...(allIndia ? {} : { teamOnly: false }) },
+        }),
+        this.toCheck().then((where) =>
+          this.prisma.liProspect.count({
+            where: { AND: [where, ...(allIndia ? [] : [NOT_TEAM_ONLY])] },
+          }),
+        ),
         this.prisma.srRequest.count({ where: { status: { in: OPEN } } }),
         this.prisma.srRequest.count({ where: { status: 'CONFIRMED' } }),
         this.prisma.srRequest.count({
@@ -569,6 +584,7 @@ export class SalonRequestsService {
       ]);
     return {
       canCall,
+      allIndia,
       callsOpen: salonCallsOpen(now),
       counts: {
         toCheck,
@@ -610,6 +626,7 @@ export class SalonRequestsService {
       whatsapp?: string;
       page: number;
     },
+    allIndia: boolean,
   ): Promise<{ items: SalonDeskCheckDto[]; total: number }> {
     const where: Prisma.LiProspectWhereInput = {
       ...(status === 'TO_CHECK'
@@ -625,18 +642,23 @@ export class SalonRequestsService {
         ? { name: { contains: q.name, mode: 'insensitive' as const } }
         : {}),
       ...(q.photos ? { ownPhotos: { some: {} } } : {}),
-      ...(q.whatsapp
-        ? {
-            AND: {
-              OR: [
-                { requestListing: null },
-                {
-                  requestListing: { calls: { none: { outcome: SALON_WHATSAPP } } },
-                },
-              ],
-            },
-          }
-        : {}),
+      AND: [
+        ...(allIndia ? [] : [NOT_TEAM_ONLY]),
+        ...(q.whatsapp
+          ? [
+              {
+                OR: [
+                  { requestListing: null },
+                  {
+                    requestListing: {
+                      calls: { none: { outcome: SALON_WHATSAPP } },
+                    },
+                  },
+                ],
+              },
+            ]
+          : []),
+      ],
     };
     const [rows, total, partners] = await Promise.all([
       this.prisma.liProspect.findMany({
@@ -702,7 +724,9 @@ export class SalonRequestsService {
           live:
             p.ownPhotos.length > 0 &&
             l?.status !== 'HIDDEN' &&
+            !l?.teamOnly &&
             this.fits(p, partners),
+          teamOnly: l?.teamOnly ?? false,
         };
       }),
     };
@@ -1008,12 +1032,13 @@ export class SalonRequestsService {
 
   /**
    * The lists of businesses also hold clinics, academies, foreign numbers and doubles. The team's list
-   * leaves out what a customer would never be shown; those leads stay under Lead Intelligence.
+   * leaves out what a customer would never be shown; those leads stay under Lead Intelligence. Salons of
+   * the all-India list were checked before they were loaded.
    */
   private async notSalons(): Promise<string[]> {
     const [state, partners] = await Promise.all([
       this.prisma.liProspect.aggregate({
-        where: USABLE,
+        where: { ...USABLE, ...NOT_TEAM_ONLY },
         _count: { _all: true },
         _max: { updatedAt: true },
       }),
@@ -1026,7 +1051,7 @@ export class SalonRequestsService {
     ].join();
     if (key !== this.others.key) {
       const rows = await this.prisma.liProspect.findMany({
-        where: USABLE,
+        where: { ...USABLE, ...NOT_TEAM_ONLY },
         select: {
           id: true,
           name: true,
