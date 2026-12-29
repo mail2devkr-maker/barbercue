@@ -89,7 +89,7 @@ const Km = ({ text }: { text: string }) => {
 /** Some addresses are only a shop number: the area and city are added then. */
 export const spotOf = (s: Pick<SalonListingDto, 'addressLine' | 'locality' | 'city'>): string => { const line = s.addressLine ?? ''; return line.length >= 12 ? line : [line, s.locality, s.city].filter(Boolean).join(', '); };
 
-/** A salon that has not joined: we phone it, so there is no wait to show. */
+/** A salon that has not joined: there is no wait to show. */
 export function AskStop({ salon, last }: { salon: SalonListingDto; last: boolean }) {
   const look = useLook();
   const { say } = useSay();
@@ -98,10 +98,10 @@ export function AskStop({ salon, last }: { salon: SalonListingDto; last: boolean
   const far = km ? say(`${km} away`, `${km} दूर`) : null;
   // An older server does not send a price.
   const price = salon.minPrice ? say(`Prices from ₹${salon.minPrice.toLocaleString('en-IN')}`, `दाम ₹${salon.minPrice.toLocaleString('en-IN')} से`) : null;
-  const act = say('Ask for a time', 'समय माँगें');
+  const act = say('Request booking', 'बुकिंग रिक्वेस्ट करें');
   return (
     <Tap onPress={() => go(`/ask-salon/${salon.id}`)} label={[salon.name, say('Non-partner salon', 'नॉन-पार्टनर सैलून'), far, price, spotOf(salon), act].filter(Boolean).join(', ')} style={{ flexDirection: 'row', gap: 14, minHeight: 142 }}>
-      <View style={{ width: 62, alignItems: 'flex-end', paddingTop: 8 }}><Icon name="phone" size={24} color={look.mut} /></View>
+      <View style={{ width: 62, alignItems: 'flex-end', paddingTop: 8 }}><Icon name="cal" size={24} color={look.mut} /></View>
       <View style={{ width: 4, backgroundColor: look.line, borderBottomLeftRadius: last ? 2 : 0, borderBottomRightRadius: last ? 2 : 0 }}>
         <View style={{ position: 'absolute', left: -8, top: 10, width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: look.mut, backgroundColor: look.bg }} />
       </View>

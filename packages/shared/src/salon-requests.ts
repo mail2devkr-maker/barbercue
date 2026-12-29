@@ -106,7 +106,7 @@ export function salonTimeProblem(at: Date, now: Date, h: SalonHours): 'TOO_SOON'
   return null;
 }
 export const SALON_TIME_PROBLEMS = {
-  TOO_SOON: 'Please choose a later time, so that we can reach the salon by phone first.',
+  TOO_SOON: 'Please choose a later time.',
   TOO_FAR: `Please choose a time in the next ${SALON_REQUEST_DAYS_AHEAD} days.`,
   CLOSED_DAY: 'The salon is closed on that day.',
   CLOSED_HOURS: 'The salon is closed at that time.',
@@ -213,6 +213,20 @@ export const salonRequestCallSchema = z
   .refine((v) => (v.outcome === 'OTHER_TIME') === (v.otherTime !== null), 'Give the other time the salon offers.')
   .refine((v) => v.visitAt === null || v.outcome === 'YES', 'An exact time goes with a yes only.');
 export type SalonRequestCallInput = z.infer<typeof salonRequestCallSchema>;
+
+/** A photo as Google gives it now. It is shown with its author and "Google Maps", and never kept. */
+export interface SalonPhotoDto {
+  url: string;
+  width: number | null;
+  height: number | null;
+  author: string | null;
+  authorUrl: string | null;
+}
+/** `more`: how many further photos can be asked for. */
+export interface SalonPhotosDto {
+  photos: SalonPhotoDto[];
+  more: number;
+}
 
 export interface SalonListingDto {
   id: string;

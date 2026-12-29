@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { SALON_REQUEST_DAYS_AHEAD, SALON_SERVICES_MAX, SALON_TIME_PROBLEMS, SALON_WINDOW_TEXT, earliestSalonRequest, indianPhone, salonTimeProblem, salonWindowProblem, type SalonMenuItemDto, type SalonListingDto, type SalonRequestDto } from "@barbercue/shared";
+import { SALON_REQUEST_DAYS_AHEAD, SALON_SERVICES_MAX, SALON_TIME_PROBLEMS, SALON_WINDOW_TEXT, earliestSalonRequest, indianPhone, salonTimeProblem, salonWindowProblem, type SalonMenuItemDto, type SalonListingDto, type SalonPhotosDto, type SalonRequestDto } from "@barbercue/shared";
 import { apiFetch } from "../../lib/api";
 import { useAuth } from "../../lib/auth-context";
 import { errText, useApi } from "../../lib/use-api";
@@ -22,13 +22,12 @@ export function AskSalon({ id }: { id: string }) {
     <main className={s.page}>
       <h1 translate="no">{x.name}</h1>
       <p className={s.muted} translate="no">{x.addressLine}</p>
-      <div className={s.row}><a className={s.link} href={photosUrl(x)} target="_blank" rel="noopener noreferrer">See photos on Google Maps</a></div>
-      <p className={s.note}>This salon is not a FastQue partner yet. We call the salon, ask for your time and tell you its answer. Your visit is booked only when the salon says yes.</p>
+      <GooglePhotos salon={x} />
       {(x.hours.openMinute !== null || closed.length > 0 || x.priceNote) && (
         <div className={s.muted}>
           {x.hours.openMinute !== null && x.hours.closeMinute !== null && <p><span>Open</span> <span translate="no">{clock(x.hours.openMinute)} – {clock(x.hours.closeMinute)}</span></p>}
           {closed.length > 0 && <p><span>Closed on</span> {closed.map((d) => <span key={d}>{d} </span>)}</p>}
-          {x.priceNote && <p><span>Prices told by the salon:</span> <span translate="no">{x.priceNote}</span></p>}
+          {x.priceNote && <p><span>Price:</span> <span translate="no">{x.priceNote}</span></p>}
         </div>
       )}
       <AskForm salon={x} />
@@ -39,6 +38,36 @@ export function AskSalon({ id }: { id: string }) {
       </details>
       <p><small translate="no">Map data © OpenStreetMap contributors</small></p>
     </main>
+  );
+}
+
+/** Photos from Google, each with its author. Without any, a link to the salon on Google Maps. */
+function GooglePhotos({ salon }: { salon: SalonListingDto }) {
+  const [all, setAll] = useState(false);
+  const path = `salon-requests/salons/${encodeURIComponent(salon.id)}/photos`;
+  const first = useApi<SalonPhotosDto>(path);
+  const rest = useApi<SalonPhotosDto>(all ? `${path}?more=1` : null);
+  const photos = [...(first.data?.photos ?? []), ...(rest.data?.photos ?? [])];
+  const link = photosUrl(salon);
+  if (!first.data && !first.error) return <div className={s.waiting} role="status" aria-label="Loading photos" />;
+  if (!photos.length) return <div className={s.row}><a className={s.link} href={link} target="_blank" rel="noopener noreferrer">See photos on Google Maps</a></div>;
+  return (
+    <section className={s.photos} aria-label="Photos">
+      <div className={s.strip}>
+        {photos.map((p) => (
+          <figure key={p.url}>
+            {/* Google's own address: the picture may not be stored or resized by us. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={p.url} alt={salon.name} width={p.width ?? undefined} height={p.height ?? undefined} referrerPolicy="no-referrer" />
+            {p.author && <figcaption><span>Photo:</span> {p.authorUrl ? <a href={p.authorUrl} target="_blank" rel="noopener noreferrer" translate="no">{p.author}</a> : <span translate="no">{p.author}</span>}</figcaption>}
+          </figure>
+        ))}
+      </div>
+      <div className={s.row}>
+        {!all && first.data!.more > 0 && <button type="button" className={s.link} onClick={() => setAll(true)}>More photos</button>}
+        <a className={s.google} href={link} target="_blank" rel="noopener noreferrer" translate="no">Google Maps</a>
+      </div>
+    </section>
   );
 }
 
@@ -54,7 +83,7 @@ function AskForm({ salon }: { salon: SalonListingDto }) {
   const menu = salon.menu ?? [];
   const [picked, setPicked] = useState<string[]>([]);
   const [service] = useState(() => new URLSearchParams(window.location.search).get("service")?.slice(0, 120) ?? "");
-  if (!user) return <div className={s.row}><Link className={`${s.link} ${s.main}`} href={`/login?next=${encodeURIComponent(path)}`}>Sign in to ask for a time</Link></div>;
+  if (!user) return <div className={s.row}><Link className={`${s.link} ${s.main}`} href={`/login?next=${encodeURIComponent(path)}`}>Sign in to request booking</Link></div>;
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (busy) return;
@@ -80,25 +109,24 @@ function AskForm({ salon }: { salon: SalonListingDto }) {
   };
   return (
     <form className={form.form} onSubmit={(e) => void submit(e)}>
-      {menu.length > 0 ? <PickServices menu={menu} checkedAt={salon.menuCheckedAt ?? null} picked={picked} onChange={setPicked} /> : <label className={form.wide}>Which service?<input name="service" list="np-services" defaultValue={service} required minLength={2} maxLength={120} autoComplete="off" /></label>}
-      {menu.length === 0 && <p className={`${form.wide} ${s.note}`}>We do not know this salon&apos;s prices yet. We ask for the price on the phone and tell you with the answer. You can cancel free of charge if it does not suit you.</p>}
+      {menu.length > 0 ? <PickServices menu={menu} picked={picked} onChange={setPicked} /> : <label className={form.wide}>Which service?<input name="service" list="np-services" defaultValue={service} required minLength={2} maxLength={120} autoComplete="off" /></label>}
+      {menu.length === 0 && <p className={`${form.wide} ${s.note}`}>The price is shown when the booking is confirmed.</p>}
       <datalist id="np-services">{SERVICES.map((x) => <option key={x} value={x} />)}</datalist>
       <label>Day<input name="date" type="date" required min={first[0]} max={last[0]} defaultValue={first[0]} /></label>
       <label>Earliest time<input name="time" type="time" required step={900} /></label>
       <label>Latest time<input name="until" type="time" required step={900} /></label>
-      <p className={`${form.wide} ${s.muted}`}>Choose from half an hour to four hours. The salon tells us the exact time in between.</p>
+      <p className={`${form.wide} ${s.muted}`}>Choose from half an hour to four hours.</p>
       <label>Your name<input name="name" required minLength={2} maxLength={80} autoComplete="name" defaultValue={user.displayName ?? ""} /></label>
       <label>Your mobile number<input name="phone" type="tel" inputMode="tel" required maxLength={20} autoComplete="tel" defaultValue={user.phone ?? ""} /></label>
       <label className={form.wide}>Anything the salon should know?<input name="note" maxLength={300} /></label>
-      <p className={`${form.wide} ${s.muted}`}>We call or message you on this number with the answer. The salon hears only your first name, the service and the time, never your number. You pay nothing now.</p>
       {error && <p className={`${form.wide} ${s.error}`} role="alert">{error}</p>}
-      <button type="submit" disabled={busy}>{busy ? "Sending…" : "Ask for this time"}</button>
+      <button type="submit" disabled={busy}>{busy ? "Sending…" : "Request booking"}</button>
     </form>
   );
 }
 
 /** A dropdown of the salon's own services with prices; each choice moves to the list below it. */
-function PickServices({ menu, checkedAt, picked, onChange }: { menu: SalonMenuItemDto[]; checkedAt: string | null; picked: string[]; onChange: (ids: string[]) => void }) {
+function PickServices({ menu, picked, onChange }: { menu: SalonMenuItemDto[]; picked: string[]; onChange: (ids: string[]) => void }) {
   const groups = [...new Set(menu.map((m) => m.group))];
   const chosen = picked.map((id) => menu.find((m) => m.id === id)).filter((m) => m !== undefined);
   const total = chosen.reduce((n, m) => n + m.price, 0);
@@ -117,7 +145,7 @@ function PickServices({ menu, checkedAt, picked, onChange }: { menu: SalonMenuIt
           <li><strong>Total</strong> <strong>{rupees(total, chosen.some((m) => m.from))}</strong></li>
         </ul>
       )}
-      <p className={s.muted}><span>Prices as the salon shows or told them. The salon confirms the price when we call.</span>{checkedAt && <> <span>Checked on</span> <span translate="no">{new Date(checkedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })}</span></>}</p>
+      <p className={s.muted}>The final price is shown when the booking is confirmed.</p>
     </div>
   );
 }

@@ -11769,6 +11769,7 @@ model LiProspect {
   duplicateA LiDuplicate[] @relation("LiDupA")
   duplicateB LiDuplicate[] @relation("LiDupB")
   requestListing SrListing?
+  googlePlace    SrGooglePlace?
   menu SrService[]
 
   @@index([status, score, fit])
@@ -13647,6 +13648,25 @@ model SrService {
 
   @@index([prospectId, position])
   @@map("sr_services")
+}
+
+/// Google's id of a salon that has not joined, the only thing Google lets others keep. Null: not found.
+model SrGooglePlace {
+  prospectId String     @id @db.Uuid
+  prospect   LiProspect @relation(fields: [prospectId], references: [id], onDelete: Cascade)
+  placeId    String?    @db.VarChar(300)
+  checkedAt  DateTime   @default(now()) @db.Timestamptz(6)
+
+  @@map("sr_google_places")
+}
+
+/// Calls made to Google on one day in India, so that the free amount is never passed.
+model SrGoogleUse {
+  day      DateTime @id @db.Date
+  photos   Int      @default(0)
+  searches Int      @default(0)
+
+  @@map("sr_google_use")
 }
 
 /// Status: ASKING, OTHER_TIME (the salon offered one), CONFIRMED, DECLINED, NO_REPLY, CANCELLED.

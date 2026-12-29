@@ -3,7 +3,7 @@ import { formatDistance, type SalonListingDto } from "@barbercue/shared";
 import { photosUrl } from "../../lib/salon-requests";
 import s from "./salon-requests.module.css";
 
-/** A salon that has not joined, between the partners in search. Its own page explains that we phone it. */
+/** A salon that has not joined, between the partners in search. */
 export function NonPartnerCard({ salon }: { salon: SalonListingDto }) {
   return (
     <article className={`${s.card} ${s.result}`} aria-labelledby={`salon-${salon.id}`}>
@@ -16,7 +16,7 @@ export function NonPartnerCard({ salon }: { salon: SalonListingDto }) {
       </div>
       <div className={s.row}>
         <a className={s.link} href={photosUrl(salon)} target="_blank" rel="noopener noreferrer">See photos</a>
-        <Link className={s.link} href={`/ask-salon/${salon.id}`}>Ask for a time</Link>
+        <Link className={s.link} href={`/ask-salon/${salon.id}`}>Request booking</Link>
       </div>
     </article>
   );

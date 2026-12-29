@@ -15,7 +15,7 @@ export const visitSpan = (r: { wantedAt: string; wantedUntil: string | null }) =
 /** "मंगलवार, 5 जनवरी, शाम 4:00 बजे से शाम 6:00 बजे के बीच" */
 export const spokenSpan = (r: { wantedAt: string; wantedUntil: string | null }) => (r.wantedUntil ? `${spokenTime(r.wantedAt)} से ${hourText(r.wantedUntil, "hi-IN")} के बीच` : spokenTime(r.wantedAt));
 export const rupees = (n: number, from = false) => `${from ? "from " : ""}₹${n.toLocaleString("en-IN")}`;
-/** Google Maps shows visitors' photos of the salon; FastQue does not copy them. */
+/** The salon on Google Maps, with its photos. */
 export const photosUrl = (x: { name: string; addressLine: string | null; city: string | null }) =>
   `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([x.name, x.addressLine ?? x.city].filter(Boolean).join(", "))}`;
 /** The same time as it is said on the phone, in Hindi. */
@@ -36,12 +36,12 @@ export const toIst = (d: Date): [string, string] => {
 export const toMinute = (t: string): number | null => (/^\d\d:\d\d$/.test(t) ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3)) : null);
 
 export const REQUEST_STATUS: Record<SalonRequestStatus, { label: string; tone: "ok" | "wait" | "off"; help: string }> = {
-  ASKING: { label: "Asking the salon", tone: "wait", help: "Your visit is not booked yet. We are calling the salon and will tell you its answer." },
-  OTHER_TIME: { label: "Another time offered", tone: "wait", help: "The salon cannot take your time and offers another one." },
-  CONFIRMED: { label: "The salon said yes", tone: "ok", help: "The salon expects you at this time. You pay at the salon." },
-  DECLINED: { label: "Not possible", tone: "off", help: "The salon cannot take this visit. Please choose another salon." },
-  NO_REPLY: { label: "Salon not reached", tone: "off", help: "We could not reach the salon in time. Your visit is not booked." },
-  CANCELLED: { label: "Cancelled", tone: "off", help: "You cancelled this request." },
+  ASKING: { label: "Waiting for confirmation", tone: "wait", help: "" },
+  OTHER_TIME: { label: "Another time offered", tone: "wait", help: "" },
+  CONFIRMED: { label: "Confirmed", tone: "ok", help: "You pay at the salon." },
+  DECLINED: { label: "Not available", tone: "off", help: "Please choose another salon." },
+  NO_REPLY: { label: "Not available", tone: "off", help: "Please choose another salon." },
+  CANCELLED: { label: "Cancelled", tone: "off", help: "" },
 };
 /** Address, sector and city, without repeating what the address already says. */
 export const placeText = (x: { addressLine: string | null; locality: string | null; city: string | null }) => {

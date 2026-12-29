@@ -958,20 +958,20 @@ export class SalonRequestsService {
     const time = r.status === 'OTHER_TIME' ? istText(r.otherTime!) : whenText(r);
     const words: Partial<Record<SalonRequestStatus, [string, string]>> = {
       CONFIRMED: [
-        `${r.salonName} said yes`,
-        `${r.service}, ${time}.${r.priceNote ? ` Price told by the salon: ${r.priceNote}` : ''}`,
+        `Booking confirmed: ${r.salonName}`,
+        `${r.service}, ${time}.${r.priceNote ? ` Price: ${r.priceNote}` : ''}`,
       ],
       OTHER_TIME: [
         `${r.salonName} offers another time`,
         `${time}. Open the request to accept or cancel.`,
       ],
       DECLINED: [
-        `${r.salonName} cannot take this visit`,
+        `${r.salonName} is not available`,
         'Open the request to see other salons nearby.',
       ],
       NO_REPLY: [
-        `We could not reach ${r.salonName}`,
-        'Your visit is not booked. Open the request to see other salons nearby.',
+        `${r.salonName} is not available`,
+        'Open the request to see other salons nearby.',
       ],
     };
     const w = words[r.status as SalonRequestStatus];
