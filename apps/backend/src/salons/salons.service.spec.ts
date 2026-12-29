@@ -1889,7 +1889,10 @@ describe('SalonsService', () => {
       ]);
       const result = await service.listOwned('owner-1');
       expect(prisma.salon.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { ownerUserId: 'owner-1' } }),
+        expect.objectContaining({
+          // A deleted shop is not listed any more.
+          where: { ownerUserId: 'owner-1', deletedAt: null },
+        }),
       );
       expect(result).toEqual([
         {
@@ -1997,6 +2000,8 @@ describe('SalonsService', () => {
         where: {
           userId: 'user-1',
           salonId: { not: null },
+          // A deleted shop is not offered to its owner or staff any more.
+          salon: { deletedAt: null },
           role: { in: ['SALON_STAFF', 'SALON_OWNER'] },
         },
         include: { salon: true },
