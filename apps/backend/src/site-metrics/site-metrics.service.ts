@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import type {
+  AppPhoneInput,
+  AppPhonesDto,
   SearchEngine,
   SearchVisitInput,
   SearchVisitsDto,
@@ -99,6 +101,36 @@ export class SiteMetricsService {
       byDay: list,
       byEngine: byEngine.map((x) => ({ engine: x.engine as SearchEngine, visits: x._sum.visits ?? 0 })),
       pages: pages.map((x) => ({ path: x.path, visits: x._sum.visits ?? 0 })),
+    };
+  }
+
+  async recordAppPhone({ platform }: AppPhoneInput, now = new Date()): Promise<void> {
+    const key = { day: istDay(now), platform };
+    await this.prisma.appPhone.upsert({
+      where: { day_platform: key },
+      create: { ...key, phones: 1 },
+      update: { phones: { increment: 1 } },
+    });
+  }
+
+  /** On how many phones the app was opened, for the admin panel. At most two rows for each day. */
+  async appPhonesReport(now = new Date()): Promise<AppPhonesDto> {
+    const rows = await this.prisma.appPhone.findMany({ orderBy: { day: 'asc' } });
+    const today = istDay(now).getTime();
+    const count = (from: number, to: number, platform?: string) =>
+      rows
+        .filter((r) => r.day.getTime() >= from && r.day.getTime() <= to && (!platform || r.platform === platform))
+        .reduce((n, r) => n + r.phones, 0);
+    return {
+      since: rows[0]?.day.toISOString().slice(0, 10) ?? null,
+      android: count(0, today, 'android'),
+      ios: count(0, today, 'ios'),
+      today: count(today, today),
+      week: count(today - 6 * DAY_MS, today),
+      byDay: Array.from({ length: 28 }, (_, i) => {
+        const day = today - (27 - i) * DAY_MS;
+        return { day: new Date(day).toISOString().slice(0, 10), android: count(day, day, 'android'), ios: count(day, day, 'ios') };
+      }),
     };
   }
 

@@ -28,6 +28,7 @@ function ThemedStatusBar() {
   // status bar icons are always light there.
   return <StatusBar style={status === 'authenticated' ? 'light' : themed} />;
 }
+import { countPhone } from './lib/count-phone';
 import { hasIntroPlayed, markIntroPlayed } from './lib/startup-intro';
 import { color } from './lib/theme';
 import { OfflineBanner } from './components/OfflineBanner';
@@ -152,6 +153,11 @@ export default function App() {
   // below: the video needs no custom font, so gating it on font-load would only delay "immediately
   // transition into the intro" for no reason.
   const [introDone, setIntroDone] = useState(hasIntroPlayed());
+
+  // After the first screen, so it never slows the start.
+  useEffect(() => {
+    if (introDone) void countPhone();
+  }, [introDone]);
 
   function finishIntro(): void {
     markIntroPlayed();

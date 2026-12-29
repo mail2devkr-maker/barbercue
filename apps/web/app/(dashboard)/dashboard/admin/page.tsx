@@ -8,6 +8,7 @@ import { Button, LinkButton } from "../../../../components/ui/Button";
 import { ShopActivityPanel } from "../../../../components/admin/ShopActivityPanel";
 import { OwnerResetLinkButton } from "../../../../components/admin/shops/OwnerResetLinkButton";
 import { ShopDeletionQueue } from "../../../../components/admin/shops/ShopDeletionQueue";
+import { AppPhonesPanel } from "../../../../components/admin/visitor-intel/AppPhonesPanel";
 import { SearchVisitsPanel } from "../../../../components/admin/visitor-intel/SearchVisitsPanel";
 import { WebVitalsPanel } from "../../../../components/admin/visitor-intel/WebVitalsPanel";
 import styles from "./admin.module.css";
@@ -321,6 +322,7 @@ Why should this shop be deleted? (The FastQue review team confirms or cancels; a
             {data.premiumSubscriptions.length === 0 && <p className={styles.empty}>No Premium subscriptions recorded.</p>}
           </section>
 
+          {(superAdmin || coFounder) && <AppPhonesPanel />}
           {(superAdmin || coFounder) && <SearchVisitsPanel />}
           {(superAdmin || coFounder) && <WebVitalsPanel />}
 

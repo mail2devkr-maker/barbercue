@@ -3705,6 +3705,16 @@ model SearchVisit {
   @@map("search_visits")
 }
 
+/// On how many phones the app was opened for the first time on one day in India. Holds nothing about them.
+model AppPhone {
+  day      DateTime @db.Date
+  platform String   @db.VarChar(10)
+  phones   Int      @default(0)
+
+  @@id([day, platform])
+  @@map("app_phones")
+}
+
 // AI Style Gallery (owner request, 8 Dec). A hair/beard look picture the customer made with Google
 // AI Mode on their own device and brought back into their account. Private: stored in private
 // object storage (never a public URL) and readable only by the customer, and by the staff of a
