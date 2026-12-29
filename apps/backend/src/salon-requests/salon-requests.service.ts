@@ -58,6 +58,10 @@ export const leadInclude = {
   menu: { orderBy: [{ position: 'asc' as const }, { name: 'asc' as const }] },
 } satisfies Prisma.LiProspectInclude;
 export type LeadRow = Prisma.LiProspectGetPayload<{ include: typeof leadInclude }>;
+type Entry = Pick<
+  LeadRow,
+  'phone' | 'brandKey' | 'addressLine' | 'lat' | 'lng'
+>;
 /** Shown unless the salon refused, asked to be removed, or the number was wrong. */
 export const NOT_HIDDEN: Prisma.LiProspectWhereInput = {
   ...USABLE,
@@ -74,7 +78,7 @@ const SHOWN: Prisma.LiProspectWhereInput = {
 /** The last ten digits, the same however the number was typed. */
 const digits = (phone: string | null) =>
   (phone ?? '').replace(/\D/g, '').slice(-10);
-/** Two entries of one outlet: same brand and number, almost the same place. */
+/** Two entries of one outlet: same number and brand, almost the same place. */
 const DOUBLE_KM = 0.3;
 const ALTERNATIVES_KM = 10;
 /** How far "near me" looks when no distance is chosen. */
@@ -114,6 +118,15 @@ export const fullAddress = (p: {
   }
   return parts.join(', ');
 };
+/** Written alike, or one is the start of the other. A short one ("12") must be the same. */
+const sameAddress = (a: string | null, b: string | null): boolean => {
+  const [x, y] = [flat(a ?? ''), flat(b ?? '')].sort(
+    (m, n) => m.length - n.length,
+  );
+  // "Sector 1" is not the start of "Sector 104".
+  const cut = !/\d$/.test(x) || !/\d/.test(y.charAt(x.length));
+  return x !== '' && (x === y || (x.length > 5 && y.startsWith(x) && cut));
+};
 export const area = (p: { locality: string | null; city: string | null }) =>
   [p.locality, p.city].filter(Boolean).join(', ').slice(0, 200) || null;
 export const hours = (
@@ -148,7 +161,7 @@ export const requestDto = (r: SrRequest): SalonRequestDto => ({
 export class SalonRequestsService {
   private readonly logger = new Logger(SalonRequestsService.name);
   private readonly gate = new IdleGate();
-  /** Leads that are not salons, kept until a lead or a partner's number changes. */
+  /** Leads that are no salon or a double, kept until a lead or a partner's number changes. */
   private others: { key: string; ids: string[] } = { key: '', ids: [] };
 
   constructor(
@@ -196,14 +209,10 @@ export class SalonRequestsService {
       }),
       this.partnerPhones(),
     ]);
-    const seen = new Map<string, LeadRow[]>();
+    const seen = new Map<string, Entry[]>();
     const out: SalonListingDto[] = [];
     for (const p of rows) {
-      if (!this.fits(p, partners)) continue;
-      const key = `${p.brandKey}:${digits(p.phone)}`;
-      const twins = seen.get(key) ?? [];
-      if (twins.some((o) => this.sameSpot(o, p))) continue;
-      seen.set(key, [...twins, p]);
+      if (!this.fits(p, partners) || this.double(seen, p)) continue;
       out.push(this.listingDto(p, at));
     }
     if (near) out.sort((a, b) => (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9));
@@ -998,8 +1007,8 @@ export class SalonRequestsService {
   }
 
   /**
-   * The lists of businesses also hold clinics, academies and foreign numbers. The team's list leaves out
-   * what a customer would never be shown; those leads stay under Lead Intelligence.
+   * The lists of businesses also hold clinics, academies, foreign numbers and doubles. The team's list
+   * leaves out what a customer would never be shown; those leads stay under Lead Intelligence.
    */
   private async notSalons(): Promise<string[]> {
     const [state, partners] = await Promise.all([
@@ -1018,12 +1027,29 @@ export class SalonRequestsService {
     if (key !== this.others.key) {
       const rows = await this.prisma.liProspect.findMany({
         where: USABLE,
-        select: { id: true, name: true, phone: true, addressLine: true },
+        select: {
+          id: true,
+          name: true,
+          phone: true,
+          brandKey: true,
+          addressLine: true,
+          lat: true,
+          lng: true,
+          requestListing: { select: { id: true } },
+        },
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
       });
+      // Of a double, the entry the team has worked on stays: it holds the salon's answer.
+      rows.sort((a, b) => +!a.requestListing - +!b.requestListing);
+      const seen = new Map<string, Entry[]>();
       this.others = {
         key,
         ids: rows
-          .filter((p) => !this.fits({ ...p, requestListing: null }, partners))
+          .filter(
+            (p) =>
+              !this.fits({ ...p, requestListing: null }, partners) ||
+              this.double(seen, p),
+          )
           .map((p) => p.id),
       };
     }
@@ -1052,7 +1078,22 @@ export class SalonRequestsService {
     );
   }
 
-  private sameSpot(a: LeadRow, b: LeadRow): boolean {
+  /** True for another entry of a shop in `seen`; otherwise it is added there. */
+  private double(seen: Map<string, Entry[]>, p: Entry): boolean {
+    const had = seen.get(digits(p.phone)) ?? [];
+    if (
+      had.some(
+        (o) =>
+          sameAddress(o.addressLine, p.addressLine) ||
+          (o.brandKey === p.brandKey && this.sameSpot(o, p)),
+      )
+    )
+      return true;
+    seen.set(digits(p.phone), [...had, p]);
+    return false;
+  }
+
+  private sameSpot(a: Entry, b: Entry): boolean {
     if (a.lat === null || a.lng === null || b.lat === null || b.lng === null)
       return a.addressLine === b.addressLine;
     return haversineDistanceKm(a.lat, a.lng, b.lat, b.lng) <= DOUBLE_KM;

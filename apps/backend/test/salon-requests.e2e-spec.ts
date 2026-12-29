@@ -300,6 +300,49 @@ maybe('Salons that have not joined FastQue (e2e, disposable database)', () => {
     });
     expect(await list()).toEqual(['Alpha', 'Beta', 'Gamma', 'Glow']);
     expect(await waiting()).toBe(before + 1);
+    // Doubles: the same number and address, whatever the name or the point on the map. The entry the
+    // team has worked on stays. Another branch with the same number is no double.
+    const main = await db.liProspect.findUniqueOrThrow({
+      where: { id: lead.Glow },
+    });
+    const entry = (name: string, addressLine: string | null) =>
+      db.liProspect.create({
+        data: {
+          name: `${name} Salon ${run}`,
+          nameKey: `${name} ${run}`.toLowerCase(),
+          brandKey: `${name} ${run}`.toLowerCase(),
+          category: 'UNISEX_SALON',
+          phone: main.phone,
+          city,
+          lat: 12.5,
+          lng: 95,
+          addressLine,
+        },
+      });
+    await db.liProspect.update({
+      where: { id: main.id },
+      data: { addressLine: 'Shop 5, Sector 1' },
+    });
+    const more = [
+      await entry('Copy', 'SHOP 5 sector-1, near the temple'),
+      await entry('Branch', 'Shop 5, Sector 104'),
+      await entry('Nowhere', null),
+    ];
+    expect(await list()).toEqual(
+      ['Alpha', 'Beta', 'Gamma', 'Branch', 'Copy', 'Nowhere'].sort(),
+    );
+    await db.srListing.create({ data: { prospectId: main.id } });
+    await db.liProspect.update({
+      where: { id: more[2].id },
+      data: { addressLine: 'Shop 7' },
+    });
+    expect(await list()).toEqual(
+      ['Alpha', 'Beta', 'Gamma', 'Branch', 'Glow', 'Nowhere'].sort(),
+    );
+    await db.srListing.delete({ where: { prospectId: main.id } });
+    await db.liProspect.deleteMany({
+      where: { id: { in: more.map((m) => m.id) } },
+    });
     // A clinic that asks to be removed must still reach the team.
     await db.srListing.create({
       data: { prospectId: lead.Doctor, removalAskedAt: new Date() },
