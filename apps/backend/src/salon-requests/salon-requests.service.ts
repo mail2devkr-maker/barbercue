@@ -148,6 +148,8 @@ export const requestDto = (r: SrRequest): SalonRequestDto => ({
 export class SalonRequestsService {
   private readonly logger = new Logger(SalonRequestsService.name);
   private readonly gate = new IdleGate();
+  /** Leads that are not salons, kept until a lead or a partner's number changes. */
+  private others: { key: string; ids: string[] } = { key: '', ids: [] };
 
   constructor(
     private readonly prisma: PrismaService,
@@ -549,7 +551,7 @@ export class SalonRequestsService {
         }),
         this.partnerPhones(),
         this.prisma.srListing.count({ where: { status: 'HIDDEN' } }),
-        this.prisma.liProspect.count({ where: this.toCheck() }),
+        this.toCheck().then((where) => this.prisma.liProspect.count({ where })),
         this.prisma.srRequest.count({ where: { status: { in: OPEN } } }),
         this.prisma.srRequest.count({ where: { status: 'CONFIRMED' } }),
         this.prisma.srRequest.count({
@@ -602,7 +604,7 @@ export class SalonRequestsService {
   ): Promise<{ items: SalonDeskCheckDto[]; total: number }> {
     const where: Prisma.LiProspectWhereInput = {
       ...(status === 'TO_CHECK'
-        ? this.toCheck()
+        ? await this.toCheck()
         : { requestListing: { status } }),
       ...(q.city
         ? { city: { equals: q.city, mode: 'insensitive' as const } }
@@ -978,15 +980,54 @@ export class SalonRequestsService {
 
   // ---------- Helpers ----------
 
-  private toCheck(): Prisma.LiProspectWhereInput {
+  /** Real salons nobody has phoned yet. Whoever asked to be removed is always there. */
+  private async toCheck(): Promise<Prisma.LiProspectWhereInput> {
     return {
       ...USABLE,
       OR: [
-        { requestListing: null },
-        { requestListing: { status: 'TO_CHECK' } },
+        {
+          id: { notIn: await this.notSalons() },
+          OR: [
+            { requestListing: null },
+            { requestListing: { status: 'TO_CHECK' } },
+          ],
+        },
         { requestListing: { removalAskedAt: { not: null } } },
       ],
     };
+  }
+
+  /**
+   * The lists of businesses also hold clinics, academies and foreign numbers. The team's list leaves out
+   * what a customer would never be shown; those leads stay under Lead Intelligence.
+   */
+  private async notSalons(): Promise<string[]> {
+    const [state, partners] = await Promise.all([
+      this.prisma.liProspect.aggregate({
+        where: USABLE,
+        _count: { _all: true },
+        _max: { updatedAt: true },
+      }),
+      this.partnerPhones(),
+    ]);
+    const key = [
+      state._count._all,
+      state._max.updatedAt?.getTime(),
+      ...[...partners].sort(),
+    ].join();
+    if (key !== this.others.key) {
+      const rows = await this.prisma.liProspect.findMany({
+        where: USABLE,
+        select: { id: true, name: true, phone: true, addressLine: true },
+      });
+      this.others = {
+        key,
+        ids: rows
+          .filter((p) => !this.fits({ ...p, requestListing: null }, partners))
+          .map((p) => p.id),
+      };
+    }
+    return this.others.ids;
   }
 
   /** The numbers of salons already on FastQue: they are never offered as non-partners. */

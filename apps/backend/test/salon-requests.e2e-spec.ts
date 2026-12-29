@@ -275,6 +275,44 @@ maybe('Salons that have not joined FastQue (e2e, disposable database)', () => {
     process.env.SALON_REQUESTS_ENABLED = 'true';
   });
 
+  it('gives the team real salons only, and takes a renamed or new one in at once', async () => {
+    const list = async () => {
+      const r = body<{ items: Array<{ name: string }>; total: number }>(
+        await api(
+          'get',
+          `admin/salon-desk/salons?city=${encodeURIComponent(city)}`,
+          'sales',
+        ).expect(200),
+      );
+      expect(r.total).toBe(r.items.length);
+      return r.items.map((x) => x.name.split(' ')[0]).sort();
+    };
+    const waiting = async () =>
+      body<SalonDeskDto>(
+        await api('get', 'admin/salon-desk', 'sales').expect(200),
+      ).counts.toCheck;
+    // Not the clinic, "Glow Place" (its name does not say salon), the spa, the partner or the silent one.
+    expect(await list()).toEqual(['Alpha', 'Beta', 'Gamma']);
+    const before = await waiting();
+    await db.liProspect.update({
+      where: { id: lead.Glow },
+      data: { name: `Glow Beauty Parlour ${run}` },
+    });
+    expect(await list()).toEqual(['Alpha', 'Beta', 'Gamma', 'Glow']);
+    expect(await waiting()).toBe(before + 1);
+    // A clinic that asks to be removed must still reach the team.
+    await db.srListing.create({
+      data: { prospectId: lead.Doctor, removalAskedAt: new Date() },
+    });
+    expect(await list()).toContain('Dr.');
+    await db.srListing.delete({ where: { prospectId: lead.Doctor } });
+    await db.liProspect.update({
+      where: { id: lead.Glow },
+      data: { name: `Glow Place ${run}` },
+    });
+    expect(await waiting()).toBe(before);
+  });
+
   it('shows salons without a first call, never a spa, a partner, a clinic or a phone number', async () => {
     const names = async (q?: string) =>
       (await listings(q)).map((x) => x.name.split(' ')[0]);
