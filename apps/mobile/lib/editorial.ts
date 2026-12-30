@@ -8,7 +8,7 @@ const EDITORIAL_BASE_URL = 'https://fastque.com/editorial';
 
 export const EDITORIAL_ASSET_URL = {
   /** Barber sectioning a client's hair — the same image apps/web's landing hero uses. */
-  heroBand: `${EDITORIAL_BASE_URL}/hero/barbercue-hero.webp`,
+  heroBand: `${EDITORIAL_BASE_URL}/hero/salon-hero.webp`,
   /** Stylist blow-drying hair in a bright, plant-filled salon. */
   hairFlagship: `${EDITORIAL_BASE_URL}/services/hair/hair-salon-flagship.webp`,
   // Home's Popular Services row (visual-fidelity checkpoint) — real, already-provisioned editorial

@@ -70,6 +70,16 @@ const nextConfig: NextConfig = {
     minimumCacheTTL: 2678400,
     remotePatterns: SALON_PHOTO_HOSTS.map((hostname) => ({ protocol: "https" as const, hostname, pathname: "/**" })),
   },
+  // The hero picture's old address: installed app versions still ask for it.
+  async redirects() {
+    return [
+      {
+        source: "/editorial/hero/barbercue-hero.webp",
+        destination: "/editorial/hero/salon-hero.webp",
+        permanent: true,
+      },
+    ];
+  },
   async rewrites() {
     return [
       {
