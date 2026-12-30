@@ -23,6 +23,7 @@ import {
   encodeCustomerServicesCursor,
   invalidCustomerCursor,
 } from './customer-directory-cursor';
+import { phoneDigits } from './phone-digits';
 
 interface DirectoryRow {
   customerId: string;
@@ -270,7 +271,7 @@ function directorySearchClause(
 ): Prisma.Sql {
   const text = query.q?.trim();
   if (!text) return Prisma.empty;
-  const digits = text.replace(/\D/g, '');
+  const digits = phoneDigits(text);
   const digitSearch = digits
     ? Prisma.sql`OR POSITION(${digits} IN REGEXP_REPLACE(COALESCE(m."phone", ''), '[^0-9]', '', 'g')) > 0`
     : Prisma.empty;

@@ -14,6 +14,7 @@ import { AppException } from '../common/exceptions/app.exception';
 import { SalonAccessService } from '../common/salon-access/salon-access.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { recordInvite } from './customer-invites';
+import { phoneDigits } from './phone-digits';
 
 /**
  * Issue DropBox #11: the shop's own list of customers it had before FastQue. Only the shop's owner reads or changes it,
@@ -34,7 +35,7 @@ export class KnownCustomersService {
     await this.salonAccess.assertOwnerAccess(userId, salonId);
     const where: Prisma.SalonKnownCustomerWhereInput = { salonId };
     if (query.q) {
-      const digits = query.q.replace(/\D/g, '');
+      const digits = phoneDigits(query.q);
       where.OR = [
         { name: { contains: query.q, mode: 'insensitive' } },
         ...(digits ? [{ phone: { contains: digits } }] : []),
