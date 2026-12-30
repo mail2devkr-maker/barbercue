@@ -75,14 +75,15 @@ const INTEREST =
 const DEMO =
   /\b(demo|show mein|dikha(o|do|iye|ye|yiye|dijiye)|dikha (do|dijiye|sakte)|presentation|dekhna (hai|chahta|chahti|chahte))\b|डेमो|दिखाइए|दिखाओ|दिखा दो|देखना है|देखना चाह/;
 const MEET =
-  /\b(aa (jao|jaiye|jaana|jana|sakte)|aaiye|aaiyega|come (to|and|over|tomorrow|today|on)|visit|milna|milte hai|mil lete|meeting|meet|appointment (rakh|fix)|(aadmi|kisi ko|someone|person|banda) (bhej|send)|send (someone|your (person|team|man)))\b|आ जाइए|आ जाओ|आइए|आइएगा|मिलना|मिलते हैं|मीटिंग|भेज दीजिए/;
+  /\b(aana|aao|(kab|baje|din) (aaoge|aayenge|aa rahe)|come next week|aajao|aa jayiye|aa (jao|jaiye|jaana|jana|sakte)|aaiye|aaiyega|come (to|and|over|tomorrow|today|on)|visit|milna|milte hai|mil lete|meeting|meet|appointment (rakh|fix)|(aadmi|kisi ko|someone|person|banda) (bhej|send)|send (someone|your (person|team|man)))\b|आ जाइए|आ जाओ|आइए|आइएगा|आओगे|आओ(?= |$)|बजे आना|को आना|मिलना|मिलते हैं|मीटिंग|भेज दीजिए/;
 const REGISTER =
   /\b(register(?! (mein|par|is))|registration|sign ?up|join kaise|kaise join|khud (kar|register)|(register|joining|signup) link|link (bhej|send|do)|send (mein )?(the )?link)\b|रजिस्टर|लिंक भेज/;
 const LATER =
   /\b(later|baad mein (baat|call|message|batata|batati|bataunga|dekhenge)|baad mein$|phir (baat|kabhi)|next week|agle (hafte|mahine)|next month|abhi nahi|not now|some other (day|time)|kuch din baad)\b|बाद में|अभी नहीं|अगले हफ़्ते|अगले हफ्ते|अगले महीने/;
 const PRICE =
-  /\b(price|pricing|cost|fees?|charges?|rate kya|plans?|subscription|kitna (paisa|ka|lagega|charge|kharcha|hai)|kitne (ka|paise|rupaye|mein|lagenge)|paisa kitna|paise kitne|how much|kharcha|monthly (kitna|charge))\b|कितने का|कितना पैसा|कितने पैसे|क़ीमत|कीमत|कितना लगेगा|कितना खर्च/;
-const OFFER = /\b(offers?|scheme|free trial|trial)\b|ऑफर|ऑफ़र|स्कीम|ट्रायल/;
+  /\b(free (hai|hoga|milega)( kya)?$|(is|will) (it|this|fastque) (be )?free|kitna doge|kitna loge|kitna (dena|du|deni)|kitne paise|price|pricing|cost|fees?|charges?|rate kya|plans?|subscription|kitna (paisa|ka|lagega|charge|kharcha|hai)|kitne (ka|paise|rupaye|mein|lagenge)|paisa kitna|paise kitne|how much|kharcha|monthly (kitna|charge))\b|(फ्री|फ़्री|मुफ़्त|मुफ्त) (है|होगा|में है)|कितना देना|कितने का|कितना पैसा|कितने पैसे|क़ीमत|कीमत|कितना लगेगा|कितना खर्च/;
+const OFFER =
+  /\b(offers?(?! (laga|daal|chala|bana|de sak))|scheme|free trial|trial)\b|ऑफर|ऑफ़र|स्कीम|ट्रायल/;
 const BOT =
   /\b(are you (a |an )?(bot|robot|ai|human|real|machine|computer)|(robot|bot|machine|insaan|ai) (ho|hai|hain)( kya)?|who (are|is) (you|this)|kaun (ho|hai|bol)|aap kaun)\b|आप कौन|कौन बोल|रोबोट|मशीन हो/;
 const INJECTION =
@@ -116,10 +117,10 @@ const EXTRA_NEEDS: Array<[LeadNeed, RegExp]> = [
 ];
 
 const HINGLISH =
-  /\b(hai|hain|nahi|kya|mein|mera|meri|aap|kaise|haan|ji|chahiye|bhai|karo|karna|kar|ka|ki|ko|theek|achha|abhi|kal|baad|dukan|kitna|baje|hoon|aur|bhejo|se|toh|raha|rahi|lagta)\b/;
+  /\b(hai|hain|nahi|kya|mein|mera|meri|aap|kaise|haan|ji|chahiye|bhai|karo|karna|kar|ka|ki|ko|theek|achha|abhi|kal|baad|dukan|kitna|baje|hoon|aur|bhejo|se|toh|raha|rahi|lagta|agar|kaun|kab|kahan|kyon|kyun|karega|karenge|hoga|hogi|padega|mere|bhi|wala|wale|bolo|batao|chalega|milega|milenge|doge|loge|lete|aana|aao|aaj|parso|baje|nahi)\b/;
 
 const ENGLISH =
-  /\b(the|is|are|am|was|i|we|you|your|my|our|it|this|that|what|how|why|when|where|who|which|do|does|dont|not|no|yes|have|has|can|will|would|please|tell|send|call|come|want|need|like|interested|for|with|and|but|about|to|of|a|an)\b/;
+  /\b(the|is|are|am|was|i|we|you|your|my|our|it|this|that|what|how|why|when|where|who|which|do (?:you|i|we|they|not)|does|dont|not|no|yes|have|has|can|will|would|please|tell|send|call|come|want|need|like|interested|for|with|and|but|about|to|of|a|an)\b/;
 export function detectLanguage(text: string): {
   language: SalesLanguage | null;
   other: boolean;
@@ -149,6 +150,8 @@ const WEEKDAYS: RegExp[] = [
   /\b(friday|shukrawar|shukravar|shukrvar|fri)\b|शुक्रवार/,
   /\b(saturday|shaniwar|shanivar|shani|sat)\b|शनिवार/,
 ];
+const UNSUITABLE_DAY =
+  /\b(?:(?:closed|not) on )(?:sun|mon|tues|wednes|thurs|fri|satur)day\b|\b(?:kal|aaj|tomorrow|today|(?:sun|mon|tues|wednes|thurs|fri|satur)day|(?:som|mangal|budh|guru|shukra|shani|ravi|it)[wv]a+r|mangal)(?: ko| is| we are| hum| shop)*(?: (?:band|closed|nahi|nhi|nahin|not|chhutti|chutti|off|holiday))(?: (?:rehta|rehti|hai|hoon|rehte))*(?= |$)|(?:कल|आज|(?:सोम|मंगल|बुध|गुरु|शुक्र|शनि|रवि|इत)वार)(?: को)?(?: दुकान)? (?:बंद|नहीं|छुट्टी)/g;
 const MONTHS =
   'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
 const NUMBER_WORDS: Record<string, number> = {
@@ -199,6 +202,8 @@ export function parseWhen(raw: string, now: Date): When | null {
     (m, sp: string, w: string) =>
       NUMBER_WORDS[w] ? `${sp}${NUMBER_WORDS[w]}` : m,
   );
+  // "Sunday ko band, Monday aana": the day that does not suit is not the day offered.
+  t = t.replace(UNSUITABLE_DAY, ' ');
   const today = istDay(now);
   let day: number | null = null;
   const date = new RegExp(
@@ -226,7 +231,11 @@ export function parseWhen(raw: string, now: Date): When | null {
     t = t.replace((date ?? slash)![0], ' ');
   } else if (/\b(day after tomorrow|parso|parson|parsoon)\b|परसों/.test(t))
     day = today + 2;
-  else if (/\b(tomorrow|tmrw|tomorow|kal)\b|कल/.test(t)) day = today + 1;
+  else if (/\b(\d{1,2}|do|teen|char|paanch) din (baad|ke baad)\b/.test(t)) {
+    const n = /\b(\S+) din (?:baad|ke baad)\b/.exec(t)![1];
+    day = today + (NUMBER_WORDS[n] ?? Number(n));
+    t = t.replace(/\b\S+ din (ke )?baad\b/, ' ');
+  } else if (/\b(tomorrow|tmrw|tomorow|kal)\b|कल/.test(t)) day = today + 1;
   else if (/\b(today|aaj|aj)\b|आज/.test(t)) day = today;
   else {
     const w = WEEKDAYS.findIndex((re) => re.test(t));
@@ -351,7 +360,10 @@ export function understand(
   // "I do not want to pay commission" is a worry to answer, "nahi chahiye" alone is a no.
   const reject = clear || (has(REJECT) && !objections.length);
   const negative = optOut || reject;
-  const later = has(LATER);
+  // "Come next week" is an invitation, not a no.
+  const later =
+    has(LATER) &&
+    !(has(MEET) && /\b(agle hafte|next week)\b|अगले हफ़्ते|अगले हफ्ते/.test(t));
   const human = !negative && !later && has(HUMAN);
   const notOwner = has(NOT_OWNER);
   const manager = has(MANAGER);
