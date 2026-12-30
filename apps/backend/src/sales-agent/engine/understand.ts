@@ -76,6 +76,12 @@ const DEMO =
   /\b(demo|show mein|dikha(o|do|iye|ye|yiye|dijiye)|dikha (do|dijiye|sakte)|presentation|dekhna (hai|chahta|chahti|chahte))\b|डेमो|दिखाइए|दिखाओ|दिखा दो|देखना है|देखना चाह/;
 const MEET =
   /\b(aana|aao|(kab|baje|din) (aaoge|aayenge|aa rahe)|come next week|aajao|aa jayiye|aa (jao|jaiye|jaana|jana|sakte)|aaiye|aaiyega|come (to|and|over|tomorrow|today|on)|visit|milna|milte hai|mil lete|meeting|meet|appointment (rakh|fix)|(aadmi|kisi ko|someone|person|banda) (bhej|send)|send (someone|your (person|team|man)))\b|आ जाइए|आ जाओ|आइए|आइएगा|आओगे|आओ(?= |$)|बजे आना|को आना|मिलना|मिलते हैं|मीटिंग|भेज दीजिए/;
+/** "Aap mat aao": the owner does not want a visit. */
+const NO_VISIT =
+  /\b(?:mat|nahi|na|dont|do not) (?:aana|aao|aaiye|aaiyega|come)\b|\b(?:aana|aao) (?:mat|nahi)\b|(?:मत|नहीं) (?:आना|आओ|आइए|आइएगा)|(?:आना|आओ) मत/;
+/** "Customer ka aana kam ho gaya": other people coming, not our person. */
+const OTHERS_COMING =
+  /\b(?:customers?|clients?|grahak|staff|log)\b(?: (?!ke saath)\S+){0,2} (?:aana|aao)\b|(?:ग्राहक|ग्राहकों|कस्टमर|स्टाफ़|स्टाफ)(?: \S+){0,2} (?:आना|आओ)/;
 const REGISTER =
   /\b(register(?! (mein|par|is))|registration|sign ?up|join kaise|kaise join|khud (kar|register)|(register|joining|signup) link|link (bhej|send|do)|send (mein )?(the )?link)\b|रजिस्टर|लिंक भेज/;
 const LATER =
@@ -351,6 +357,12 @@ export function understand(
 ): Understanding {
   const t = normalizeLeadText(raw).replace(/\bhaa n\b/g, 'haan');
   const has = (re: RegExp) => re.test(t);
+  // "Sunday ko nahi aana, Monday aana" is still an invitation: only the refused part is left out.
+  const invites = MEET.test(
+    t
+      .replace(new RegExp(NO_VISIT, 'g'), ' ')
+      .replace(new RegExp(OTHERS_COMING, 'g'), ' '),
+  );
   const { language, other } = detectLanguage(raw);
   const index = phraseIndex(pb);
   const objections = [...new Set(phraseHits(t, index.objections))];
@@ -363,13 +375,13 @@ export function understand(
   // "Come next week" is an invitation, not a no.
   const later =
     has(LATER) &&
-    !(has(MEET) && /\b(agle hafte|next week)\b|अगले हफ़्ते|अगले हफ्ते/.test(t));
+    !(invites && /\b(agle hafte|next week)\b|अगले हफ़्ते|अगले हफ्ते/.test(t));
   const human = !negative && !later && has(HUMAN);
   const notOwner = has(NOT_OWNER);
   const manager = has(MANAGER);
   const when = negative ? null : parseWhen(raw, now);
   const ack = has(ACK);
-  const no = has(NO);
+  const no = has(NO) || (has(NO_VISIT) && !invites);
   const interest = !negative && !no && has(INTEREST);
   const question = /\?|\b(kya|kaise|how|what|kab|kaun)\b|क्या|कैसे/.test(
     `${raw} ${t}`,
@@ -398,7 +410,7 @@ export function understand(
     ack,
     interest,
     demo: !negative && !no && has(DEMO),
-    meet: !negative && !no && !later && has(MEET),
+    meet: !negative && !no && !later && invites,
     register: !negative && has(REGISTER),
     later: !negative && later,
     price: !negative && has(PRICE),

@@ -111,6 +111,33 @@ describe('replies corrected after practice', () => {
     expect(reply('Agle hafte baat karte hain').u.later).toBe(true);
   });
 
+  it('does not take a refusal or news about the shop as an invitation', () => {
+    for (const line of [
+      'Aap mat aao',
+      'Nahi aana',
+      'Please dont come',
+      'आप मत आना',
+      'Customer ka aana kam ho gaya hai',
+      'Customers aana band ho gaye',
+      'Staff time par aana chahiye',
+      'ग्राहक का आना कम हो गया है',
+      'Kal customer bahut the',
+      'Kal staff nahi tha',
+      'Aaj band hai',
+    ]) {
+      const { u, m } = reply(line);
+      expect([line, u.meet, m.agreed]).toEqual([line, false, false]);
+    }
+    // Only the refused day is left out, and an ordinary invitation still counts.
+    for (const line of [
+      'Sunday ko nahi aana, Monday ko aana',
+      'Kal aana, customer kam hote hain',
+      'Staff ke saath aana',
+      'Kal 4 baje',
+    ])
+      expect([line, reply(line).m.agreed]).toEqual([line, true]);
+  });
+
   it('does not take the closed day as the day of the visit', () => {
     const day = (x: string) => parseWhen(x, NOW)?.day ?? null;
     expect(day('Sunday ko band rehta hai, Monday 11 baje aana')).toBe(

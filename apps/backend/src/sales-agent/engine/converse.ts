@@ -283,6 +283,9 @@ const ASK: Record<Exclude<Ask, 'CONFIRM' | 'NEED'>, SalesSay> = {
     'आप लिंक से ख़ुद रजिस्टर करेंगे, या हमारा आदमी दुकान पर मदद करे?',
   ),
 };
+/** "Kal customer bahut the" names a day, but tells about the shop. It is not an offered time. */
+const ABOUT_THE_SHOP =
+  /\b(customers?|clients?|grahak|staff|bahut|band|closed|busy|tha|thi)\b|ग्राहक|कस्टमर|स्टाफ|बहुत|बंद/i;
 /** After another subject "this" would be unclear, so the name is said. */
 const USEFUL_AGAIN = s(
   'Do you think FastQue would help in your shop?',
@@ -477,7 +480,8 @@ export function converse(
         !u.objections.length &&
         !u.faq &&
         !u.needs.length &&
-        quote.split(' ').length <= 4) ||
+        quote.split(' ').length <= 4 &&
+        !ABOUT_THE_SHOP.test(quote)) ||
       (asking === 'PATH' && u.meet)) &&
     !u.later;
   if (wantsVisit && c.features.meetings) {
