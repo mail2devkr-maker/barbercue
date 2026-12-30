@@ -56,6 +56,8 @@ function makeSearchService(
       groupBy: jest.fn().mockResolvedValue([]),
       findMany: jest.fn().mockResolvedValue(matches),
     },
+    // The cheapest services of each card.
+    $queryRaw: jest.fn().mockResolvedValue([]),
     queueEntry: { groupBy: jest.fn().mockResolvedValue([]) },
     offer: { findMany: jest.fn().mockResolvedValue([]) },
     salonStaff: { groupBy: jest.fn().mockResolvedValue([]) },
@@ -178,12 +180,10 @@ describe('popular services', () => {
   it('leaves selectedService out entirely when no popular service is chosen', async () => {
     const { service, prisma } = makeSearchService([salonRow('a')]);
     const result = await service.search({});
-    // Only the card's all-services lookup runs — no selected-service lookup.
-    expect(prisma.service.findMany).toHaveBeenCalledTimes(1);
-    expect(prisma.service.findMany.mock.calls[0][0].where).toEqual({
-      salonId: { in: ['a'] },
-      isActive: true,
-    });
+    // Only the card's cheapest-services lookup runs — no selected-service lookup.
+    expect(prisma.service.findMany).not.toHaveBeenCalled();
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(prisma.$queryRaw.mock.calls[0][0].values).toEqual(['a', 4]);
     expect(result.items[0].selectedService).toBeUndefined();
     expect(result.items[0]).toMatchObject({
       salonType: 'UNISEX',

@@ -15,8 +15,8 @@ import {
   area,
   fullAddress,
   hours,
-  leadInclude,
-  type LeadRow,
+  cardSelect,
+  type CardRow,
 } from './salon-requests.service';
 import { srFail } from './sr-support';
 
@@ -24,6 +24,11 @@ import { srFail } from './sr-support';
 const WITH_LIST: Prisma.LiProspectWhereInput = {
   ...NOT_HIDDEN,
   menu: { some: {} },
+};
+type InfoRow = CardRow & {
+  services: number;
+  minPrice: number;
+  checkedAt: Date;
 };
 const PARTNERS_KM = 15;
 const PARTNERS = 6;
@@ -54,23 +59,29 @@ export class SrInfoService {
     if (!p) throw this.gone();
     const at =
       p.lat !== null && p.lng !== null ? { lat: p.lat, lng: p.lng } : null;
-    const far = (o: LeadRow) =>
+    const far = (o: InfoRow) =>
       at && o.lat !== null && o.lng !== null
         ? haversineDistanceKm(at.lat, at.lng, o.lat, o.lng)
         : Infinity;
-    const partners = at
-      ? await this.salons.search({
-          ...at,
-          radiusKm: PARTNERS_KM,
-          limit: PARTNERS,
-        })
-      : { items: [] };
+    const [partners, menu] = await Promise.all([
+      at
+        ? this.salons.search({
+            ...at,
+            radiusKm: PARTNERS_KM,
+            limit: PARTNERS,
+          })
+        : { items: [] },
+      this.prisma.srService.findMany({
+        where: { prospectId: p.id },
+        orderBy: [{ position: 'asc' }, { name: 'asc' }],
+      }),
+    ]);
     return {
       ...this.card(p),
       category: p.category,
       addressLine: fullAddress(p),
       hours: hours(p.requestListing),
-      menu: p.menu.map((m) => ({
+      menu: menu.map((m) => ({
         id: m.id,
         name: m.name,
         group: m.groupName,
@@ -99,33 +110,38 @@ export class SrInfoService {
     return this.requests.askRemoval(id, reason, WITH_LIST);
   }
 
-  private async rows(): Promise<LeadRow[]> {
+  /** The price lists are counted in the database: only the page of one salon needs its whole list. */
+  private async rows(): Promise<InfoRow[]> {
     const [rows, partners] = await Promise.all([
       this.prisma.liProspect.findMany({
         where: WITH_LIST,
-        include: leadInclude,
+        select: cardSelect,
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
         take: 2000,
       }),
       this.requests.partnerPhones(),
     ]);
-    return rows.filter(
-      (p) =>
-        p.menu.length >= SALON_INFO_MIN_SERVICES &&
-        this.requests.fits(p, partners),
-    );
+    const menus = await this.requests.menus(rows.map((p) => p.id));
+    return rows.flatMap((p) => {
+      const menu = menus.get(p.id);
+      return menu &&
+        menu.services >= SALON_INFO_MIN_SERVICES &&
+        this.requests.fits(p, partners)
+        ? [{ ...p, ...menu }]
+        : [];
+    });
   }
 
-  private card(p: LeadRow): SalonInfoCardDto {
+  private card(p: InfoRow): SalonInfoCardDto {
     return {
       id: p.id,
       slug: salonInfoSlug(p),
       name: p.name,
       area: area(p),
       city: p.city,
-      services: p.menu.length,
-      minPrice: Math.min(...p.menu.map((m) => m.price)),
-      checkedAt: p.menu[0].checkedAt.toISOString(),
+      services: p.services,
+      minPrice: p.minPrice,
+      checkedAt: p.checkedAt.toISOString(),
     };
   }
 

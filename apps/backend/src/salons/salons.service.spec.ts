@@ -53,6 +53,7 @@ describe('SalonsService', () => {
     };
     review: { aggregate: jest.Mock; groupBy: jest.Mock };
     service: { aggregate: jest.Mock; findMany: jest.Mock; groupBy: jest.Mock };
+    $queryRaw: jest.Mock;
     queueEntry: { count: jest.Mock; groupBy: jest.Mock };
     offer: { findMany: jest.Mock };
     salonOnboardingApplication: { findMany: jest.Mock };
@@ -96,6 +97,8 @@ describe('SalonsService', () => {
         findMany: jest.fn().mockResolvedValue([]),
         groupBy: jest.fn().mockResolvedValue([]),
       },
+      // The cheapest services of each card.
+      $queryRaw: jest.fn().mockResolvedValue([]),
       queueEntry: {
         count: jest.fn().mockResolvedValue(0),
         groupBy: jest.fn().mockResolvedValue([]),
@@ -697,6 +700,61 @@ describe('SalonsService', () => {
       const result = await service.search({});
       expect(result.items[0].priceMin).toBe(300);
       expect(result.items[0].priceMax).toBe(600);
+    });
+
+    it('reads four services per card, and all of them only where an offer runs', async () => {
+      prisma.salon.findMany.mockResolvedValue([
+        makeSalon({ id: 's1' }),
+        makeSalon({ id: 's2' }),
+      ]);
+      prisma.service.groupBy.mockResolvedValue([
+        { salonId: 's1', _min: { price: 100 }, _max: { price: 900 }, _count: { _all: 40 } },
+        { salonId: 's2', _min: { price: 150 }, _max: { price: 200 }, _count: { _all: 2 } },
+      ]);
+      prisma.offer.findMany.mockResolvedValue([
+        {
+          id: 'o1',
+          salonId: 's2',
+          title: 'Ten off',
+          description: null,
+          discountType: 'PERCENT',
+          discountValue: 10,
+          validTo: new Date(Date.now() + 86_400_000),
+          audience: 'ALL',
+          applicableDays: [],
+          dailyStartTime: null,
+          dailyEndTime: null,
+          minimumBookingAmount: null,
+          maximumDiscountAmount: null,
+          maxRedemptions: null,
+          services: [],
+        },
+      ]);
+      prisma.service.findMany.mockResolvedValue([
+        { id: 'b1', salonId: 's2', name: 'Shave', price: 150 },
+        { id: 'b2', salonId: 's2', name: 'Haircut', price: 200 },
+      ]);
+      prisma.$queryRaw.mockResolvedValue(
+        [100, 110, 120, 130].map((price, i) => ({
+          id: `a${i}`,
+          salonId: 's1',
+          name: `Service ${i}`,
+          price,
+        })),
+      );
+      const { items } = await service.search({});
+      // Only the salon with the offer is read in full; the other one is asked for by the short query.
+      expect(prisma.service.findMany).toHaveBeenCalledTimes(1);
+      expect(prisma.service.findMany.mock.calls[0][0].where).toEqual({
+        salonId: { in: ['s2'] },
+        isActive: true,
+      });
+      expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
+      expect(prisma.$queryRaw.mock.calls[0][0].values).toEqual(['s1', 4]);
+      expect(items[0].serviceCount).toBe(40);
+      expect(items[0].otherServices!.map((s) => s.price)).toEqual([100, 110, 120]);
+      expect(items[1].serviceCount).toBe(2);
+      expect(items[1].offers![0].saving).toBe(20);
     });
 
     it('leaves distanceKm null when no lat/lng is supplied', async () => {

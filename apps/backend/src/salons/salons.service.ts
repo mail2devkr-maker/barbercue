@@ -320,6 +320,12 @@ type SalonWithListRelations = Prisma.SalonGetPayload<{
   include: typeof listInclude;
 }>;
 
+type CardService = Prisma.ServiceGetPayload<{
+  select: { id: true; salonId: true; name: true; price: true };
+}>;
+/** A card shows the matched service and three others. */
+const CARD_SERVICES = 4;
+
 const LIVE_STATS_WINDOW_MS = 12 * 60 * 60 * 1000;
 
 @Injectable()
@@ -1462,7 +1468,19 @@ export class SalonsService {
     const waitInputs = openIds.length
       ? this.queueWaitInputs(openIds, now)
       : Promise.resolve(null);
-    const [ratings, prices, waiting, matches, activeServices, offerRows] =
+    const offers = this.prisma.offer.findMany({
+      where: {
+        salonId: { in: ids },
+        status: 'ACTIVE',
+        validFrom: { lte: now },
+        validTo: { gt: now },
+      },
+      include: { services: { select: { serviceId: true } } },
+      orderBy: [{ validTo: 'asc' }, { id: 'asc' }],
+    });
+    const cardServicesFor = async () =>
+      this.cardServices(ids, new Set((await offers).map((o) => o.salonId)));
+    const [ratings, prices, waiting, matches, cardServices, offerRows] =
       await Promise.all([
         this.prisma.review.groupBy({
           by: ['salonId'],
@@ -1476,6 +1494,7 @@ export class SalonsService {
           _min: { price: true },
           _max: { price: true },
           _avg: { durationMinutes: true },
+          _count: { _all: true },
         }),
         // Same WAITING/CALLED/IN_SERVICE whitelist getDashboardQueue/getCapacitySummary use.
         this.prisma.queueEntry.groupBy({
@@ -1516,22 +1535,8 @@ export class SalonsService {
               orderBy: [{ price: 'asc' }, { name: 'asc' }],
             })
           : Promise.resolve([]),
-        // Every active service (cheapest first): the card's other prices and offer coverage.
-        this.prisma.service.findMany({
-          where: { salonId: { in: ids }, isActive: true },
-          select: { id: true, salonId: true, name: true, price: true },
-          orderBy: [{ price: 'asc' }, { name: 'asc' }],
-        }),
-        this.prisma.offer.findMany({
-          where: {
-            salonId: { in: ids },
-            status: 'ACTIVE',
-            validFrom: { lte: now },
-            validTo: { gt: now },
-          },
-          include: { services: { select: { serviceId: true } } },
-          orderBy: [{ validTo: 'asc' }, { id: 'asc' }],
-        }),
+        cardServicesFor(),
+        offers,
       ]);
     const ratingBy = new Map(ratings.map((r) => [r.salonId, r]));
     const priceBy = new Map(prices.map((p) => [p.salonId, p]));
@@ -1541,7 +1546,7 @@ export class SalonsService {
     for (const row of matches)
       if (!selectedBy.has(row.salonId)) selectedBy.set(row.salonId, row);
     const servicesBy = new Map<string, PricedService[]>();
-    for (const row of activeServices) {
+    for (const row of cardServices) {
       const list = servicesBy.get(row.salonId) ?? [];
       list.push({ id: row.id, name: row.name, price: Number(row.price) });
       servicesBy.set(row.salonId, list);
@@ -1640,7 +1645,7 @@ export class SalonsService {
               }
             : null
           : undefined,
-        serviceCount: salonServices.length,
+        serviceCount: price?._count?._all ?? 0,
         otherServices,
         offers: summaries.slice(0, 5),
         offerHeadline: offerHeadline(summaries),
@@ -1656,6 +1661,42 @@ export class SalonsService {
           .filter((entry) => entry !== null),
       };
     });
+  }
+
+  /**
+   * Active services for the cards, cheapest first per salon. A salon with a running offer needs all of
+   * them (the offer covers some or all); any other card shows three besides the matched one, so four are
+   * read. Reading all of them for every salon was the largest part of the data the database sends out,
+   * and that is limited per month (30 Dec 2026).
+   */
+  private async cardServices(
+    ids: string[],
+    withOffer: Set<string>,
+  ): Promise<CardService[]> {
+    const others = ids.filter((id) => !withOffer.has(id));
+    const [all, cheapest] = await Promise.all([
+      withOffer.size
+        ? this.prisma.service.findMany({
+            where: { salonId: { in: [...withOffer] }, isActive: true },
+            select: { id: true, salonId: true, name: true, price: true },
+            orderBy: [{ price: 'asc' }, { name: 'asc' }],
+          })
+        : [],
+      others.length
+        ? this.prisma.$queryRaw<CardService[]>(Prisma.sql`
+            SELECT s."id", s."salonId", s."name", s."price"
+            FROM unnest(ARRAY[${Prisma.join(others)}]::text[]) AS card("salonId")
+            CROSS JOIN LATERAL (
+              SELECT "id", "salonId", "name", "price"
+              FROM "services"
+              WHERE "salonId" = card."salonId" AND "isActive"
+              ORDER BY "price", "name"
+              LIMIT ${CARD_SERVICES}
+            ) s
+            ORDER BY s."price", s."name"`)
+        : [],
+    ]);
+    return [...all, ...cheapest];
   }
 
   /**
