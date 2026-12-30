@@ -1867,10 +1867,23 @@ model Service {
   productRules        ServiceProductRule[]
   productUsages       ServiceUsage[]
   queueEntryAddOns    QueueEntryAddOn[]
+  priceChanges        ServicePriceChange[]
 
   @@index([salonId, categoryId, subcategoryId])
   @@unique([salonId, id])
   @@map("services")
+}
+
+/// An earlier price of a service and when it ended. Written by the database trigger "services_price_change", never by code.
+model ServicePriceChange {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  serviceId String
+  service   Service  @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  oldPrice  Decimal  @db.Decimal(10, 2)
+  changedAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([serviceId, changedAt])
+  @@map("service_price_changes")
 }
 
 // Canonical, salon-scoped catalog nodes. Names are owner-controlled labels; normalizedName is a
