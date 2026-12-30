@@ -17,7 +17,6 @@ import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import {
   AUTH_PATHS,
-  REFRESH_TOKEN_COOKIE_NAME,
   Role,
   type AuthMethodsDto,
   adminGoogleLoginSchema,
@@ -66,7 +65,11 @@ import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { Public } from './decorators/public.decorator';
 import { CurrentUser } from './decorators/current-user.decorator';
 import { Roles } from './decorators/roles.decorator';
-import { setRefreshCookie, clearRefreshCookie } from '../common/refresh-cookie';
+import {
+  setRefreshCookie,
+  clearRefreshCookie,
+  readRefreshCookie,
+} from '../common/refresh-cookie';
 import { isPhoneOtpConfigured } from './services/otp-config';
 
 // Auth endpoints are deliberately rate-limited tighter than the app-wide default (see
@@ -82,10 +85,7 @@ export class AuthController {
     request: Request,
     bodyToken?: string,
   ): string | undefined {
-    return (
-      bodyToken ||
-      (request.cookies?.[REFRESH_TOKEN_COOKIE_NAME] as string | undefined)
-    );
+    return bodyToken || readRefreshCookie(request);
   }
 
   /**
@@ -458,9 +458,7 @@ export class AuthController {
 
   @Get(AUTH_PATHS.sessions)
   sessions(@CurrentUser() user: AuthenticatedUser, @Req() req: Request) {
-    const currentRawToken = req.cookies?.[REFRESH_TOKEN_COOKIE_NAME] as
-      string | undefined;
-    return this.authService.listSessions(user.id, currentRawToken);
+    return this.authService.listSessions(user.id, readRefreshCookie(req));
   }
 
   @Delete(`${AUTH_PATHS.sessions}/:id`)

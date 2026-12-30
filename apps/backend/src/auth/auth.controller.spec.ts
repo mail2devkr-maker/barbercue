@@ -9,6 +9,10 @@ import {
 } from '@barbercue/shared';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import {
+  LEGACY_REFRESH_TOKEN_COOKIE_NAME,
+  readRefreshCookie,
+} from '../common/refresh-cookie';
 
 describe('AuthController', () => {
   let controller: AuthController;
@@ -78,6 +82,38 @@ describe('AuthController', () => {
       'rotated-refresh-token',
       expect.objectContaining({ sameSite: 'lax', httpOnly: true, path: '/' }),
     );
+  });
+
+  it('keeps a web session that still has the pre-rename cookie, and moves it to the new name', async () => {
+    const req = {
+      cookies: { [LEGACY_REFRESH_TOKEN_COOKIE_NAME]: 'old-refresh-token' },
+      headers: {},
+    } as any;
+
+    await controller.refresh({} as any, req, res as unknown as Response);
+
+    expect(authService.refresh.mock.calls[0][0]).toBe('old-refresh-token');
+    expect(res.cookie).toHaveBeenCalledTimes(1);
+    expect(res.cookie.mock.calls[0][0]).toBe(REFRESH_TOKEN_COOKIE_NAME);
+    expect(res.clearCookie).toHaveBeenCalledWith(
+      LEGACY_REFRESH_TOKEN_COOKIE_NAME,
+      expect.objectContaining({ httpOnly: true, path: '/' }),
+    );
+    expect(res.clearCookie).not.toHaveBeenCalledWith(
+      REFRESH_TOKEN_COOKIE_NAME,
+      expect.anything(),
+    );
+  });
+
+  it('prefers the current cookie when a browser holds both', () => {
+    expect(
+      readRefreshCookie({
+        cookies: {
+          [LEGACY_REFRESH_TOKEN_COOKIE_NAME]: 'old',
+          [REFRESH_TOKEN_COOKIE_NAME]: 'new',
+        },
+      } as any),
+    ).toBe('new');
   });
 
   it('deletes only the JWT subject and accepts no client-supplied target account', async () => {

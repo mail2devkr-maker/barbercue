@@ -149,7 +149,7 @@ export default function AboutUsPage() {
             </div>
             <div className={styles.aboutHeroImage}>
               <Image
-                src="/editorial/hero/barbercue-hero.webp"
+                src="/editorial/hero/salon-hero.webp"
                 alt="A modern grooming experience represented on FastQue"
                 width={900}
                 height={650}

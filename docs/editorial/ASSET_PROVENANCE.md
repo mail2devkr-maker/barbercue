@@ -30,7 +30,7 @@ Every row below is one of these two honest categories:
 
 | Filename | Asset ID | Generation system | Date | Service / category | Usage surface | Note |
 | --- | --- | --- | --- | --- | --- | --- |
-| `hero/barbercue-hero.webp` | `hero-editorial-band` | Gemini 3 Pro Image (via Runway) | 2026-08-30 | Landing hero | Landing hero visual card (`HeroVisual.tsx`), behind the "Live queue"/"Book ahead" product cards | Barber sectioning a client's hair with comb + clippers; generic composition, no specific salon depicted |
+| `hero/salon-hero.webp` | `hero-editorial-band` | Gemini 3 Pro Image (via Runway) | 2026-08-30 | Landing hero | Landing hero visual card (`HeroVisual.tsx`), behind the "Live queue"/"Book ahead" product cards | Barber sectioning a client's hair with comb + clippers; generic composition, no specific salon depicted |
 | `services/hair/hair-salon-flagship.webp` | `hair-flagship` | Gemini 3 Pro Image (via Runway) | 2026-08-30 | Hair salon | Landing service discovery, search category chips, Style Advisor badge | Stylist blow-drying a client's hair |
 | `services/barber/precision-fade.webp` | `barber-flagship` | Gemini 3 Pro Image (via Runway) | 2026-08-30 | Barber & men's grooming | Landing service discovery, search category chips | Barber giving a precision fade with clippers |
 | `services/beard/beard-grooming.webp` | `beard-flagship` | Gemini 3 Pro Image (via Runway) | 2026-08-30 | Beard grooming | Landing service discovery, search category chips | Barber trimming a client's beard |

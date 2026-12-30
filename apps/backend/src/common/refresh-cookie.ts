@@ -1,5 +1,22 @@
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { REFRESH_TOKEN_COOKIE_NAME } from '@barbercue/shared';
+
+/**
+ * The cookie's name until December 2026. People signed in before the rename still hold it, so it is
+ * read when the current one is missing and removed as soon as a new cookie is issued. It lives here,
+ * not in the shared package, so the old name is not shipped to browsers. Safe to delete 30 days
+ * (REFRESH_COOKIE_MAX_AGE_MS) after the rename is live.
+ */
+export const LEGACY_REFRESH_TOKEN_COOKIE_NAME = 'barbercue_refresh_token';
+
+/** The web session's refresh token: the current cookie first, then the pre-rename one. */
+export function readRefreshCookie(request: Request): string | undefined {
+  const cookies = request.cookies as Record<string, string> | undefined;
+  return (
+    cookies?.[REFRESH_TOKEN_COOKIE_NAME] ||
+    cookies?.[LEGACY_REFRESH_TOKEN_COOKIE_NAME]
+  );
+}
 
 const REFRESH_COOKIE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // 30 days, matches TokenService
 
@@ -55,15 +72,21 @@ export function setRefreshCookie(response: Response, refreshToken: string): void
     path: '/',
     maxAge: REFRESH_COOKIE_MAX_AGE_MS,
   });
+  removeCookie(response, LEGACY_REFRESH_TOKEN_COOKIE_NAME);
   // Express always provides res.locals; tolerate minimal test doubles that omit it.
   (response.locals ??= {})[REFRESH_COOKIE_ISSUED] = true;
 }
 
 export function clearRefreshCookie(response: Response): void {
+  removeCookie(response, REFRESH_TOKEN_COOKIE_NAME);
+  removeCookie(response, LEGACY_REFRESH_TOKEN_COOKIE_NAME);
+}
+
+function removeCookie(response: Response, name: string): void {
   // Attributes must mirror setRefreshCookie's: a browser only removes a cookie when the
   // clearing Set-Cookie matches the stored one, so logout would silently leave a
   // SameSite=None/Secure cookie in place if these were omitted.
-  response.clearCookie(REFRESH_TOKEN_COOKIE_NAME, {
+  response.clearCookie(name, {
     httpOnly: true,
     sameSite: CROSS_SITE_COOKIES ? 'none' : 'lax',
     secure: refreshCookieSecure(),

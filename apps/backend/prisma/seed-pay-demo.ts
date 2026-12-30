@@ -85,7 +85,7 @@ async function main() {
     await prisma.customerPremiumPlan.create({ data: { id: 'pay-demo-plan', name: 'Demo Premium', priceInr: '299.00', aiCreditsPerYear: 5 } });
 
   const sessions = {
-    note: 'Local QA sessions for fastque_pay_qa only. Never commit. Cookie: barbercue_refresh_token (path /).',
+    note: 'Local QA sessions for fastque_pay_qa only. Never commit. Cookie: fastque_refresh_token (path /).',
     customer: await session(customer.id, 'CUSTOMER'),
     owner: await session(owner.id, 'STAFF'),
     admin: await session(admin.id, 'ADMIN'),

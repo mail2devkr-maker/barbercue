@@ -9,7 +9,7 @@
  * one edit away from a real re-generated asset later, and keeps `apps/web/public/editorial/`
  * organized instead of anonymous images scattered through `/public`.
  *
- * TRUTH BOUNDARY (see ASSET_PROVENANCE.md and SERVICE_VISUAL_MANIFEST.md for the full policy):
+ * TRUTH BOUNDARY (see docs/editorial/ASSET_PROVENANCE.md and SERVICE_VISUAL_MANIFEST.md for the full policy):
  * every asset here is BarberCue-owned editorial/service-education artwork. None of it depicts, or
  * may ever be used to depict, a specific listed salon's actual premises — that is what
  * `SalonImage.tsx`'s owner-uploaded-photo-or-honest-empty-state contract is for, and this manifest
@@ -69,7 +69,7 @@ export const EDITORIAL_ASSETS: readonly EditorialAsset[] = [
     id: "hero-editorial-band",
     category: "hero",
     kind: "hero",
-    src: "/editorial/hero/barbercue-hero.webp",
+    src: "/editorial/hero/salon-hero.webp",
     alt: "A barber sectioning a client's hair with a comb and clippers in a warm, modern barbershop",
     source: "ai-generated",
     width: 1680,
