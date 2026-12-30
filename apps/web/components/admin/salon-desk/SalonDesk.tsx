@@ -14,6 +14,7 @@ import {
   type SalonDeskCheckDto,
   type SalonDeskDto,
   type SalonDeskRequestDto,
+  type SalonIndiaStateDto,
   type SalonListingStatus,
   type SalonOwnPhotoSource,
   type SalonRequestOutcome,
@@ -33,6 +34,9 @@ import s from "./salon-desk.module.css";
 
 const API = "admin/salon-desk";
 const send = (path: string, body: unknown = {}) => apiFetch(`${API}/${path}`, { method: "POST", body: JSON.stringify(body) });
+/** The lists of salons: by their state, and all of India for admins and co-founders. */
+type List = SalonListingStatus | "INDIA";
+const LISTS: Record<List, string> = { TO_CHECK: "Details not checked", LISTED: "Details checked", HIDDEN: "Not shown", INDIA: "All India" };
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const kind = (k: string) => LEAD_BUSINESS_CATEGORIES[k as LeadBusinessCategory] ?? k;
 const outcomeText = (o: string) => SALON_CHECK_OUTCOMES[o as SalonCheckOutcome] ?? SALON_REQUEST_OUTCOMES[o as SalonRequestOutcome] ?? o;
@@ -42,7 +46,7 @@ const Phone = ({ n }: { n: string | null }) => (n ? <a className={`${btnMain} ${
 const Script = ({ children }: { children: ReactNode }) => <p className={s.script} lang="hi" translate="no">{children}</p>;
 
 export function SalonDesk() {
-  const [tab, setTab] = useState<"requests" | SalonListingStatus>("requests");
+  const [tab, setTab] = useState<"requests" | List>("requests");
   const { data: d, error, load } = useApi<SalonDeskDto>(API);
   // A new request should appear without a reload while the screen is open and visible.
   useEffect(() => {
@@ -51,7 +55,8 @@ export function SalonDesk() {
     }, 60_000);
     return () => clearInterval(t);
   }, [load]);
-  const tabs = [["requests", "Customer requests"], ["TO_CHECK", "Details not checked"], ["LISTED", "Details checked"], ["HIDDEN", "Not shown"]] as const;
+  const lists = (Object.keys(LISTS) as List[]).filter((k) => k !== "INDIA" || d?.allIndia);
+  const tabs: Array<["requests" | List, string]> = [["requests", "Customer requests"], ...lists.map((k): [List, string] => [k, LISTS[k]])];
   return (
     <main className={ui.grid} aria-labelledby="sd-title">
       <div className={ui.pageHead}>
@@ -74,7 +79,7 @@ export function SalonDesk() {
           <div className={s.tabs} role="tablist" aria-label="Salon call lists">
             {tabs.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={tab === id} className={`${inv.tab} ${tab === id ? inv.tabOn : ""}`} onClick={() => setTab(id)}>{label}</button>)}
           </div>
-          {tab === "requests" ? <><Requests d={d} reload={load} />{d.canCall && <Hooters />}</> : <Salons key={tab} status={tab} canCall={d.canCall} reload={load} />}
+          {tab === "requests" ? <><Requests d={d} reload={load} />{d.canCall && <Hooters />}</> : <Salons key={tab} list={tab} canCall={d.canCall} reload={load} />}
         </>
       )}
     </main>
@@ -207,32 +212,39 @@ function Choices<T extends string>({ all, value, onPick }: { all: Record<T, stri
   );
 }
 
-function Salons({ status, canCall, reload }: { status: SalonListingStatus; canCall: boolean; reload: () => Promise<void> }) {
-  const [f, setF] = useState({ name: "", city: "", locality: "", photos: "", whatsapp: "" });
+function Salons({ list, canCall, reload }: { list: List; canCall: boolean; reload: () => Promise<void> }) {
+  const india = list === "INDIA";
+  const [f, setF] = useState<Record<string, string>>({});
+  const { data: states } = useApi<SalonIndiaStateDto[]>(india ? `${API}/india/states` : null);
   const [language, setLanguage] = useState<SalonInviteLanguage>("hi");
   const [page, setPage] = useState(1);
-  const q = new URLSearchParams({ status, page: String(page), ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)) });
-  const { data, error, load } = useApi<{ items: SalonDeskCheckDto[]; total: number }>(`${API}/salons?${q}`);
+  const q = new URLSearchParams({ ...(india ? {} : { status: list }), page: String(page), ...f });
+  const { data, error, load } = useApi<{ items: SalonDeskCheckDto[]; total: number }>(`${API}/${india ? "india" : "salons"}?${q}`);
   const again = async () => { await Promise.all([load(), reload()]); };
   const find = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const d = new FormData(e.currentTarget);
     setPage(1);
-    const t = (k: string) => String(d.get(k) ?? "").trim();
-    setF({ name: t("name"), city: t("city"), locality: t("locality"), photos: t("photos"), whatsapp: t("whatsapp") });
+    setF(Object.fromEntries([...new FormData(e.currentTarget)].map(([k, v]) => [k, String(v).trim()]).filter(([, v]) => v)));
   };
   return (
-    <Card title={status === "TO_CHECK" ? "Details not checked" : status === "LISTED" ? "Details checked" : "Not shown"}>
+    <Card title={LISTS[list]}>
+      {india && <p className={ui.hint}>Salons from open business lists. Only admins and co-founders see them, customers never. When you record a call or open a WhatsApp message, the salon moves to the other lists. <span translate="no">Overture Maps, © OpenStreetMap contributors</span></p>}
       <form className={s.form} onSubmit={find}>
+        {india && <label>State<select name="state"><option value="">All states</option>{states?.map((x) => <option key={x.state} value={x.state} translate="no">{x.state} ({num(x.salons)})</option>)}</select></label>}
         <label>Salon name<input name="name" maxLength={120} /></label>
         <label>City<input name="city" maxLength={80} /></label>
-        <label>Area or sector<input name="locality" maxLength={120} /></label>
-        <label className={s.tick}><input type="checkbox" name="photos" value="1" /> <span>Only with photos</span></label>
-        <label className={s.tick}><input type="checkbox" name="whatsapp" value="0" /> <span>No WhatsApp message yet</span></label>
+        {india ? <label>Address or PIN code<input name="area" maxLength={120} /></label> : (
+          <>
+            <label>Area or sector<input name="locality" maxLength={120} /></label>
+            <label className={s.tick}><input type="checkbox" name="photos" value="1" /> <span>Only with photos</span></label>
+            <label className={s.tick}><input type="checkbox" name="whatsapp" value="0" /> <span>No WhatsApp message yet</span></label>
+          </>
+        )}
         <button type="submit" className={btn}>Show</button>
       </form>
-      {status !== "HIDDEN" && <p className={ui.hint}>Customers see a salon only when it has a real photo here.</p>}
-      {status !== "HIDDEN" && canCall && (
+      {india && data && <p className={ui.hint} role="status"><span>Salons found:</span> <strong translate="no">{num(data.total)}</strong></p>}
+      {list !== "HIDDEN" && !india && <p className={ui.hint}>Customers see a salon only when it has a real photo here.</p>}
+      {list !== "HIDDEN" && canCall && (
         <details className={s.wide}>
           <summary>WhatsApp message</summary>
           <div className={s.choices} role="group" aria-label="Language of the message">
@@ -242,8 +254,8 @@ function Salons({ status, canCall, reload }: { status: SalonListingStatus; canCa
           <p className={ui.hint}>The WhatsApp button opens this message for the salon; you press Send. Call first and send it to salons that say yes: WhatsApp can block a number that writes to many strangers.</p>
         </details>
       )}
-      {status === "TO_CHECK" && <p className={ui.hint}>These calls are optional. They add opening hours and prices, and a salon that refuses is not shown any more.</p>}
-      {status === "TO_CHECK" && <Script>नमस्ते, मैं FastQue से बोल रहा/रही हूँ। हम ग्राहकों को उनके आसपास के सलून दिखाते हैं, आपका सलून भी। कोई ग्राहक समय माँगे तो हम आपको फ़ोन करके पूछेंगे। इसका कोई पैसा नहीं है। आपका सलून कितने बजे खुलता और बंद होता है? किस दिन छुट्टी रहती है? हेयरकट, शेव, फ़ेशियल जैसी सर्विस के दाम क्या हैं? आप नहीं चाहते तो हम आपका सलून हटा देंगे।</Script>}
+      {list === "TO_CHECK" && <p className={ui.hint}>These calls are optional. They add opening hours and prices, and a salon that refuses is not shown any more.</p>}
+      {list === "TO_CHECK" && <Script>नमस्ते, मैं FastQue से बोल रहा/रही हूँ। हम ग्राहकों को उनके आसपास के सलून दिखाते हैं, आपका सलून भी। कोई ग्राहक समय माँगे तो हम आपको फ़ोन करके पूछेंगे। इसका कोई पैसा नहीं है। आपका सलून कितने बजे खुलता और बंद होता है? किस दिन छुट्टी रहती है? हेयरकट, शेव, फ़ेशियल जैसी सर्विस के दाम क्या हैं? आप नहीं चाहते तो हम आपका सलून हटा देंगे।</Script>}
       <Problem text={error} />
       {!data && !error && <Loading />}
       {data?.items.length === 0 && <p className={ui.hint}>No salons here.</p>}
@@ -280,7 +292,7 @@ function SalonRow({ x, canCall, reload, language }: { x: SalonDeskCheckDto; canC
       <div className={s.head}>
         <div>
           <strong translate="no">{x.name}</strong> <span className={ui.hint}>{kind(x.category)}</span>
-          {x.status !== "HIDDEN" && <p className={x.live ? s.live : ui.hint}>{x.live ? "Customers can see this salon" : x.photos.length ? "Not shown: its name, number or address does not fit" : "Not shown to customers: no photo yet"}</p>}
+          {x.status !== "HIDDEN" && <p className={x.live ? s.live : ui.hint}>{x.live ? "Customers can see this salon" : x.teamOnly ? "Only admins and co-founders see this salon" : x.photos.length ? "Not shown: its name, number or address does not fit" : "Not shown to customers: no photo yet"}</p>}
           <p className={ui.hint} translate="no">{placeText(x)}</p>
           {x.lastOutcome && <p className={ui.hint}><span>Last call:</span> <span>{outcomeText(x.lastOutcome)}</span> <span translate="no">({when(x.lastCallAt)}, {x.calls})</span></p>}
           {x.whatsapp && <p className={ui.hint}><span>WhatsApp message opened:</span> <span translate="no">{[x.whatsapp.by, when(x.whatsapp.at)].filter(Boolean).join(", ")}</span></p>}

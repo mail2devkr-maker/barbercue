@@ -181,6 +181,7 @@ export class SaLeadsService {
       WHERE p."status" IN ('NEW', 'REVIEWED', 'IN_CRM') AND p."category" NOT IN ('SUPPLIER', 'OTHER') AND p."operatingStatus" <> 'CLOSED'
         AND (p."score" >= ${s.minLeadScore} OR EXISTS (SELECT 1 FROM "li_inbound" i WHERE i."prospectId" = p."id"))
         AND NOT EXISTS (SELECT 1 FROM "sa_leads" l WHERE l."prospectId" = p."id")
+        AND NOT EXISTS (SELECT 1 FROM "sr_listings" r WHERE r."prospectId" = p."id" AND r."teamOnly")
       ORDER BY p."score" DESC, p."fit" DESC, p."id" LIMIT ${room}`);
     for (const { id } of rows) {
       const status = await this.take(id, now).catch((e: unknown) => {

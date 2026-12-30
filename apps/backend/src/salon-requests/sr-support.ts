@@ -30,6 +30,10 @@ export type DeskRequest = Request & {
   deskActor?: CrmActor;
 };
 
+/** Admins and co-founders: only they see the all-India list and the salons taken from it. */
+export const seesAllIndia = (req: DeskRequest): boolean =>
+  req.deskActor?.kind === 'ADMIN';
+
 /**
  * The same people who work with salon leads: platform admin, co-founder and sales admin. A platform
  * viewer may look, not record. Roles are read again from the database on every request.

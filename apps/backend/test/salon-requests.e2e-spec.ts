@@ -19,6 +19,7 @@ import {
   type SalonDeskCheckDto,
   type SalonDeskDto,
   type SalonInfoCardDto,
+  type SalonIndiaStateDto,
   type SalonInfoDto,
   type SalonListingDto,
   type SalonPhotosDto,
@@ -1011,6 +1012,180 @@ maybe('Salons that have not joined FastQue (e2e, disposable database)', () => {
     expect(after.byDay).toHaveLength(28);
     await api('get', 'site-metrics/app-phones').expect(401);
     await api('get', 'site-metrics/app-phones', 'ann').expect(403);
+  });
+
+  it('keeps the all-India list for admins and co-founders, and off every page for customers', async () => {
+    const town = `Indiatown ${run}`;
+    const state = `State ${run}`;
+    const tail = String(Date.now()).slice(-7);
+    const id: Record<string, string> = {};
+    const add = async (name: string, n: number, o = {}) => {
+      const s = await db.srIndiaSalon.create({
+        data: {
+          id: randomUUID(),
+          name: `${name} Salon ${run}`,
+          category: 'UNISEX_SALON',
+          phone: `+9166${tail}${n}`,
+          addressLine: `Shop ${n}, Main Road`,
+          city: town,
+          state,
+          postalCode: '560001',
+          lat: 14 + n * 0.01,
+          lng: 95,
+          batch: 'overture-test',
+          ...o,
+        },
+      });
+      id[name] = s.id;
+    };
+    await add('Coral', 1);
+    await add('Amber', 2, { batch: 'osm-test' });
+    await add('Ivory', 3, { postalCode: '560002' });
+    await add('Olive', 4);
+    const india = async (q: string) =>
+      body<{ items: SalonDeskCheckDto[]; total: number }>(
+        await api(
+          'get',
+          `admin/salon-desk/india?state=${encodeURIComponent(state)}${q}`,
+          'boss',
+        ).expect(200),
+      );
+    const desk = async (who: string) =>
+      body<{ items: SalonDeskCheckDto[] }>(
+        await api(
+          'get',
+          `admin/salon-desk/salons?status=LISTED&city=${encodeURIComponent(town)}`,
+          who,
+        ).expect(200),
+      ).items.map((x) => x.name.split(' ')[0]);
+    const send = (who: string, salon: string, file: Buffer) =>
+      request(app.getHttpServer())
+        .post(`/api/v1/admin/salon-desk/salons/${id[salon]}/photos`)
+        .set('Authorization', `Bearer ${tok[who]}`)
+        .field('source', 'SALON')
+        .attach('photo', file, 'shop.jpg');
+    const recorded = (who: string, salon: string, outcome = 'YES') =>
+      api('post', `admin/salon-desk/salons/${id[salon]}/check`, who, {
+        outcome,
+      });
+
+    // Nobody but an admin or a co-founder reads the list, not even the rest of the team.
+    for (const path of ['admin/salon-desk/india', 'admin/salon-desk/india/states']) {
+      await api('get', path).expect(401);
+      for (const who of ['sales', 'viewer', 'owner', 'ann'])
+        await api('get', path, who).expect(403);
+    }
+    for (const [who, allowed] of [
+      ['boss', true],
+      ['sales', false],
+      ['viewer', false],
+    ] as const)
+      expect(
+        body<SalonDeskDto>(await api('get', 'admin/salon-desk', who).expect(200))
+          .allIndia,
+      ).toBe(allowed);
+    expect(
+      body<SalonIndiaStateDto[]>(
+        await api('get', 'admin/salon-desk/india/states', 'boss').expect(200),
+      ),
+    ).toContainEqual({ state, salons: 4 });
+    expect(await india('')).toMatchObject({ total: 4 });
+    expect((await india('&name=coral')).items).toMatchObject([
+      { prospectId: id.Coral, teamOnly: true, live: false, status: 'TO_CHECK' },
+    ]);
+    expect((await india('&area=560002')).items[0].prospectId).toBe(id.Ivory);
+    expect((await india('&page=2')).items).toEqual([]);
+
+    // The rest of the team cannot reach such a salon by its id either, and nothing is moved.
+    const shop = await sharp({
+      create: { width: 900, height: 600, channels: 3, background: '#a03050' },
+    })
+      .jpeg()
+      .toBuffer();
+    await recorded('sales', 'Coral').expect(404);
+    await send('sales', 'Coral', shop).expect(404);
+    await recorded('viewer', 'Coral').expect(403);
+    expect(await india('')).toMatchObject({ total: 4 });
+
+    // Two people at once: one lead. It has all a customer page could ask for: a yes, prices and a photo.
+    const both = await Promise.all([
+      recorded('boss', 'Coral'),
+      recorded('boss', 'Coral'),
+    ]);
+    expect(both.map((r) => r.status)).toEqual([200, 200]);
+    await send('boss', 'Coral', shop).expect(201);
+    await send('boss', 'Amber', shop).expect(201);
+    await recorded('boss', 'Amber').expect(200);
+    await db.srService.createMany({
+      data: ['Coral', 'Amber'].flatMap((n) =>
+        Array.from({ length: 4 }, (_, i) => ({
+          prospectId: id[n],
+          name: `Haircut ${i}`,
+          price: 150 + i,
+          position: i,
+          source: 'https://salon.example.test/prices',
+        })),
+      ),
+    });
+    expect(await india('')).toMatchObject({ total: 2 });
+    const leads = await db.liProspect.findMany({
+      where: { city: town },
+      select: { id: true, sources: true, requestListing: true },
+      orderBy: { name: 'asc' },
+    });
+    expect(leads).toMatchObject([
+      { id: id.Amber, sources: ['OSM'], requestListing: { teamOnly: true } },
+      { id: id.Coral, sources: ['OVERTURE'], requestListing: { teamOnly: true } },
+    ]);
+    expect((await desk('boss')).sort()).toEqual(['Amber', 'Coral']);
+    expect(await desk('sales')).toEqual([]);
+    expect(await desk('viewer')).toEqual([]);
+    await recorded('sales', 'Coral').expect(404);
+
+    // Customers and guests find neither the moved salons nor the ones still in the list.
+    process.env.SALON_INFO_PAGES_ENABLED = 'true';
+    try {
+      for (const q of [
+        `city=${encodeURIComponent(town)}`,
+        `q=${encodeURIComponent('Coral Salon')}`,
+        'lat=14&lng=95&limit=200',
+      ]) {
+        const seen = JSON.stringify(await listings(q));
+        for (const n of ['Coral', 'Amber', 'Ivory', 'Olive'])
+          expect(seen).not.toContain(`${n} Salon ${run}`);
+      }
+      const open = await Promise.all(
+        ['salon-requests/cities', 'salon-info', 'cities'].map((p) =>
+          api('get', p).expect(200),
+        ),
+      );
+      for (const r of open) {
+        expect(r.text).not.toContain(town);
+        for (const x of Object.values(id)) expect(r.text).not.toContain(x);
+      }
+      for (const x of Object.values(id)) {
+        await api('get', `salon-requests/salons/${x}`).expect(404);
+        await api('get', `salon-requests/salons/${x}/photos`).expect(404);
+        await api('get', `salon-info/coral-salon-${x.slice(0, 8)}`).expect(404);
+        await api('post', 'salon-requests', 'ann', {
+          listingId: x,
+          service: 'Haircut',
+          wantedAt: at(),
+          customerName: 'Ann Testperson',
+          customerPhone: '98765 43210',
+        }).expect(404);
+      }
+    } finally {
+      delete process.env.SALON_INFO_PAGES_ENABLED;
+    }
+
+    // A salon that has joined FastQue is not offered as a non-partner.
+    const partners = await service.partnerPhones();
+    partners.add(`66${tail}4`);
+    const spy = jest.spyOn(service, 'partnerPhones').mockResolvedValue(partners);
+    expect((await india('')).items.map((x) => x.prospectId)).toEqual([id.Ivory]);
+    spy.mockRestore();
+    await db.srIndiaSalon.deleteMany({ where: { state } });
   });
 
   it('hides a salon as soon as it joins FastQue', async () => {

@@ -12,6 +12,7 @@ import {
 import { SalonRequestsService } from './salon-requests.service';
 import { SrGooglePhotosService } from './sr-google-photos.service';
 import { SrHooterService } from './sr-hooter.service';
+import { SrIndiaService } from './sr-india.service';
 import { SrInfoService } from './sr-info.service';
 import { SrPhotosService } from './sr-photos.service';
 import {
@@ -33,6 +34,7 @@ import {
     SalonRequestsService,
     SrGooglePhotosService,
     SrHooterService,
+    SrIndiaService,
     SrInfoService,
     SrPhotosService,
     SalonDeskGuard,

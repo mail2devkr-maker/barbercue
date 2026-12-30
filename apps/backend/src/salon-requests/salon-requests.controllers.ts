@@ -46,6 +46,7 @@ import { ZodValidationPipe } from '../common/pipes/zod-validation.pipe';
 import { SalonRequestsService } from './salon-requests.service';
 import { SrGooglePhotosService } from './sr-google-photos.service';
 import { SrHooterService } from './sr-hooter.service';
+import { SrIndiaService } from './sr-india.service';
 import { SrInfoService } from './sr-info.service';
 import { SrPhotosService } from './sr-photos.service';
 import {
@@ -53,6 +54,7 @@ import {
   SalonDeskOnGuard,
   SalonInfoGuard,
   SalonRequestsPublicGuard,
+  seesAllIndia,
   type DeskRequest,
 } from './sr-support';
 
@@ -87,6 +89,17 @@ const checksQuery = z
     /** "0": only salons that got no WhatsApp message yet. */
     whatsapp: z.enum(['0']).optional(),
     page: z.coerce.number().int().min(1).max(1000).default(1),
+  })
+  .strict();
+
+const indiaQuery = z
+  .object({
+    state: z.string().trim().max(40).optional(),
+    city: z.string().trim().max(80).optional(),
+    /** Part of the address, or a PIN code. */
+    area: z.string().trim().max(120).optional(),
+    name: z.string().trim().max(120).optional(),
+    page: z.coerce.number().int().min(1).max(20_000).default(1),
   })
   .strict();
 
@@ -222,16 +235,33 @@ export class SalonDeskController {
     private readonly requests: SalonRequestsService,
     private readonly hooter: SrHooterService,
     private readonly ownPhotos: SrPhotosService,
+    private readonly india: SrIndiaService,
   ) {}
+
+  /** The all-India list is for admins and co-founders only (owner's decision, 30 Dec 2026). */
+  @Get('india')
+  @Roles(Role.PLATFORM_ADMIN, Role.CO_FOUNDER)
+  @Header('Cache-Control', 'private, no-store')
+  indiaList(@Query(pipe(indiaQuery)) q: z.infer<typeof indiaQuery>) {
+    return this.india.list(q);
+  }
+
+  @Get('india/states')
+  @Roles(Role.PLATFORM_ADMIN, Role.CO_FOUNDER)
+  @Header('Cache-Control', 'private, no-store')
+  indiaStates() {
+    return this.india.states();
+  }
 
   @Post('salons/:prospectId/photos')
   @UseInterceptors(photoFile)
-  addPhoto(
+  async addPhoto(
     @Req() req: DeskRequest,
     @Param('prospectId', uuid) id: string,
     @Body(pipe(photoSource)) b: { source: SalonOwnPhotoSource },
     @UploadedFile() file: Express.Multer.File | undefined,
   ) {
+    await this.india.open(id, seesAllIndia(req));
     return this.ownPhotos.add(id, b.source, file, req.deskActor!.userId);
   }
 
@@ -263,31 +293,36 @@ export class SalonDeskController {
   @Get()
   @Header('Cache-Control', 'private, no-store')
   desk(@Req() req: DeskRequest) {
-    return this.requests.desk(req.deskActor!.manage);
+    return this.requests.desk(req.deskActor!.manage, seesAllIndia(req));
   }
 
   @Get('salons')
   @Header('Cache-Control', 'private, no-store')
-  checks(@Query(pipe(checksQuery)) q: z.infer<typeof checksQuery>) {
-    return this.requests.checks(q.status, q);
+  checks(
+    @Req() req: DeskRequest,
+    @Query(pipe(checksQuery)) q: z.infer<typeof checksQuery>,
+  ) {
+    return this.requests.checks(q.status, q, seesAllIndia(req));
   }
 
   @Post('salons/:prospectId/check')
   @HttpCode(HttpStatus.OK)
-  check(
+  async check(
     @Req() req: DeskRequest,
     @Param('prospectId', uuid) id: string,
     @Body(pipe(salonCheckSchema)) b: SalonCheckInput,
   ) {
+    await this.india.open(id, seesAllIndia(req));
     return this.requests.recordCheck(id, b, req.deskActor!.userId);
   }
 
   @Post('salons/:prospectId/whatsapp')
   @HttpCode(HttpStatus.OK)
-  whatsapp(
+  async whatsapp(
     @Req() req: DeskRequest,
     @Param('prospectId', uuid) id: string,
   ) {
+    await this.india.open(id, seesAllIndia(req));
     return this.requests.recordWhatsApp(id, req.deskActor!.userId);
   }
 

@@ -337,7 +337,12 @@ export interface SalonDeskCheckDto {
   photos: SalonDeskPhotoDto[];
   /** Customers can see it. */
   live: boolean;
+  /** From the all-India list: admins and co-founders see it, customers never. */
+  teamOnly: boolean;
 }
+
+/** A state or union territory with its number of salons in the all-India list. */
+export interface SalonIndiaStateDto { state: string; salons: number }
 
 export interface SalonDeskRequestDto extends SalonRequestDto {
   phone: string | null;
@@ -379,6 +384,8 @@ export interface HooterTakeDto {
 export interface SalonDeskDto {
   canCall: boolean;
   callsOpen: boolean;
+  /** This person may open the all-India list. */
+  allIndia: boolean;
   counts: { toCheck: number; shown: number; hidden: number; asking: number; confirmed: number; notDone: number };
   requests: SalonDeskRequestDto[];
 }
