@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  autoProjectName, pickStandby, cleanupPlan, decide, describeDbUrl, hoursUntilNextWindowEnd, hoursUntilNextWindowStart, quiesceSessions, COUNT_ALL_SQL, COUNT_BUSY_SQL, TERMINATE_IDLE_SQL, inSwitchWindow, istDay, istMinutes, newDatabaseName, prismaUrl, usageOf,
+  autoProjectName, pickStandby, cleanupPlan, decide, describeDbUrl, hoursUntilNextWindowEnd, hoursUntilNextWindowStart, quiesceSessions, COUNT_ALL_SQL, COUNT_BUSY_SQL, TERMINATE_IDLE_SQL, inSwitchWindow, istDay, istMinutes, newDatabaseName, prismaUrl, usageOf, usageRow, usedShare,
 } from "./lib.mjs";
 
 const at = (iso) => new Date(iso);
@@ -118,6 +118,53 @@ test("URGENT: outside the window, switch at once when the allowance would run ou
   assert.equal(w.action, "wait-window");
   // Urgent but auto-switch OFF: never switches.
   assert.equal(decide({ active: usage(96), other: usage(2), now: DAYTIME, autoswitch: false }).action, "blocked");
+});
+
+// 30 Dec 2026: the live project had sent out 1.2 GB in 4.3 days. Neon also suspends the compute at 5 GB of outgoing data.
+const data = (u, gb, perDay) => ({ ...u, transferGb: gb, transferPct: gb / 5, transferPerHour: perDay / 24 });
+
+test("outgoing data: a project made in the middle of a period is measured from its first day", () => {
+  const u = usageOf({ id: "p", name: "Auto", compute_time_seconds: 96201, data_transfer_bytes: 1215494280, consumption_period_start: "2026-12-01T00:00:00Z", created_at: "2026-12-25T18:30:54Z" },
+    at("2026-12-30T02:00:00Z"));
+  assert.equal(u.transferGb.toFixed(2), "1.22");
+  assert.equal((u.transferPerHour * 24).toFixed(2), "0.28"); // not 0.04, which is what 1.2 GB since 1 December would give
+  assert.equal((u.burnPerHour * 24).toFixed(1), "6.2");
+  assert.match(usageRow(u, true), /1\.22 GB of 5/);
+  // Resets on 1 January, so there is nothing to do yet.
+  assert.equal(decide({ active: u, other: usage(2), now: at("2026-12-30T02:00:00Z"), autoswitch: true }).action, "ok");
+});
+
+test("outgoing data: the first hours of a new project never look like a month's use", () => {
+  const u = usageOf({ id: "p", name: "Auto", compute_time_seconds: 7200, data_transfer_bytes: 150e6, consumption_period_start: "2026-12-01T00:00:00Z", created_at: "2026-12-10T18:30:00Z" },
+    at("2026-12-10T19:30:00Z"));
+  assert.equal(decide({ active: u, other: usage(2), now: at("2026-12-10T19:30:00Z"), autoswitch: true }).action, "ok");
+});
+
+test("outgoing data: over 90% switches although compute is low, and says why", () => {
+  const d = decide({ active: data(usage(40, { burnPerDay: 2 }), 4.6, 0.3), other: usage(2), now: IN_WINDOW, autoswitch: true });
+  assert.equal(d.action, "switch");
+  assert.match(d.reasons[0], /92\.0% of the outgoing data/);
+  assert.equal(decide({ active: data(usage(40, { burnPerDay: 2 }), 4.6, 0.3), other: usage(2), now: IN_WINDOW, autoswitch: false }).action, "blocked");
+});
+
+test("outgoing data: urgent in the daytime, a warning from 75%, and no switch when it resets in time", () => {
+  const urgent = decide({ active: data(usage(40, { burnPerDay: 2 }), 4.8, 0.3), other: usage(2), now: DAYTIME, autoswitch: true });
+  assert.equal(urgent.action, "switch");
+  assert.equal(urgent.urgent, true);
+  const warn = decide({ active: data(usage(40, { burnPerDay: 2 }), 3.9, 0.1), other: usage(2), now: DAYTIME, autoswitch: true });
+  assert.equal(warn.action, "warn");
+  assert.match(warn.reasons[0], /78\.0% of the outgoing data/);
+  assert.equal(decide({ active: data(usage(40, { hoursToReset: 10 }), 4.6, 0.3), other: usage(2), now: IN_WINDOW, autoswitch: true }).action, "warn");
+});
+
+test("compute and outgoing data together: the one that runs out first decides, and a standby low on data is not used", () => {
+  const d = decide({ active: data(usage(91), 4.7, 0.05), other: usage(2), now: IN_WINDOW, autoswitch: true });
+  assert.equal(d.action, "switch");
+  assert.match(d.reasons[0], /91\.0% \(/);
+  const tired = data(usage(2, { name: "tired" }), 4, 0.1);
+  assert.equal(decide({ active: usage(95), other: tired, now: IN_WINDOW, autoswitch: true }).target, "new");
+  assert.equal(pickStandby([tired, usage(30, { name: "fresh" })]).name, "fresh");
+  assert.equal(usedShare(tired), 0.8);
 });
 
 test("quiesceSessions: pooled idle connections are closed, so the freeze no longer fails (14 Dec 2026)", async () => {

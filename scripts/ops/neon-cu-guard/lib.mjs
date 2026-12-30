@@ -6,6 +6,9 @@
 // before the next window could be used, switch at once (urgent) instead of waiting.
 
 export const QUOTA_CU_HOURS = 100; // Neon Free plan, per project per billing period
+// Neon Free plan: data sent out of the database, per project per billing period. At the limit Neon suspends the
+// compute until the period resets, exactly like the compute allowance, so it is watched the same way (30 Dec 2026).
+export const QUOTA_TRANSFER_GB = 5;
 export const SWITCH_AT = 0.9; // owner threshold
 export const TARGET_MAX_START = 0.5; // never switch onto a project that is already half used
 export const IST_OFFSET_MIN = 330;
@@ -63,13 +66,22 @@ export function usageOf(project, now, quota = QUOTA_CU_HOURS) {
   if (Number.isNaN(start.getTime())) throw new Error(`project ${project.id}: consumption_period_start missing`);
   const next = nextPeriodStart(start, project.quota_reset_at);
   const cuHours = cuSeconds / 3600;
-  const hoursElapsed = Math.max(1, (now.getTime() - start.getTime()) / 3_600_000);
+  // A project made in the middle of a period has been in use only since then.
+  const created = new Date(project.created_at);
+  const since = Number.isNaN(created.getTime()) ? start.getTime() : Math.max(start.getTime(), created.getTime());
+  // At least a day: the copy that fills a new project is a burst, and taken as an hourly rate it would ask for another switch.
+  const hoursElapsed = Math.max(24, (now.getTime() - since) / 3_600_000);
+  const bytes = Number(project.data_transfer_bytes);
+  const transferGb = Number.isFinite(bytes) && bytes >= 0 ? bytes / 1e9 : 0;
   return {
     id: project.id,
     name: project.name,
     cuHours,
     pct: cuHours / quota,
     burnPerHour: cuHours / hoursElapsed,
+    transferGb,
+    transferPct: transferGb / QUOTA_TRANSFER_GB,
+    transferPerHour: transferGb / hoursElapsed,
     periodStart: start.toISOString(),
     resetAt: next.toISOString(),
     hoursToReset: Math.max(0, (next.getTime() - now.getTime()) / 3_600_000),
@@ -86,9 +98,27 @@ function nextPeriodStart(start, quotaResetAt) {
  * Decide what to do. `active` is the live project's usage, `other` the standby project's usage.
  * Returns { action: 'ok' | 'warn' | 'switch' | 'wait-window' | 'blocked', reasons: string[] }.
  */
+/** Share of whichever allowance is further used up, compute or outgoing data. */
+export function usedShare(u) {
+  return Math.max(u.pct, u.transferPct || 0);
+}
+
 /** The standby with the most headroom (lowest usage), or null when there is none. */
 export function pickStandby(candidates) {
-  return [...candidates].sort((a, b) => a.pct - b.pct)[0] || null;
+  return [...candidates].sort((a, b) => usedShare(a) - usedShare(b))[0] || null;
+}
+
+/** How one allowance develops: `used` so far and `perHour`, in the unit of `quota`. */
+function forecast({ used, perHour, quota, unit, active, horizon }) {
+  const projectedNextWindow = used + perHour * horizon;
+  const projectedAtReset = used + perHour * active.hoursToReset;
+  const over = used / quota >= SWITCH_AT;
+  return {
+    used, perHour, quota, unit, projectedNextWindow, projectedAtReset, over,
+    hoursToRunOut: perHour > 0 ? (quota * 0.98 - used) / perHour : Infinity,
+    due: over || projectedNextWindow >= quota * 0.98,
+    lastsUntilReset: projectedAtReset < quota * 0.97,
+  };
 }
 
 /** Name for a project the guard creates, e.g. "FastQue Prod Auto 2026-11-21". */
@@ -103,27 +133,33 @@ export function autoProjectName(now) {
 export function decide({ active, other, now, autoswitch, quota = QUOTA_CU_HOURS, allowNewProject = true }) {
   const reasons = [];
   const horizon = hoursUntilNextWindowEnd(now) + MISSED_NIGHT_HOURS;
-  const projectedNextWindow = active.cuHours + active.burnPerHour * horizon;
-  const hoursToRunOut = active.burnPerHour > 0 ? (quota * 0.98 - active.cuHours) / active.burnPerHour : Infinity;
-  const projectedAtReset = active.cuHours + active.burnPerHour * active.hoursToReset;
-  const overThreshold = active.pct >= SWITCH_AT;
-  const wouldRunOut = projectedNextWindow >= quota * 0.98;
-  if (!overThreshold && !wouldRunOut) {
-    const warn = active.pct >= 0.75;
-    if (warn) reasons.push(`live project at ${(active.pct * 100).toFixed(1)}% - not yet at ${SWITCH_AT * 100}%`);
-    return { action: warn ? "warn" : "ok", reasons, projectedNextWindow, projectedAtReset };
+  // Two allowances can stop the database: compute (CU-hours) and data sent out (GB). The one that runs out first decides.
+  const both = [
+    forecast({ used: active.cuHours, perHour: active.burnPerHour, quota, unit: "CU-h", active, horizon }),
+    forecast({ used: active.transferGb || 0, perHour: active.transferPerHour || 0, quota: QUOTA_TRANSFER_GB, unit: "GB of outgoing data", active, horizon }),
+  ];
+  const [tight] = [...both].sort((a, b) =>
+    Number(b.due && !b.lastsUntilReset) - Number(a.due && !a.lastsUntilReset) || a.hoursToRunOut - b.hoursToRunOut || b.used / b.quota - a.used / a.quota);
+  const { projectedNextWindow, projectedAtReset } = both[0];
+  const { hoursToRunOut, over: overThreshold } = tight;
+  const due = both.filter((x) => x.due);
+  const share = (x) => `${((x.used / x.quota) * 100).toFixed(1)}%${x === both[0] ? "" : " of the outgoing data"}`;
+  if (!due.length) {
+    const high = both.filter((x) => x.used / x.quota >= 0.75);
+    for (const x of high) reasons.push(`live project at ${share(x)} - not yet at ${SWITCH_AT * 100}%`);
+    return { action: high.length ? "warn" : "ok", reasons, projectedNextWindow, projectedAtReset };
   }
-  if (projectedAtReset < quota * 0.97) {
-    reasons.push(`over threshold but the allowance resets at ${active.resetAt} before it can run out (projected ${projectedAtReset.toFixed(1)} CU-h)`);
+  if (due.every((x) => x.lastsUntilReset)) {
+    for (const x of due) reasons.push(`over threshold but the allowance resets at ${active.resetAt} before it can run out (projected ${x.projectedAtReset.toFixed(1)} ${x.unit})`);
     return { action: "warn", reasons, projectedNextWindow, projectedAtReset };
   }
   reasons.push(overThreshold
-    ? `live project at ${(active.pct * 100).toFixed(1)}% (>= ${SWITCH_AT * 100}%)`
-    : `live project would reach ${projectedNextWindow.toFixed(1)} CU-h before the next window ends`);
+    ? `live project at ${share(tight)} (>= ${SWITCH_AT * 100}%)`
+    : `live project would reach ${tight.projectedNextWindow.toFixed(1)} ${tight.unit} before the next window ends`);
   let target = "existing";
-  if (!other || other.pct >= TARGET_MAX_START) {
+  if (!other || usedShare(other) >= TARGET_MAX_START) {
     reasons.push(other
-      ? `standby project ${other.name} is already ${(other.pct * 100).toFixed(1)}% used and has not reset`
+      ? `standby project ${other.name} is already ${(usedShare(other) * 100).toFixed(1)}% used and has not reset`
       : "no standby project is available");
     if (!allowNewProject) return { action: "blocked", target: null, reasons, projectedNextWindow, projectedAtReset };
     target = "new";
@@ -185,7 +221,7 @@ export function prismaUrl(uri) {
 
 /** One-line markdown summary row. */
 export function usageRow(u, live) {
-  return `| ${live ? "**LIVE** " : ""}${u.name} | ${u.cuHours.toFixed(2)} | ${(u.pct * 100).toFixed(1)}% | ${(u.burnPerHour * 24).toFixed(2)} | ${u.resetAt.slice(0, 10)} |`;
+  return `| ${live ? "**LIVE** " : ""}${u.name} | ${u.cuHours.toFixed(2)} | ${(u.pct * 100).toFixed(1)}% | ${(u.burnPerHour * 24).toFixed(2)} | ${(u.transferGb || 0).toFixed(2)} GB of ${QUOTA_TRANSFER_GB} | ${u.resetAt.slice(0, 10)} |`;
 }
 
 // ---- Quiet the source database after the freeze (14 Dec 2026 fix) -------------------------------
