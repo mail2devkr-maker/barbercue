@@ -266,6 +266,7 @@ export const ADMIN_NAV_ITEMS: ReadonlyArray<AdminNavItem> = [
   { id: "landing-offers", label: "Homepage Offers", group: "SETTINGS", href: "/dashboard/admin/landing-offers", status: "live" },
   { id: "landing-media", label: "Homepage Videos", group: "SETTINGS", href: "/dashboard/admin/landing-media", status: "live" },
   { id: "admin-users", label: "Admin Users", group: "SETTINGS", href: "/dashboard/admin/access", status: "live" },
+  { id: "chatgpt", label: "ChatGPT Connection", group: "SETTINGS", href: "/dashboard/admin/chatgpt", status: "live" },
   { id: "verification", label: "Verification Queue", group: "SETTINGS", href: "/dashboard/admin/verification", status: "live" },
   { id: "location-proposals", label: "Location Proposals", group: "SETTINGS", href: "/dashboard/admin/location-proposals", status: "live" },
   { id: "company-documents", label: "Company Documents", group: "SETTINGS", href: "/dashboard/admin/company-documents", status: "live" },

@@ -2567,6 +2567,18 @@ export interface AdminExecutiveOverviewDto {
   };
 }
 
+// GET admin/chatgpt - AI connections approved by a platform admin (docs/chatgpt-connector/).
+export interface ChatGptConnectionDto {
+  id: string;
+  approvedBy: string | null;
+  createdAt: string;
+  lastUsedAt: string | null;
+}
+export interface ChatGptConnectorStatusDto {
+  serverUrl: string;
+  connections: ChatGptConnectionDto[];
+}
+
 // GET admin/analytics/customers-served — one row per unique served customer, all time.
 // Phones are masked: the executive audience includes the read-only viewer.
 export interface AdminServedCustomersDto {

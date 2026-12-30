@@ -35,6 +35,13 @@ import { AdminDataExportService } from './analytics/admin-data-export.service';
     AdminShopActivityService,
     AdminCustomerAnalyticsService,
     AdminStaffAnalyticsService,
+    // Reused by the ChatGPT connector: reports without personal data only.
+    AdminDashboardService,
+    AdminTimeseriesService,
+    AdminLiveQueueService,
+    AdminBookingsService,
+    AdminOnboardingService,
+    AdminFilterOptionsService,
   ],
   providers: [
     AdminMonitoringService,
