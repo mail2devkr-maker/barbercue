@@ -371,7 +371,7 @@ async function status() {
   return { live, activeCfg, activeProject, otherCfg, active: usageOf(activeProject, NOW), other: best, standbys: standbys.map((x) => x.usage) };
 }
 function table(s) {
-  return ["| project | CU-h used | of 100 | CU-h/day | resets |", "|---|---|---|---|---|", usageRow(s.active, true), ...s.standbys.map((u) => usageRow(u, false))].join("\n")
+  return ["| project | CU-h used | of 100 | CU-h/day | data sent out | resets |", "|---|---|---|---|---|---|", usageRow(s.active, true), ...s.standbys.map((u) => usageRow(u, false))].join("\n")
     + `\n\nLive database: \`${s.live.database}\` on \`${s.live.endpoint}\`.`;
 }
 

@@ -3,6 +3,10 @@
 Production runs on Neon's **Free plan**: every project gets 100 CU-hours of compute per month. When the
 live project runs out, Neon suspends the database and FastQue goes down. The guard prevents that.
 
+Neon also suspends a project that has sent out **5 GB of data** in the month (backups, copies and everything
+the backend reads count). The guard watches both limits and acts on the one that runs out first; the daily report
+shows both. For a project made during the month, the daily use is measured from the day it was made.
+
 - **Every day at 09:00 IST** it posts the usage of both FastQue projects to the GitHub issue labelled
   `neon-cu-guard` (you are assigned, so GitHub e-mails you). GitHub allows 2500 comments on one issue:
   at 2400 the guard opens a new issue with the same label and closes the full one.
