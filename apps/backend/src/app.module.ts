@@ -69,6 +69,7 @@ import { SalesAgentModule } from './sales-agent/sales-agent.module';
 import { MarketingAgentModule } from './marketing-agent/marketing-agent.module';
 import { PayModule } from './pay/pay.module';
 import { TipsModule } from './tips/tips.module';
+import { ChatGptConnectorModule } from './chatgpt-connector/chatgpt-connector.module';
 import { ProfessionalCommitmentsModule } from './common/professional-commitments/professional-commitments.module';
 
 @Module({
@@ -159,6 +160,8 @@ import { ProfessionalCommitmentsModule } from './common/professional-commitments
     PayModule,
     // FastQue Digital Tips, off unless TIPS_ENABLED=true (docs/tips/).
     TipsModule,
+    // ChatGPT connector: read-only admin reports, off unless CHATGPT_CONNECTOR_* is set (docs/chatgpt-connector/).
+    ChatGptConnectorModule,
     // Feature modules (staff/chair roster CRUD, payments, admin) are added in later phases per
     // PROJECT_STRUCTURE.md.
   ],

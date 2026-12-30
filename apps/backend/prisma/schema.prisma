@@ -666,6 +666,7 @@ model User {
   notificationPreferences       NotificationPreference[]
   ledgerEntries                 CustomerLedgerEntry[]
   auditLogs                     AuditLog[]
+  chatGptConnectorGrants        ChatGptConnectorGrant[]
   favoriteSalons                CustomerFavorite[]
   slotWaits                     SlotWait[]
   recentSalonViews              CustomerRecentSalonView[]
@@ -13790,4 +13791,24 @@ model SrCall {
   @@index([listingId, createdAt])
   @@index([requestId])
   @@map("sr_calls")
+}
+
+// ChatGPT connector: one row per approval by a platform admin (docs/chatgpt-connector/).
+model ChatGptConnectorGrant {
+  id            String    @id @default(uuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  redirectUri   String    @db.VarChar(400)
+  codeHash      String    @unique @db.Char(64)
+  codeChallenge String    @db.VarChar(43)
+  codeExpiresAt DateTime  @db.Timestamptz(6)
+  codeUsedAt    DateTime? @db.Timestamptz(6)
+  refreshHash   String?   @unique @db.Char(64)
+  expiresAt     DateTime  @db.Timestamptz(6)
+  lastUsedAt    DateTime? @db.Timestamptz(6)
+  revokedAt     DateTime? @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@index([userId])
+  @@map("chatgpt_connector_grants")
 }

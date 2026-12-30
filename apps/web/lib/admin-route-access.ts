@@ -76,6 +76,8 @@ export function canOpenAdminPath(roles: Role[], pathname: string, delegated: rea
   // FastQue Connect: mirrors GET connect/admin/overview (PLATFORM_ADMIN, CO_FOUNDER, PLATFORM_VIEWER; writes PLATFORM_ADMIN).
   if (pathname.startsWith("/dashboard/admin/connect")) return superAdmin || coFounder || roles.includes(Role.PLATFORM_VIEWER);
   if (pathname.startsWith("/dashboard/admin/access")) return superAdmin;
+  // ChatGPT connector: mirrors admin/chatgpt/* (PLATFORM_ADMIN only).
+  if (pathname.startsWith("/dashboard/admin/chatgpt")) return superAdmin;
   // Company Documents (AOA, MOA, PAN, bank details...): mirrors admin/company-documents/* (COMPANY_DOCUMENT_ROLES:
   // PLATFORM_ADMIN, CO_FOUNDER). PLATFORM_VIEWER, HR and Sales may not see these sensitive papers.
   if (pathname.startsWith("/dashboard/admin/company-documents")) return canManageCompanyDocuments(roles);

@@ -71,10 +71,20 @@ const nextConfig: NextConfig = {
     remotePatterns: SALON_PHOTO_HOSTS.map((hostname) => ({ protocol: "https" as const, hostname, pathname: "/**" })),
   },
   async rewrites() {
+    const backend = backendOrigin.replace(/\/+$/, "");
     return [
+      // ChatGPT connector: OAuth discovery must live at the site root (docs/chatgpt-connector/).
+      {
+        source: "/.well-known/oauth-authorization-server",
+        destination: `${backend}/api/v1/chatgpt/metadata/authorization-server`,
+      },
+      {
+        source: "/.well-known/oauth-protected-resource/:path*",
+        destination: `${backend}/api/v1/chatgpt/metadata/protected-resource`,
+      },
       {
         source: "/api/v1/:path*",
-        destination: `${backendOrigin.replace(/\/+$/, "")}/api/v1/:path*`,
+        destination: `${backend}/api/v1/:path*`,
       },
     ];
   },
