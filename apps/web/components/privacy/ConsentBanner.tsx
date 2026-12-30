@@ -20,7 +20,8 @@ function ConsentBannerInner() {
   const pathname = usePathname() ?? "/";
   const [open, setOpen] = useState(false);
   const [custom, setCustom] = useState(false);
-  const [analytics, setAnalytics] = useState(true);
+  // Never pre-ticked: a choice the visitor did not make is not consent (dark-pattern guidelines, DPDP).
+  const [analytics, setAnalytics] = useState(false);
   const [marketing, setMarketing] = useState(false);
 
   useEffect(() => {
@@ -34,7 +35,7 @@ function ConsentBannerInner() {
     }, 0);
     const reopen = () => {
       const c = readConsent();
-      setAnalytics(c?.analytics ?? true);
+      setAnalytics(c?.analytics ?? false);
       setMarketing(c?.marketing ?? false);
       setCustom(true);
       setOpen(true);
@@ -82,7 +83,7 @@ function ConsentBannerInner() {
         {custom ? (
           <button type="button" className={styles.primary} onClick={() => decide(analytics, marketing)}>Save choices</button>
         ) : (
-          <button type="button" className={styles.primary} onClick={() => decide(true, true)}>Accept all</button>
+          <button type="button" className={styles.secondary} onClick={() => decide(true, true)}>Accept all</button>
         )}
         <button type="button" className={styles.secondary} onClick={() => decide(false, false)}>Reject non-essential</button>
         {!custom && (
