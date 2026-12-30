@@ -4,6 +4,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { AllExceptionsFilter } from '../src/common/filters/all-exceptions.filter';
+import { PrismaService } from '../src/prisma/prisma.service';
 
 /**
  * Unlike Phase 2's auth e2e tests, this boots the FULL AppModule (including PrismaModule) against
@@ -94,6 +95,33 @@ describe('Discovery (e2e, live database)', () => {
     expect(salon).toBeDefined();
     expect(salon?.ratingCount).toBe(3); // 3 completed-booking reviews seeded in Phase 2.1
     expect(salon?.ratingAverage).toBeCloseTo(14 / 3, 5); // ratings 5, 4, 5
+  });
+
+  // The list reads only the cheapest services of a card, so the count and the order come from the database.
+  it('GET /salons gives every card its service count and its three cheapest services', async () => {
+    const prisma = app.get(PrismaService);
+    const res = await request(app.getHttpServer())
+      .get('/api/v1/salons?city=bengaluru')
+      .expect(200);
+    const { items } = res.body as {
+      items: {
+        id: string;
+        slug: string;
+        serviceCount: number;
+        otherServices: { id: string; name: string; price: number }[];
+      }[];
+    };
+    expect(items.some((s) => s.slug === 'barbercue-demo')).toBe(true);
+    for (const card of items) {
+      const all = await prisma.service.findMany({
+        where: { salonId: card.id, isActive: true },
+        orderBy: [{ price: 'asc' }, { name: 'asc' }],
+      });
+      expect(card.serviceCount).toBe(all.length);
+      expect(card.otherServices.map((s) => [s.name, s.price])).toEqual(
+        all.slice(0, 3).map((s) => [s.name, Number(s.price)]),
+      );
+    }
   });
 
   it('GET /cities/:countryCode/:citySlug accepts an uppercase country segment identically', async () => {

@@ -52,12 +52,43 @@ const USABLE: Prisma.LiProspectWhereInput = {
   matchedSalonId: null,
   phone: { not: null },
 };
-export const leadInclude = {
+const leadInclude = {
   requestListing: true,
   ownPhotos: { orderBy: [{ createdAt: 'asc' as const }, { id: 'asc' as const }] },
   menu: { orderBy: [{ position: 'asc' as const }, { name: 'asc' as const }] },
 } satisfies Prisma.LiProspectInclude;
-export type LeadRow = Prisma.LiProspectGetPayload<{ include: typeof leadInclude }>;
+type LeadRow = Prisma.LiProspectGetPayload<{ include: typeof leadInclude }>;
+const FIT_SELECT = {
+  name: true,
+  phone: true,
+  addressLine: true,
+  requestListing: { select: { status: true } },
+} satisfies Prisma.LiProspectSelect;
+/** For lists: a lead also holds scores and a whole price list, which only the page of one salon needs. */
+export const cardSelect = {
+  ...FIT_SELECT,
+  id: true,
+  category: true,
+  brandKey: true,
+  locality: true,
+  city: true,
+  postalCode: true,
+  lat: true,
+  lng: true,
+  requestListing: {
+    select: {
+      status: true,
+      openMinute: true,
+      closeMinute: true,
+      closedDays: true,
+      priceNote: true,
+    },
+  },
+  ownPhotos: { select: { url: true }, orderBy: leadInclude.ownPhotos.orderBy },
+} satisfies Prisma.LiProspectSelect;
+export type CardRow = Prisma.LiProspectGetPayload<{
+  select: typeof cardSelect;
+}>;
 type Entry = Pick<
   LeadRow,
   'phone' | 'brandKey' | 'addressLine' | 'lat' | 'lng'
@@ -207,7 +238,7 @@ export class SalonRequestsService {
     const [rows, partners] = await Promise.all([
       this.prisma.liProspect.findMany({
         where: at ? { id: { in: await this.nearest(where, at) } } : where,
-        include: leadInclude,
+        select: cardSelect,
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
         take: 2000,
       }),
@@ -217,10 +248,10 @@ export class SalonRequestsService {
     const out: SalonListingDto[] = [];
     for (const p of rows) {
       if (!this.fits(p, partners) || this.double(seen, p)) continue;
-      out.push(this.listingDto(p, at));
+      out.push(this.listingDto(p, at, null));
     }
     if (near) out.sort((a, b) => (a.distanceKm ?? 1e9) - (b.distanceKm ?? 1e9));
-    return out
+    const found = out
       .filter(
         (x) =>
           !near ||
@@ -228,6 +259,37 @@ export class SalonRequestsService {
           (x.distanceKm ?? 1e9) <= q.radiusKm,
       )
       .slice(0, q.limit);
+    const menus = await this.menus(found.map((x) => x.id));
+    return found.map((x) => ({
+      ...x,
+      minPrice: menus.get(x.id)?.minPrice ?? null,
+    }));
+  }
+
+  /** How many services a salon's price list has, the lowest price and when it was checked. */
+  async menus(
+    ids: string[],
+  ): Promise<
+    Map<string, { services: number; minPrice: number; checkedAt: Date }>
+  > {
+    if (!ids.length) return new Map();
+    const rows = await this.prisma.srService.groupBy({
+      by: ['prospectId'],
+      where: { prospectId: { in: ids } },
+      _count: { _all: true },
+      _min: { price: true },
+      _max: { checkedAt: true },
+    });
+    return new Map(
+      rows.map((r) => [
+        r.prospectId,
+        {
+          services: r._count._all,
+          minPrice: r._min.price!,
+          checkedAt: r._max.checkedAt!,
+        },
+      ]),
+    );
   }
 
   /** The ids of the closest salons. A big region holds thousands, so only their places are read first. */
@@ -290,7 +352,11 @@ export class SalonRequestsService {
   async listing(id: string): Promise<SalonListingDto> {
     const p = await this.shown(id);
     return {
-      ...this.listingDto(p, null),
+      ...this.listingDto(
+        p,
+        null,
+        p.menu.length ? Math.min(...p.menu.map((m) => m.price)) : null,
+      ),
       menu: p.menu.map((m) => ({
         id: m.id,
         name: m.name,
@@ -565,7 +631,7 @@ export class SalonRequestsService {
         }),
         this.prisma.liProspect.findMany({
           where: SHOWN,
-          include: leadInclude,
+          select: FIT_SELECT,
         }),
         this.partnerPhones(),
         this.prisma.srListing.count({
@@ -1092,7 +1158,7 @@ export class SalonRequestsService {
 
   /** A salon the team checked by phone counts whatever its name says. */
   fits(
-    p: Pick<LeadRow, 'name' | 'phone' | 'addressLine' | 'requestListing'>,
+    p: Prisma.LiProspectGetPayload<{ select: typeof FIT_SELECT }>,
     partners: Set<string>,
   ): boolean {
     return (
@@ -1174,8 +1240,9 @@ export class SalonRequestsService {
   }
 
   private listingDto(
-    p: LeadRow,
+    p: CardRow,
     at: { lat: number; lng: number } | null,
+    minPrice: number | null,
   ): SalonListingDto {
     return {
       id: p.id,
@@ -1195,7 +1262,7 @@ export class SalonRequestsService {
       hours: hours(p.requestListing),
       priceNote: p.requestListing?.priceNote ?? null,
       coverPhotoUrl: p.ownPhotos[0]?.url ?? null,
-      minPrice: p.menu.length ? Math.min(...p.menu.map((m) => m.price)) : null,
+      minPrice,
     };
   }
 
