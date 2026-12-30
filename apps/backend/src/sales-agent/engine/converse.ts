@@ -162,6 +162,11 @@ const SAY = {
     'Zaroor. Maine team ko bata diya hai, hamara aadmi isi number par aapse baat karega.',
     'ज़रूर। मैंने टीम को बता दिया है, हमारा आदमी इसी नंबर पर आपसे बात करेगा।',
   ),
+  timeNoted: s(
+    'I have noted the time and address. A person from our team will contact you on this number to confirm the visit.',
+    'Time aur address note kar liya. Hamara aadmi isi number par baat karke visit pakka karega.',
+    'समय और पता नोट कर लिया। हमारा आदमी इसी नंबर पर बात करके विज़िट पक्की करेगा।',
+  ),
   noPerson: s(
     'I have noted this for our team.',
     'Maine yeh team ke liye note kar liya hai.',
@@ -213,6 +218,12 @@ const SAY = {
     'Theek hai, koi zor nahi. Kuch bhi jaanna ho to main yahin hoon.',
     'ठीक है, कोई ज़ोर नहीं। कुछ भी जानना हो तो मैं यहीं हूँ।',
   ),
+  visitOk: s(
+    'Sure, our person can come to your shop.',
+    'Zaroor, hamara aadmi aapki shop par aa sakta hai.',
+    'ज़रूर, हमारा आदमी आपकी दुकान पर आ सकता है।',
+  ),
+  noted: s('No problem.', 'Koi baat nahi.', 'कोई बात नहीं।'),
   done: s(
     'Done. A person from our team will come at that time. If anything changes, write here.',
     'Pakka ho gaya. Hamari team ka aadmi usi time aayega. Kuch badle to yahin likh dijiye.',
@@ -272,6 +283,15 @@ const ASK: Record<Exclude<Ask, 'CONFIRM' | 'NEED'>, SalesSay> = {
     'आप लिंक से ख़ुद रजिस्टर करेंगे, या हमारा आदमी दुकान पर मदद करे?',
   ),
 };
+/** "Kal customer bahut the" names a day, but tells about the shop. It is not an offered time. */
+const ABOUT_THE_SHOP =
+  /\b(customers?|clients?|grahak|staff|bahut|band|closed|busy|tha|thi)\b|ग्राहक|कस्टमर|स्टाफ|बहुत|बंद/i;
+/** After another subject "this" would be unclear, so the name is said. */
+const USEFUL_AGAIN = s(
+  'Do you think FastQue would help in your shop?',
+  'Kya aapko lagta hai FastQue aapki shop mein kaam aayega?',
+  'क्या आपको लगता है FastQue आपकी दुकान में काम आएगा?',
+);
 const NEED_AGAIN = s(
   'What troubles you most today: waiting, bookings, staff or getting customers back?',
   'Aaj sabse zyada dikkat kisme hai: waiting, booking, staff ya customer ka wapas aana?',
@@ -386,9 +406,9 @@ export function converse(
     if (e) effects.push(e);
     return end(act, st);
   };
-  const person = (reason: string) => {
+  const person = (reason: string, words = SAY.person) => {
     if (c.features.handover)
-      return finish(SAY.person, 'HANDOVER', 'HANDOVER', {
+      return finish(words, 'HANDOVER', 'HANDOVER', {
         type: 'HANDOVER',
         reason,
       });
@@ -453,6 +473,15 @@ export function converse(
       u.meet ||
       (asking === 'MEET' && (u.yes || !!slot)) ||
       (asking === 'WHEN' && !!slot) ||
+      // A bare "kal" or "4 baje" to "would this help?" is an offered time. It is confirmed later.
+      (asking === 'USEFUL' &&
+        !!slot &&
+        !u.no &&
+        !u.objections.length &&
+        !u.faq &&
+        !u.needs.length &&
+        quote.split(' ').length <= 4 &&
+        !ABOUT_THE_SHOP.test(quote)) ||
       (asking === 'PATH' && u.meet)) &&
     !u.later;
   if (wantsVisit && c.features.meetings) {
@@ -754,6 +783,24 @@ export function converse(
     return end('ASK_NEED', 'DISCOVERY');
   }
   if (!m.understood && times('USEFUL') < 2) {
+    // A visit the owner asks for is answered before anything else is asked.
+    if (wantsVisit && c.features.meetings) {
+      parts.push(say(slotProblem ?? SAY.visitOk));
+      slotProblem = null;
+    }
+    // They asked something instead of answering: ask again, do not change the subject.
+    if (
+      asking === 'USEFUL' &&
+      m.explained.length &&
+      !u.no &&
+      (answered || m.unclear || wantsVisit || u.competitor)
+    ) {
+      question('USEFUL');
+      parts.push(say(USEFUL_AGAIN));
+      return end('ASK_USEFUL', 'VALUE', yesNo);
+    }
+    if (asking === 'USEFUL' && u.no && !parts.length)
+      parts.push(say(SAY.noted));
     const next = focus.find(
       (n) => !m.explained.includes(n) && c.playbook.benefits[n],
     );
@@ -816,7 +863,10 @@ export function converse(
     return end('ASK_ADDRESS', 'CONFIRM');
   }
   if (m.confirmedAt)
-    return person('Confirmed a visit, but some answers are still missing');
+    return person(
+      'Confirmed a visit, but some answers are still missing',
+      SAY.timeNoted,
+    );
   if (times('CONFIRM') >= 4)
     return person('Wants a visit, but the time keeps changing');
   question('CONFIRM');

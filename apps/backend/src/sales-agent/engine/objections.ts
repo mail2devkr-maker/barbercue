@@ -26,7 +26,7 @@ const ROWS: Row[] = [
   [
     'NO_APP_NEEDED',
     'Does not see why an app is needed',
-    'do not need an app|dont need an app|dont need app|no need of app|dont need this|not needed|app ki zarurat nahi|zarurat nahi hai|jarurat nahi|need nahi hai|ज़रूरत नहीं|जरूरत नहीं',
+    'do not need an app|dont need an app|dont need app|no need of app|dont need this|not needed|app ki zarurat nahi|zarurat nahi hai|jarurat nahi|need nahi hai|ज़रूरत नहीं|जरूरत नहीं|sab theek chal|sab thik chal|sab badhiya|koi problem nahi|koi dikkat nahi|everything is fine|everything is going well|no problem in my shop|सब ठीक चल|कोई दिक्कत नहीं|कोई परेशानी नहीं',
     'Fair point. If everything runs smoothly today, you may not need it. Many owners only want one thing fixed, such as waiting or missed appointments.',
     'Sahi baat hai. Agar sab aaram se chal raha hai to shayad zarurat na ho. Kai owners sirf ek cheez theek karna chahte hain, jaise waiting ya chhoot gaye appointments.',
     'सही बात है। अगर सब आराम से चल रहा है तो शायद ज़रूरत न हो। कई मालिक सिर्फ़ एक चीज़ ठीक करना चाहते हैं, जैसे इंतज़ार या छूटे हुए अपॉइंटमेंट।',
@@ -34,7 +34,7 @@ const ROWS: Row[] = [
   [
     'WALK_IN_ONLY',
     'Thinks online tools do not fit walk-in customers',
-    'walk in customers|only walk in|walkin customers|customers walk in|customer seedhe aate|direct aate hai|booking nahi karte|सीधे आते हैं|बुकिंग नहीं करते',
+    'walk in customers|only walk in|walkin customers|customers walk in|customer seedhe aate|direct aate hai|booking nahi karte|सीधे आते हैं|बुकिंग नहीं करते|walk in hi aate|walk in aate|sirf walk in|seedhe aate hai|वॉक इन',
     'Walk-ins stay exactly as they are. Live Queue is made for them: they scan a QR in the shop, or your staff adds them, and they see their turn.',
     'Walk-in waise hi chalenge. Live Queue unhi ke liye hai: customer shop mein QR scan karta hai ya staff add kar deta hai, aur apni baari dekh leta hai.',
     'वॉक-इन वैसे ही चलेंगे। लाइव क्यू उन्हीं के लिए है: ग्राहक दुकान में QR स्कैन करता है या स्टाफ़ जोड़ देता है, और अपनी बारी देख लेता है।',
@@ -58,7 +58,7 @@ const ROWS: Row[] = [
   [
     'TOO_SMALL',
     'Thinks the shop is too small',
-    'salon is too small|shop is small|too small|chhoti shop|choti dukan|chhota salon|chota salon|ek hi kursi|only one chair|छोटी दुकान|छोटा सैलून|एक ही कुर्सी',
+    'salon is too small|shop is small|too small|chhoti shop|choti dukan|chhota salon|chota salon|ek hi kursi|only one chair|छोटी दुकान|छोटा सैलून|एक ही कुर्सी|chhota shop|chota shop|chhoti dukan|choti shop|chhoti si dukan|small shop|sirf ek chair|ek hi chair|one chair only|एक कुर्सी',
     'Small shops can use just one part, for example the QR queue. You do not have to use everything.',
     'Chhoti shop sirf ek cheez bhi use kar sakti hai, jaise QR wali queue. Sab kuch use karna zaroori nahi.',
     'छोटी दुकान सिर्फ़ एक चीज़ भी इस्तेमाल कर सकती है, जैसे QR वाली क्यू। सब कुछ इस्तेमाल करना ज़रूरी नहीं।',
@@ -123,7 +123,7 @@ const ROWS: Row[] = [
   [
     '!COMMISSION',
     'Fears losing a share of every bill',
-    'pay commission|no commission|how much commission|commission nahi dena|commission loge|commission kitna|commission katega|कमीशन',
+    'pay commission|no commission|how much commission|commission nahi dena|commission loge|commission kitna|commission katega|कमीशन|commission lete|commission lagta|commission lagega|commission hai|take commission|charge commission|any commission|commission per booking',
     'Fair question, and I do not want to guess. Our team gives you every charge in writing before you decide anything.',
     'Sahi sawaal hai, aur main andaza nahi lagaunga. Hamari team har charge likhkar degi, uske baad hi aap decide kijiye.',
     'सही सवाल है, और मैं अंदाज़ा नहीं लगाऊँगा। हमारी टीम हर चार्ज लिखकर देगी, उसके बाद ही आप तय कीजिए।',
@@ -139,7 +139,7 @@ const ROWS: Row[] = [
   [
     'WANTS_FREE',
     'Wants it without paying',
-    'should be free|give it free|free mein do|free mein chahiye|muft mein|free hai kya|मुफ़्त|फ्री में',
+    'should be free|give it free|free mein do|free mein chahiye|muft mein|मुफ़्त|फ्री में',
     'I can only tell you the plan that is in our system, not make a price of my own. Please see if it helps you first.',
     'Main sirf wahi plan bata sakta hoon jo system mein hai, apni taraf se rate nahi bana sakta. Pehle dekh lijiye ki kaam ka hai ya nahi.',
     'मैं सिर्फ़ वही प्लान बता सकता हूँ जो सिस्टम में है, अपनी तरफ़ से रेट नहीं बना सकता। पहले देख लीजिए कि काम का है या नहीं।',
@@ -147,7 +147,7 @@ const ROWS: Row[] = [
   [
     '!DISCOUNT',
     'Wants a lower price',
-    'give discount|any discount|discount milega|kuch kam karo|rate kam karo|best price|डिस्काउंट|कुछ कम करो',
+    'give discount|any discount|discount milega|kuch kam karo|rate kam karo|best price|डिस्काउंट|कुछ कम करो|discount do|discount hai|discount doge|koi discount|kuch kam hoga|डिस्काउंट मिलेगा',
     'I cannot give a discount on my own. I have noted it, and our team will tell you honestly what is possible.',
     'Main khud discount nahi de sakta. Maine note kar liya hai, team aapko saaf bata degi ki kya ho sakta hai.',
     'मैं ख़ुद डिस्काउंट नहीं दे सकता। मैंने नोट कर लिया है, टीम साफ़ बता देगी कि क्या हो सकता है।',
@@ -155,7 +155,7 @@ const ROWS: Row[] = [
   [
     '!YEARLY_LOCK',
     'Fears being tied to a long contract',
-    'long contract|yearly contract|lock in|one year contract|ek saal ka|contract nahi|agreement karna padega|एक साल का|कॉन्ट्रैक्ट',
+    'long contract|yearly contract|lock in|one year contract|ek saal ka|contract nahi|agreement karna padega|एक साल का|कॉन्ट्रैक्ट|any contract|contract hai|contract karna|sign a contract',
     'Good thing to check. Our team will show you the exact terms in writing, please do not agree to anything before that.',
     'Yeh check karna achha hai. Team aapko poori terms likhkar dikhayegi, usse pehle kuch haan mat kijiye.',
     'यह जाँचना अच्छा है। टीम आपको पूरी शर्तें लिखकर दिखाएगी, उससे पहले हाँ मत कीजिए।',
@@ -163,7 +163,7 @@ const ROWS: Row[] = [
   [
     '!REFUND',
     'Asks what happens to money if unhappy',
-    'refund|money back|paisa wapas|paise wapas|पैसे वापस|रिफंड',
+    'refund|money back|paisa wapas|paise wapas|पैसे वापस|रिफंड|paisa wapis|paise wapis',
     'I do not want to say something wrong about refunds. Our team will answer this in writing.',
     'Refund ke baare mein main galat baat nahi bolna chahta. Team iska jawab likhkar degi.',
     'रिफ़ंड के बारे में मैं ग़लत बात नहीं बोलना चाहता। टीम इसका जवाब लिखकर देगी।',
@@ -171,7 +171,7 @@ const ROWS: Row[] = [
   [
     '!ONLINE_PAYMENT',
     'Worries about how payments reach the shop',
-    'online payment kaise|payment kahan aayega|paisa kahan aayega|when will i get money|who gets the payment|payment settlement|पैसा कहाँ आएगा|पेमेंट कैसे',
+    'online payment kaise|payment kahan aayega|paisa kahan aayega|when will i get money|who gets the payment|payment settlement|पैसा कहाँ आएगा|पेमेंट कैसे|payment online|online payment|upi se payment|paise kab milenge|paisa kab milega|payment kab milega|पैसे कब मिलेंगे|ऑनलाइन पेमेंट',
     'Customers can pay you at the shop as they do today. For anything about online payment, our team will explain exactly what is active for you.',
     'Customer aaj ki tarah shop par hi pay kar sakta hai. Online payment ke baare mein team bata degi ki aapke liye kya chalu hai.',
     'ग्राहक आज की तरह दुकान पर ही पैसे दे सकता है। ऑनलाइन पेमेंट के बारे में टीम बता देगी कि आपके लिए क्या चालू है।',
@@ -212,7 +212,7 @@ const ROWS: Row[] = [
   [
     'NO_COMPUTER',
     'Has no computer in the shop',
-    'no computer|no laptop|computer nahi hai|laptop nahi hai|कंप्यूटर नहीं है|लैपटॉप नहीं',
+    'no computer|no laptop|computer nahi hai|laptop nahi hai|कंप्यूटर नहीं है|लैपटॉप नहीं|laptop chahiye|computer chahiye|laptop zaruri|computer zaruri|laptop lagega|computer lagega|need a laptop|need a computer|लैपटॉप चाहिए|कंप्यूटर चाहिए',
     'You do not need one. The owner screens open on a normal smartphone.',
     'Computer ki zarurat nahi. Owner wali screens normal smartphone par khulti hain.',
     'कंप्यूटर की ज़रूरत नहीं। मालिक वाली स्क्रीन साधारण स्मार्टफ़ोन पर खुलती हैं।',
@@ -220,7 +220,7 @@ const ROWS: Row[] = [
   [
     'BAD_INTERNET',
     'Internet in the shop is weak',
-    'internet problem|network problem|internet nahi chalta|network nahi aata|net slow|इंटरनेट नहीं|नेटवर्क नहीं',
+    'internet problem|network problem|internet nahi chalta|network nahi aata|net slow|इंटरनेट नहीं|नेटवर्क नहीं|internet nahi|wifi nahi|network nahi|no internet|bina internet|without internet|net nahi',
     'Good that you say it now. It does need internet, mobile data is enough in most places. We can test it at your shop during the demo.',
     'Achha kiya abhi bata diya. Internet chahiye hota hai, mobile data aam taur par kaafi hai. Demo mein aapki shop par hi check kar lenge.',
     'अच्छा किया अभी बता दिया। इंटरनेट चाहिए होता है, मोबाइल डेटा आम तौर पर काफ़ी है। डेमो में आपकी दुकान पर ही जाँच लेंगे।',
@@ -269,7 +269,7 @@ const ROWS: Row[] = [
   [
     'THINK_ABOUT_IT',
     'Has an open doubt that was not said',
-    'think about it|let me think|will think|sochta hoon|soch ke bata|sochkar|soch lenge|soch ke bataunga|sochna padega|सोचकर|सोच के|सोचता हूँ',
+    'think about it|let me think|will think|sochta hoon|soch ke bata|sochkar|soch lenge|soch ke bataunga|sochna padega|सोचकर|सोच के|सोचता हूँ|sochke bata|sochke bataunga|sochkar bataunga|soch kar bata|soch kar bataunga|soch lu|sochne do|सोच कर|sochke batata|soch ke batata|sochkar batata|soch kar batata|sochke batati|soch ke batati',
     'Of course, take your time.',
     'Bilkul, aaram se sochiye.',
     'बिल्कुल, आराम से सोचिए।',
@@ -293,7 +293,7 @@ const ROWS: Row[] = [
   [
     '!SETUP_TIME',
     'Fears a long setup',
-    'how long to setup|setup time|setup mein kitna time|kitne din lagenge|कितने दिन लगेंगे|सेटअप में कितना',
+    'how long to setup|setup time|setup mein kitna time|kitne din lagenge|कितने दिन लगेंगे|सेटअप में कितना|kitne din mein|kitna time lagega chalu|how many days|how long does it take|how long will it take|कितने दिन में',
     'It depends on how many services and staff you have, so I will not guess a number. You can register yourself, or a person helps you at the shop.',
     'Yeh services aur staff par depend karta hai, isliye main andaza nahi bolunga. Aap khud register kar sakte hain ya hamara aadmi shop par madad karega.',
     'यह सर्विस और स्टाफ़ पर निर्भर है, इसलिए मैं अंदाज़ा नहीं बोलूँगा। आप ख़ुद रजिस्टर कर सकते हैं या हमारा आदमी दुकान पर मदद करेगा।',
@@ -302,7 +302,7 @@ const ROWS: Row[] = [
   [
     'NO_TRUST_ONLINE',
     'Does not trust online platforms',
-    'dont trust online|do not trust|online fraud|trust nahi|bharosa nahi|fraud hota hai|scam|भरोसा नहीं|फ्रॉड|धोखा',
+    'dont trust online|do not trust|online fraud|trust nahi|bharosa nahi|fraud hota hai|scam|भरोसा नहीं|फ्रॉड|धोखा|fraud|fake to nahi|dhokha|asli hai kya|is this real|is this genuine|genuine hai',
     'It is right to be careful. Do not pay or share any password with me. Meet our person at your shop, and check fastque.com yourself first.',
     'Sambhalkar rehna sahi hai. Mujhe koi payment ya password mat dijiye. Hamare aadmi se apni shop par miliye, aur pehle khud fastque.com dekhiye.',
     'संभलकर रहना सही है। मुझे कोई पेमेंट या पासवर्ड मत दीजिए। हमारे आदमी से अपनी दुकान पर मिलिए, और पहले ख़ुद fastque.com देखिए।',
@@ -310,7 +310,7 @@ const ROWS: Row[] = [
   [
     'CUSTOMER_DATA',
     'Fears customers will be taken away',
-    'share customer details|customer data|customer details nahi|customers chura|data share|customer ka number nahi|ग्राहक का नंबर|डेटा',
+    'share customer details|customer data|customer details nahi|customers chura|data share|customer ka number nahi|ग्राहक का नंबर|डेटा|mera data|mere data|my data|data safe|data secure|data ka kya|data leak',
     'Your customers matter most, I understand. You need not give us any list to see a demo. Our privacy page says what is kept, and our team answers the rest in writing.',
     'Customer hi sab kuch hain, samajhta hoon. Demo dekhne ke liye koi list nahi deni. Kya rakha jata hai yeh privacy page par likha hai, baaki team likhkar batayegi.',
     'ग्राहक ही सब कुछ हैं, समझता हूँ। डेमो देखने के लिए कोई सूची नहीं देनी। क्या रखा जाता है यह प्राइवेसी पेज पर लिखा है, बाक़ी टीम लिखकर बताएगी।',
@@ -334,7 +334,7 @@ const ROWS: Row[] = [
   [
     '!NEVER_HEARD',
     'Does not know FastQue',
-    'never heard|new company|naam nahi suna|kabhi nahi suna|kaun si company|नाम नहीं सुना|नई कंपनी',
+    'never heard|new company|naam nahi suna|kabhi nahi suna|kaun si company|नाम नहीं सुना|नई कंपनी|who is behind fastque|company kiski hai',
     'Fair, many owners hear of us for the first time. You can look at fastque.com, and our team can tell you who uses it near you.',
     'Theek baat hai, kai owners pehli baar sunte hain. fastque.com dekhiye, aur team bata degi ki aapke paas kaun use karta hai.',
     'ठीक बात है, कई मालिक पहली बार सुनते हैं। fastque.com देखिए, और टीम बता देगी कि आपके पास कौन इस्तेमाल करता है।',
@@ -366,7 +366,7 @@ const ROWS: Row[] = [
   [
     'HOW_GOT_NUMBER',
     'Is unhappy about being contacted',
-    'how did you get my number|who gave you my number|mera number kahan se|number kisne diya|नंबर कहाँ से|नंबर किसने दिया',
+    'how did you get my number|who gave you my number|mera number kahan se|number kisne diya|नंबर कहाँ से|नंबर किसने दिया|where did you get my number|where you got my number|got my number|mera number kaise mila|number kaise mila|number kahan se',
     'You or someone from your shop asked FastQue to get in touch, that is why I am writing. If that is wrong, reply STOP and I will not write again.',
     'Aapne ya aapki shop se kisi ne FastQue se baat karne ko kaha tha. Agar yeh galat hai to STOP likhiye, main dobara message nahi karunga.',
     'आपने या आपकी दुकान से किसी ने FastQue से बात करने को कहा था। अगर यह ग़लत है तो STOP लिखिए, मैं दोबारा संदेश नहीं करूँगा।',
@@ -375,7 +375,7 @@ const ROWS: Row[] = [
   [
     'USES_OTHER_APP',
     'Already uses another tool',
-    'already use another|already using|use another app|dusra app|doosra app|pehle se app hai|app use kar rahe|already have software|दूसरा ऐप|पहले से ऐप',
+    'already use another|already using|use another app|dusra app|doosra app|pehle se app hai|app use kar rahe|already have software|दूसरा ऐप|पहले से ऐप|already use|use fresha|fresha use|zenoti use|use zenoti|booksy use|use booksy|dusra software|doosra software',
     'Good, then you know what helps you. If something is still missing there, that is the only reason to look at FastQue.',
     'Achha hai, to aap jaante hain kya kaam aata hai. Agar usme kuch kami lagti hai, tabhi FastQue dekhna banta hai.',
     'अच्छा है, तो आप जानते हैं क्या काम आता है। अगर उसमें कुछ कमी लगती है, तभी FastQue देखना बनता है।',
@@ -383,7 +383,7 @@ const ROWS: Row[] = [
   [
     'WHY_FASTQUE',
     'Wants a reason to choose FastQue',
-    'why should i choose|why fastque|kya khaas hai|fastque hi kyu|fastque kyon|what is special|क्या ख़ास|FastQue ही क्यों',
+    'why should i choose|why fastque|kya khaas hai|fastque hi kyu|fastque kyon|what is special|क्या ख़ास|FastQue ही क्यों|koi fayda nahi|kya fayda|fayda kya|kya faida|faida kya|koi faida nahi|fayda hoga|what is the benefit|what benefit|how will it help|क्या फ़ायदा|क्या फायदा|कोई फायदा नहीं|what are the benefits|benefits kya|benefit kya|kya benefit',
     'Because walk-ins and bookings are handled together: a Live Queue for people in the shop and online booking for the rest, in one list.',
     'Kyunki walk-in aur booking dono saath chalte hain: shop walon ke liye Live Queue, baaki ke liye online booking, sab ek list mein.',
     'क्योंकि वॉक-इन और बुकिंग दोनों साथ चलते हैं: दुकान वालों के लिए लाइव क्यू, बाक़ी के लिए ऑनलाइन बुकिंग, सब एक सूची में।',
@@ -391,7 +391,7 @@ const ROWS: Row[] = [
   [
     '!COMPARE_OTHER',
     'Wants a comparison with a named app',
-    'better than fresha|better than zenoti|compare with|difference from|usse kya alag|dusre se kya farak|उससे क्या अलग|दूसरे से क्या फ़र्क',
+    'better than fresha|better than zenoti|compare with|difference from|usse kya alag|dusre se kya farak|उससे क्या अलग|दूसरे से क्या फ़र्क|zomato jaisa|urban company jaisa|fresha jaisa|like urban company|like fresha|like zomato',
     'I will not speak badly of another company or guess what they offer. Our person can sit with you and compare point by point.',
     'Main kisi doosri company ki burai ya andaza nahi karunga. Hamara aadmi aapke saath baithkar point by point compare kar dega.',
     'मैं किसी दूसरी कंपनी की बुराई या अंदाज़ा नहीं करूँगा। हमारा आदमी आपके साथ बैठकर एक-एक बात की तुलना कर देगा।',
@@ -440,7 +440,7 @@ const ROWS: Row[] = [
   [
     'PARTNER_DECIDES',
     'Has to ask a partner or family',
-    'ask my partner|ask my husband|ask my brother|partner se poochna|partner se puchna|bhai se poochna|ghar par poochna|पार्टनर से|भाई से पूछ|पति से',
+    'ask my partner|ask my husband|ask my brother|partner se poochna|partner se puchna|bhai se poochna|ghar par poochna|पार्टनर से|भाई से पूछ|पति से|wife se|husband se|papa se puch|papa se pooch|partner se puch|partner se pooch|bhai se puch|bhai se pooch|biwi se|ghar pe puch|ghar pe pooch|ask my wife|ask my father|पत्नी से|पापा से',
     'Of course. It is best if you both see it together, so nobody has to explain it later.',
     'Bilkul. Achha rahega dono saath dekhein, taaki baad mein kisi ko samjhana na pade.',
     'बिल्कुल। अच्छा रहेगा दोनों साथ देखें, ताकि बाद में किसी को समझाना न पड़े।',
@@ -456,7 +456,7 @@ const ROWS: Row[] = [
   [
     'SEND_DETAILS',
     'Polite way to end the talk, or real interest',
-    'send details|send me the details|details bhejo|details bhej do|detail bhejo|brochure bhejo|डिटेल भेज|जानकारी भेज',
+    'send details|send me the details|details bhejo|details bhej do|detail bhejo|brochure bhejo|डिटेल भेज|जानकारी भेज|photo bhejo|photo bhej do|photos bhejo|video bhejo|video bhej do|screenshot bhejo|send photos|send video|jankari bhejo|फोटो भेज|वीडियो भेज|send mein details|send mein the details|send the details|send me details|details send|share details',
     'Sure, in short: customers book online or join the queue by phone, and you see everything in one list. More is on fastque.com.',
     'Zaroor, short mein: customer online book karta hai ya phone se queue mein lagta hai, aur aapko sab ek list mein dikhta hai. Baaki fastque.com par.',
     'ज़रूर, संक्षेप में: ग्राहक ऑनलाइन बुक करता है या फ़ोन से क्यू में लगता है, और आपको सब एक सूची में दिखता है। बाक़ी fastque.com पर।',
@@ -464,7 +464,7 @@ const ROWS: Row[] = [
   [
     'SHOP_CLOSING',
     'May close or sell the shop',
-    'closing my shop|selling my shop|shop band kar raha|dukan band kar|dukan bech|दुकान बंद कर|दुकान बेच',
+    'closing my shop|selling my shop|shop band kar raha|dukan band kar|dukan bech|दुकान बंद कर|दुकान बेच|salon band ho|shop band ho gayi|shop band ho gaya|dukan band ho gayi|shop is closed permanently|closed my shop|closed my salon',
     'Thank you for telling me. Then this is not the right time, and I wish you the best.',
     'Batane ke liye shukriya. To abhi sahi time nahi hai, aapko shubhkamnayein.',
     'बताने के लिए शुक्रिया। तो अभी सही समय नहीं है, आपको शुभकामनाएँ।',
@@ -481,7 +481,7 @@ const ROWS: Row[] = [
   [
     'NO_SHOWS',
     'Fears bookings where nobody comes',
-    'customers dont come after booking|no show|no shows|booking karke nahi aate|book karke aate nahi|बुक करके नहीं आते',
+    'customers dont come after booking|no show|no shows|booking karke nahi aate|book karke aate nahi|बुक करके नहीं आते|customer does not come|customers do not come|customer doesnt come|customer dont come|customer nahi aaya to|booking karke nahi aaya|book karke nahi aaya|does not show up|doesnt show up',
     'That happens in every shop. You can pause bookings any time, and the queue keeps walk-ins moving when somebody does not come.',
     'Yeh har shop mein hota hai. Booking kabhi bhi pause kar sakte hain, aur koi na aaye to queue ke walk-in aage badhte hain.',
     'यह हर दुकान में होता है। बुकिंग कभी भी रोक सकते हैं, और कोई न आए तो क्यू के वॉक-इन आगे बढ़ते हैं।',
@@ -561,7 +561,7 @@ const ROWS: Row[] = [
   [
     '!STOP_USING',
     'Asks what happens on leaving',
-    'stop using fastque|if i stop|what happens if i stop|band karna ho to|chhodna ho to|बंद करना हो तो|छोड़ना हो तो',
+    'stop using fastque|if i stop|what happens if i stop|band karna ho to|chhodna ho to|बंद करना हो तो|छोड़ना हो तो|cancel anytime|cancel kar sakte|cancel karna ho|kabhi bhi band|band kar sakte|chhod sakte|stop anytime|leave anytime|कैंसल कर|कभी भी बंद',
     'You can pause bookings and the queue yourself at any time. For closing the account and your records, our team gives you the exact steps in writing.',
     'Booking aur queue aap khud kabhi bhi pause kar sakte hain. Account band karne aur record ke baare mein team sahi steps likhkar degi.',
     'बुकिंग और क्यू आप ख़ुद कभी भी रोक सकते हैं। खाता बंद करने और रिकॉर्ड के बारे में टीम सही तरीक़ा लिखकर देगी।',
@@ -569,7 +569,7 @@ const ROWS: Row[] = [
   [
     '!SUPPORT',
     'Fears being left alone after joining',
-    'who will support|support milega|problem hui to kaun|baad mein koi nahi aata|सपोर्ट मिलेगा|बाद में कोई नहीं',
+    'who will support|support milega|problem hui to kaun|baad mein koi nahi aata|सपोर्ट मिलेगा|बाद में कोई नहीं|problem aayi to|problem aaye to|dikkat aayi to|dikkat aaye to|kaun help karega|help kaun karega|customer care|helpline|support number|who will help|कस्टमर केयर|मदद कौन',
     'Right question to ask before joining. Our person will tell you whom to call and how, and you can report a problem to FastQue support.',
     'Join karne se pehle yahi poochna chahiye. Hamara aadmi bata dega kise call karna hai, aur support ko problem bhej sakte hain.',
     'जुड़ने से पहले यही पूछना चाहिए। हमारा आदमी बता देगा किसे कॉल करना है, और सपोर्ट को समस्या भेज सकते हैं।',
@@ -609,7 +609,7 @@ const ROWS: Row[] = [
   [
     'BRANCH_CONTROL',
     'Doubts control over many branches',
-    'different branches|branch alag alag|har branch|manage all branches|हर ब्रांच|अलग अलग ब्रांच',
+    'different branches|branch alag alag|har branch|manage all branches|हर ब्रांच|अलग अलग ब्रांच|2 branch|3 branch|4 branch|5 branch|do branch|teen branch|char branch|kai branch|2 shops|3 shops|2 salon hai|3 salon hai|two branches|three branches|multiple branches|दो ब्रांच|तीन ब्रांच',
     'One owner account can hold several salons, and you switch between them. Each keeps its own staff, services and hours.',
     'Ek owner account mein kai salons aa sakte hain, aur aap beech mein switch karte hain. Har ek ka staff, services aur timing alag.',
     'एक मालिक खाते में कई सैलून आ सकते हैं, और आप उनके बीच बदल सकते हैं। हर एक का स्टाफ़, सर्विस और समय अलग।',
@@ -625,7 +625,7 @@ const ROWS: Row[] = [
   [
     'WANTS_PAYROLL',
     'Wants salary or commission calculation, not available today',
-    'staff salary|staff commission|payroll|salary calculate|attendance|स्टाफ की सैलरी|हाज़िरी',
+    'staff salary|staff commission|payroll|salary calculate|स्टाफ की सैलरी|staff ka hisab|staff ka hisaab',
     'Salary and commission calculation is not in FastQue today. Staff, chairs, hours and bookings per person are.',
     'Salary aur commission calculation FastQue mein abhi nahi hai. Staff, chairs, timing aur har ek ki booking zaroor hai.',
     'सैलरी और कमीशन की गणना FastQue में अभी नहीं है। स्टाफ़, कुर्सी, समय और हर एक की बुकिंग ज़रूर है।',
