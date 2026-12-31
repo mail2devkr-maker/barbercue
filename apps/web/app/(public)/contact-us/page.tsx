@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { callLink, COMPANY_DETAILS } from "@barbercue/shared";
 import { CustomerShell } from "../../../components/layout/CustomerShell";
 import { absoluteUrl } from "../../../lib/seo";
 import styles from "../../../components/landing/info-page.module.css";
@@ -88,6 +89,18 @@ export default function ContactUsPage() {
                   <dt>Email</dt>
                   <dd><a className={styles.inlineLink} href="mailto:support@fastque.com">support@fastque.com</a></dd>
                 </div>
+                {COMPANY_DETAILS.phone && (
+                  <div className={styles.detailRow}>
+                    <dt>Customer care</dt>
+                    <dd translate="no"><a className={styles.inlineLink} href={callLink(COMPANY_DETAILS.phone)}>{COMPANY_DETAILS.phone}</a></dd>
+                  </div>
+                )}
+                {COMPANY_DETAILS.grievanceOfficer && (
+                  <div className={styles.detailRow}>
+                    <dt>Grievance officer</dt>
+                    <dd translate="no">{COMPANY_DETAILS.grievanceOfficer.name}, <a className={styles.inlineLink} href={callLink(COMPANY_DETAILS.grievanceOfficer.phone)}>{COMPANY_DETAILS.grievanceOfficer.phone}</a></dd>
+                  </div>
+                )}
                 <div className={styles.detailRow}>
                   <dt>Product</dt>
                   <dd>Booking and live-queue platform for grooming and beauty businesses</dd>

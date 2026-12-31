@@ -190,7 +190,7 @@ export const RANKING_POLICY: LegalDocument = {
 
 export const GRIEVANCE_POLICY: LegalDocument = {
   path: '/grievance',
-  updated: UPDATED,
+  updated: '2026-12-31',
   title: ['Complaints and Grievances', 'शिकायत और समाधान'],
   lead: ['Tell us what went wrong. This page explains whom to write to, what happens next and how long it takes.', 'हमें बताएँ कि क्या ग़लत हुआ। यहाँ लिखा है कि किसे लिखें, आगे क्या होता है और कितना समय लगता है।'],
   short: [],
@@ -202,6 +202,7 @@ export const GRIEVANCE_POLICY: LegalDocument = {
         { list: [
           ['The easiest way: sign in and use "Report a problem". You get a complaint number and can always read your complaint as we recorded it, our answers and its status.', 'सबसे आसान तरीक़ा: लॉगिन करके "Report a problem" का इस्तेमाल करें। आपको शिकायत नंबर मिलता है, और आप अपनी दर्ज शिकायत, हमारे जवाब और उसकी स्थिति कभी भी पढ़ सकते हैं।'],
           ['Or email support@fastque.com with the subject "Grievance". Our confirmation contains a copy of your complaint.', 'या विषय में "Grievance" लिखकर support@fastque.com पर ईमेल करें। हमारी पुष्टि में आपकी शिकायत की कॉपी होती है।'],
+          ['Or call customer care or the grievance officer. Both numbers are under "Who we are" at the end of this page.', 'या कस्टमर केयर या शिकायत अधिकारी को फ़ोन करें। दोनों नंबर इस पेज के अंत में "हम कौन हैं" में हैं।'],
           ['Write your name, phone number, the shop, the date and what happened. Add pictures if they help.', 'अपना नाम, फ़ोन नंबर, दुकान, तारीख़ और क्या हुआ, यह लिखें। तस्वीरों से मदद मिले तो जोड़ें।'],
           ['Never send a password, one-time code, UPI PIN or card number.', 'पासवर्ड, एक बार वाला कोड, UPI PIN या कार्ड नंबर कभी न भेजें।'],
         ] },
