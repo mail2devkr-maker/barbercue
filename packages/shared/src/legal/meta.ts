@@ -77,15 +77,18 @@ export const legalText = ([english, hindi]: LegalText, language: string | null |
  */
 export const COMPANY_DETAILS: {
   legalName: string; email: string; website: string;
-  address: string | null; office: string | null; phone: string | null; cin: string | null; gstin: string | null; grievanceOfficer: string | null;
+  address: string | null; office: string | null; phone: string | null; cin: string | null; gstin: string | null;
+  grievanceOfficer: { name: string; phone: string } | null;
 } = {
   legalName: 'FastQue Digital Technology Private Limited',
   email: 'support@fastque.com',
   website: 'fastque.com',
   address: 'Ground Floor, C/O Devdutta, near Shiv Temple, Barahrup, PO Warishpur, PS Bhagwanpur, Vaishali, Bihar 844114',
   office: 'Shri Krishna Puri Colony, Ward No. 09, near Narayani Sewa Sansthan and Laliteshna ITI College, Adalpur Bagmusha, Hajipur, Vaishali, Bihar 844101',
-  phone: null,
+  phone: '+91 99111 49201',
   cin: 'U62020BR2026PTC089573',
   gstin: '10AAHCF3522A1ZK',
-  grievanceOfficer: null,
+  grievanceOfficer: { name: 'Ashish', phone: '+91 98740 66110' },
 };
+/** Link that starts a call: digits and the plus sign only. */
+export const callLink = (phone: string): string => `tel:${phone.replace(/[^+\d]/g, '')}`;

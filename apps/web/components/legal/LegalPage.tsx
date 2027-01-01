@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { COMPANY_DETAILS, legalText, type LegalDocument, type LegalText } from "@barbercue/shared";
-import type { ReactNode } from "react";
+import { callLink, COMPANY_DETAILS, legalText, type LegalDocument, type LegalText } from "@barbercue/shared";
+import { Fragment, type ReactNode } from "react";
 import { useSiteLanguage } from "../../lib/site-language/use-site-language";
 import { CustomerShell } from "../layout/CustomerShell";
 import { CookiePreferencesLink } from "../privacy/ConsentBanner";
@@ -49,8 +49,8 @@ function Company({ language }: { language: string }) {
     ["CIN", c.cin],
     ["GSTIN", c.gstin],
     [t(["Email", "ईमेल"]), <a key="e" href={`mailto:${c.email}`}>{c.email}</a>],
-    [t(["Phone", "फ़ोन"]), c.phone && <a key="p" href={`tel:${c.phone}`}>{c.phone}</a>],
-    [t(["Grievance officer", "शिकायत अधिकारी"]), c.grievanceOfficer],
+    [t(["Customer care", "कस्टमर केयर"]), c.phone && <a key="p" href={callLink(c.phone)}>{c.phone}</a>],
+    [t(["Grievance officer", "शिकायत अधिकारी"]), c.grievanceOfficer && <Fragment key="g">{c.grievanceOfficer.name}, <a href={callLink(c.grievanceOfficer.phone)}>{c.grievanceOfficer.phone}</a></Fragment>],
   ];
   return (
     <section id="company">
